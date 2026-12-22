@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 func expect(t *testing.T, name string, files map[string]string, want ...string) {
@@ -108,16 +108,16 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 
 // everyKind is a setting of each name that can restrict, with a value that
 // does.
-func everyKind() []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func everyKind() []servicereport.Setting {
+	found := []servicereport.Setting{}
 	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
 		"olctlsecname", "ssl-default-bind-curves", "bind curves", postfixCurves} {
 		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
-			found = append(found, hostreport.ServiceSetting{Name: name, Value: "prime256v1", Version: version})
+			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
 		}
 	}
 	for _, command := range []string{"ssl_conf_command", "sslopensslconfcmd"} {
-		found = append(found, hostreport.ServiceSetting{Name: command, Value: "Groups prime256v1"})
+		found = append(found, servicereport.Setting{Name: command, Value: "Groups prime256v1"})
 	}
 	return found
 }

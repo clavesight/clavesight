@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // repeatedZip builds the kind of file the budget is there for: one piece of
@@ -116,7 +118,7 @@ func TestBudgetAddsUp(t *testing.T) {
 	if len(found) == 0 || read > budget {
 		t.Errorf("found %d libraries, %d bytes unpacked, budget %d", len(found), read, budget)
 	}
-	if found[0].Name != bouncyCastle || found[0].Version != "1.87" {
+	if found[0].Name != catalogue.BouncyCastle || found[0].Version != "1.87" {
 		t.Errorf("first found %+v", found[0])
 	}
 }
@@ -183,8 +185,8 @@ func TestRealArchiveWithinBudget(t *testing.T) {
 // partFound counts the archives the finder says it could not read.
 type partFound struct{ unreadable int }
 
-func (f *partFound) Note(topic, path string) {}
-func (f *partFound) Unreadable()             { f.unreadable++ }
+func (f *partFound) Note(subject.Topic, string) {}
+func (f *partFound) Unreadable()                { f.unreadable++ }
 
 // TestRecogniseKeepsWhatWasRead checks that an archive read only in part is
 // counted as not read, so the report says the search was not complete, and

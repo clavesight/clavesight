@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
@@ -20,7 +20,7 @@ import (
 var nginx = service{
 	names: []string{serviceconf.Nginx.Name},
 	read:  readNginx,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case "ssl_conf_command":
 			return commandRestriction(s.Value)
@@ -38,7 +38,7 @@ var nginx = service{
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if s.Name == "ssl_protocols" {
 			return strings.Fields(s.Value)
 		}
@@ -58,11 +58,11 @@ const maxProgram = 32 << 20
 
 // readNginx gives nginx's TLS settings, and its default where that rules
 // TLS 1.3 out.
-func readNginx(root string) []hostreport.ServiceSetting {
+func readNginx(root string) []servicereport.Setting {
 	server := webServer{layout: serviceconf.Nginx, settings: []string{"ssl_protocols", "ssl_ecdh_curve", "ssl_ciphers"},
 		command: "ssl_conf_command"}
 	found := server.read(root)
-	written := slices.ContainsFunc(found, func(s hostreport.ServiceSetting) bool { return s.Name == "ssl_protocols" })
+	written := slices.ContainsFunc(found, func(s servicereport.Setting) bool { return s.Name == "ssl_protocols" })
 	version := nginxVersion(root)
 	if written || !vercmp.Before(version, 1, 23, 4) || redHatFamily(root) || !installed(root, server.layout.Programs) {
 		return found
@@ -73,7 +73,7 @@ func readNginx(root string) []hostreport.ServiceSetting {
 			tls = tls || slices.ContainsFunc(lines, func(l serviceconf.Line) bool { return l.Word == "ssl_certificate" })
 		})
 		if tls {
-			found = append(found, hostreport.ServiceSetting{Service: server.layout.Name, Programs: server.layout.Programs,
+			found = append(found, servicereport.Setting{Service: server.layout.Name, Programs: server.layout.Programs,
 				File: config.Main, Name: "ssl_protocols", Value: nginxOldVersions, Version: version, Default: true})
 		}
 	}

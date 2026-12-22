@@ -57,7 +57,7 @@ func (d drawing) NoteAt(indent int, text string) { noteAt(d.text, indent, text) 
 func (d drawing) Bullet(text string)             { bullet(d.text, text) }
 
 func (d drawing) Summary(s subject.Summary) {
-	summaryLines(d.text, asOverview(s))
+	summaryLines(d.text, s)
 }
 func (d drawing) Findings(v *judgement.Report, problems []string) {
 	writeVerdictFindings(d.text, v, problems)
@@ -71,15 +71,15 @@ func (d drawing) VerdictSuffix(v judgement.Verdict) string { return withVerdict(
 func (d drawing) VerdictCell(v judgement.Verdict) string   { return verdictText(v) }
 func (d drawing) NotAssessed(reason string) string         { return notAssessed(reason) }
 func (d drawing) RootVerdict(v judgement.Verdict) string {
-	return rootVerdict(v.Classification, v.Reason)
+	return rootVerdict(v)
 }
 func (d drawing) PolicyColumn(v judgement.Verdict, also []string) string {
-	return policyColumn(v.Classification, v.Reason, also)
+	return policyColumn(v, also)
 }
 func (d drawing) ExtraReasonsCell(v judgement.Verdict) string {
-	return classText(v.Classification, extraReasons(v.Reason))
+	return classText(v.Classification, extraReasons(v))
 }
-func (d drawing) ExtraReasons(reason string) string { return extraReasons(reason) }
+func (d drawing) ExtraReasons(v judgement.Verdict) string { return extraReasons(v) }
 func (d drawing) ClassCell(classification, reasons string) string {
 	return classText(classification, reasons)
 }

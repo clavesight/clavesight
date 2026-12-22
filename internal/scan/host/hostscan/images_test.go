@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
@@ -18,7 +19,7 @@ func TestImageAnswers(t *testing.T) {
 		{Name: "updated", Layers: []string{"/l/base", "/l/top"}},
 		{Name: "empty", Layers: []string{"/l/other"}},
 	}}
-	report := &hostreport.Report{Libraries: []hostreport.Library{
+	report := &hostreport.Report{Libraries: []softwarereport.Library{
 		{Path: "/l/base/usr/lib/libcrypto.so.3"}, {Path: "/l/top/usr/lib/libcrypto.so.3"},
 	}}
 	recordImages(report, names, root)
@@ -28,7 +29,7 @@ func TestImageAnswers(t *testing.T) {
 	}, report.ReadinessFacts.Images)
 	answers := map[string]string{}
 	for _, image := range got {
-		answers[image.Name] = image.TLS
+		answers[image.Name] = image.Answers.Of(hostreport.AnswerTLS)
 	}
 	if answers["old"] != hostreport.ReadyNo || answers["updated"] != hostreport.ReadyYes || answers["empty"] != hostreport.ReadyNone {
 		t.Errorf("%v", answers)

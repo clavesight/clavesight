@@ -21,8 +21,11 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // kexInitPacket builds a minimal unencrypted SSH packet holding a KEXINIT
@@ -91,6 +94,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 
 	reports := []*netreport.Client{}
 	err = Serve(socket, Options{Count: 4, Timeout: 5 * time.Second}, func(report *netreport.Client) error {
+		judge.Client(policy.Default(list.All()), report) // as "clavesight listen" does
 		reports = append(reports, report)
 		return nil
 	})
@@ -130,7 +134,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 	if r.Protocol != subject.ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "sent nothing") {
 		t.Fatalf("client 3: %+v", r)
 	}
-	if r.SSH.ClientBanner != "SSH-2.0-PatientClient" || len(r.SSH.KeyExchange) != 1 || r.SSH.KeyExchange[0].Name != "mlkem768x25519-sha256" {
+	if r.SSH.ClientBanner != "SSH-2.0-PatientClient" || r.Introduced != r.SSH.ClientBanner || len(r.SSH.KeyExchange) != 1 || r.SSH.KeyExchange[0].Name != "mlkem768x25519-sha256" {
 		t.Errorf("client 3: %+v", r.SSH)
 	}
 
@@ -164,10 +168,11 @@ func TestServeSTARTTLSClients(t *testing.T) {
 		starttls.LDAP: true, starttls.RDP: true, starttls.Postgres: true, starttls.MSSQL: true, starttls.XMPP: true,
 	}
 
-	for _, protocol := range starttls.Protocols {
-		if !starttls.CanAccept(protocol) {
+	for _, p := range starttls.Protocols() {
+		if !p.CanAccept() {
 			continue // scanning only
 		}
+		protocol := p.Name
 		socket, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -297,6 +302,7 @@ func TestServeIKE(t *testing.T) {
 
 	reports := []*netreport.Client{}
 	err = ServeUDP(socket, Options{Protocol: subject.ProtocolIKE, Count: 2}, func(r *netreport.Client) error {
+		judge.Client(policy.Default(list.All()), r)
 		reports = append(reports, r)
 		return nil
 	})

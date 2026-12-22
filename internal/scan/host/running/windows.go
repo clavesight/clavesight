@@ -21,7 +21,7 @@ import (
 )
 
 // Read lists the running programs.
-func Read() (Result, error) {
+func Read(settings []StartSetting) (Result, error) {
 	result := Result{}
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -67,9 +67,9 @@ func Read() (Result, error) {
 		// The first module is the program itself.
 		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
 		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
-		// Settings it was started with that override files (runtime.go). The
+		// Settings it was started with that override files (start.go). The
 		// folder it was started in is not read.
-		describeRuntime(&process, files[0], javaArguments(pid, process), windowsEnvironment(pid), true, "")
+		describeStart(&process, files[0], javaArguments(pid, process), windowsEnvironment(pid), true, "", settings)
 		result.Processes = append(result.Processes, process)
 	}
 	return result, nil

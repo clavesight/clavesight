@@ -38,7 +38,7 @@ import (
 // collectDisk runs the disk search and adds what it finds to the report.
 // wholeDisk says that no folders were asked for, so that starts are all of
 // the machine's. progress is told of each file as the search reaches it.
-func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches, wholeDisk bool, progress Progress) {
+func collectDisk(report *hostreport.Report, found *subject.Workspace, root string, starts, exclude []string, includeCaches, wholeDisk bool, progress Progress) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "--skip-path: "+path+" does not exist on this machine.")
@@ -75,7 +75,7 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 // file. What it finds goes straight into the report.
 type diskVisitor struct {
 	report *hostreport.Report
-	found  *collection // files noted for later parts of the scan
+	found  *subject.Workspace // files noted for later parts of the scan
 	root   string
 
 	// searches are the finders' parts of this search (subject.Searcher).
@@ -88,7 +88,7 @@ type diskVisitor struct {
 
 // newDiskVisitor gets ready to search, knowing what was already found in the
 // usual places.
-func newDiskVisitor(report *hostreport.Report, found *collection, root string) *diskVisitor {
+func newDiskVisitor(report *hostreport.Report, found *subject.Workspace, root string) *diskVisitor {
 	d := &diskVisitor{
 		report: report,
 		found:  found,
@@ -169,9 +169,7 @@ func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bo
 func (d *diskVisitor) Unreadable() { d.archivesNotRead++ }
 
 // Note records a file for a later stage of the scan (subject.Found).
-func (d *diskVisitor) Note(topic, path string) {
-	d.found.notes[topic] = append(d.found.notes[topic], path)
-}
+func (d *diskVisitor) Note(topic subject.Topic, path string) { d.found.Note(topic, path) }
 
 // offerToFinders offers a file no name picked out to the kinds of thing
 // the disk search finds (package subject, Finder). It says whether to go on

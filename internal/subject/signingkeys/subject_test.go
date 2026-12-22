@@ -16,6 +16,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/signingreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/signingkeys"
@@ -47,7 +48,7 @@ func TestSigningKeys(t *testing.T) {
 	report := &hostreport.Report{SigningKeys: signingkeys.SigningKeysFrom(root, keyrings, now)}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
-	byID := map[string]hostreport.SigningKey{}
+	byID := map[string]signingreport.Key{}
 	for _, k := range report.SigningKeys {
 		id := k.Fingerprint
 		if id == "" {
@@ -58,8 +59,8 @@ func TestSigningKeys(t *testing.T) {
 	if len(report.SigningKeys) != 6 {
 		t.Errorf("keys: %+v", report.SigningKeys)
 	}
-	signing := func(k hostreport.SigningKey) string {
-		return class(report, hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
+	signing := func(k signingreport.Key) string {
+		return class(report, signingreport.PartSigningKey, signingreport.KeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 	}
 	primary := byID["FE235FDF012D0207"]
 	if primary.Algorithm != "RSA" || primary.Bits != 3072 || len(primary.TrustedBy) != 2 ||
@@ -134,8 +135,8 @@ func TestSecureBoot(t *testing.T) {
 		t.Fatalf("secure boot: %+v", s)
 	}
 	pk, db := s.Keys[0], s.Keys[1]
-	boot := func(k hostreport.SecureBootKey) string {
-		return class(report, hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint))
+	boot := func(k signingreport.SecureBootKey) string {
+		return class(report, signingreport.PartSecureBootKey, signingreport.SecureBootItem(k.Variable, k.SHA256Fingerprint))
 	}
 	if pk.Variable != "PK" || pk.Kind != "RSA-2048" || pk.PublicKey.Bits != 2048 || boot(pk) != policy.NonCompliant {
 		t.Errorf("PK: %+v %+v", pk, pk.PublicKey)
@@ -163,7 +164,7 @@ func TestKernelKeysReport(t *testing.T) {
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
-		class(report, hostreport.PartKernelHash, k.Hash) != policy.NonCompliant || k.Refused != 3 {
+		class(report, signingreport.PartKernelHash, k.Hash) != policy.NonCompliant || k.Refused != 3 {
 		t.Errorf("report: %+v", k)
 	}
 	if k.Keys[1].Bits != 192 {
@@ -172,7 +173,7 @@ func TestKernelKeysReport(t *testing.T) {
 	for i, want := range []string{policy.NonCompliant, policy.NonCompliant, policy.Recommended} {
 		key := k.Keys[i]
 		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
-		got := class(report, hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text))
+		got := class(report, signingreport.PartKernelKey, signingreport.KernelKeyItem(key.Keyring, key.Name, text))
 		if got != want {
 			t.Errorf("key %d (%s %d): %s, want %s", i, key.Algorithm, key.Bits, got, want)
 		}

@@ -12,8 +12,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -23,13 +27,10 @@ const Name = "go-program"
 
 // RootListTopic is what a Go program that carries Go's fallback list of
 // root certificates is noted under, for the trust stores to read.
-const RootListTopic = "go-root-list"
+const RootListTopic subject.Topic = "go-root-list"
 
-// The names the policy uses for the settings of a Go program and the
-// reasons the readiness answer gives.
+// How many Go programs the readiness line lists, and how their reasons start.
 const (
-	mlkemPrimitive  = "Go-TLS-ML-KEM"
-	kyberPrimitive  = "Kyber-draft"
 	crowdLimit      = 3
 	crowdReasonText = "TLS: Go program "
 )
@@ -85,16 +86,12 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 }
 
 // reportProgram turns a Go program into the report's form.
-func reportProgram(p Program) hostreport.GoProgram {
-	program := hostreport.GoProgram{
+func reportProgram(p Program) goreport.Program {
+	return goreport.Program{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
 		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []hostreport.GoCheck{},
+		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto,
 	}
-	for _, c := range p.Checks {
-		program.Checks = append(program.Checks, hostreport.GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
-	}
-	return program
 }
 
 func (Finder) Files(report *hostreport.Report) []string {
@@ -107,7 +104,7 @@ func (Finder) Files(report *hostreport.Report) []string {
 
 func (Finder) Paths(report *hostreport.Report) []string { return Finder{}.Files(report) }
 
-func (Finder) SetPackage(report *hostreport.Report, path string, p *hostreport.Package) {
+func (Finder) SetPackage(report *hostreport.Report, path string, p *softwarereport.Package) {
 	for i := range report.GoPrograms {
 		if report.GoPrograms[i].Path == path {
 			report.GoPrograms[i].Package = p
@@ -120,10 +117,10 @@ func (Finder) SetPackage(report *hostreport.Report, path string, p *hostreport.P
 func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.GoPrograms {
 		g := &report.GoPrograms[i]
-		where := hostreport.GoItem(*g)
+		where := goreport.ProgramItem(*g)
 		if len(g.Primitives) > 0 {
 			verdict := c.Classify(subject.ProtocolHost, "Go", g.Primitives)
-			f.Judge(hostreport.PartGoProgram, g.Path, verdict)
+			f.Judge(goreport.PartGoProgram, g.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
 		for k := range g.Checks {
@@ -132,14 +129,11 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				continue
 			}
 			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
-			f.Judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
+			f.Judge(goreport.PartGoCheck, settingreport.CheckItem(g.Path, check.Name), verdict)
 			f.NoteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
 	}
 }
-
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Finder) StackKind() string { return hostreport.KindProgram }
 
 // Stacks gives a part for each program that uses TLS: whether it offers
 // the post-quantum key exchange by default.
@@ -149,16 +143,16 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !g.UsesTLS {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "Go program", Version: g.GoVersion, What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
 		// Settings in the environment of the running program replace its
 		// defaults, so the words say where the answer comes from.
 		runs := len(g.RunningGODEBUG) > 0
 		switch {
-		case slices.Contains(g.Primitives, mlkemPrimitive) && runs:
+		case slices.Contains(g.Primitives, catalogue.GoMLKEM) && runs:
 			part.Ready("offers X25519MLKEM768 when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
-		case slices.Contains(g.Primitives, mlkemPrimitive):
+		case slices.Contains(g.Primitives, catalogue.GoMLKEM):
 			part.Ready("offers X25519MLKEM768 by default")
-		case slices.Contains(g.Primitives, kyberPrimitive):
+		case slices.Contains(g.Primitives, catalogue.GoKyberDraft):
 			part.NotReady("offers only the pre-standard Kyber draft")
 		case runs:
 			if _, bySettings := noPostQuantum(g.GoVersion); bySettings {
@@ -174,25 +168,33 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			}
 		}
 		if g.RunningUnchecked != "" {
-			part.Why += " (GODEBUG of running copies not checked: " + g.RunningUnchecked + ")"
+			part.Why += " (GODEBUG of running copies not checked: " + uncheckedText(g.RunningUnchecked) + ")"
 		}
 		parts = append(parts, part)
 	}
-	return parts
+	return subject.OfKind(hostreport.KindProgram, parts)
 }
 
-// Cells gives each program's COMPLIANCE cell: its verdict, and the older
+// Rows is what the Go programs add to the software tables.
+func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+	}
+}
+
+// compliance gives each program's COMPLIANCE cell: its verdict, and the older
 // behaviours it allows that the policy rejects.
-func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, g := range report.GoPrograms {
 		also := []string{}
 		for _, check := range g.Checks {
-			if check.Status == "allowed" && v.Of(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name)).Classification == nonCompliant {
+			if check.Status == "allowed" && v.Of(goreport.PartGoCheck, settingreport.CheckItem(g.Path, check.Name)).Classification == nonCompliant {
 				also = append(also, check.Name)
 			}
 		}
-		cells[g.Path] = d.PolicyColumn(v.Of(hostreport.PartGoProgram, g.Path), also)
+		cells[g.Path] = d.PolicyColumn(v.Of(goreport.PartGoProgram, g.Path), also)
 	}
 	return cells
 }
@@ -200,24 +202,24 @@ func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 // nonCompliant is the policy's classification of what it rejects.
 const nonCompliant = "non-compliant"
 
-// TableItems are the programs that are rows of the table: those that use
+// findingsShown are the programs that are rows of the table: those that use
 // TLS, and only where the report has readiness answers (a report saved
 // before they existed has none).
-func (Finder) TableItems(report *hostreport.Report) []string {
+func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness == nil {
 		return items
 	}
 	for _, g := range report.GoPrograms {
 		if g.UsesTLS {
-			items = append(items, hostreport.GoItem(g))
+			items = append(items, goreport.ProgramItem(g))
 		}
 	}
 	return items
 }
 
 // ref is the program's reference in the CBOM.
-func ref(g hostreport.GoProgram) string { return "go:" + g.Path + "@" + g.GoVersion }
+func ref(g goreport.Program) string { return "go:" + g.Path + "@" + g.GoVersion }
 
 // AddToCBOM adds a component of type "application" for each program.
 func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
@@ -243,7 +245,7 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})
 		}
 		if g.RunningUnchecked != "" {
-			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: g.RunningUnchecked})
+			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: uncheckedText(g.RunningUnchecked)})
 		}
 		for _, module := range g.CryptoModules {
 			properties = append(properties, subject.Property{Name: "clavesight:crypto-module", Value: module})
@@ -286,7 +288,7 @@ func baseName(path string) string {
 // exchange.
 func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 	for _, g := range report.GoPrograms {
-		if slices.Contains(g.Primitives, mlkemPrimitive) {
+		if slices.Contains(g.Primitives, catalogue.GoMLKEM) {
 			b.ProvidesPostQuantumTLS(ref(g))
 		}
 	}
@@ -304,12 +306,12 @@ func (Finder) Crowd() (prefix string, limit int, plural string) {
 // the environment can switch back on. An older one has to be built again.
 // For a version that cannot be read, neither can be said.
 func noPostQuantum(goVersion string) (reason string, bySettings bool) {
-	minor, known := minorVersion(goVersion)
+	minor, known := catalogue.GoVersion(goVersion)
 	if !known {
 		return "offers no post-quantum key exchange by default", false
 	}
 	// The version itself is not repeated: the part's name already gives it.
-	if minor >= 24 {
+	if catalogue.GoHasMLKEM(minor) {
 		return "built with ML-KEM switched off", true
 	}
 	return "built with a Go version that has no ML-KEM", false

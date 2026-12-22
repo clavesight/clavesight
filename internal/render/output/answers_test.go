@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -14,8 +15,8 @@ import (
 func TestAddedAnswerIsShownEverywhere(t *testing.T) {
 	report := &estate.Report{
 		Answers: []subject.MachineAnswer{{Protocol: "Tinc", Label: "Mesh network"}},
-		Machines: []estate.Item{{Name: "box", Answer: estate.No, TLS: estate.No, SSH: estate.No,
-			OtherAnswers: map[string]string{"Tinc": estate.Partly}}},
+		Machines: []estate.Item{{Name: "box", Answer: estate.No,
+			Answers: hostreport.NewAnswers(hostreport.AnswerTLS, estate.No, hostreport.AnswerSSH, estate.No, "Tinc", estate.Partly)}},
 	}
 	for name, test := range map[string]struct {
 		write func(*strings.Builder) error

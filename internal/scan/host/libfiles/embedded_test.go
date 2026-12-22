@@ -3,7 +3,6 @@ package libfiles
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -33,8 +32,7 @@ func TestEmbedded(t *testing.T) {
 		return f, found
 	}
 	f, found := read("see OpenSSL 1.1.0 docs\x00OpenSSL 3.0.16 11 Feb 2025\x00OPENSSLDIR: \"/etc/ssl\"")
-	if !found || f.Version != "3.0.16" || f.Name != "OpenSSL" || f.Description != InsideNode ||
-		strings.Join(f.Primitives, ",") != "OpenSSL-3.0-to-3.4" {
+	if !found || f.Version != "3.0.16" || f.Name != "OpenSSL" || f.Description != InsideNode {
 		t.Errorf("built in: %v %+v", found, f)
 	}
 	// Linked to the system's OpenSSL: a version, but no OPENSSLDIR.

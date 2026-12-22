@@ -29,6 +29,17 @@ import (
 func AssessSaved(subjects subject.Set, report *hostreport.Report) {
 	if report.ReadinessFacts != nil {
 		report.PQReadiness = Assess(subjects, report)
+		return
+	}
+	answerSoftware(subjects, report)
+}
+
+// answerSoftware has the finders work out what each piece of software can do.
+func answerSoftware(subjects subject.Set, report *hostreport.Report) {
+	for _, finder := range subjects.Finders {
+		if answering, ok := finder.(subject.Answering); ok {
+			answering.AnswerEntries(report)
+		}
 	}
 }
 
@@ -43,8 +54,9 @@ func reportParts(parts []subject.StackPart) []hostreport.PQPart {
 
 // Assess works out the readiness summary from a report.
 func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadiness {
-	r := &hostreport.PQReadiness{}
+	r := &hostreport.PQReadiness{Answers: hostreport.Answers{}}
 	// The entries' own answers first, as the parts below repeat them.
+	answerSoftware(subjects, report)
 	for _, s := range subjects.Hosts {
 		if answering, ok := s.(subject.Answering); ok {
 			answering.AnswerEntries(report)
@@ -63,13 +75,6 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 	for _, s := range subjects.Hosts {
 		parts = append(parts, stacks(s, report)...)
 	}
-	// What comes after the machine's other SSH parts: libssh.
-	for _, finder := range subjects.Finders {
-		if trailing, ok := finder.(subject.Trailing); ok {
-			parts = append(parts, trailing.TrailingStacks(report)...)
-		}
-	}
-
 	r.Parts = ApplyUse(subjects, report, parts) // use.go
 	// The parts that depend on those (a listening service's, on the library
 	// it uses).
@@ -83,7 +88,7 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 	// of the subjects below.
 	for _, answer := range subjects.HarvestNowAnswers() {
 		if answer.FromStacks {
-			r.SetAnswer(answer.Protocol, Overall(r.Parts, answer.Protocol, complete))
+			r.Answers.Set(answer.With(Overall(r.Parts, answer.Protocol, complete)))
 		}
 	}
 	// The subjects that give parts of their own (disk encryption) or with
@@ -96,7 +101,7 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 		}
 		if answer := s.ReadinessAnswer(); answer.Protocol != "" && !answer.FromStacks {
 			if value := Overall(r.Parts, answer.Protocol, complete); s.Present(report) || value != hostreport.ReadyNone {
-				r.SetAnswer(answer.Protocol, value)
+				r.Answers.Set(answer.With(value))
 			}
 		}
 	}
@@ -139,16 +144,16 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 				part.Path, part.In = "/"+inside, ""
 				// Within its image it is not "bundled": it may well be the
 				// image's own system library.
-				part.What = strings.TrimSuffix(part.What, hostreport.BundledMark)
+				part.Bundled = false
 				own = append(own, part)
 			}
 		}
 		// A container with no TLS or SSH files of its own says nothing.
-		if len(own) == 0 && strings.HasSuffix(image.Name, "(its own files)") {
+		if len(own) == 0 && image.Container {
 			continue
 		}
 		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,
-			TLS: Overall(own, "TLS", false), SSH: Overall(own, "SSH", false)})
+			Answers: hostreport.NewAnswers(hostreport.AnswerTLS, Overall(own, hostreport.AnswerTLS, false), hostreport.AnswerSSH, Overall(own, hostreport.AnswerSSH, false))})
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result
@@ -209,13 +214,5 @@ func stacks(source any, report *hostreport.Report) []subject.StackPart {
 	if !ok {
 		return nil
 	}
-	parts := stacked.Stacks(report)
-	if kinded, ok := source.(subject.Kinded); ok {
-		for i := range parts {
-			if parts[i].Kind == "" {
-				parts[i].Kind = kinded.StackKind()
-			}
-		}
-	}
-	return parts
+	return stacked.Stacks(report)
 }

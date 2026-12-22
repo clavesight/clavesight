@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 )
 
@@ -13,7 +14,7 @@ func filesReport() *estate.Report {
 	return &estate.Report{
 		Servers: []estate.Item{{Name: "=old.example:443", Answer: estate.No,
 			Reasons: []string{"offers <script>alert(1)</script>\x1b[2J"}}},
-		Machines: []estate.Item{{Name: "box", Answer: estate.Yes, Certificates: estate.No,
+		Machines: []estate.Item{{Name: "box", Answer: estate.Yes, Answers: hostreport.NewAnswers(hostreport.AnswerCertificate, estate.No),
 			CertificateLines: []string{"web.example: RSA 2048"}}},
 	}
 }

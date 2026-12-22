@@ -10,15 +10,24 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/signingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -287,7 +296,7 @@ func TestSQLServerBothModes(t *testing.T) {
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}
-	report.TLSStrict = &tlsreport.Report{
+	report.MSSQLStrict = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}, LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}
@@ -803,7 +812,7 @@ func TestBuildHost(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: scalar.Yes},
-		Libraries: []hostreport.Library{}, Notes: []string{"machine only"}, Problems: []string{}}
+		Libraries: []softwarereport.Library{}, Notes: []string{"machine only"}, Problems: []string{}}
 	bom := BuildHost(list.All(), report)
 	subject := bom.Metadata.Component
 	if subject.Type != "operating-system" || subject.Name != "web01" || subject.Version != "9.9" ||
@@ -821,30 +830,30 @@ func TestBuildHost(t *testing.T) {
 func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSVersion: "9.9"},
-		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
-			Package:      &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "1:3.5.9-1.el9_9", PURL: "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1"},
+		Libraries: []softwarereport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
+			Package:      &softwarereport.Package{Manager: "rpm", Name: "openssl-libs", Version: "1:3.5.9-1.el9_9", PURL: "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1"},
 			Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{"OpenSSL-3.5-or-later"}}},
-		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-21-openjdk", Version: "21.0.13.1", Vendor: "Red Hat, Inc.", ImageType: "JRE",
-			FoundBy: "Java folder", Package: &hostreport.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
+		Java: []javareport.Installation{{Path: "/usr/lib/jvm/java-21-openjdk", Version: "21.0.13.1", Vendor: "Red Hat, Inc.", ImageType: "JRE",
+			FoundBy: "Java folder", Package: &softwarereport.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
 				PURL: "pkg:rpm/redhat/java-21-openjdk-headless@21.0.13.1.2-1.2.el9?arch=x86_64&epoch=1"},
 			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"},
 			FollowsCryptoPolicy: scalar.Yes, SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
 			TLSDisabledAlgorithms: []string{"SSLv3"}, CertPathDisabledAlgorithms: []string{"SHA1"},
-			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed"}}}},
-		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
+			Checks: []settingreport.Check{{Name: "TLS 1.0", Status: "allowed"}}}},
+		GoPrograms: []goreport.Program{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
 			DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"},
-			Checks: []hostreport.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed"}}}},
-		JavaLibraries: []hostreport.JavaLibrary{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
+			Checks: []settingreport.Check{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed"}}}},
+		JavaLibraries: []javareport.Library{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
 			Group: "org.bouncycastle", MavenArtifact: "bcprov-jdk18on", PURL: "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87",
 			IdentifiedBy: "pom.properties", Capabilities: []string{"ML-KEM"}}},
 		DiskSearch: &hostreport.DiskSearch{Started: []string{"/"}, Folders: 10, Files: 100},
-		Packages:   []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.el9", PURL: "pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"}},
+		Packages:   []softwarereport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.el9", PURL: "pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"}},
 		FIPSMode:   scalar.No, PackageManager: "rpm",
-		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:          []hostreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
-			TLSGroups:            []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}},
-			TLSSignatureSchemes:  []hostreport.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
-			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}},
+		CryptoPolicy: &cryptopolicyreport.Policy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:          []settingreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
+			TLSGroups:            []settingreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}},
+			TLSSignatureSchemes:  []settingreport.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
+			SSHServerKeyExchange: []settingreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}},
 		Notes: []string{}, Problems: []string{}}
 
 	bom := BuildHost(list.All(), report)
@@ -939,9 +948,9 @@ func TestBuildHostWindows(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine:  hostreport.Machine{HostName: "winserver1", OS: "windows", OSName: "Windows Server 2025 Standard 24H2 (build 26100.33650)", OSID: "windows", OSVersion: "26100.33650"},
 		FIPSMode: scalar.No, PackageManager: "Windows installed programs",
-		Packages: []hostreport.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
-		SChannel: &hostreport.SChannel{WindowsBuild: 26100,
-			Protocols: []hostreport.SChannelEntry{
+		Packages: []softwarereport.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
+		SChannel: &windowsreport.SChannel{WindowsBuild: 26100,
+			Protocols: []windowsreport.SChannelEntry{
 				{Name: "TLS 1.0", Side: "server", Status: enabled, Setting: "Windows default (build 26100)"},
 				{Name: "TLS 1.0", Side: "client", Status: "disabled", Setting: "Enabled=0 in ..."},
 				{Name: "TLS 1.3", Side: "server", Status: enabled},
@@ -949,19 +958,18 @@ func TestBuildHostWindows(t *testing.T) {
 				{Name: "SSL 3.0", Side: "server", Status: "disabled"},
 				{Name: "DTLS 1.2", Side: "server", Status: enabled},
 			},
-			CipherSuites: []hostreport.SChannelEntry{
+			CipherSuites: []windowsreport.SChannelEntry{
 				{Name: "TLS_AES_256_GCM_SHA384", Status: enabled},
 				{Name: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", Status: enabled},
 				{Name: "TLS_RSA_WITH_NULL_SHA256", Status: "only if an application asks for it"},
 				{Name: "TLS_RSA_WITH_3DES_EDE_CBC_SHA", Status: "disabled"},
 			},
-			Groups:           []hostreport.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}}},
-			SignatureSchemes: []hostreport.SChannelEntry{{Name: "rsa_pss_rsae_sha256", WindowsName: "RSAE-PSS/SHA256", Status: enabled, Primitives: []string{"RSA-PSS", "SHA-256"}}},
+			Groups:           []windowsreport.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}}},
+			SignatureSchemes: []windowsreport.SChannelEntry{{Name: "rsa_pss_rsae_sha256", WindowsName: "RSAE-PSS/SHA256", Status: enabled, Primitives: []string{"RSA-PSS", "SHA-256"}}},
 		},
-		WindowsCrypto: &hostreport.WindowsCrypto{
-			SystemFiles:   []hostreport.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\WINDOWS\System32\bcryptprimitives.dll`, Version: "10.0.26100.33648", Role: "CNG"}},
-			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}},
-			Capabilities:  []string{"ML-KEM"},
+		WindowsCrypto: &windowsreport.Crypto{
+			SystemFiles:   []windowsreport.File{{Name: "bcryptprimitives.dll", Path: `C:\WINDOWS\System32\bcryptprimitives.dll`, Version: "10.0.26100.33648", Role: "CNG"}},
+			CNGAlgorithms: []windowsreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}},
 		},
 	}
 	bom := BuildHost(list.All(), report)
@@ -1032,21 +1040,21 @@ func keys(byRef map[string]Component) []string {
 // depends on them in the environment CBOM.
 func TestBuildHostTrustStores(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	root := func(subject, fingerprint string) hostreport.TrustedRoot {
-		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
+	root := func(subject, fingerprint string) trustreport.Root {
+		return trustreport.Root{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
 			PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
-			Source:    hostreport.SourceDistribution}
+			Source:    trustreport.SourceDistribution}
 	}
 	fine := root("CN=Fine Root", strings.Repeat("a", 64))
 	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64))
 	bad.PublicKey = certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024}
 	local := root("CN=Corporate Root", strings.Repeat("c", 64))
-	local.Source, local.AddedFrom = hostreport.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
+	local.Source, local.AddedFrom = trustreport.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "3333333333333333", MachineIDSource: "system"},
-		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
-			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, Roots: []hostreport.TrustedRoot{fine, bad, local}, AddedLocally: 1, ExpiredLeftOut: 2}},
-		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
+		TrustStores: []trustreport.Store{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, Roots: []trustreport.Root{fine, bad, local}, AddedLocally: 1, ExpiredLeftOut: 2}},
+		RefusedCAs: []trustreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 
 	bom := BuildHost(list.All(), report)
 	checkStructure(t, bom)
@@ -1083,9 +1091,9 @@ func TestBuildHostTrustStores(t *testing.T) {
 func TestLinkRoots(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}
-	hostRoot := func(subject, fingerprint, keyID string) hostreport.TrustedRoot {
-		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
-			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: hostreport.SourceDistribution}
+	hostRoot := func(subject, fingerprint, keyID string) trustreport.Root {
+		return trustreport.Root{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
+			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: trustreport.SourceDistribution}
 	}
 	corp := hostRoot("CN=Corp Root", strings.Repeat("c", 64), "aa")
 	other := hostRoot("CN=Corp Root", strings.Repeat("d", 64), "bb") // same name, another key: must not match
@@ -1113,8 +1121,8 @@ func TestLinkRoots(t *testing.T) {
 	servers := []results.Record{server("a.internal", leafA), server("b.example", leafB)}
 
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux", MachineID: "4444444444444444"},
-		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt",
-			Roots: []hostreport.TrustedRoot{corp, other, public, unused}}}}
+		TrustStores: []trustreport.Store{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt",
+			Roots: []trustreport.Root{corp, other, public, unused}}}}
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: later, MachineID: "4444444444444444", Host: report}}
 
 	bom := BuildEnvironment(list.All(), servers, nil, hosts, nil, "results.jsonl")
@@ -1151,7 +1159,7 @@ func TestLinkRoots(t *testing.T) {
 	// Every root the host trusts is listed and linked to it, used by a
 	// server or not; the root with the same name but another key is not
 	// taken as leaf A's issuer (checked above: leaf A depends on corp only).
-	for _, root := range []hostreport.TrustedRoot{other, unused} {
+	for _, root := range []trustreport.Root{other, unused} {
 		if got := dependsOn[hostRef]; !slices.Contains(got, "certificate:"+root.SHA256Fingerprint) {
 			t.Errorf("host does not depend on %s (%v)", root.Subject, got)
 		}
@@ -1165,15 +1173,15 @@ func TestLinkRoots(t *testing.T) {
 func TestReadinessAndProvides(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", MachineID: "5555555555555555"},
-		Libraries: []hostreport.Library{
+		Libraries: []softwarereport.Library{
 			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{}},
 			{Name: "GnuTLS", UpstreamVersion: "3.8.9", Path: "/opt/old/libgnutls.so.30", Capabilities: []string{"TLS 1.3"}, Primitives: []string{}},
 			{Name: "libssh", UpstreamVersion: "0.12.2", Path: "/usr/lib64/libssh.so.4", Capabilities: []string{"ML-KEM", "sntrup761"}, Primitives: []string{}},
 		},
-		Java: []hostreport.Java{{Path: "/opt/jdk-27", Version: "27.0.1.1", Capabilities: []string{"TLS 1.3", "ML-KEM in TLS"}, Primitives: []string{}}},
-		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
+		Java: []javareport.Installation{{Path: "/opt/jdk-27", Version: "27.0.1.1", Capabilities: []string{"TLS 1.3", "ML-KEM in TLS"}, Primitives: []string{}}},
+		GoPrograms: []goreport.Program{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
 			Capabilities: []string{}, CryptoModules: []string{}}},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyPartly, hostreport.AnswerSSH, hostreport.ReadyYes), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "built without ML-KEM"}}},
 	}
 	bom := BuildHost(list.All(), report)
@@ -1263,15 +1271,15 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 	root := strings.Repeat("3", 64)
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			Store: "/srv/tls/web.pem", Owner: "machine", Subject: "CN=web.example", Issuer: "CN=Issuing CA", NotAfter: later,
 			SHA256Fingerprint: leaf, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA", KeyLocation: "key file next to it",
-			Chain: []hostreport.CertificateLink{
+			Chain: []certreport.Link{
 				{Subject: "CN=Issuing CA", SHA256Fingerprint: intermediate, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA"},
 				{Subject: "CN=Root CA", SHA256Fingerprint: root, Root: true, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA"},
 			},
 			ChainComplete: true, PostQuantum: hostreport.ReadyNo,
-			UsedBy: []hostreport.CertificateService{{Service: "nginx", Config: "/etc/nginx/conf.d/ssl.conf", Use: hostreport.UseListening}},
+			UsedBy: []certreport.Service{{Service: "nginx", Config: "/etc/nginx/conf.d/ssl.conf", Use: hostreport.UseListening}},
 		}}}
 
 	bom := BuildHost(list.All(), report)
@@ -1328,20 +1336,20 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 	fingerprint := strings.Repeat("4", 64)
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
-		CertificateFiles: []hostreport.CertificateFile{
+		CertificateFiles: []certreport.CertificateFile{
 			{Path: "/home/alice/app/server.crt", Owner: "user alice", Format: "PEM", Subject: "CN=app.example", Issuer: "CN=app.example",
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SelfSigned: true, SHA256Fingerprint: fingerprint,
 				PublicKey: &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}, SignatureAlgorithm: "ECDSA-SHA256",
 				PrivateKey: "key file next to it: server.key"},
 			{Path: "/srv/store.p12", Owner: "machine", Format: "PKCS #12", NotRead: "its certificates are encrypted with a password, which is not guessed"},
 		},
-		StoreCertificates: []hostreport.CertificateFile{
+		StoreCertificates: []certreport.CertificateFile{
 			{Path: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Owner: "machine", Format: "Windows certificate store",
 				Store: "Intermediate Certification Authorities", Subject: "CN=Issuing CA", Issuer: "CN=Root", CA: true,
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SHA256Fingerprint: strings.Repeat("5", 64),
 				PublicKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}, SignatureAlgorithm: "SHA256-RSA"},
 		},
-		KeyFiles: []hostreport.KeyFile{
+		KeyFiles: []certreport.KeyFile{
 			{Path: "/home/alice/.ssh/id_ed25519", Owner: "user alice", Format: "SSH", Algorithm: "Ed25519", SSHType: "ssh-ed25519",
 				SHA256Fingerprint: "SHA256:abc", DescribedFrom: "/home/alice/.ssh/id_ed25519.pub"},
 			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: scalar.Yes},
@@ -1383,12 +1391,12 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 func TestBuildHostWithPartsMissing(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
 		// A certificate without its public key.
-		CertificateFiles: []hostreport.CertificateFile{{Path: "/etc/app.crt", Owner: "machine", Format: "PEM",
+		CertificateFiles: []certreport.CertificateFile{{Path: "/etc/app.crt", Owner: "machine", Format: "PEM",
 			Subject: "CN=app", SHA256Fingerprint: strings.Repeat("6", 64)}},
 		// A signing key with neither a fingerprint nor the file it is in.
-		SigningKeys: []hostreport.SigningKey{{Manager: "pkg", Algorithm: "RSA", Bits: 4096}},
+		SigningKeys: []signingreport.Key{{Manager: "pkg", Algorithm: "RSA", Bits: 4096}},
 		// Secure Boot keys without their public keys, one of each kind.
-		SecureBoot: &hostreport.SecureBootReport{Keys: []hostreport.SecureBootKey{
+		SecureBoot: &signingreport.SecureBoot{Keys: []signingreport.SecureBootKey{
 			{Variable: "db", Kind: "X.509", Subject: "CN=Signer", SHA256Fingerprint: strings.Repeat("7", 64)},
 			{Variable: "MokListRT", Kind: "RSA-2048", SHA256Fingerprint: strings.Repeat("8", 64)},
 		}},
@@ -1406,4 +1414,6 @@ func TestBuildHostWithPartsMissing(t *testing.T) {
 }
 
 // libraryRef is a library's reference in the CBOM (see libraries.Finder).
-func libraryRef(l hostreport.Library) string { return "library:" + l.Path + "@" + l.UpstreamVersion }
+func libraryRef(l softwarereport.Library) string {
+	return "library:" + l.Path + "@" + l.UpstreamVersion
+}

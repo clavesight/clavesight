@@ -73,7 +73,7 @@ func TestFind(t *testing.T) {
 		switch {
 		case f.Name == "OpenSSL" && f.Version == "3.5.9":
 			if f.OpenSSLDir != "/etc/pki/tls" || f.ModulesDir != "/usr/lib64/ossl-modules" ||
-				strings.Join(f.Primitives, ",") != "OpenSSL-3.5-or-later" || !strings.Contains(strings.Join(f.Capabilities, ","), "ML-KEM") {
+				len(f.LookedFor) != 0 {
 				t.Errorf("OpenSSL 3.5.9: %+v", f)
 			}
 		case f.Name == "OpenSSL FIPS provider":
@@ -84,62 +84,21 @@ func TestFind(t *testing.T) {
 	}
 }
 
-func TestDetails(t *testing.T) {
-	withMLKEM := []byte("...X25519-MLKEM768\x00SECP256R1-MLKEM768...")
-	tests := []struct {
-		name, version string
-		contents      []byte
-		capabilities  string
-		primitives    string
-	}{
-		{"OpenSSL", "1.0.2u", nil, "", "OpenSSL-1.0-or-older"},
-		{"OpenSSL", "1.1.1k", nil, "TLS 1.3", "OpenSSL-1.1"},
-		{"OpenSSL", "1.1.0l", nil, "", "OpenSSL-1.1"},
-		{"OpenSSL", "3.0.7", nil, "TLS 1.3,providers", "OpenSSL-3.0-to-3.4"},
-		{"OpenSSL", "3.5.0", nil, "TLS 1.3,providers,ML-KEM,ML-DSA,SLH-DSA", "OpenSSL-3.5-or-later"},
-		{"GnuTLS", "3.6.4", nil, "", "GnuTLS-3.6.4-or-older"},
-		{"GnuTLS", "3.6.16", nil, "TLS 1.3", "GnuTLS-3.6.5-to-3.8.7"},
-		{"GnuTLS", "3.8.7", withMLKEM, "TLS 1.3", "GnuTLS-3.6.5-to-3.8.7"},
-		{"GnuTLS", "3.8.9", []byte("ML-DSA-65"), "TLS 1.3", "GnuTLS-without-ML-KEM"}, // Debian 13
-		{"GnuTLS", "3.8.10", withMLKEM, "TLS 1.3,ML-KEM", "GnuTLS-with-ML-KEM"},      // RHEL 9 and 10
-		{"NSS", "3.101", nil, "", "NSS-3.104-or-older"},                              // two-part version
-		{"NSS", "3.105", nil, "ML-KEM", "NSS-3.105-or-later"},
-		{"NSS", "3.124.0", nil, "ML-KEM,ML-KEM on by default", "NSS-3.105-or-later"},
-		{"Libgcrypt", "1.10.0", nil, "", "Libgcrypt-1.10-or-older"},
-		{"Libgcrypt", "1.11.0", nil, "ML-KEM", "Libgcrypt-1.11-or-later"},
-		{"Libgcrypt", "1.12.0", nil, "ML-KEM,ML-DSA", "Libgcrypt-1.11-or-later"},
-		{"libssh", "0.11.3", nil, "", "libssh-0.11-or-older"},
-		{"libssh", "0.12.0", nil, "ML-KEM,sntrup761", "libssh-0.12-or-later"},
-		{"Nettle", "3.10.1", nil, "", ""},
-		{"Nettle", "4.0", nil, "SLH-DSA", ""},
-		{"liboqs", "0.14.0", nil, "", ""},
-		{"LibreSSL", "3.8.2", nil, "TLS 1.3", "LibreSSL-4.2-or-older"}, // Windows Server 2025
-		{"LibreSSL", "4.3.0", nil, "TLS 1.3,ML-KEM", "LibreSSL-4.3-or-later"},
-		{"OpenSSL", "", nil, "", ""}, // no version known: nothing claimed
-	}
-	for _, test := range tests {
-		capabilities, primitives := details(test.name, test.version, test.contents)
-		if strings.Join(capabilities, ",") != test.capabilities || strings.Join(primitives, ",") != test.primitives {
-			t.Errorf("%s %s: %v %v", test.name, test.version, capabilities, primitives)
-		}
-	}
-}
-
 // TestNSSOnWindows checks Firefox's nss3.dll: the version is read from its
 // lone version string, and trusted only when the file's ML-KEM text agrees.
 // It also checks the "Version: NSS ..." text that libnss3.so carries on
 // Linux, including a patch release's three-part version.
 func TestNSSOnWindows(t *testing.T) {
 	tests := []struct {
-		name, text, version, capabilities string
+		name, text, version string
 	}{
-		{"new", "\x003.134\x00 \x003.53.4\x00 MLKEM768X25519", "3.134", "ML-KEM,ML-KEM on by default"},
-		{"old", "\x003.101\x00 \x003.53.4\x00", "3.101", ""},
-		{"version new, no text", "\x003.134\x00", "", ""},
-		{"version old, text present", "\x003.101\x00 MLKEM768X25519", "", ""},
-		{"version text (Linux)", "Version: NSS 3.110\x00 MLKEM768X25519", "3.110", "ML-KEM"},
-		{"patch release", "Version: NSS 3.125.1\x00 MLKEM768X25519", "3.125.1", "ML-KEM,ML-KEM on by default"},
-		{"no version", "MLKEM768X25519", "", ""},
+		{"new", "\x003.134\x00 \x003.53.4\x00 MLKEM768X25519", "3.134"},
+		{"old", "\x003.101\x00 \x003.53.4\x00", "3.101"},
+		{"version new, no text", "\x003.134\x00", ""},
+		{"version old, text present", "\x003.101\x00 MLKEM768X25519", ""},
+		{"version text (Linux)", "Version: NSS 3.110\x00 MLKEM768X25519", "3.110"},
+		{"patch release", "Version: NSS 3.125.1\x00 MLKEM768X25519", "3.125.1"},
+		{"no version", "MLKEM768X25519", ""},
 	}
 	for _, test := range tests {
 		path := filepath.Join(t.TempDir(), "nss3.dll")
@@ -150,8 +109,8 @@ func TestNSSOnWindows(t *testing.T) {
 		if err != nil || !isIt {
 			t.Fatalf("%s: not identified: %v", test.name, err)
 		}
-		if found.Version != test.version || strings.Join(found.Capabilities, ",") != test.capabilities {
-			t.Errorf("%s: version %q capabilities %v", test.name, found.Version, found.Capabilities)
+		if found.Version != test.version {
+			t.Errorf("%s: version %q", test.name, found.Version)
 		}
 	}
 }
@@ -169,11 +128,6 @@ func TestIdentifyRunning(t *testing.T) {
 	}
 	if found.Name != "OpenSSL" || found.Version != "3.2.2" || found.Path != "/usr/lib64/libcrypto.so.3" {
 		t.Errorf("found %+v", found)
-	}
-	for _, capability := range found.Capabilities {
-		if capability == "ML-KEM" {
-			t.Error("OpenSSL 3.2.2 has no ML-KEM")
-		}
 	}
 	// A path that cannot be read is an error, not a guess.
 	if _, ok, _ := IdentifyRunning("/usr/lib64/libcrypto.so.3", filepath.Join(dir, "missing")); ok {

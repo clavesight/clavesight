@@ -10,6 +10,7 @@ package policy
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -76,7 +77,8 @@ type finding struct {
 	category string
 	name     string
 	line     string // the finding on its own: "category: name (reason)"
-	reason   string // the reason, for grouping (see groupReason)
+	reason   string // the reason in full
+	group    string // the reason as a group shares it (see groupReason)
 	rank     int    // its place in the scanner's best-first list (see rankOf)
 }
 
@@ -100,14 +102,12 @@ const QuantumNote = "quantum-vulnerable: broken by a quantum computer (Shor's al
 // category says what kind of thing it is, for example "Cipher suite".
 func (f *findings) note(category string, name string, verdict Verdict) {
 	line := category + ": " + name
-	if verdict.Reason != "" {
-		line += " (" + verdict.Reason + ")"
+	if reason := verdict.Reason(); reason != "" {
+		line += " (" + reason + ")"
 	}
-	if strings.Contains(verdict.Reason, QuantumReason) {
-		f.quantum = true
-	}
+	f.quantum = f.quantum || saysQuantum(verdict)
 	f.noteKind(category)
-	item := finding{category, name, line, verdict.Reason, f.rankOf(name)}
+	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name)}
 	switch verdict.Classification {
 	case Recommended:
 		f.recommended = addFinding(f.recommended, item)
@@ -156,11 +156,11 @@ func (f *findings) compliantLines() []string {
 		// alike alone or in a group.
 		labelled := []finding{}
 		for _, item := range list.findings {
-			reason := list.word
+			reason, group := list.word, list.word
 			if item.reason != "" {
-				reason += "; " + item.reason
+				reason, group = reason+"; "+item.reason, group+"; "+item.group
 			}
-			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, item.rank})
+			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, group, item.rank})
 		}
 		lines = append(lines, groupedLines(f.bestFirst(labelled))...)
 	}
@@ -215,7 +215,7 @@ func groupedLines(list []finding) []string {
 		var names []string
 		isFirst := true
 		for j, other := range list {
-			if other.category == first.category && groupReason(other.reason) == groupReason(first.reason) {
+			if other.category == first.category && other.group == first.group {
 				names = append(names, other.name)
 				if j < i {
 					isFirst = false // already reported at its first member
@@ -230,8 +230,8 @@ func groupedLines(list []finding) []string {
 			// The count goes first, in words a reader needs no key for:
 			// "10 TLS 1.3 key exchange groups: x25519, ... (reason)".
 			line := fmt.Sprintf("%d %s: %s", len(names), pluralCategory(first.category), strings.Join(names, ", "))
-			if reason := groupReason(first.reason); reason != "" {
-				line += " (" + reason + ")"
+			if first.group != "" {
+				line += " (" + first.group + ")"
 			}
 			lines = append(lines, line)
 		}
@@ -269,14 +269,25 @@ func pluralCategory(category string) string {
 // QuantumReason; every other reason is kept whole. Two cipher suites that
 // both use HMAC-SHA-1 then share "quantum-vulnerable; HMAC-SHA-1:
 // deprecated", which is true of each of them.
-func groupReason(reason string) string {
-	parts := strings.Split(reason, "; ")
-	for i, part := range parts {
-		if strings.HasSuffix(part, ": "+QuantumReason) {
-			parts[i] = QuantumReason
+func groupReason(verdict Verdict) string {
+	parts := []string{}
+	for _, reason := range verdict.Reasons {
+		if reason.Text == QuantumReason {
+			parts = append(parts, QuantumReason)
+		} else {
+			parts = append(parts, reason.String())
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+// saysQuantum says whether any of a verdict's reasons uses the words that
+// QuantumNote explains. It looks inside the text because a policy file may
+// use them in a longer reason of its own.
+func saysQuantum(verdict Verdict) bool {
+	return slices.ContainsFunc(verdict.Reasons, func(reason judgement.Reason) bool {
+		return strings.Contains(reason.Text, QuantumReason)
+	})
 }
 
 // judge records a verdict in the judgement, by the part and item it is
@@ -360,8 +371,8 @@ func keyAndCertificatePrimitives() []string {
 // JudgeServer judges every protocol report in a server's report, and
 // returns the verdicts. A redirect or QUIC scan inside it is a report of
 // its own, judged on its own.
-func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts {
-	verdicts := &netreport.ServerVerdicts{Policy: p.Info()}
+func (p *Policy) JudgeServer(report *netreport.Server) *judgement.Verdicts {
+	verdicts := &judgement.Verdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
 	for _, s := range p.subjects.Servers {
 		if c, ok := s.(subject.Conditional); ok && !c.Judges(report) {
@@ -382,24 +393,10 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	return verdicts
 }
 
-// JudgeSavedServer judges a server's report read back from a results file,
-// and keeps the verdicts with it (report.Verdicts), and those of a redirect
-// or QUIC scan inside it with theirs. A scan judges each of these as it
-// finishes it; a saved report holds facts only, so it is judged again here.
-func (p *Policy) JudgeSavedServer(report *netreport.Server) {
-	report.Verdicts = p.JudgeServer(report)
-	if report.RedirectScan != nil {
-		p.JudgeSavedServer(report.RedirectScan)
-	}
-	if report.QUICScan != nil {
-		p.JudgeSavedServer(report.QUICScan)
-	}
-}
-
 // JudgeClient judges every protocol report in a client's report, and
 // returns the verdicts.
-func (p *Policy) JudgeClient(report *netreport.Client) *netreport.ClientVerdicts {
-	verdicts := &netreport.ClientVerdicts{Policy: p.Info()}
+func (p *Policy) JudgeClient(report *netreport.Client) *judgement.Verdicts {
+	verdicts := &judgement.Verdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
 	for _, s := range p.subjects.Clients {
 		if s.Present(report) {

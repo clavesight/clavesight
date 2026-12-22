@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -52,7 +53,7 @@ type javaFiles func(path string) string
 // sameFile is a javaFiles for a program that shares this machine's file
 // system and whose folder is not known: full paths only.
 func sameFile(path string) string {
-	if absolute(path) {
+	if processreport.Absolute(path) {
 		return filepath.Clean(path)
 	}
 	return ""

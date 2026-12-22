@@ -4,8 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/data/report/signingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -115,7 +120,7 @@ func TestNotFromPackageHasAHelpButton(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/opt/app/libcrypto.so.3", PostQuantum: hostreport.ReadyYes, Why: "x"}}},
-		Libraries:  []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/opt/app/libcrypto.so.3"}},
+		Libraries:  []softwarereport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/opt/app/libcrypto.so.3"}},
 		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
 	var page strings.Builder
 	if err := WriteHostHTML(list.All(), &page, report); err != nil {
@@ -202,7 +207,7 @@ func TestReplacedLibraryListedOnce(t *testing.T) {
 // or COMPLIANCE column, and there is no section of its own.
 func TestSettingsTableListsEverySetting(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
-		ServiceSettings: []hostreport.ServiceSetting{
+		ServiceSettings: []servicereport.Setting{
 			{Service: "Dovecot", Name: "ssl_cipher_list", Value: "PROFILE=SYSTEM", File: "/etc/dovecot/10-ssl.conf", Line: 3},
 			{Service: "nginx", Name: "ssl_protocols", Value: "TLSv1.2", File: "/etc/nginx/nginx.conf", Line: 19}},
 		Verdicts: &judgement.Report{NonCompliant: []string{
@@ -273,9 +278,9 @@ func TestInUseNoteComesFirst(t *testing.T) {
 // what it leaves out, is written above it: the reader reads the note first.
 func TestNotesComeBeforeTheirTables(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
-		CertificateFiles:     []hostreport.CertificateFile{{Path: "/etc/ssl/a.pem", Owner: "machine"}},
-		FilesLeftOut:         []hostreport.FilesLeftOut{{Files: 3, Reason: "were expired"}},
-		SigningKeys:          []hostreport.SigningKey{{Manager: "apt", Algorithm: "RSA", Bits: 4096, Name: "Example"}},
+		CertificateFiles:     []certreport.CertificateFile{{Path: "/etc/ssl/a.pem", Owner: "machine"}},
+		FilesLeftOut:         []certreport.FilesLeftOut{{Files: 3, Reason: "were expired"}},
+		SigningKeys:          []signingreport.Key{{Manager: "apt", Algorithm: "RSA", Bits: 4096, Name: "Example"}},
 		UnsignedRepositories: []string{"http://repo.example/"},
 		DiskSearch:           &hostreport.DiskSearch{}, Problems: []string{}}
 	var out strings.Builder
@@ -354,7 +359,7 @@ func TestInUseByStartsWithACapital(t *testing.T) {
 	}{
 		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/bin/prog", What: "Go program prog"}, "Not running"},
 		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "No running program uses it, and no installed software was found that links to it"},
-		{hostreport.PQPart{Use: hostreport.UseRunning, UsedBy: "nginx, sshd", Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "nginx, sshd"},
+		{hostreport.PQPart{Use: hostreport.UseRunning, Programs: []string{"nginx", "sshd"}, Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "nginx, sshd"},
 	} {
 		if got := usedByText(&document{}, report, c.part); got != c.want {
 			t.Errorf("IN USE BY = %q, want %q", got, c.want)
@@ -370,7 +375,7 @@ func TestContainerImagesSentence(t *testing.T) {
 	report := func(folders []hostreport.ContainerFolder, running *hostreport.RunningPrograms) string {
 		r := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"}, Running: running,
 			ContainerFolders: folders, PQReadiness: &hostreport.PQReadiness{Parts: parts,
-				Images: []hostreport.ImageReadiness{{Name: "Podman image nginx:alpine", TLS: "yes", SSH: "none"}}},
+				Images: []hostreport.ImageReadiness{{Name: "Podman image nginx:alpine", Answers: hostreport.NewAnswers(hostreport.AnswerTLS, "yes", hostreport.AnswerSSH, "none")}}},
 			DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
 		var out strings.Builder
 		if err := WriteHostText(list.All(), &out, r); err != nil {
@@ -419,8 +424,8 @@ func TestSoftwareSentenceSaysWhereIdentityIs(t *testing.T) {
 // counted again; the Java's own row stays in the Runtimes table.
 func TestJavaProgramsShareTheirJavasAnswer(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
-		Java: []hostreport.Java{{Path: "/usr/lib/jvm/jre-21", Version: "21.0.13.1"}},
-		Running: &hostreport.RunningPrograms{Complete: true, JavaPrograms: []hostreport.JavaProgram{
+		Java: []javareport.Installation{{Path: "/usr/lib/jvm/jre-21", Version: "21.0.13.1"}},
+		Running: &hostreport.RunningPrograms{Complete: true, JavaPrograms: []javareport.Program{
 			{Name: "Apache Kafka", NameFrom: "jar manifest", Path: "/opt/kafka/libs/kafka_2.13-3.9.0.jar", Installation: "/usr/lib/jvm/jre-21", Ports: []int{9092}, Processes: 1},
 			{Name: "payroll-service", NameFrom: "jar file name", Path: "/srv/payroll-service-2.4.1.jar", Installation: "/opt/gone", Processes: 2}}},
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{

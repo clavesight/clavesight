@@ -27,6 +27,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
@@ -111,7 +112,6 @@ func (o *hostOptions) run(command *cobra.Command) error {
 	// and the saved record agree.
 	origin := machineid.ThisMachine(o.machine)
 	options := hostscan.Options{
-		Policy:          securityPolicy,
 		MachineName:     o.machine,
 		MachineID:       origin.ID,
 		MachineIDSource: origin.IDSource,
@@ -122,12 +122,14 @@ func (o *hostOptions) run(command *cobra.Command) error {
 		DebugPrivilege:  o.debugPrivilege,
 	}
 	report := scanShowingProgress(options)
+	judge.Host(subjects, securityPolicy, report)
+	record := results.NewHostRecord(report, origin, o.site)
 
 	var failed error
 	notes := dest.messages()
 	if o.wanted() {
 		w := newReportWriter(o.format, report.Machine.HostName)
-		if err := errors.Join(writeHost(w, report, o.format, o.compact), w.Close()); err != nil {
+		if err := errors.Join(writeRecord(w, record, o.format, o.compact), w.Close()); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			failed = errReported
 		}
@@ -138,7 +140,7 @@ func (o *hostOptions) run(command *cobra.Command) error {
 	if report.Machine.Administrator.IsNo() {
 		fmt.Fprintln(notes, notAdministrator(runtime.GOOS))
 	}
-	if err := dest.save(results.NewHostRecord(report, origin, o.site)); err != nil {
+	if err := dest.save(record); err != nil {
 		failed = errReported
 	}
 	dest.afterScan(notes, 1, report.Machine.HostName, o.site, o.wanted())

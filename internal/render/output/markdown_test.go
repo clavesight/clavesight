@@ -12,13 +12,17 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -76,7 +80,7 @@ func tlsExample() *netreport.Server {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
-		Verdicts:          &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
+		Verdicts:          &judgement.Verdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
 		Target:            netreport.Target{Host: "example.test", Port: 443, IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
@@ -177,7 +181,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 			Problems:          []string{hostile},
 		},
 	}
-	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
+	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
 		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}}
 	var out strings.Builder
 	if err := WriteMarkdown(list.All(), &out, report); err != nil {
@@ -283,18 +287,19 @@ func TestWriteHostMarkdown(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine: hostreport.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
 			Addresses: []string{"10.0.0.5"}, Administrator: scalar.No},
-		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
-			Package: &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
+		Libraries: []softwarereport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
+			Package: &softwarereport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
 		Verdicts: judgedWith([]string{"Library: OpenSSL 1.0.2"},
-			[4]string{hostreport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
-			[4]string{hostreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
+			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
+			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
 		Notes:    []string{"a note"},
 		FIPSMode: scalar.No, PackageManager: "rpm",
-		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:   []hostreport.Algorithm{{Name: "TLS 1.2"}},
+		CryptoPolicy: &cryptopolicyreport.Policy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:   []settingreport.Algorithm{{Name: "TLS 1.2"}},
 			TLSGroupsNote: "not set by the policy"},
 	}
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	var out strings.Builder
 	if err := WriteHostMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
@@ -307,7 +312,7 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"## TLS\n",
 		"### Software\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
-		"| OpenSSL 3.5.9 |  | ❓ **unknown** | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
+		"| OpenSSL 3.5.9 | TLS | ✅ ready | Supports ML-KEM, and it does not follow the crypto policy | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
 		"### Crypto policy\n",
 		"#### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",

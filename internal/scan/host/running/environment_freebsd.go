@@ -25,8 +25,8 @@ func freebsdEnvironment(pid int) environmentOpener {
 	}
 }
 
-// describeFreeBSD fills in a process's run-time settings. The folder it was
+// describeFreeBSD fills in the settings a process was started with. The folder it was
 // started in is not read, so relative file names stay as they are.
-func describeFreeBSD(pid int, process *Process, arguments []string) {
-	describeRuntime(process, process.Program, arguments, freebsdEnvironment(pid), false, "")
+func describeFreeBSD(pid int, process *Process, arguments []string, settings []StartSetting) {
+	describeStart(process, process.Program, arguments, freebsdEnvironment(pid), false, "", settings)
 }

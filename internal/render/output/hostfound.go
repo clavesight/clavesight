@@ -22,11 +22,12 @@ package output
 //
 // The COMPLIANCE column holds what the findings would otherwise say about each
 // row (policyColumn), so the OTHER NON-COMPLIANT FINDINGS section leaves
-// those items out (tableFindings), as it does everything another section
+// those items out (withoutTabled), as it does everything another section
 // shows with its verdict (shownInItsSection).
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -83,6 +84,8 @@ type software struct {
 	// COMPLIANCE, PATH), which writeOtherLibraries writes as a section of their
 	// own near the end.
 	others [][]string
+	// findings are the names of the findings the rows show (subject.TableRows).
+	findings []string
 	// wroteInUse is set once the note on the IN USE BY column is written,
 	// at the top of the first section that has software. wroteNotes is set
 	// once the libraries updated on disk (writeReplaced) and the container
@@ -97,11 +100,18 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 	// not updated with the system. Said in the PATH column, with one line
 	// under the table explaining it (once a note each).
 	notFromPackage := map[string]bool{}
-	for _, finder := range text.subjects.Finders { // the finders' files no package owns
-		if unowned, ok := finder.(subject.Unowned); ok {
-			for _, path := range unowned.NotFromPackage(report) {
-				notFromPackage[path] = true
-			}
+	// Each thing's verdict, found by its path, for the COMPLIANCE column.
+	verdicts := map[string]string{}
+	added := []subject.TableRows{} // what the Go programs, the OpenSSH server and client ... have to add
+	findings := []string{}
+	v := report.Verdicts
+	for _, tabled := range tabledSubjects(text.subjects) {
+		more := tabled.Rows(report, orNotJudged(v), drawing{text})
+		added = append(added, more)
+		maps.Copy(verdicts, more.Compliance)
+		findings = append(findings, more.Findings...)
+		for _, path := range more.NotFromPackage {
+			notFromPackage[path] = true
 		}
 	}
 	pathText := func(path string) string {
@@ -111,14 +121,6 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		return path
 	}
 
-	// Each thing's verdict, found by its path, for the COMPLIANCE column.
-	verdicts := map[string]string{}
-	v := report.Verdicts
-	for _, tabled := range tabledSubjects(text.subjects) { // Go programs, the OpenSSH server and client, ...
-		for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
-			verdicts[path] = cell
-		}
-	}
 	classification := func(path string) string {
 		if verdict := verdicts[path]; verdict != "" {
 			return verdict
@@ -136,78 +138,48 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		shown := []hostreport.PQPart{}
 		for _, part := range r.Parts {
 			counted[part.Path] = true
-			if part.Protocol == "TLS" || part.Protocol == "SSH" {
+			if part.Protocol == hostreport.AnswerTLS || part.Protocol == hostreport.AnswerSSH {
 				shown = append(shown, part)
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
+			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.Title(), part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
 				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
-				subject.RowKey(part.What, part.Path)})
+				subject.RowKey(part.Title(), part.Path)})
 		}
 	}
 
 	// Rows that are not parts of the answer: settings read that hold nothing
 	// back, and programs that have their runtime's answer. They are in their
 	// kind's table, after the rows that do something.
-	extras := []any{}
-	for _, host := range text.subjects.Hosts {
-		extras = append(extras, host)
-	}
-	for _, finder := range text.subjects.Finders {
-		extras = append(extras, finder)
-	}
-	for _, source := range extras {
-		if extra, ok := source.(subject.Extra); ok {
-			for _, row := range extra.ExtraRows(report) {
-				group := stackGroupOf(hostreport.PQPart{Protocol: "TLS", Kind: row.Kind})
-				answer, shown, verdict := noEffect, noEffect, classification(row.Path)
-				if row.Ready != "" {
-					// The runtime's row has the verdict, and says it once.
-					answer, shown, verdict = sharesAnswer, answerText(row.Ready), ""
-				}
-				rows = append(rows, softwareRow{answer, group, []string{row.Name, "TLS", shown, capitalReason(row.Reason),
-					verdict, row.Use, pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+	for _, more := range added {
+		for _, row := range more.Extra {
+			group := stackGroupOf(hostreport.PQPart{Protocol: hostreport.AnswerTLS, Kind: row.Kind})
+			answer, shown, verdict := noEffect, noEffect, classification(row.Path)
+			if row.Ready != "" {
+				// The runtime's row has the verdict, and says it once.
+				answer, shown, verdict = sharesAnswer, answerText(row.Ready), ""
 			}
+			rows = append(rows, softwareRow{answer, group, []string{row.Name, "TLS", shown, capitalReason(row.Reason),
+				verdict, row.Use, pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+		}
+		for _, other := range more.Others {
+			if counted[other.Where] {
+				continue // it has a row already
+			}
+			verdict := policyColumn(v.Of(other.Part, other.Item), nil)
+			if verdict == "" {
+				verdict = notAssessed("")
+			}
+			others = append(others, []string{other.Name, other.About, verdict, pathText(other.Where)})
 		}
 	}
 
 	// What the policy finds in a row is said in its reason.
-	for _, host := range text.subjects.Hosts {
-		if policied, ok := host.(subject.Policied); ok {
-			for key, reason := range policied.PolicyReasons(report, orNotJudged(v)) {
-				for i := range rows {
-					if rows[i].key == key {
-						rows[i].cells[3] = addBeforeFix(rows[i].cells[3], reason)
-					}
-				}
-			}
-		}
-	}
-
-	// Libraries of a report saved before the readiness answers existed are
-	// rows of the main table: nothing is known either way.
-	for _, finder := range text.subjects.Finders {
-		if unanswered, ok := finder.(subject.Unanswered); ok {
-			for _, l := range unanswered.Unanswered(report) {
-				rows = append(rows, softwareRow{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
-					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}, ""})
-			}
-		}
-	}
-	for _, finder := range text.subjects.Finders { // the finders' libraries: those in Java archives
-		if listed, ok := finder.(subject.Listed); ok {
-			for _, other := range listed.Others(report, counted) {
-				found := v.Of(other.Part, other.Item)
-				verdict := policyColumn(found.Classification, found.Reason, nil)
-				if verdict == "" {
-					verdict = notAssessed("")
-				}
-				where := other.Where
-				if other.NotFromPackage {
-					where += notFromPackageMark
-				}
-				others = append(others, []string{other.Name, other.About, verdict, where})
+	for _, more := range added {
+		for i := range rows {
+			if reason := more.Reasons[rows[i].key]; reason != "" {
+				rows[i].cells[3] = addBeforeFix(rows[i].cells[3], reason)
 			}
 		}
 	}
@@ -226,7 +198,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		}
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
-	return &software{rows: rows, others: others}
+	return &software{rows: rows, others: others, findings: findings}
 }
 
 // write writes the tables of one section: the TLS tables, or the SSH one.
@@ -488,7 +460,7 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 	// ours to change.
 	switch part.Use {
 	case hostreport.UseLinked:
-		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, report, part))
+		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, part))
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
 			return capitalise(running.Idle()) // a program, a folder or settings
@@ -498,53 +470,34 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 		}
 		return capitalise(running.NoUser() + hostreport.PartlySearchedPhrase)
 	}
-	return runningByText(text, report, part)
+	return runningByText(text, part)
 }
 
 // runningByText is the IN USE BY cell of a part that programs were running.
-// The part's own UsedBy is cut short ("nginx, sshd and 21 more; listening on
-// 25, 443, 993, ..."); a web page names a long list of programs, and a long
-// list of ports, in full, each behind a button. Other formats keep the
-// short form.
-func runningByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
-	if !text.html || part.UsedBy == "" {
-		return part.UsedBy
+// PQPart.UsedBy is cut short ("nginx, sshd and 21 more; listening on 25,
+// 443, 993, ..."); a web page names a long list of programs, and a long list
+// of ports, in full, each behind a button. Other formats keep the short form.
+func runningByText(text *document, part hostreport.PQPart) string {
+	if !text.html || len(part.Programs) == 0 {
+		return part.UsedBy()
 	}
-	var use hostreport.FileUse
-	if facts := report.ReadinessFacts; facts != nil {
-		for _, file := range facts.Files {
-			if file.Path == part.Path {
-				use = file
-			}
-		}
+	names := part.Programs
+	if len(part.ProgramPorts) > 0 {
+		return programsWithPorts(text, names, part.ProgramPorts)
 	}
-	if running := report.Running; running != nil && len(use.Programs) == 0 {
-		for _, library := range running.Replaced {
-			if library.Path == part.Path {
-				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts, ProgramPorts: library.ProgramPorts}
-			}
-		}
-	}
-	names := uniqueSorted(use.Programs)
-	if len(use.ProgramPorts) > 0 {
-		return programsWithPorts(text, names, use.ProgramPorts)
-	}
-	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
-	items := portItems(use)
+	items := portItems(part.Ports, part.UDPPorts)
 	// A long list of each is one button with both lists in it.
-	if len(names) > popupMin && len(items) > maxPorts && hasPorts {
+	if len(names) > popupMin && len(items) > hostreport.MaxPorts {
 		both := append([]string{popupHead + "Programs:"}, names...)
 		both = append(both, popupHead+"Listening on:")
 		both = append(both, items...)
 		return popupList(text, wording.Count(len(names), "program")+", "+wording.Count(len(items), "port"), both, true, "")
 	}
-	if list := popupList(text, wording.Count(len(names), "program"), names, false, ""); list != "" {
-		programs = list
-	}
-	if !hasPorts {
+	programs := popupList(text, wording.Count(len(names), "program"), names, false, part.UsedByPrograms())
+	if len(items) == 0 {
 		return programs
 	}
-	return programs + "; listening on " + portsText(text, items, ports)
+	return programs + "; listening on " + portsText(text, items, part.ListeningOn())
 }
 
 // programsWithPorts is the IN USE BY cell when the scan recorded which
@@ -555,7 +508,7 @@ func programsWithPorts(text *document, names []string, listening []hostreport.Pr
 	ports := map[string]string{}
 	count := 0
 	for _, own := range listening {
-		items := portItems(hostreport.FileUse{Ports: own.Ports, UDPPorts: own.UDPPorts})
+		items := portItems(own.Ports, own.UDPPorts)
 		count += len(items)
 		ports[own.Program] = " (" + strings.Join(items, ", ") + ")"
 	}
@@ -564,20 +517,17 @@ func programsWithPorts(text *document, names []string, listening []hostreport.Pr
 		items = append(items, name+ports[name])
 	}
 	plain := strings.Join(items, ", ")
-	return popupList(text, wording.Count(len(names), "program"), items, count > maxPorts, plain)
+	return popupList(text, wording.Count(len(names), "program"), items, count > hostreport.MaxPorts, plain)
 }
-
-// maxPorts is how many ports the saved text gives before "...".
-const maxPorts = 8
 
 // portItems are the ports a program listens on, the TCP ports in order and
 // then the UDP ones ("UDP 500").
-func portItems(use hostreport.FileUse) []string {
+func portItems(tcp, udp []int) []string {
 	items := []string{}
-	for _, port := range sortedInts(use.Ports) {
+	for _, port := range sortedInts(tcp) {
 		items = append(items, strconv.Itoa(port))
 	}
-	for _, port := range sortedInts(use.UDPPorts) {
+	for _, port := range sortedInts(udp) {
 		items = append(items, "UDP "+strconv.Itoa(port))
 	}
 	return items
@@ -587,7 +537,7 @@ func portItems(use hostreport.FileUse) []string {
 // first eight, then "..."; if there are more a web page has all of them
 // behind a button.
 func portsText(text *document, items []string, saved string) string {
-	if len(items) <= maxPorts {
+	if len(items) <= hostreport.MaxPorts {
 		return saved
 	}
 	return popupList(text, wording.Count(len(items), "port"), items, false, saved)
@@ -607,25 +557,10 @@ func uniqueSorted(names []string) []string {
 	return slices.Compact(unique)
 }
 
-// linkedByText names the installed software that needs a library. The
-// part's own UsedBy has only the first few ("curl, wget and 40 more"); a
-// web page shows those with a button that opens every name.
-func linkedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
-	names := []string{}
-	for _, library := range report.Libraries {
-		if library.Path != part.Path {
-			continue
-		}
-		seen := map[string]bool{}
-		for _, path := range library.LinkedBy {
-			if name := filepath.Base(path); !seen[name] {
-				seen[name] = true
-				names = append(names, name)
-			}
-		}
-	}
-	sort.Strings(names)
-	return popupList(text, wording.Count(len(names), "program"), names, false, part.UsedBy)
+// linkedByText names the installed software that needs a library. A web page
+// shows a long list as a button that opens every name.
+func linkedByText(text *document, part hostreport.PQPart) string {
+	return popupList(text, wording.Count(len(part.Programs), "program"), part.Programs, false, part.UsedBy())
 }
 
 // isLibraryPart says whether a part is a library file, which programs can
@@ -741,20 +676,14 @@ func tabledSubjects(subjects subject.Set) []subject.Tabled {
 	return found
 }
 
-// tableFindings leaves out of a findings list the lines about libraries and
-// programs that are rows in TLS AND SSH SOFTWARE, whose COMPLIANCE column says
-// the same. Java, Go and .NET programs are rows only when there are
-// readiness answers (a report saved before they existed has none), and Go
-// programs only when they use TLS.
-func tableFindings(subjects subject.Set, report *hostreport.Report, lines []string) []string {
-	items := []string{}
-	for _, tabled := range tabledSubjects(subjects) { // each leaves out what has no row
-		items = append(items, tabled.TableItems(report)...)
-	}
+// withoutTabled leaves out of a findings list the lines about libraries and
+// programs that are rows of the software tables (tabled), whose COMPLIANCE
+// column says the same.
+func withoutTabled(lines, tabled []string) []string {
 	kept := []string{}
 	for _, line := range lines {
 		inTable := false
-		for _, item := range items {
+		for _, item := range tabled {
 			if line == item || strings.HasPrefix(line, item+" (") || strings.HasPrefix(line, item+": ") {
 				inTable = true
 				break

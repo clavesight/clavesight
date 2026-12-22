@@ -28,7 +28,7 @@ func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int
 // apart. arguments is "procstat -ac" (PID COMM ARGS, the arguments joined by
 // spaces), read only for a Java program that listens. readJar gives the
 // classes a jar's manifest starts from, and describe fills in the
-// run-time settings (describeFreeBSD); either may be nil.
+// start settings (describeFreeBSD); either may be nil.
 func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, describe func(pid int, process *Process, arguments []string), self int) Result {
 	stillThere := map[string]bool{} // process numbers
 	for _, line := range strings.Split(after, "\n") {

@@ -15,11 +15,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // A service listening on this machine is connected to, and what it accepted
@@ -45,7 +45,7 @@ func TestProbeServices(t *testing.T) {
 		{Program: "/usr/sbin/nginx", Ports: []int{port, gone}},
 	}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 
 	if report.ServiceCheck == nil || len(report.ServiceCheck.Services) != 2 {
 		t.Fatalf("got %+v (problems %q), want two services", report.ServiceCheck, report.Problems)
@@ -81,10 +81,10 @@ func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
 			conn.Close()
 		}
 	}()
-	service := hostreport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
+	service := servicereport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
 	service.Port = listener.Addr().(*net.TCPAddr).Port
 	target := &subject.ProbeTarget{ReportService: service}
-	probeService(target, "test-machine", policy.Default(list.All()))
+	probeService(target, "test-machine")
 	service = target.ReportService
 	if service.TLS != nil || !strings.Contains(service.NotChecked, "MySQL") {
 		t.Errorf("got %+v, want it left alone", service)
@@ -119,7 +119,7 @@ func startTwoSites(t *testing.T) (portText string, port int) {
 
 // probeSites runs the service probe with a web server configuration written
 // at file under a temporary root, and gives the one service found.
-func probeWithConfig(t *testing.T, file, config string, port int) hostreport.Service {
+func probeWithConfig(t *testing.T, file, config string, port int) servicereport.Service {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, file)), 0o755); err != nil {
@@ -132,7 +132,7 @@ func probeWithConfig(t *testing.T, file, config string, port int) hostreport.Ser
 		{Program: "/usr/sbin/nginx", Ports: []int{port}},
 	}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	if len(report.ServiceCheck.Services) != 1 {
 		t.Fatalf("got %+v", report.ServiceCheck)
 	}
@@ -177,15 +177,15 @@ func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
 	}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"New.example.com", "old.example.com", "*.example.com", "test-machine"},
-			UsedBy: []hostreport.CertificateService{
+			UsedBy: []certreport.Service{
 				{Service: "HAProxy", Use: hostreport.UseListening, Ports: []int{port}},
 				{Service: "HAProxy", Use: hostreport.UseNotSeen, Ports: []int{port + 1}},
 			},
 		}},
 	}
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Fatalf("want only old.example.com to differ, got %+v", service.Sites)
@@ -204,14 +204,14 @@ func TestProbeServicesByBindingHost(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"*.example.com"},
-			UsedBy: []hostreport.CertificateService{
+			UsedBy: []certreport.Service{
 				{Service: "IIS (HTTP.sys)", Host: "old.example.com", Use: hostreport.UseListening, Ports: []int{port}},
 			},
 		}},
 	}
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Fatalf("want old.example.com to differ, got %+v (%+v)", service.Sites, service)
@@ -244,12 +244,12 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"a.example.com", "b.example.com"},
-			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+			UsedBy:   []certreport.Service{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
 		}},
 	}
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 	service := report.ServiceCheck.Services[0]
 	if service.TLS == nil || service.NotChecked != "" || service.TLS.ServerNameSent != "a.example.com" {
 		t.Fatalf("the first name should stand for the port: %+v", service)
@@ -260,7 +260,7 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 
 	// With no names to try, the refusal is what is reported.
 	report.Certificates = nil
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 	if service := report.ServiceCheck.Services[0]; service.TLS != nil || service.NotChecked == "" {
 		t.Errorf("without names: %+v", service)
 	}
@@ -286,12 +286,12 @@ func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"bad.example.com"},
-			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+			UsedBy:   []certreport.Service{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
 		}},
 	}
-	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.NamesSkipped) != 1 || !strings.Contains(service.NamesSkipped[0], "no answer for bad.example.com") {
 		t.Errorf("skipped: %q", service.NamesSkipped)
@@ -316,7 +316,7 @@ func TestProbeServicesTomcat(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Tomcat", Home: "/srv/tomcat",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if service.Application != "Tomcat" || service.TLS == nil {
 		t.Fatalf("not probed: %+v", service)
@@ -354,7 +354,7 @@ func TestProbeServicesJettyKeystore(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Jetty", Home: "/srv/jetty",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
@@ -394,7 +394,7 @@ func TestProbeServicesWildFlyKeystore(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "WildFly", Home: "/opt/wildfly/standalone",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
@@ -435,7 +435,7 @@ func TestProbeServicesSpringBootKeystore(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Spring Boot", Home: "/srv/app/app.jar",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
@@ -479,7 +479,7 @@ func TestProbeServicesQuarkusKeystore(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Quarkus", Home: "/srv/q/quarkus-run.jar",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
@@ -511,7 +511,7 @@ func TestProbeServicesTomcatKeystore(t *testing.T) {
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Tomcat", Home: "/srv/tomcat",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, root, processes, policy.Default(list.All()))
+	probeServices(report, root, processes)
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)

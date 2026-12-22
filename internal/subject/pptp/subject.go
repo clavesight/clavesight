@@ -61,11 +61,11 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // has been found.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if !report.PPTP.ServerDetected {
-		return subject.Summary{Harvest: "unknown (no PPTP server answered)", Status: "unknown"}
+		return judgement.UnknownSummary("no PPTP server answered")
 	}
 	return subject.Summary{
-		Harvest: "exposed (PPTP has no post-quantum key exchange)",
-		Status:  "not yet",
+		Harvest: judgement.Line{State: judgement.Exposed, Reason: "PPTP has no post-quantum key exchange"},
+		Status:  judgement.Line{State: judgement.NotYet},
 	}
 }
 

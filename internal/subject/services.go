@@ -4,11 +4,11 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 )
 
 // Classifier is the policy, as a subject sees it: it asks how one thing is
@@ -146,7 +146,7 @@ type Drawing interface {
 	// names and "no post-quantum key exchange", and ClassCell a cell of a
 	// classification with the given reasons: for a cell that joins the
 	// reasons of two verdicts.
-	ExtraReasons(reason string) string
+	ExtraReasons(v judgement.Verdict) string
 	ClassCell(classification, reasons string) string
 
 	// AnswerText turns a readiness answer into words. YesNo writes a true
@@ -412,8 +412,8 @@ func (Key) asset()       {}
 // RootCertificate describes a trusted root as a certificate component: a
 // root signs itself, so its issuer is its own subject and its key is the key
 // that signed it. The details are there only for roots that are not in the
-// distribution's list (see hostreport.TrustedRoot).
-func RootCertificate(root hostreport.TrustedRoot) CertificateComponent {
+// distribution's list (see trustreport.Root).
+func RootCertificate(root trustreport.Root) CertificateComponent {
 	key := root.PublicKey
 	return CertificateComponent{
 		Subject:            root.Subject,

@@ -7,8 +7,9 @@ package layout
 
 import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -46,7 +47,7 @@ func AlgorithmsLabel(withKeyExchange bool) string {
 
 // SymmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows, with their verdicts from v.
-func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ciphers []hostreport.Algorithm, macPart string, macs []hostreport.Algorithm) [][]string {
+func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ciphers []settingreport.Algorithm, macPart string, macs []settingreport.Algorithm) [][]string {
 	rows := [][]string{}
 	for _, a := range ciphers {
 		rows = append(rows, []string{a.Name + " (cipher)", d.VerdictCell(v.Of(cipherPart, a.Name))})
@@ -60,7 +61,7 @@ func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ci
 // AuthorityKeys lists the certificate authority keys a server or client
 // trusts, each with its classification. With no heading, the caller has
 // written one of its own (a part heading), and the table goes under it.
-func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAuthorityKey, v *judgement.Report, part string) {
+func AuthorityKeys(d subject.Drawing, heading string, keys []opensshreport.AuthorityKey, v *judgement.Report, part string) {
 	if len(keys) == 0 {
 		return
 	}
@@ -80,7 +81,7 @@ func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAutho
 			who = "(any user)"
 		}
 		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), "") + ", " + key.SHA256Fingerprint,
-			d.VerdictCell(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
+			d.VerdictCell(v.Of(part, opensshreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
 	}
 	d.NamedTable(tableAt, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
 }

@@ -84,13 +84,14 @@
   <td>{{.Site}}</td>
   <td>{{.Service}}</td>
   <td>
-    {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
+    {{- $tls := .AnswerFor "TLS"}}{{$ssh := .AnswerFor "SSH"}}
+    {{- if $tls}}<div>TLS: <span class="{{class $tls}}">{{$tls}}</span>, SSH: <span class="{{class $ssh}}">{{$ssh}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
     {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
     {{- if .CertificateLines}}<details><summary>Certificates found</summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
     {{- /* A server's or client's one reason is said by its summary, in
            fewer words than the machine's TLS and SSH line need: it takes the
            place of the list, which is shown where it adds to it. */}}
-    {{- $summed := and .HarvestReason (not .TLS)}}
+    {{- $summed := and .HarvestReason (not $tls)}}
     {{- if $summed}}<div>{{.HarvestReason}}</div>{{end}}
     {{- if and $summed (le (len .Reasons) 1)}}
     {{- else if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>

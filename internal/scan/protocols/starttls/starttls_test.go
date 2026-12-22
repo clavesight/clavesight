@@ -241,7 +241,8 @@ func TestNegotiateSuccess(t *testing.T) {
 		},
 	}
 
-	for _, protocol := range Protocols {
+	for _, p := range Protocols() {
+		protocol := p.Name
 		script, found := scripts[protocol]
 		if !found {
 			t.Errorf("no test for protocol %s", protocol)

@@ -15,9 +15,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -35,7 +38,6 @@ var (
 	_ subject.Owning     = InstallationFinder{}
 	_ subject.Stacked    = InstallationFinder{}
 	_ subject.Tabled     = InstallationFinder{}
-	_ subject.Unowned    = InstallationFinder{}
 	_ subject.Providing  = InstallationFinder{}
 	_ subject.Folders    = InstallationFinder{}
 	_ subject.Drawn      = InstallationFinder{}
@@ -43,7 +45,6 @@ var (
 )
 
 var _ subject.Referring = InstallationFinder{}
-var _ subject.Extra = InstallationFinder{}
 
 // MachineRefs says a machine depends on these components (subject.Referring).
 func (InstallationFinder) MachineRefs() []subject.MachineRef {
@@ -80,7 +81,7 @@ func (InstallationFinder) Folders(report *hostreport.Report) []string {
 
 // Collect finds the installations in the usual places and reads their
 // settings. The machine's FIPS mode is known by now.
-func (InstallationFinder) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (InstallationFinder) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	found, problems := Find(root, report.FIPSMode.IsYes())
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {
@@ -92,20 +93,16 @@ func (InstallationFinder) Collect(report *hostreport.Report, root string, _ subj
 }
 
 // ToReport turns an installation into the report's form.
-func ToReport(f Installation) hostreport.Java {
-	j := hostreport.Java{
+func ToReport(f Installation) javareport.Installation {
+	return javareport.Installation{
 		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
 		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
-		Capabilities: f.Capabilities, CapabilitiesNote: f.CapabilitiesNote, Primitives: f.Primitives,
+		HybridGroupInFiles: f.HybridGroup, NSSFIPSOnly: f.NSSFIPSOnly,
 		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
 		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
 		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,
-		Checks: []hostreport.JavaCheck{},
+		Running: []javareport.Run{},
 	}
-	for _, c := range f.Checks {
-		j.Checks = append(j.Checks, hostreport.JavaCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Detail: c.Detail, Primitives: c.Primitives})
-	}
-	return j
 }
 
 // Search reads each Java installation the disk search passes (a folder whose
@@ -206,8 +203,18 @@ func (InstallationFinder) FindOwners(report *hostreport.Report, lookup subject.O
 	return names
 }
 
-// NotFromPackage gives the paths of the installations no package owns.
-func (InstallationFinder) NotFromPackage(report *hostreport.Report) []string {
+// Rows is what the Java installations add to the software tables.
+func (f InstallationFinder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance:     f.compliance(report, v, d),
+		Findings:       f.findingsShown(report),
+		NotFromPackage: f.notFromPackage(report),
+		Extra:          f.extraRows(report),
+	}
+}
+
+// notFromPackage gives the paths of the installations no package owns.
+func (InstallationFinder) notFromPackage(report *hostreport.Report) []string {
 	paths := []string{}
 	for _, j := range report.Java {
 		if j.NotFromPackage {
@@ -222,10 +229,10 @@ func (InstallationFinder) NotFromPackage(report *hostreport.Report) []string {
 func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.Java {
 		j := &report.Java[i]
-		where := hostreport.JavaItem(*j)
+		where := javareport.InstallationItem(*j)
 		if len(j.Primitives) > 0 {
 			verdict := c.Classify(subject.ProtocolHost, "Java", j.Primitives)
-			f.Judge(hostreport.PartJava, j.Path, verdict)
+			f.Judge(javareport.PartJava, j.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
 		for k := range j.Checks {
@@ -234,7 +241,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 				continue
 			}
 			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
-			f.Judge(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name), verdict)
+			f.Judge(javareport.PartJavaCheck, settingreport.CheckItem(j.Path, check.Name), verdict)
 			what := "allows " + check.Name
 			if check.Detail != "" {
 				what += " (" + check.Detail + ")"
@@ -244,24 +251,20 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 	}
 }
 
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (InstallationFinder) StackKind() string { return hostreport.KindRuntime }
-
 // Stacks gives a part for each installation: whether its TLS offers the
 // post-quantum key exchange.
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, j := range report.Java {
-		part := hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText("Java", j.Version), Path: j.Path}
+		part := hostreport.SoftwarePart(hostreport.AnswerTLS, javareport.NameJava, j.Version)
+		part.Path = j.Path
 		switch {
-		case slices.Contains(j.Capabilities, CapabilityTLSMLKEM):
+		case slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM):
 			part.Ready("TLS offers X25519MLKEM768")
-		case slices.Contains(j.Capabilities, CapabilityTLSMLKEMBackport):
+		case slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEMBackport):
 			part.NotKnown("X25519MLKEM768 backported into this Java; whether it is on by default is not known")
 		case j.CapabilitiesNote != "":
-			// jdk.tls settings leave it out, in the files or as a
-			// program is run (running.go).
-			if j.CapabilitiesNote == tlsMLKEMNote || len(j.RunningSettings) > 0 && slices.Contains(j.Primitives, primitiveTLSMLKEMOff) {
+			if j.MLKEMSwitchedOff { // in the files, or as a program is run
 				part.NotReadyBySettings(j.CapabilitiesNote)
 			} else {
 				part.NotReady(j.CapabilitiesNote)
@@ -271,13 +274,13 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		}
 		parts = append(parts, subject.StackPart{PQPart: part, File: j.Path, Folder: true})
 	}
-	return parts
+	return subject.OfKind(hostreport.KindRuntime, parts)
 }
 
-// Cells gives each installation's COMPLIANCE cell, the same in TLS AND SSH
+// compliance gives each installation's COMPLIANCE cell, the same in TLS AND SSH
 // SOFTWARE and in JAVA: its verdict, and the weaknesses its settings still
 // allow that the policy refuses.
-func (InstallationFinder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (InstallationFinder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, j := range report.Java {
 		cells[j.Path] = policyCell(j, v, d)
@@ -286,27 +289,27 @@ func (InstallationFinder) Cells(report *hostreport.Report, v *judgement.Report, 
 }
 
 // policyCell is an installation's COMPLIANCE cell.
-func policyCell(j hostreport.Java, v *judgement.Report, d subject.Drawing) string {
+func policyCell(j javareport.Installation, v *judgement.Report, d subject.Drawing) string {
 	also := []string{}
 	for _, check := range j.Checks {
-		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == judgement.NonCompliant {
+		if check.Status != "disabled" && v.Of(javareport.PartJavaCheck, settingreport.CheckItem(j.Path, check.Name)).Classification == judgement.NonCompliant {
 			also = append(also, check.Name)
 		}
 	}
-	verdict := v.Of(hostreport.PartJava, j.Path)
+	verdict := v.Of(javareport.PartJava, j.Path)
 	if verdict.Classification == "" {
 		return d.NotAssessed("")
 	}
 	return d.PolicyColumn(verdict, also)
 }
 
-// TableItems are the installations' findings, which the table shows in its
+// findingsShown are the installations' findings, which the table shows in its
 // rows (when the report has readiness answers, which the rows come from).
-func (InstallationFinder) TableItems(report *hostreport.Report) []string {
+func (InstallationFinder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness != nil {
 		for _, j := range report.Java {
-			items = append(items, hostreport.JavaItem(j))
+			items = append(items, javareport.InstallationItem(j))
 		}
 	}
 	return items
@@ -316,14 +319,14 @@ func (InstallationFinder) TableItems(report *hostreport.Report) []string {
 // exchange.
 func (InstallationFinder) Provides(report *hostreport.Report, b subject.CBOM) {
 	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, hostreport.JavaTLSMLKEM) {
+		if slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM) {
 			b.ProvidesPostQuantumTLS(componentRef(j))
 		}
 	}
 }
 
 // componentRef is an installation's reference in the CBOM.
-func componentRef(j hostreport.Java) string {
+func componentRef(j javareport.Installation) string {
 	refVersion := j.Version
 	if j.Package != nil {
 		refVersion = j.Package.Version
@@ -419,7 +422,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	plain := map[string]string{} // the answer alone ("yes"), for sorting
 	if readiness != nil {
 		for _, part := range readiness.Parts {
-			if part.Protocol == "TLS" {
+			if part.Protocol == hostreport.AnswerTLS {
 				answers[part.Path] = withNote(d.AnswerText(part.PostQuantum), part.Why)
 				plain[part.Path] = part.PostQuantum
 			}
@@ -431,7 +434,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	// 2026-12-11: they were in the order found). A copy is sorted, not the
 	// report.
 	installations := slices.Clone(report.Java)
-	rank := func(j hostreport.Java) int {
+	rank := func(j javareport.Installation) int {
 		if order, known := answerOrder[plain[j.Path]]; known {
 			return order
 		}
@@ -442,7 +445,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 		if rank(ja) != rank(jb) {
 			return rank(ja) < rank(jb)
 		}
-		if pa, pb := classOrder(v.Of(hostreport.PartJava, ja.Path).Classification), classOrder(v.Of(hostreport.PartJava, jb.Path).Classification); pa != pb {
+		if pa, pb := classOrder(v.Of(javareport.PartJava, ja.Path).Classification), classOrder(v.Of(javareport.PartJava, jb.Path).Classification); pa != pb {
 			return pa < pb
 		}
 		return newerVersion(ja.Version, jb.Version)
@@ -451,7 +454,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	// policy (update-crypto-policies, on the Red Hat family), not
 	// clavesight's: shown only where there is one, as elsewhere every
 	// row would say "not applicable".
-	systemPolicy := slices.ContainsFunc(installations, func(j hostreport.Java) bool {
+	systemPolicy := slices.ContainsFunc(installations, func(j javareport.Installation) bool {
 		return j.FollowsCryptoPolicy != scalar.Unknown
 	})
 
@@ -565,12 +568,12 @@ func policyWord(follows scalar.Tri) string {
 // Section says where in the host report the part is drawn (see subject.Sectioned).
 func (InstallationFinder) Section() subject.Section { return subject.SectionPlatforms }
 
-// ExtraRows gives a row for each Java program that was running: a program
+// extraRows gives a row for each Java program that was running: a program
 // has the answer of the Java installation it runs on, which is in the
 // Runtimes table and already counts, so the program's row shows that answer
-// and is not counted again (subject.Extra). Programs that listen are in the
+// and is not counted again (subject.ExtraRow). Programs that listen are in the
 // Services table too.
-func (f InstallationFinder) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+func (f InstallationFinder) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	if report.Running == nil {
 		return nil
 	}
@@ -600,7 +603,7 @@ func (f InstallationFinder) ExtraRows(report *hostreport.Report) []subject.Extra
 
 // javaProgramUse is the IN USE BY cell of a Java program: that it was
 // running, and the ports it listens on.
-func javaProgramUse(program hostreport.JavaProgram) string {
+func javaProgramUse(program javareport.Program) string {
 	use := "Running"
 	if len(program.Ports) > 0 {
 		ports := []string{}
@@ -614,7 +617,7 @@ func javaProgramUse(program hostreport.JavaProgram) string {
 
 // nameSource says where a program's name came from, so that a reader can
 // judge it.
-func nameSource(program hostreport.JavaProgram) string {
+func nameSource(program javareport.Program) string {
 	switch program.NameFrom {
 	case "known server":
 		return "Clavesight recognises it as " + program.Name + " from how it was started."

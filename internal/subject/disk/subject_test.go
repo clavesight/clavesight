@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -17,12 +18,12 @@ import (
 )
 
 // volume is a LUKS volume unlocked by a TPM-sealed key and a passphrase.
-func volume() hostreport.EncryptedVolume {
+func volume() diskreport.Volume {
 	algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
-	return hostreport.EncryptedVolume{
+	return diskreport.Volume{
 		Device: "/dev/sda3", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
 		Algorithm: algorithm, Primitives: primitives,
-		Unlock: []hostreport.UnlockMethod{
+		Unlock: []diskreport.UnlockMethod{
 			{Type: "tpm2", PublicKey: scalar.Yes, Primitives: []string{"P-256"}},
 			{Type: "passphrase", PublicKey: scalar.No},
 		},
@@ -34,17 +35,17 @@ func volume() hostreport.EncryptedVolume {
 // disk package spells them out, since it cannot import the policy), and
 // that a passphrase is not judged.
 func TestJudge(t *testing.T) {
-	report := &hostreport.Report{DiskEncryption: &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{volume()}}}
+	report := &hostreport.Report{DiskEncryption: &diskreport.Encryption{Volumes: []diskreport.Volume{volume()}}}
 	verdicts := policy.Default(list.All()).JudgeHost(report)
 
-	if verdicts.Of(hostreport.PartDiskVolume, "/dev/sda3").Classification == "" {
+	if verdicts.Of(diskreport.PartDiskVolume, "/dev/sda3").Classification == "" {
 		t.Errorf("the data cipher was not judged")
 	}
-	unlock := verdicts.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem("/dev/sda3", "tpm2"))
+	unlock := verdicts.Of(diskreport.PartDiskUnlock, diskreport.UnlockItem("/dev/sda3", "tpm2"))
 	if unlock.Classification == "" {
 		t.Errorf("the public-key unlock method was not judged")
 	}
-	if verdicts.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem("/dev/sda3", "passphrase")).Classification != "" {
+	if verdicts.Of(diskreport.PartDiskUnlock, diskreport.UnlockItem("/dev/sda3", "passphrase")).Classification != "" {
 		t.Errorf("a passphrase was judged")
 	}
 	found := false
@@ -59,8 +60,8 @@ func TestJudge(t *testing.T) {
 // TestReadiness checks the machine's "data at rest" answer: a volume that
 // public-key cryptography can unlock is not ready.
 func TestReadiness(t *testing.T) {
-	report := &hostreport.Report{DiskEncryption: &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{volume()}}}
-	if got := readiness.Assess(list.All(), report).DataAtRest; got != hostreport.ReadyNo {
+	report := &hostreport.Report{DiskEncryption: &diskreport.Encryption{Volumes: []diskreport.Volume{volume()}}}
+	if got := readiness.Assess(list.All(), report).Answer(hostreport.AnswerDisk); got != hostreport.ReadyNo {
 		t.Errorf("data at rest = %q, want %q", got, hostreport.ReadyNo)
 	}
 }

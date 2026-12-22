@@ -29,6 +29,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -36,15 +37,16 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
-// PoolKey is what the trust stores' reading is kept under in the scan's
-// workspace (subject.Workspace), for the parts that check certificates
+// poolSlot is where the trust stores' reading is kept in the scan's
+// workspace (*subject.Workspace), for the parts that check certificates
 // against the trusted roots. Pool gets it back.
-const PoolKey = "trust-stores"
+var poolSlot = subject.NewSlot[*Result]("trust-stores")
 
 // Pool gives what the trust stores read, from the scan's workspace, or an
-// empty result if the subject did not run.
-func Pool(work subject.Workspace) *Result {
-	if read, ok := work.Kept(PoolKey).(*Result); ok {
+// empty result if the subject did not run. A subject that uses it says so in its
+// Needs (subject.Needing).
+func Pool(work *subject.Workspace) *Result {
+	if read, ok := poolSlot.Kept(work); ok {
 		return read
 	}
 	return &Result{AddedLocally: map[string]string{}, RefusedCAs: map[string]string{}}
@@ -56,7 +58,7 @@ func Pool(work subject.Workspace) *Result {
 // list), and after the disk search, which noted the CA bundles and the
 // programs with a list of their own. A root is expired if it was when the
 // scan started.
-func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	var read *Result
 	var folders []string
 	var users map[string][]string
@@ -81,7 +83,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 	read.AddRubyGems(root, work.Notes(RubyGemsTopic))
 	read.MarkLinks(root) // which other names are links, which copies
 	AddToReport(report, read, folders, users, report.ScanStarted)
-	work.Keep(PoolKey, read)
+	poolSlot.Keep(work, read)
 }
 
 // inContainer gives how to read files for something at path inside a
@@ -120,16 +122,16 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 	report.Notes = append(report.Notes, read.Notes...)
 	report.Problems = append(report.Problems, read.Problems...)
 	for _, refused := range read.Refused {
-		report.RefusedCAs = append(report.RefusedCAs, hostreport.RefusedCAs{Path: refused.Path, Count: refused.Count, Note: refused.Note})
+		report.RefusedCAs = append(report.RefusedCAs, trustreport.RefusedCAs{Path: refused.Path, Count: refused.Count, Note: refused.Note})
 	}
 
 	inSystemStore := map[string]bool{}
 	reported := map[string]bool{} // roots kept (self-signed, not expired), for the notes
 	haveSystemStore := false
 	for _, store := range read.Stores {
-		entry := hostreport.TrustStore{
+		entry := trustreport.Store{
 			Kind: store.Kind, Path: store.Path, AlsoAt: orEmpty(store.AlsoAt), Links: store.Links, UsedBy: []string{},
-			Note: store.Note, Roots: []hostreport.TrustedRoot{},
+			Note: store.Note, Roots: []trustreport.Root{},
 		}
 		for _, dir := range store.OpenSSLDirs {
 			entry.UsedBy = append(entry.UsedBy, users[dir]...)
@@ -149,7 +151,7 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 				entry.ExpiredLeftOut++
 				continue
 			}
-			trusted := hostreport.TrustedRoot{
+			trusted := trustreport.Root{
 				Subject:            certinfo.DistinguishedName(certificate.Subject),
 				SHA256Fingerprint:  fingerprint,
 				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
@@ -160,24 +162,24 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 				// Only when the certificate says so: old version 1 roots
 				// have no basic constraints at all, and are CAs.
 				NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
-				Source: hostreport.SourceDistribution,
+				Source: trustreport.SourceDistribution,
 			}
 			if file, added := read.AddedLocally[fingerprint]; added {
-				trusted.Source, trusted.AddedFrom = hostreport.SourceAddedLocally, file
+				trusted.Source, trusted.AddedFrom = trustreport.SourceAddedLocally, file
 			}
 			// Windows says itself where each root came from.
 			if details, found := store.Windows[fingerprint]; found {
 				trusted.Source = details.Source
 				trusted.FriendlyName, trusted.TrustedFor, trusted.Limits = details.FriendlyName, details.TrustedFor, details.Limits
-				if trusted.Source != hostreport.SourceAddedLocally {
+				if trusted.Source != trustreport.SourceAddedLocally {
 					trusted.AddedFrom = ""
 				}
 			}
-			if trusted.Source != hostreport.SourceDistribution || trusted.NotACA {
+			if trusted.Source != trustreport.SourceDistribution || trusted.NotACA {
 				details := certinfo.DescribeDetails(certificate)
 				trusted.SerialNumber, trusted.Details = certificate.SerialNumber.Text(16), &details
 			}
-			if trusted.Source == hostreport.SourceAddedLocally {
+			if trusted.Source == trustreport.SourceAddedLocally {
 				entry.AddedLocally++
 			}
 			entry.Roots = append(entry.Roots, trusted)
@@ -249,10 +251,10 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 		for _, certificate := range store.Certificates {
 			has[certread.Fingerprint(certificate)] = true
 		}
-		missing := []hostreport.MissingRoot{}
+		missing := []trustreport.MissingRoot{}
 		for fingerprint, file := range read.AddedLocally {
 			if !has[fingerprint] && reported[fingerprint] { // not expired ones
-				missing = append(missing, hostreport.MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
+				missing = append(missing, trustreport.MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
 			}
 		}
 		sort.Slice(missing, func(a, b int) bool { return missing[a].Subject < missing[b].Subject })

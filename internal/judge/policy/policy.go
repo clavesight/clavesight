@@ -29,9 +29,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -88,7 +88,7 @@ const (
 	// a quantum computer breaks the classical half, but the post-quantum
 	// half still protects the traffic, so the hybrid must not fail for it.
 	// It applies only when the key exchange also contains a post-quantum
-	// KEM (see pqc.IsKEM); the general rules for such a primitive
+	// KEM (see catalogue.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = subject.UseHybridClassical
 	// UseSoftwareSigning: a key the machine trusts to sign the software
@@ -154,8 +154,18 @@ func (p *Policy) Info() *policyinfo.Info {
 	return &policyinfo.Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
 }
 
+// CurrentFormat is the version of the policy file's layout. It goes up only
+// when an earlier Clavesight would misread a file, not when a field is added:
+// a field it does not know is an error to it already.
+const CurrentFormat = 1
+
 // Policy is a complete security policy.
 type Policy struct {
+	// Format is the version of the policy file's layout (CurrentFormat). A
+	// file without one is format 1. It is not Version, which is the
+	// author's own.
+	Format int `json:"format,omitempty"`
+
 	// Name, Version and Description describe the policy; they are shown
 	// in the report.
 	Name        string `json:"name"`
@@ -362,6 +372,15 @@ func looseName(name string) string {
 
 // parse reads and checks policy JSON.
 func parse(data []byte, subjects subject.Set) (*Policy, error) {
+	// The format comes first: a file of a later one can have fields this
+	// version does not know, and "unknown field" would not say why.
+	var layout struct {
+		Format *int `json:"format"`
+	}
+	if json.Unmarshal(data, &layout) == nil && layout.Format != nil && (*layout.Format < 1 || *layout.Format > CurrentFormat) {
+		return nil, fmt.Errorf("its \"format\" is %d, and this version of Clavesight reads format %d: use a newer Clavesight, or correct the number", *layout.Format, CurrentFormat)
+	}
+
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields() // catch misspelt field names
 	p := &Policy{subjects: subjects}
@@ -435,6 +454,7 @@ func checkRule(rule Rule) error {
 func (p *Policy) with(changes *Policy) *Policy {
 	result := &Policy{
 		subjects:    p.subjects,
+		Format:      p.Format,
 		Name:        changes.Name,
 		Version:     changes.Version,
 		Description: changes.Description,
@@ -486,10 +506,10 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// A rule for this exact algorithm wins.
 	if rule, found := p.Algorithms[protocol][name]; found {
 		p.noteUse("algorithms", protocol, name)
-		return Verdict{Classification: rule.Classification, Reason: rule.Reason}
+		return judgement.Because(rule.Classification, rule.Reason)
 	}
 	if len(primitives) == 0 {
-		return Verdict{Classification: Unclassified, Reason: "not covered by the policy"}
+		return judgement.Because(Unclassified, NotCoveredReason)
 	}
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
@@ -499,18 +519,18 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	hybrid := false
 	if use == UseKeyExchange {
 		for _, primitive := range primitives {
-			if pqc.IsKEM(primitive) {
+			if catalogue.IsKEM(primitive) {
 				hybrid = true
 			}
 		}
 	}
 
 	worst := ""
-	var reasons []primitiveReason
+	var reasons []judgement.Reason
 	unknown := []string{}
 	for _, primitive := range primitives {
 		primitiveUse := use
-		if hybrid && !pqc.IsKEM(primitive) {
+		if hybrid && !catalogue.IsKEM(primitive) {
 			primitiveUse = UseHybridClassical
 		}
 		rule, found := p.ruleFor(primitiveUse, primitive)
@@ -531,9 +551,9 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// An unknown primitive makes the result "unclassified", unless a
 	// known one already makes it non-compliant.
 	if len(unknown) > 0 && worst != NonCompliant {
-		return Verdict{Classification: Unclassified, Reason: "not covered by the policy: " + strings.Join(unknown, ", ")}
+		return judgement.Because(Unclassified, NotCoveredReason+": "+strings.Join(unknown, ", "))
 	}
-	return Verdict{Classification: worst, Reason: joinReasons(reasons)}
+	return Verdict{Classification: worst, Reasons: reasons}
 }
 
 // ruleFor finds the rule for a primitive used in the given way: the most
@@ -583,12 +603,9 @@ func (p *Policy) PrimitiveNames() []string {
 	return names
 }
 
-// primitiveReason is one reason for a verdict, with the primitives it is
-// given for.
-type primitiveReason struct {
-	text       string
-	primitives []string
-}
+// NotCoveredReason is the reason for a verdict of unclassified, followed by
+// the unknown primitives if only some are.
+const NotCoveredReason = "not covered by the policy"
 
 // addReason adds a primitive's reason to the list. Primitives with the very
 // same reason are kept together, so that an algorithm made of several
@@ -598,29 +615,20 @@ type primitiveReason struct {
 // A primitive that only narrows one already listed for the same reason is
 // left out: an RSA 3072 key has the primitives "RSA" and "RSA-3072", and
 // "RSA, RSA-3072: quantum-vulnerable" would say RSA twice.
-func addReason(reasons []primitiveReason, primitive string, text string) []primitiveReason {
+func addReason(reasons []judgement.Reason, primitive string, text string) []judgement.Reason {
 	if text == "" {
 		return reasons
 	}
 	for i := range reasons {
-		if reasons[i].text == text {
-			for _, listed := range reasons[i].primitives {
+		if reasons[i].Text == text {
+			for _, listed := range reasons[i].Primitives {
 				if strings.HasPrefix(primitive, listed+"-") {
 					return reasons
 				}
 			}
-			reasons[i].primitives = append(reasons[i].primitives, primitive)
+			reasons[i].Primitives = append(reasons[i].Primitives, primitive)
 			return reasons
 		}
 	}
-	return append(reasons, primitiveReason{text, []string{primitive}})
-}
-
-// joinReasons writes the reasons as "primitive, primitive: reason; ...".
-func joinReasons(reasons []primitiveReason) string {
-	parts := []string{}
-	for _, reason := range reasons {
-		parts = append(parts, strings.Join(reason.primitives, ", ")+": "+reason.text)
-	}
-	return strings.Join(parts, "; ")
+	return append(reasons, judgement.Reason{Primitives: []string{primitive}, Text: text})
 }

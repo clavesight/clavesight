@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/tpm"
@@ -23,10 +21,6 @@ type Options struct {
 	// root is the folder the system's files are read from: "/" normally.
 	// Only the tests change it, to a folder of sample files.
 	root string
-
-	// Policy classifies what the scan finds. If nil, the built-in policy
-	// is used.
-	Policy *policy.Policy
 
 	// MachineName, if not empty, replaces the machine's host name (the
 	// --machine option). MachineID and MachineIDSource are the machine's
@@ -65,12 +59,11 @@ type Options struct {
 var subjects = list.All()
 
 // Scan scans the machine it runs on. It always returns a report: anything
-// that cannot be read is listed in the report's problems.
+// that cannot be read is listed in the report's problems. The report holds
+// only facts: the readiness and the verdicts are worked out from them
+// afterwards (package judge).
 func Scan(options Options) *hostreport.Report {
 	started := time.Now()
-	if options.Policy == nil {
-		options.Policy = policy.Default(subjects)
-	}
 
 	// On Windows the root stays empty: file paths there start with a
 	// drive ("C:\..."), and filepath.Join("", path) keeps them whole,
@@ -79,25 +72,9 @@ func Scan(options Options) *hostreport.Report {
 		options.root = "/"
 	}
 
-	report := &hostreport.Report{
-		Mode:           "host",
-		ScanStarted:    started.UTC(),
-		Libraries:      []hostreport.Library{},
-		Packages:       []hostreport.Package{},
-		OpenSSLConfigs: []hostreport.OpenSSLConfig{},
-
-		RunningOpenSSLConfigs: []hostreport.RunningOpenSSLConfig{},
-		SSHServers:            []hostreport.SSHServer{},
-		SSHClients:            []hostreport.SSHClient{},
-		TrustStores:           []hostreport.TrustStore{},
-		RefusedCAs:            []hostreport.RefusedCAs{},
-		Java:                  []hostreport.Java{},
-		GoPrograms:            []hostreport.GoProgram{},
-		DotNetPrograms:        []hostreport.DotNetProgram{},
-		JavaLibraries:         []hostreport.JavaLibrary{},
-		Notes:                 []string{},
-		Problems:              []string{},
-	}
+	// A list left nil here becomes an empty one when the report is made into a
+	// record (package emptylists), so none has to be started.
+	report := &hostreport.Report{Mode: "host", ScanStarted: started.UTC().Truncate(time.Second)}
 
 	report.Machine = describeMachine(options, report)
 	if report.Machine.Administrator.IsNo() {
@@ -105,10 +82,9 @@ func Scan(options Options) *hostreport.Report {
 			"Not run as administrator (root): some files may not be readable, so the results may be incomplete.")
 	}
 
-	// The parts, in order (collect.go), then the policy's verdicts
-	// (policy.JudgeHost).
-	// What one part finds for a later part to read (collection.go).
-	found := newCollection()
+	// The parts, in order (collect.go).
+	// What one part finds for a later part to read.
+	found := subject.NewWorkspace()
 	// Each step is guarded: a fault in one leaves the others (guard.go).
 	step := func(what string, run func()) { guard(report, what, run) }
 	collect := func(name string, c subject.Collecting) {
@@ -124,11 +100,12 @@ func Scan(options Options) *hostreport.Report {
 			collect(finder.Name(), collecting)
 		}
 	}
-	// The subjects whose settings the disk search reads (subject.BeforeSearch).
-	for _, s := range subjects.Hosts {
-		if _, before := s.(subject.BeforeSearch); before {
-			collect(s.Name(), s)
-		}
+	// The subjects whose settings the disk search reads. The order comes from
+	// what each says it needs (subject.Needing). A mistake in that is found by
+	// the test of package list, not here.
+	beforeSearch, afterSearch, _ := subjects.CollectingOrder()
+	for _, s := range beforeSearch {
+		collect(s.Name(), s)
 	}
 	// Stopped Incus containers on ZFS are mounted for the disk search
 	// (containers.go), on a whole-machine scan of the real machine.
@@ -149,10 +126,8 @@ func Scan(options Options) *hostreport.Report {
 	progress.Stage("Reading more settings")
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
-	for _, s := range subjects.Hosts {
-		if _, before := s.(subject.BeforeSearch); !before {
-			collect(s.Name(), s)
-		}
+	for _, s := range afterSearch {
+		collect(s.Name(), s)
 	}
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {
@@ -176,7 +151,7 @@ func Scan(options Options) *hostreport.Report {
 	}
 	if options.ProbeServices {
 		progress.Stage("Connecting to listening services")
-		step("checking the listening services", func() { probeServices(report, options.root, processes, options.Policy) }) // services.go
+		step("checking the listening services", func() { probeServices(report, options.root, processes) }) // services.go
 	}
 	progress.Stage("Putting the report together")
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
@@ -184,7 +159,7 @@ func Scan(options Options) *hostreport.Report {
 		step("recording what is in use", func() { recordUse(report, watchedFiles(report), *processes) }) // inuse.go
 	}
 	if options.root == "/" || options.root == "" { // as for the running programs
-		markGoUnchecked(report, processes, runtime.GOOS) // inuse.go
+		step("reading what programs were started with", func() { markStarted(report, processes) }) // started.go
 	}
 	step("listing each file once", func() { mergeNames(report, options.root) }) // names.go: while the files are still there
 	renameMounted(report, mounted)                                              // containers.go: before naming
@@ -192,8 +167,6 @@ func Scan(options Options) *hostreport.Report {
 	release = func() {}
 	step("naming the containers", func() { nameContainers(report, options.root) }) // containers.go
 	report.Coverage = hostCoverage(report, options)                                // coverage.go
-	report.PQReadiness = readiness.Assess(subjects, report)                        // after all the facts
-	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()
 	return report

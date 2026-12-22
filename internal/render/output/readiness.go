@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -157,15 +159,15 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 // itemAnswers gives an item's three answers, each marked with its level as
 // in the summary it comes from.
 func itemAnswers(item estate.Item) (harvest, proof, overall string) {
-	sum := overview{harvest: item.HarvestNow, certificate: item.Proof, status: item.Overall}
-	return summaryValue(sum.harvest), summaryValue(sum.certificate), statusValue(sum)
+	sum := subject.Summary{Harvest: judgement.Line{State: item.HarvestNow()}, Certificate: judgement.Line{State: item.Proof()}, Status: judgement.Line{State: item.Overall()}}
+	return summaryValue(sum.Harvest), summaryValue(sum.Certificate), statusValue(sum)
 }
 
 // harvestReason is the reason beside a harvest now answer: the one its
 // summary gives, or else the reasons for the key exchange answer.
 func harvestReason(item estate.Item) string {
-	if item.HarvestReason != "" {
-		return item.HarvestReason
+	if item.HarvestReason() != "" {
+		return item.HarvestReason()
 	}
 	return strings.Join(item.Reasons, "; ")
 }
@@ -199,7 +201,7 @@ const (
 func machineText(item estate.Item) string {
 	switch {
 	case item.RunsOn != "":
-		return item.RunsOn + " (" + summaryValue(item.RunsOnHarvestNow) + ")"
+		return item.RunsOn + " (" + summaryValue(judgement.Line{State: item.RunsOnHarvestNow}) + ")"
 	case item.NotLinked != "":
 		return "not known: " + item.NotLinked
 	}
@@ -216,8 +218,8 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 	subheading(text, name)
 	harvest, proof, overall := itemAnswers(item)
 	rows := [][]string{{"Harvest now, decrypt later:", harvest}, {"Certificates:", proof}, {"Overall:", overall}}
-	if item.TLS != "" {
-		rows = append(rows, []string{"TLS:", answerText(item.TLS)}, []string{"SSH:", answerText(item.SSH)})
+	if item.AnswerFor(hostreport.AnswerTLS) != "" {
+		rows = append(rows, []string{"TLS:", answerText(item.AnswerFor(hostreport.AnswerTLS))}, []string{"SSH:", answerText(item.AnswerFor(hostreport.AnswerSSH))})
 	}
 	for _, own := range answers { // VPN, data at rest
 		if answer := item.AnswerFor(own.Protocol); answer != "" {

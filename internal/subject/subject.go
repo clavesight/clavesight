@@ -10,7 +10,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -60,7 +63,7 @@ type Server interface {
 }
 
 // Verdicts gives the judgement of each subject of a server's report.
-// netreport.ServerVerdicts is one.
+// judgement.Verdicts is one.
 type Verdicts interface {
 	// Of gives the judgement of the subject with this name, or an empty
 	// one if it was not judged.
@@ -319,6 +322,11 @@ type MachineAnswer struct {
 	FromStacks bool
 }
 
+// With is the answer as a machine's readiness holds it, given its value.
+func (a MachineAnswer) With(value string) hostreport.TopicAnswer {
+	return hostreport.TopicAnswer{ID: a.Protocol, Label: a.Label, Answer: value, HarvestNow: a.HarvestNow}
+}
+
 // Host is one section of the machine's host report (hostreport.Report),
 // for example the VPN settings.
 type Host interface {
@@ -327,10 +335,11 @@ type Host interface {
 
 	// Collect reads the subject's facts from the machine, under root ("/"
 	// for the real machine, or the folder of a test's sample files), and
-	// puts them in the report. It runs after the report holds what the
-	// subject needs from other parts (the FIPS mode, the packages). work is
-	// what the scan's parts leave for each other (see Workspace).
-	Collect(report *hostreport.Report, root string, work Workspace)
+	// puts them in the report. It runs once the machine's FIPS mode and
+	// packages are in the report; a subject that needs another's facts as
+	// well says which (see Needing). work is what the scan's parts leave for
+	// each other (see Workspace).
+	Collect(report *hostreport.Report, root string, work *Workspace)
 
 	// Present says whether the report holds this subject's part.
 	Present(report *hostreport.Report) bool
@@ -376,25 +385,9 @@ type Answer struct {
 	Reasons []string
 }
 
-// Summary is the lines at the top of a report: what recorded traffic is
-// worth, what the far end proves itself with, and the two together.
-type Summary struct {
-	// Harvest is what a recorded session is worth to someone who can
-	// break the key exchange later: "protected", "partly protected",
-	// "exposed" or "unknown", then the reason in brackets.
-	Harvest string
-	// Certificate is what proves who an end is: "post-quantum",
-	// "post-quantum and older", "not post-quantum", "unknown" or "not
-	// checked". It is "" for a protocol that has no certificates or keys, and
-	// the line is left out.
-	Certificate string
-	// CertificateLabel names that line: "Certificate", "Host key" or, for a
-	// client, what it accepts.
-	CertificateLabel string
-	// Status is the whole answer: "PQC safe", "PQC capable", "not yet",
-	// "unknown" or "not assessed". The two lines above give the reason.
-	Status string
-}
+// Summary is the lines at the top of a report (see package judgement, which
+// has the words each may hold).
+type Summary = judgement.Summary
 
 // Section is the topic of the host report that a subject's part is drawn
 // in. Everything about one topic is in one section: a reader looking for
@@ -478,12 +471,11 @@ const (
 
 // Placed is implemented by a host subject, or a finder that is Drawn, whose
 // section is not drawn in the usual place. The order of the sections in the
-// report is not the order of the lists. The order of the list of host
-// subjects is the order of collecting, judging and the readiness parts, each
-// with its own dependencies: the machine's certificates must follow the
-// trust stores they check against, and their readiness parts follow every
-// other subject's. Sections of the same place are drawn in the order of the
-// lists.
+// report is not the order of the lists. The list of host subjects has the
+// order of judging and of the readiness parts, where the machine's
+// certificates follow every other subject. (The order of collecting is worked
+// out from what each subject needs: see Needing.) Sections of the same place
+// are drawn in the order of the lists.
 type Placed interface{ Place() Place }
 
 // PlaceOf says where a subject's (or finder's) section is drawn.
@@ -503,18 +495,47 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
-// BeforeSearch is implemented by a host subject that is collected before the
-// Java installations and the disk search, instead of after it with the
-// others, because something in the search reads what it collects (the .NET
-// Framework's settings, for the .NET program finder).
-type BeforeSearch interface{ BeforeSearch() }
-
 // AfterRunning is implemented by a host subject that says, once the running
 // programs are known, whether what it found is in use (a certificate's
 // service, for example). processes is nil when the running programs were not
 // read (a scan of sample files). It runs after every subject has collected.
 type AfterRunning interface {
-	MarkUse(report *hostreport.Report, work Workspace, processes *processreport.Result)
+	MarkUse(report *hostreport.Report, work *Workspace, processes *processreport.Result)
+}
+
+// Started is implemented by a finder or host subject for which it matters how
+// running programs were started: a variable in the environment, or an option,
+// can override the files on the disk.
+type Started interface {
+	// StartSettings are the settings it wants to know. Nothing else is read
+	// from an environment or kept of a command line.
+	StartSettings() []processreport.StartSetting
+
+	// MarkStarted puts what the running programs were started with in the
+	// report. It is called once, after everything has been collected. It
+	// returns what a reader should be told may have been missed if not every
+	// program could be read ("`OPENSSL_CONF`"); nothing if that does not
+	// matter on this machine, or the report says it already.
+	MarkStarted(report *hostreport.Report, started StartedPrograms) []string
+}
+
+// StartedPrograms are the running programs, for Started.
+type StartedPrograms struct {
+	// Result is nil if the running programs could not be listed.
+	Result *processreport.Result
+	// System is the operating system scanned, as Go calls it ("linux").
+	System string
+	// Same puts a path in a form that can be compared with another's: links
+	// followed and, on Windows, in lower case.
+	Same func(path string) string
+}
+
+// Processes are the running programs, none if they could not be listed.
+func (s StartedPrograms) Processes() []processreport.Process {
+	if s.Result == nil {
+		return nil
+	}
+	return s.Result.Processes
 }
 
 // Probing is a host subject that wants this machine's own services connected
@@ -530,7 +551,7 @@ type Probing interface {
 // ReportService is the report's entry for a listening port. It has this name
 // so that it can be embedded: a Service has a field called Service, which an
 // embedded field of that name would hide.
-type ReportService = hostreport.Service
+type ReportService = servicereport.Service
 
 // ProbeTarget is a listening port that a Probing subject wants connected to:
 // the report's entry for it, and what the connecting needs to know that the
@@ -584,21 +605,6 @@ type Shown struct {
 	Starts, Contains []string
 }
 
-// Workspace is what the parts of one scan leave for each other while it
-// runs. It is not part of the report: the report says what the machine has,
-// this holds what is still to be used, such as the trusted roots the
-// trust-store subject read, which the certificates are checked against.
-type Workspace interface {
-	// Notes are the files the disk search or a finder noted under a topic
-	// (Found.Note), in the order they were noted.
-	Notes(topic string) []string
-
-	// Keep leaves a value for a later part under a key the two agree on, and
-	// Kept gets it back (nil if nothing was kept).
-	Keep(key string, value any)
-	Kept(key string) any
-}
-
 // Stacked is implemented by a host subject, or a finder, whose readiness
 // parts are TLS, SSH or VPN software, such as an SSH client, a Go program or
 // strongSwan. The machine's answers are worked out from every such part
@@ -616,12 +622,21 @@ type Stacked interface {
 	Stacks(report *hostreport.Report) []StackPart
 }
 
-// Answering is a host subject whose report entries carry a post-quantum
-// answer of their own (a certificate, a VPN connection). Records hold the
-// entries' facts without the answers, so the readiness assessment has the
-// subject work them out, after a scan and again when a record is read.
+// Answering is a host subject, or a finder, whose report entries carry values
+// that are worked out from their facts: a certificate's post-quantum answer,
+// what a library can do. Records hold the facts without them (such fields
+// have the JSON name "-"), so the readiness assessment has the subject work
+// them out before anything else, after a scan and again when a record is
+// read. It must give the same values however often it is called.
 type Answering interface {
 	AnswerEntries(report *hostreport.Report)
+}
+
+// Able is an Answering finder or host subject whose entries are software:
+// it lists what AnswerEntries worked out about each, for the JSON report's
+// "judged" block.
+type Able interface {
+	Abilities(report *hostreport.Report) []hostreport.Ability
 }
 
 // StackPart is a readiness part, and the file whose use means the part is in
@@ -635,21 +650,6 @@ type StackPart struct {
 	Folder bool
 }
 
-// Trailing is implemented by a finder with readiness parts that come after
-// the machine's other SSH parts (libssh's, where they always were), as well
-// as, or instead of, its Stacks. It only keeps the order.
-type Trailing interface {
-	TrailingStacks(report *hostreport.Report) []StackPart
-}
-
-// Kinded is implemented by a Stacked subject or finder whose parts are not
-// libraries: it names their kind (hostreport.KindProgram or KindSetting), so
-// the host report lists them apart from the libraries. A part that already
-// has a kind keeps it.
-type Kinded interface {
-	StackKind() string
-}
-
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {
 	stack := make([]StackPart, 0, len(parts))
@@ -657,6 +657,16 @@ func Settings(parts []hostreport.PQPart) []StackPart {
 		stack = append(stack, StackPart{PQPart: part})
 	}
 	return stack
+}
+
+// OfKind says what kind of software the parts are, where that is not a
+// library (hostreport.KindProgram, KindRuntime or KindSetting): the host
+// report has a table for each kind.
+func OfKind(kind string, parts []StackPart) []StackPart {
+	for i := range parts {
+		parts[i].Kind = kind
+	}
+	return parts
 }
 
 // HostFindings is Findings for the host report. It can also add a finding
@@ -715,7 +725,7 @@ type Finder interface {
 // the configuration they use). It is called once, after the machine's FIPS
 // mode is known.
 type Collecting interface {
-	Collect(report *hostreport.Report, root string, work Workspace)
+	Collect(report *hostreport.Report, root string, work *Workspace)
 }
 
 // Searcher is implemented by a finder that does more in the disk search than
@@ -758,10 +768,10 @@ const (
 
 // Found is what the disk search gives a finder to pass facts on with.
 type Found interface {
-	// Note records a file for a later stage of the scan, under a topic the
-	// two agree on (the trust stores read the topic "go-root-list": the
-	// Go programs that carry Go's own list of root certificates).
-	Note(topic, path string)
+	// Note records a file for a later stage of the scan, under a topic (see
+	// Workspace): the Go programs that carry Go's own list of root
+	// certificates, for the trust stores.
+	Note(topic Topic, path string)
 
 	// Unreadable says that a file the finder asked for could not be read
 	// (a damaged archive); the search counts them in its summary.
@@ -775,7 +785,7 @@ type Owned interface {
 	// Paths are the paths to ask about.
 	Paths(report *hostreport.Report) []string
 	// SetPackage records the package that owns the file at path.
-	SetPackage(report *hostreport.Report, path string, p *hostreport.Package)
+	SetPackage(report *hostreport.Report, path string, p *softwarereport.Package)
 }
 
 // Folders is implemented by a finder whose items are folders (a Java
@@ -795,15 +805,37 @@ type Drawn interface {
 	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
 }
 
-// Tabled is implemented by a finder or host subject whose items are rows of
-// the TLS AND SSH SOFTWARE table (the rows themselves come from the readiness
-// parts).
+// Tabled is implemented by a finder or host subject with something to say in
+// the software tables, beyond the rows its readiness parts make.
 type Tabled interface {
-	// Cells gives the COMPLIANCE cell of each row, by the item's path.
-	Cells(report *hostreport.Report, v *judgement.Report, d Drawing) map[string]string
-	// TableItems are the findings' names the table already says in its
-	// rows, so the findings list leaves them out.
-	TableItems(report *hostreport.Report) []string
+	Rows(report *hostreport.Report, v *judgement.Report, d Drawing) TableRows
+}
+
+// TableRows is what a subject adds to the software tables. Each field may be
+// left empty.
+type TableRows struct {
+	// Compliance is the COMPLIANCE cell of each item's row, by its path.
+	Compliance map[string]string
+
+	// Reasons are sentences to add to a row's REASON cell, by RowKey, for
+	// what the policy finds (the readiness parts, which the reasons come
+	// from, do not depend on the policy).
+	Reasons map[string]string
+
+	// Findings are the names of the findings that the rows show already, so
+	// that the list of other findings leaves them out.
+	Findings []string
+
+	// NotFromPackage are the paths of the items that no package owns
+	// (installed by hand or by other software). The PATH column marks them.
+	NotFromPackage []string
+
+	// Extra are rows that are not parts of the answer.
+	Extra []ExtraRow
+
+	// Others are rows for the table of other cryptography libraries. The
+	// report leaves out those whose path has a row in the main tables.
+	Others []OtherLibrary
 }
 
 // ExtraRow is a row of a software table that is not a part of the answer:
@@ -823,22 +855,8 @@ type ExtraRow struct {
 	Ready, Use string
 }
 
-// Extra is implemented by a host subject that adds rows to the software
-// tables beyond its readiness parts.
-type Extra interface {
-	ExtraRows(report *hostreport.Report) []ExtraRow
-}
-
 // RowKey names a row of the software tables by what it is and its file.
 func RowKey(what, path string) string { return what + "\x1f" + path }
-
-// Policied is implemented by a host subject whose rows of the software
-// tables have findings from the policy, which the rows say in their REASON
-// cell (the readiness parts do not depend on the policy).
-type Policied interface {
-	// PolicyReasons gives the sentence to add to a row's reason, by RowKey.
-	PolicyReasons(report *hostreport.Report, v *judgement.Report) map[string]string
-}
 
 // Replacing is implemented by a finder that knows TLS or SSH libraries by
 // their file names, so that the scan can report an old copy that programs
@@ -871,7 +889,7 @@ type MachineRef struct {
 // certificates a machine trusts. The CBOM of many machines uses them to link
 // a server's certificate chain to the machines that trust its root.
 type Rooting interface {
-	TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot
+	TrustedRoots(report *hostreport.Report) []trustreport.Root
 }
 
 // Providing is implemented by a finder whose items can provide algorithms,
@@ -889,15 +907,6 @@ type Crowded interface {
 	// how many to list, and the plural noun for "... and 3 more Go
 	// programs".
 	Crowd() (prefix string, limit int, plural string)
-}
-
-// Listed is implemented by a finder whose items are rows of the table of
-// other cryptography libraries (below the main TLS AND SSH SOFTWARE table)
-// when they are not rows of the main one.
-type Listed interface {
-	// Others gives a row for each item that is not already a row of the
-	// main table; counted holds the paths that are.
-	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
 }
 
 // Owning is implemented by a finder that does more with the package manager
@@ -923,36 +932,16 @@ type OwnerLookup interface {
 // Owner is the package that owns a file.
 type Owner struct {
 	// Package is the package in the report's form.
-	Package *hostreport.Package
+	Package *softwarereport.Package
 	// Name is the package's name, and Upstream the version it carries of the
 	// software itself (without the distribution's release number).
 	Name, Upstream string
-}
-
-// Unowned is implemented by a finder whose items can be files no package
-// owns (installed by hand or by other software), which the table marks in
-// its PATH column.
-type Unowned interface {
-	// NotFromPackage gives the paths of the items no package owns.
-	NotFromPackage(report *hostreport.Report) []string
-}
-
-// Unanswered is implemented by a finder that still lists its items in a
-// report saved before the readiness answers existed, which has none: they
-// are rows of the main table, saying so, and with the policy's verdict.
-type Unanswered interface {
-	// Unanswered gives a row for each item, or none where the report has
-	// readiness answers.
-	Unanswered(report *hostreport.Report) []OtherLibrary
 }
 
 // OtherLibrary is one row of the table of other cryptography libraries.
 type OtherLibrary struct {
 	// Name and About are the first two cells, Where the path.
 	Name, About, Where string
-	// NotFromPackage says that no package owns the file: the table then
-	// marks the path.
-	NotFromPackage bool
 	// Part and Item say where the policy's verdict for it is kept
 	// (judgement.Report.Of(Part, Item)).
 	Part, Item string

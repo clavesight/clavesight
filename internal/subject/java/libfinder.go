@@ -13,8 +13,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -30,7 +33,6 @@ var (
 	_ subject.Owned   = LibraryFinder{}
 	_ subject.Stacked = LibraryFinder{}
 	_ subject.Tabled  = LibraryFinder{}
-	_ subject.Listed  = LibraryFinder{}
 )
 
 var _ subject.Referring = LibraryFinder{}
@@ -68,13 +70,13 @@ func (LibraryFinder) Recognise(report *hostreport.Report, path, full string, fou
 }
 
 // libraryFrom turns a library found in an archive into the report's form.
-func libraryFrom(l ArchiveLibrary) hostreport.JavaLibrary {
-	library := hostreport.JavaLibrary{
+func libraryFrom(l ArchiveLibrary) javareport.Library {
+	library := javareport.Library{
 		Name: l.Name, Artifact: l.Artifact, Version: l.Version, Group: l.Group, MavenArtifact: l.MavenArtifact,
-		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, Capabilities: l.Capabilities,
+		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, FoundInFile: l.FoundInFile,
 	}
-	if library.Capabilities == nil {
-		library.Capabilities = []string{} // so the JSON shows [] rather than null
+	if library.FoundInFile == nil {
+		library.FoundInFile = []string{} // so the JSON shows [] rather than null
 	}
 	if l.Group != "" && l.MavenArtifact != "" && l.Version != "" {
 		library.PURL = "pkg:maven/" + l.Group + "/" + l.MavenArtifact + "@" + l.Version
@@ -86,7 +88,7 @@ func libraryFrom(l ArchiveLibrary) hostreport.JavaLibrary {
 func (LibraryFinder) Files(report *hostreport.Report) []string {
 	paths := []string{}
 	for _, l := range report.JavaLibraries {
-		paths = append(paths, l.Archive, hostreport.JavaLibraryPath(l))
+		paths = append(paths, l.Archive, javareport.LibraryPath(l))
 	}
 	return paths
 }
@@ -105,7 +107,7 @@ func (LibraryFinder) Paths(report *hostreport.Report) []string {
 
 // SetPackage records the package that owns an archive, on every library
 // inside it.
-func (LibraryFinder) SetPackage(report *hostreport.Report, path string, p *hostreport.Package) {
+func (LibraryFinder) SetPackage(report *hostreport.Report, path string, p *softwarereport.Package) {
 	for i := range report.JavaLibraries {
 		if report.JavaLibraries[i].Archive == path {
 			report.JavaLibraries[i].Package = p
@@ -120,20 +122,12 @@ func (LibraryFinder) SetPackage(report *hostreport.Report, path string, p *hostr
 func (LibraryFinder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.JavaLibraries {
 		l := &report.JavaLibraries[i]
-		var primitive string
-		switch part := hostreport.JavaLibraryPart(*l); {
-		case hostreport.IsBouncyCastleTLS(*l):
-			primitive = hostreport.BouncyCastleTLSPrimitive(*l)
-		case l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips"):
+		if len(l.Primitives) == 0 {
 			continue
-		case slices.Contains(l.Capabilities, "ML-KEM"):
-			primitive = hostreport.PrimitiveBouncyCastlePQ
-		default:
-			primitive = hostreport.PrimitiveBouncyCastleNoPQ
 		}
-		verdict := c.Classify(subject.ProtocolHost, l.Name, []string{primitive})
-		f.Judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
-		f.NoteItem(hostreport.JavaLibraryItem(*l), verdict)
+		verdict := c.Classify(subject.ProtocolHost, l.Name, l.Primitives)
+		f.Judge(javareport.PartJavaLibrary, javareport.LibraryItem(*l), verdict)
+		f.NoteItem(javareport.LibraryItem(*l), verdict)
 	}
 }
 
@@ -142,19 +136,19 @@ func (LibraryFinder) Judge(report *hostreport.Report, c subject.Classifier, f su
 func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, l := range report.JavaLibraries {
-		if !hostreport.IsBouncyCastleTLS(l) {
+		if !javareport.IsBouncyCastleTLS(l) {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
-			Path: hostreport.JavaLibraryPath(l)}, File: l.Archive}
-		switch hostreport.BouncyCastleTLSPrimitive(l) {
-		case hostreport.PrimitiveBCTLSFirst:
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "Bouncy Castle TLS", Version: l.Version, What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + javareport.LibraryPart(l) + ")",
+			Path: javareport.LibraryPath(l)}, File: l.Archive}
+		switch strings.Join(l.Primitives, "") {
+		case catalogue.BouncyCastleTLSFirst:
 			part.Ready("offers X25519MLKEM768 first by default")
-		case hostreport.PrimitiveBCTLSLater:
+		case catalogue.BouncyCastleTLSLater:
 			part.Ready("offers X25519MLKEM768 by default, after the classical groups")
-		case hostreport.PrimitiveBCTLSWithout:
+		case catalogue.BouncyCastleTLSWithout:
 			part.NotReady("no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)")
-			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
+			if strings.Contains(javareport.LibraryPart(l), "fips") {
 				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"
 			}
 		}
@@ -163,27 +157,36 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	return parts
 }
 
-// Cells gives the COMPLIANCE cell of each copy of Bouncy Castle's TLS code
+// Rows is what the libraries in Java archives add to the software tables.
+func (f LibraryFinder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+		Others:     f.otherLibraries(report),
+	}
+}
+
+// compliance gives the COMPLIANCE cell of each copy of Bouncy Castle's TLS code
 // that has a verdict (the other libraries are not rows of the main table).
-func (LibraryFinder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (LibraryFinder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, l := range report.JavaLibraries {
-		if !hostreport.IsBouncyCastleTLS(l) {
+		if !javareport.IsBouncyCastleTLS(l) {
 			continue
 		}
-		if cell := d.PolicyColumn(v.Of(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l)), nil); cell != "" {
-			cells[hostreport.JavaLibraryPath(l)] = cell
+		if cell := d.PolicyColumn(v.Of(javareport.PartJavaLibrary, javareport.LibraryItem(l)), nil); cell != "" {
+			cells[javareport.LibraryPath(l)] = cell
 		}
 	}
 	return cells
 }
 
-// TableItems are all the libraries: the findings list leaves out each one
+// findingsShown are all the libraries: the findings list leaves out each one
 // that the table of libraries shows, in either of its tables.
-func (LibraryFinder) TableItems(report *hostreport.Report) []string {
+func (LibraryFinder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, l := range report.JavaLibraries {
-		items = append(items, hostreport.JavaLibraryItem(l))
+		items = append(items, javareport.LibraryItem(l))
 	}
 	return items
 }
@@ -204,16 +207,13 @@ var bouncyCastleParts = map[string]string{
 	"bcjmail":     "S/MIME email, with bcprov's algorithms",
 }
 
-// Others gives a row of the table of other libraries for each library that
-// is not Bouncy Castle's TLS part (which the main table shows).
-func (LibraryFinder) Others(report *hostreport.Report, counted map[string]bool) []subject.OtherLibrary {
+// otherLibraries gives a row of the table of other libraries for each library
+// (the report leaves out Bouncy Castle's TLS part, which the main table shows).
+func (LibraryFinder) otherLibraries(report *hostreport.Report) []subject.OtherLibrary {
 	others := []subject.OtherLibrary{}
 	for _, l := range report.JavaLibraries {
-		if counted[hostreport.JavaLibraryPath(l)] {
-			continue
-		}
 		about := "inside a Java archive"
-		if part := bouncyCastleParts[hostreport.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
+		if part := bouncyCastleParts[javareport.LibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
 			about += "; " + part
 		}
 		if len(l.Capabilities) > 0 {
@@ -222,12 +222,12 @@ func (LibraryFinder) Others(report *hostreport.Report, counted map[string]bool) 
 		// The part as well as the name: one library is often several
 		// archives ("Bouncy Castle 1.80 (bcprov)", "... (bcpkix)").
 		name := strings.TrimSpace(l.Name + " " + l.Version)
-		if part := hostreport.JavaLibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
+		if part := javareport.LibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
 			name += " (" + part + ")"
 		}
 		others = append(others, subject.OtherLibrary{
-			Name: name, About: about, Where: hostreport.JavaLibraryPath(l),
-			Part: hostreport.PartJavaLibrary, Item: hostreport.JavaLibraryItem(l),
+			Name: name, About: about, Where: javareport.LibraryPath(l),
+			Part: javareport.PartJavaLibrary, Item: javareport.LibraryItem(l),
 		})
 	}
 	return others

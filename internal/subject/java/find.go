@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 
@@ -30,9 +29,11 @@ type Installation struct {
 	Vendor      string // for example "Red Hat, Inc."
 	ImageType   string // "JDK" or "JRE"
 
-	Capabilities     []string
-	CapabilitiesNote string // why some are missing, if they are
-	Primitives       []string
+	// HybridGroup says whether X25519MLKEM768 is in its TLS code
+	// (tlsgroups.go), and NSSFIPSOnly that all its cryptography is the NSS
+	// FIPS module's.
+	HybridGroup scalar.Tri
+	NSSFIPSOnly bool
 
 	SecurityFile        string     // its java.security
 	SettingsFiles       []string   // every settings file read, in order
@@ -43,7 +44,6 @@ type Installation struct {
 
 	TLSDisabledAlgorithms      []string
 	CertPathDisabledAlgorithms []string
-	Checks                     []Check
 }
 
 // place is a folder that may hold Java installations, and how deep to
@@ -166,19 +166,12 @@ func isJavaHome(locate locator, folder string) bool {
 func read(locate locator, home, foundBy string, fipsOn bool) (Installation, string) {
 	installation := Installation{
 		Path: home, FoundBy: foundBy,
-		Capabilities: []string{}, Primitives: []string{},
 		SettingsFiles: []string{}, Providers: []string{},
-		TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}, Checks: []Check{},
+		TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{},
 	}
 
-	var release version // zero if not known
-	major := 0          // the major version, 0 if not known
 	if id, ok := readIdentity(locate, home); ok {
 		installation.Version, installation.VersionFrom, installation.Vendor, installation.ImageType = id.version, id.from, id.vendor, id.imageType
-		if v, ok := parseVersion(id.version); ok {
-			installation.Capabilities, installation.Primitives = details(v)
-			major, release = v.major, v
-		}
 	}
 	if installation.ImageType == "" {
 		installation.ImageType = "JRE"
@@ -197,56 +190,11 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	installation.SettingsFiles = s.files
 	installation.FollowsCryptoPolicy, installation.CryptoPolicyHow = scalar.ParseTri(s.followsPolicy), s.policyHow
 	installation.Providers, installation.ProvidersNote = s.providers, s.providersNote
-	installation.TLSDisabledAlgorithms = splitList(s.values[tlsSetting])
-	installation.CertPathDisabledAlgorithms = splitList(s.values[certPathSetting])
-	installation.Checks = runChecks(s.values)
-
-	// What the Java's own files say about the hybrid group, which can
-	// overrule the version (tlsgroups.go).
-	switch tlsGroupState(locate, home) {
-	case groupPresent:
-		switch {
-		case backportOnByDefault(installation.Vendor, release):
-			// Judged like a Java 27, whose settings checks below then
-			// apply to it too.
-			installation.Capabilities = append(installation.Capabilities, CapabilityTLSMLKEM)
-			installation.Primitives = []string{primitiveJava27}
-		case major > 0 && major < 27:
-			installation.Capabilities = append(installation.Capabilities, CapabilityTLSMLKEMBackport)
-			installation.Primitives = []string{primitiveTLSMLKEMBackport}
-		}
-	case groupAbsent:
-		if slices.Contains(installation.Capabilities, CapabilityTLSMLKEM) {
-			installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEM })
-			installation.Primitives = append(installation.Primitives, primitiveTLSMLKEMOff)
-		}
-		installation.CapabilitiesNote = groupAbsentNote
-	}
-
-	if slices.Contains(installation.Capabilities, CapabilityTLSMLKEMBackport) && tlsMLKEMRefused(s.values) {
-		installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEMBackport })
-		installation.Primitives = []string{primitiveTLSMLKEMOff}
-		installation.CapabilitiesNote = tlsMLKEMNote
-	}
-	if slices.Contains(installation.Capabilities, CapabilityTLSMLKEM) && tlsMLKEMRefused(s.values) {
-		installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEM })
-		installation.Primitives = append(installation.Primitives, primitiveTLSMLKEMOff)
-		installation.CapabilitiesNote = tlsMLKEMNote
-	}
-	if s.fipsLimited {
-		installation.Capabilities, installation.Primitives = limitToNSSFIPS(installation.Capabilities, installation.Primitives)
-		installation.CapabilitiesNote = fipsNote
-	}
+	installation.TLSDisabledAlgorithms = inForce(s.values, tlsSetting)
+	installation.CertPathDisabledAlgorithms = inForce(s.values, certPathSetting)
+	installation.NSSFIPSOnly = s.fipsLimited
+	installation.HybridGroup = hybridGroupIn(locate, home)
 	return installation, ""
-}
-
-// backportOnByDefault says whether a Java's backported hybrid group is
-// known to be on without any setting. Only Oracle's Java 25.0.5 and later
-// updates of 25 have been seen: 25.0.5.1 offered X25519MLKEM768 as a client
-// and accepted it as a server (December 2026). Other vendors, and Oracle's
-// backports to 17 and 21, have not been tried.
-func backportOnByDefault(vendor string, v version) bool {
-	return vendor == "Oracle Corporation" && v.major == 25 && v.update >= 5
 }
 
 // realPath resolves symbolic links in a system path, keeping it a system

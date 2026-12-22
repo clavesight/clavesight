@@ -23,8 +23,12 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // software is one IPsec program: its name, the package it comes in, and
@@ -71,7 +75,7 @@ func collectSoftware(report *hostreport.Report, root string) {
 		if program == "" && !installed {
 			continue
 		}
-		report.VPNSoftware = append(report.VPNSoftware, hostreport.VPNProgram{Name: s.name, Version: version, Program: program})
+		report.VPNSoftware = append(report.VPNSoftware, vpnreport.Program{Name: s.name, Version: version, Program: program})
 	}
 }
 
@@ -96,21 +100,24 @@ func packageVersion(report *hostreport.Report, name string) (string, bool) {
 	return "", false
 }
 
+// hasMLKEM says whether a version of the IPsec software has ML-KEM.
+func hasMLKEM(name, version string) bool {
+	return catalogue.Of(catalogue.Evidence{Name: name, Version: version}).Can(catalogue.MLKEM)
+}
+
 // softwareParts are the "VPN" parts of the software found: can it do ML-KEM?
 func softwareParts(report *hostreport.Report) []subject.StackPart {
 	fips := report.FIPSMode.IsYes()
 	parts := []subject.StackPart{}
 	for _, program := range report.VPNSoftware {
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program,
-			What: hostreport.VersionText(program.Name, program.Version)}, File: program.Program}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program, Name: program.Name, Version: program.Version,
+			What: softwarereport.VersionText(program.Name, program.Version)}, File: program.Program}
 		switch {
-		case program.Version == "":
+		case !vercmp.Readable(program.Version):
 			part.NotKnown("version not known")
-		case program.Name == "strongSwan" && versionBelow(program.Version, 6, 0, 0):
-			part.NotReady("strongSwan has ML-KEM only from 6.0")
-		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 0):
-			part.NotReady("Libreswan has ML-KEM only from 5.4")
-		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 2):
+		case !hasMLKEM(program.Name, program.Version):
+			part.NotReady(program.Name + " has ML-KEM only from " + catalogue.Since(program.Name, catalogue.MLKEM))
+		case program.Name == "Libreswan" && vercmp.Before(program.Version, 5, 4, 2):
 			part.NotReady("this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)")
 		case program.Name == "Libreswan" && fips:
 			part.NotReady("in FIPS mode Libreswan refuses ML-KEM")

@@ -44,6 +44,11 @@ type ContainerImage struct {
 	Name   string   `json:"name"`
 	Layers []string `json:"layers"`
 
+	// Container is true for the files a container has of its own, over those
+	// of its image. If none of them is TLS or SSH software it has nothing to
+	// answer for.
+	Container bool `json:"container"`
+
 	// Hidden are the report's files in these layers that a container
 	// made from the image would not see: a later layer replaces or
 	// deletes them.

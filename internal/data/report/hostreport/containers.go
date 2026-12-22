@@ -10,8 +10,7 @@ type ContainerFolder struct {
 // files found in it. Settings inside it are not read, and nothing says
 // what runs in it.
 type ImageReadiness struct {
-	Name  string   `json:"name"`
-	TLS   string   `json:"tls"`
-	SSH   string   `json:"ssh"`
-	Parts []PQPart `json:"parts"`
+	Name    string   `json:"name"`
+	Answers Answers  `json:"answers"` // TLS and SSH
+	Parts   []PQPart `json:"parts"`
 }

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -99,7 +100,7 @@ func pageSection(title, name, service, empty, prefix string, items []estate.Item
 // pageClass is the page's colour for an answer's word: the same level as in
 // the other reports, under this page's names for them.
 func pageClass(word string) string {
-	if word == "not yet" {
+	if word == judgement.NotYet {
 		return "no" // see overallClass for one item's
 	}
 	switch summaryLevel(word) {
@@ -116,10 +117,10 @@ func pageClass(word string) string {
 // overallClass is pageClass for an item's overall answer, where "not yet" is
 // only fair when its key exchange is fine (see statusValue).
 func overallClass(item estate.Item) string {
-	if item.Overall == "not yet" && item.HarvestNow != "exposed" {
+	if item.Overall() == judgement.NotYet && item.HarvestNow() != judgement.Exposed {
 		return "partly"
 	}
-	return pageClass(item.Overall)
+	return pageClass(item.Overall())
 }
 
 // refLine is one entry of a list in a row, with the reference people can

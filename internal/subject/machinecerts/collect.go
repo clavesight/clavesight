@@ -28,7 +28,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
@@ -39,8 +41,8 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
-// stateKey is where the subject keeps its scan state in the workspace.
-const stateKey = "machine-certificates"
+// stateSlot is where the subject keeps its scan state in the workspace.
+var stateSlot = subject.NewSlot[*state]("machine-certificates")
 
 // state is what the reading leaves for MarkUse, which runs once the running
 // programs are known. The report does not keep it.
@@ -57,7 +59,7 @@ type state struct {
 // Collect reads the machine's own certificates: on Windows the registry's
 // stores, elsewhere the usual certificate files under root. The trust
 // stores' pool (subject truststore) is where issuers are looked for.
-func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	now := report.ScanStarted
 	var read *certificates.Result
 	pool := []*x509.Certificate{}
@@ -73,7 +75,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 	kept := &state{containerRuns: map[string]*processreport.Result{}}
 	report.Certificates, kept.signs = DescribeIn(read, now, "")
 	collectContainerCertificates(report, kept, root, pool, now)
-	work.Keep(stateKey, kept)
+	stateSlot.Keep(work, kept)
 }
 
 // collectContainerCertificates does the same inside each running container
@@ -122,8 +124,8 @@ type serviceSigns struct {
 // DescribeIn (exported for the tests) does the same for a running container's
 // certificates ("" for the machine's own). signs gives, for each entry in
 // the same order, the signs of each of its services (entry.UsedBy).
-func DescribeIn(read *certificates.Result, now time.Time, container string) (described []hostreport.MachineCertificate, signs [][]serviceSigns) {
-	described = []hostreport.MachineCertificate{}
+func DescribeIn(read *certificates.Result, now time.Time, container string) (described []certreport.MachineCertificate, signs [][]serviceSigns) {
+	described = []certreport.MachineCertificate{}
 	// Own certificates also serve as issuers (a machine can hold its CA's
 	// certificate in its Personal store).
 	pool := append([]*x509.Certificate{}, read.Pool...)
@@ -135,7 +137,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 		c := own.Certificate
 		// The same certificate can be in several stores (and several
 		// users'): list each place, as the thumbprint shows.
-		entry := hostreport.MachineCertificate{
+		entry := certreport.MachineCertificate{
 			Store: own.Store, Owner: own.Owner, Container: container,
 			Subject: certinfo.DistinguishedName(c.Subject), Issuer: certinfo.DistinguishedName(c.Issuer), FriendlyName: own.FriendlyName,
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
@@ -143,7 +145,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 			SHA256Fingerprint: certread.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
 			PublicKey: certinfo.DescribePublicKey(c), SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
-			Chain: []hostreport.CertificateLink{}, UsedBy: []hostreport.CertificateService{},
+			Chain: []certreport.Link{}, UsedBy: []certreport.Service{},
 
 			SerialNumber: c.SerialNumber.Text(16), DNSNames: c.DNSNames,
 			SubjectKeyID: hex.EncodeToString(c.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(c.AuthorityKeyId),
@@ -151,7 +153,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 		}
 		entrySigns := []serviceSigns{}
 		for _, use := range own.Services {
-			entry.UsedBy = append(entry.UsedBy, hostreport.CertificateService{Service: use.Service, Config: use.Config, Host: use.Host})
+			entry.UsedBy = append(entry.UsedBy, certreport.Service{Service: use.Service, Config: use.Config, Host: use.Host})
 			entrySigns = append(entrySigns, serviceSigns{programs: use.Programs, port: use.Port})
 		}
 		key := entry.SHA256Fingerprint + "|" + own.Store + "|" + own.Owner + "|" + container
@@ -177,8 +179,8 @@ const maxChain = 10
 // followChain finds the issuers above a certificate in the pool, nearest
 // first, up to a self-signed root. complete is true if it reached one (or
 // the certificate is self-signed itself).
-func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool) (links []hostreport.CertificateLink, complete bool) {
-	links = []hostreport.CertificateLink{}
+func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool) (links []certreport.Link, complete bool) {
+	links = []certreport.Link{}
 	if selfSigned {
 		return links, true
 	}
@@ -194,7 +196,7 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		}
 		seen[fingerprint] = true
 		root := IsSelfSigned(issuer)
-		links = append(links, hostreport.CertificateLink{
+		links = append(links, certreport.Link{
 			Subject: certinfo.DistinguishedName(issuer.Subject), SHA256Fingerprint: fingerprint, Root: root,
 			PublicKey: certinfo.DescribePublicKey(issuer), SignatureAlgorithm: certinfo.SignatureAlgorithmName(issuer),
 			Issuer: certinfo.DistinguishedName(issuer.Issuer), SerialNumber: issuer.SerialNumber.Text(16),
@@ -278,17 +280,15 @@ func postQuantum(primitives []string) string {
 	if len(primitives) == 0 {
 		return ""
 	}
-	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-DSA") || strings.HasPrefix(primitive, "SLH-DSA") {
-			return hostreport.ReadyYes
-		}
+	if catalogue.HasSignature(primitives) {
+		return hostreport.ReadyYes
 	}
 	return hostreport.ReadyNo
 }
 
 // postQuantumAnswer works out a certificate's answer from its key, its
 // signature and its chain (see the file's comment), and says why.
-func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
+func postQuantumAnswer(c certreport.MachineCertificate) (answer, why string) {
 	yes, no, unknown := 0, 0, 0
 	parts := []string{}
 	add := func(what string, primitives []string) {
@@ -307,13 +307,13 @@ func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 	keyOf := func(k certinfo.PublicKeyReport) []string {
 		return certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve)
 	}
-	add("key "+hostreport.KeyText(c.PublicKey), keyOf(c.PublicKey))
+	add("key "+c.PublicKey.Text(), keyOf(c.PublicKey))
 	if !c.SelfSigned {
 		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 	}
 	for _, link := range c.Chain {
-		name := "issuer " + hostreport.ShortName(link.Subject)
-		add(name+" key "+hostreport.KeyText(link.PublicKey), keyOf(link.PublicKey))
+		name := "issuer " + certinfo.ShortName(link.Subject)
+		add(name+" key "+link.PublicKey.Text(), keyOf(link.PublicKey))
 		if !link.Root {
 			add(name+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 		}
@@ -339,20 +339,20 @@ func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 
 // certificateParts are the certificates' entries in the readiness summary.
 // Expired ones are not counted.
-func certificateParts(certificates []hostreport.MachineCertificate) []hostreport.PQPart {
+func certificateParts(certificates []certreport.MachineCertificate) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range certificates {
 		if c.Expired {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: "Certificate", What: hostreport.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
+		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, Item: c.SHA256Fingerprint, What: certinfo.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
 			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
 		if len(c.UsedBy) > 0 {
 			names := []string{}
 			for _, s := range c.UsedBy {
 				names = append(names, s.Service)
 			}
-			part.UsedBy = strings.Join(slices.Compact(sortedCopy(names)), ", ")
+			part.Programs = slices.Compact(sortedCopy(names))
 			part.Use = bestUse(c.UsedBy)
 		}
 		parts = append(parts, part)
@@ -369,7 +369,7 @@ func sortedCopy(list []string) []string {
 
 // bestUse is the strongest use among the services: listening, then
 // running, then not seen ("" if running programs were not checked).
-func bestUse(services []hostreport.CertificateService) string {
+func bestUse(services []certreport.Service) string {
 	best := ""
 	for _, s := range services {
 		switch {

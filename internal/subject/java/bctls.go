@@ -41,23 +41,7 @@ import (
 	"bytes"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-)
-
-// The capabilities given to a Bouncy Castle archive that holds its TLS
-// code. They are written for people, as "can do: ..." in the reports.
-const (
-	// CapabilityBCTLS: the archive holds Bouncy Castle's TLS code, so it
-	// is a TLS stack and counts in the TLS answer.
-	CapabilityBCTLS = hostreport.JavaBouncyCastleTLS
-
-	// CapabilityBCTLSHybridLater: X25519MLKEM768 is offered by default,
-	// after the classical groups (1.81 to 1.86).
-	CapabilityBCTLSHybridLater = hostreport.JavaBCTLSHybridLater
-
-	// CapabilityBCTLSHybridFirst: X25519MLKEM768 is offered first by
-	// default (1.87 and later).
-	CapabilityBCTLSHybridFirst = hostreport.JavaBCTLSHybridFirst
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 )
 
 // The class files read, as their paths end (a shaded copy has more in
@@ -100,21 +84,19 @@ func readBCTLSClass(f *zip.File, budget *unpackBudget, name string, facts *bcTLS
 	}
 }
 
-// bcTLSCapabilities gives the capabilities for what was read. The FIPS
-// edition gets no "offered after the classical groups": with bc-fips,
-// which has no ML-KEM, it offered no ML-KEM group at all.
-func bcTLSCapabilities(facts bcTLSFacts, fipsEdition bool) []string {
+// found names what was read, for the report's FoundInFile.
+func (facts bcTLSFacts) found() []string {
 	if !facts.read {
 		return nil
 	}
-	capabilities := []string{CapabilityBCTLS}
-	switch {
-	case facts.hybrid && facts.first:
-		capabilities = append(capabilities, CapabilityBCTLSHybridFirst)
-	case facts.hybrid && !fipsEdition:
-		capabilities = append(capabilities, CapabilityBCTLSHybridLater)
+	found := []string{catalogue.ArchiveTLS}
+	if facts.hybrid {
+		found = append(found, catalogue.HybridGroup)
+		if facts.first {
+			found = append(found, catalogue.ArchiveHybridFirst)
+		}
 	}
-	return capabilities
+	return found
 }
 
 // isBCTLSFIPS says whether a Bouncy Castle TLS archive is the FIPS

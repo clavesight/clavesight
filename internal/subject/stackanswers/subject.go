@@ -35,7 +35,7 @@ type answer struct{ protocol string }
 // subjects that find them.
 func (answer) Present(*hostreport.Report) bool { return false }
 
-func (answer) Collect(*hostreport.Report, string, subject.Workspace) {}
+func (answer) Collect(*hostreport.Report, string, *subject.Workspace) {}
 
 func (answer) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
 
@@ -59,8 +59,8 @@ type SSH struct{ answer }
 
 // NewTLS and NewSSH make the subjects (their Protocol is the one thing in
 // them).
-func NewTLS() TLS { return TLS{answer{"TLS"}} }
-func NewSSH() SSH { return SSH{answer{"SSH"}} }
+func NewTLS() TLS { return TLS{answer{hostreport.AnswerTLS}} }
+func NewSSH() SSH { return SSH{answer{hostreport.AnswerSSH}} }
 
 func (TLS) Name() string { return TLSName }
 func (SSH) Name() string { return SSHName }

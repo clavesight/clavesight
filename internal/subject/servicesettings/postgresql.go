@@ -7,21 +7,21 @@ package servicesettings
 // folder.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"path"
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var postgreSQL = service{
 	names: []string{serviceconf.PostgreSQL.Name},
 	read:  readPostgreSQL,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const set18 = "set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`"
 		const only35 = " (OpenSSL before 3.5 does not know ML-KEM, and PostgreSQL will not start)"
 		switch s.Name {
@@ -44,7 +44,7 @@ var postgreSQL = service{
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if s.Name == "ssl_min_protocol_version" {
 			return []string{s.Value}
 		}
@@ -57,8 +57,8 @@ var postgresPrograms = []string{"/usr/bin/postgres", "/usr/local/bin/postgres",
 
 // readPostgreSQL gives the TLS settings of each PostgreSQL server that has
 // TLS on.
-func readPostgreSQL(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readPostgreSQL(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	if !slices.ContainsFunc(postgresPrograms, func(p string) bool { return len(rootfs.Glob(root, p)) > 0 }) {
 		return found
 	}
@@ -92,7 +92,7 @@ func readPostgreSQL(root string) []hostreport.ServiceSetting {
 				if otherwise == "" {
 					return
 				}
-				s = hostreport.ServiceSetting{File: config.Main, Name: name, Value: otherwise, Default: true}
+				s = servicereport.Setting{File: config.Main, Name: name, Value: otherwise, Default: true}
 			}
 			s.Service, s.Programs, s.Version, s.LocalOnly = layout.Name, layout.Programs, version, local
 			found = append(found, s)

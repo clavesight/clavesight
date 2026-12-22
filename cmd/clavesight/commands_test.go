@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -105,7 +106,7 @@ func TestScanSaveAndReport(t *testing.T) {
 		"text":     {"CLAVESIGHT READINESS REPORT", "CLAVESIGHT REPORT\n=", "TLS 1.3"},
 		"markdown": {"# Clavesight readiness report", "\n# " + address, "TLS 1.3"},
 		"html":     {"<html", `<a href="#part-1">`, `<h1 id="part-1">`, "TLS 1.3"},
-		"json":     {`"servers"`, `"reports"`, `"harvest_now"`, `"certificate_or_host_key"`, `"overall"`, `"answer"`, `"TLS 1.3"`},
+		"json":     {`"record":"readiness"`, `"servers"`, `"harvest_now"`, `"overall"`, `"answer"`, "\n{\"record\":\"server\"", `"TLS 1.3"`},
 		"cbom":     {"CycloneDX"},
 	} {
 		wantAll(t, "report --full as "+format, runClavesight(t, "report", saved, "--full", "--format", format), pieces...)
@@ -120,6 +121,73 @@ func TestScanSaveAndReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantAll(t, "policy check", runClavesight(t, "policy", "check", policyFile, saved), "rule")
+}
+
+// jsonLines decodes what a command printed as JSON Lines.
+func jsonLines(t *testing.T, printed string) []map[string]any {
+	t.Helper()
+	documents := []map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(printed), "\n") {
+		var document map[string]any
+		if err := json.Unmarshal([]byte(line), &document); err != nil {
+			t.Fatalf("not one document to a line: %v\n%.300s", err, line)
+		}
+		documents = append(documents, document)
+	}
+	return documents
+}
+
+// TestJSONReportIsTheRecord: a report as JSON is the saved record with
+// "judged" added and nothing else changed, a target that failed is among
+// them, and what was printed can itself be read as a results file.
+func TestJSONReportIsTheRecord(t *testing.T) {
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	defer server.Close()
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := closed.Addr().String()
+	closed.Close()
+	folder := t.TempDir()
+	targets, saved, kept := filepath.Join(folder, "targets.txt"), filepath.Join(folder, "saved.jsonl"), filepath.Join(folder, "printed.jsonl")
+	list := server.Listener.Addr().String() + " protocol=tls redirect-check=off quic-check=off\n" + refused + "\n"
+	if err := os.WriteFile(targets, []byte(strings.ReplaceAll(list, "127.0.0.1:", "127.0.0.1 ")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	printed := printedBy(t, func() {
+		if code := run([]string{"scan", "--targets", targets, "--parallel", "1", "--save", saved, "--format", "json"}); code == 0 {
+			t.Error("exit code 0, though a target failed")
+		}
+	})
+	file, err := os.ReadFile(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reports, records := jsonLines(t, printed), jsonLines(t, string(file))
+	if len(reports) != 2 || len(records) != 2 {
+		t.Fatalf("%d reports and %d records, want 2 of each", len(reports), len(records))
+	}
+	for i, report := range reports {
+		_, judged := report["judged"]
+		if want := report["record"] == "server"; judged != want {
+			t.Errorf("a %v report has judged: %t, want %t", report["record"], judged, want)
+		}
+		if _, judged := records[i]["judged"]; judged {
+			t.Error("the results file holds what was judged")
+		}
+		delete(report, "judged")
+		if !reflect.DeepEqual(report, records[i]) {
+			t.Errorf("printed:\n%v\nsaved:\n%v", report, records[i])
+		}
+	}
+
+	if err := os.WriteFile(kept, []byte(printed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if read, warnings, err := results.Read(kept); err != nil || len(read) != 2 || len(warnings) != 0 {
+		t.Errorf("read %d records from what was printed, warnings %q, error %v", len(read), warnings, err)
+	}
 }
 
 // TestHostCommand runs "clavesight host" on this machine, searching only an

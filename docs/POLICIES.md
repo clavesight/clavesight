@@ -21,8 +21,9 @@ clavesight policy write > my-policy.json                           # copy the bu
 clavesight example.com 443 --policy my-policy.json --full   # scan with yours
 ```
 
-Policies change only the verdicts, never the facts. You can judge saved results
-again, such as `clavesight report --policy my-policy.json --name web01`.
+Policies change only the verdicts, never the facts or the
+[readiness answers](INTERNALS.md#facts-policy-and-readiness). You can judge saved
+results again, such as `clavesight report --policy my-policy.json --name web01`.
 
 ## What the built-in policy says
 
@@ -128,6 +129,7 @@ you have not started migrating; certificates stay non-compliant:
 
 ```json
 {
+  "format": 1,
   "name": "Built-in policy, allowing elliptic-curve key exchange for now",
   "version": "2026-12-11",
   "extends_default": true,
@@ -139,6 +141,9 @@ you have not started migrating; certificates stay non-compliant:
   }
 }
 ```
+
+`format` is the version of the policy file's layout. You may leave it out, which
+means 1. A Clavesight too old for a file's format refuses the file and says so.
 
 ### Rules for one algorithm
 

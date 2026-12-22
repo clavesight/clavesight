@@ -21,7 +21,7 @@ func TestServerCoverage(t *testing.T) {
 
 	// Each reason is listed once, from whichever part has it.
 	report.TLS.Incomplete = []string{coverage.NoAnswer}
-	report.TLSStrict = &tlsreport.Report{Incomplete: []string{coverage.NoAnswer, coverage.Blocked}}
+	report.MSSQLStrict = &tlsreport.Report{Incomplete: []string{coverage.NoAnswer, coverage.Blocked}}
 	got = serverCoverage(report, Options{})
 	if got.Complete || !slices.Equal(got.Incomplete, []string{coverage.NoAnswer, coverage.Blocked}) {
 		t.Errorf("an unfinished scan: %+v", got)

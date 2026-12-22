@@ -16,7 +16,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/util/vercmp"
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 )
 
 // InsideSSHClient is the description of these.
@@ -69,7 +69,7 @@ var openSSHRelease = regexp.MustCompile(`OpenSSH_(?:for_Windows_)?(\d+\.\d+)(?:p
 func clientName(path string) string {
 	base := strings.ToLower(filepath.Base(path))
 	if base == openSSHClientFile {
-		return "OpenSSH"
+		return catalogue.OpenSSH
 	}
 	if strings.HasPrefix(base, mobaXtermFile) && strings.HasSuffix(base, ".exe") {
 		return "MobaXterm"
@@ -93,7 +93,7 @@ func IdentifySSHClient(path string) (result Found, found bool, err error) {
 	if err != nil || contents == nil || !bytes.Contains(contents, []byte("curve25519-sha256@libssh.org")) {
 		return Found{}, false, err
 	}
-	result = Found{Name: name, Path: path, Description: InsideSSHClient, Primitives: []string{primitiveSSHClientNoPQ}}
+	result = Found{Name: name, Path: path, Description: InsideSSHClient}
 	if match := fzsshLibrary.FindStringSubmatch(filepath.Base(path)); match != nil {
 		result.Version = match[1]
 	} else if name == "WinSCP" || name == "MobaXterm" || name == "KiTTY" {
@@ -101,40 +101,24 @@ func IdentifySSHClient(path string) (result Found, found bool, err error) {
 		if match := mobaXtermVersionInName.FindStringSubmatch(filepath.Base(path)); result.Version == "" && match != nil {
 			result.Version = match[1]
 		}
-	} else if match := openSSHRelease.FindSubmatch(contents); name == "OpenSSH" && match != nil {
+	} else if match := openSSHRelease.FindSubmatch(contents); name == catalogue.OpenSSH && match != nil {
 		result.Version = string(match[1])
 	} else if match := puttyRelease.FindSubmatch(contents); match != nil {
 		result.Version = string(match[1])
 	}
-	if name == "OpenSSH" {
-		// OpenSSH holds the names of key exchanges it cannot do (Windows'
-		// ssh.exe 9.5 has "sntrup761x25519-sha512@openssh.com" in its
-		// default list, yet offers it in no connection), so the name is
-		// no proof: the version decides, as for the server. Microsoft's
-		// build has post-quantum key exchange only from 10.0.
+	if name == catalogue.OpenSSH {
+		// The version decides, and whose build it is; the names in the file
+		// prove nothing (catalogue).
 		if result.Version == "" {
 			return Found{}, false, nil
 		}
-		microsoft := bytes.Contains(contents, []byte("OpenSSH_for_Windows_"))
-		if !microsoft || vercmp.AtLeast(result.Version, 10, 0, 0) {
-			if vercmp.AtLeast(result.Version, 9, 9, 0) {
-				result.Capabilities = append(result.Capabilities, "ML-KEM")
-			}
-			if vercmp.AtLeast(result.Version, 9, 0, 0) {
-				result.Capabilities = append(result.Capabilities, "sntrup761")
-			}
+		if bytes.Contains(contents, []byte("OpenSSH_for_Windows_")) {
+			result.BuiltWith = []string{catalogue.OpenSSHForWindows}
 		}
-	} else {
-		if bytes.Contains(contents, []byte("mlkem768x25519-sha256")) {
-			result.Capabilities = append(result.Capabilities, "ML-KEM")
-		}
-		if bytes.Contains(contents, []byte("sntrup761x25519-sha512")) {
-			result.Capabilities = append(result.Capabilities, "sntrup761")
-		}
+		return result, true, nil
 	}
-	if len(result.Capabilities) > 0 {
-		result.Primitives = []string{primitiveSSHClientPQ}
-	}
+	result.saw(catalogue.MLKEM, bytes.Contains(contents, []byte("mlkem768x25519-sha256")))
+	result.saw(catalogue.SNTRUP761, bytes.Contains(contents, []byte("sntrup761x25519-sha512")))
 	return result, true, nil
 }
 

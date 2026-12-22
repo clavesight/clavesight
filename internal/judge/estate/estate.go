@@ -2,7 +2,7 @@
 // environment from a results file: which servers, clients and machines are
 // not ready, why, and which server runs on which machine.
 //
-// Each item has the three answers that head its own report: harvest now,
+// Each item has the three answers that head its own report (Summary): harvest now,
 // decrypt later (key exchange: ML-KEM, or sntrup761 for SSH); its
 // certificate or host key; and the two together, overall. They come from the
 // same code as the report's (subject.Set and package hostanswer), so the two
@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/hostanswer"
@@ -57,17 +58,26 @@ type Report struct {
 	Answers []subject.MachineAnswer `json:"-"`
 }
 
-// AnswerFor is a machine's own answer for the parts' protocol ("VPN"), "" if
-// it has none.
-func (item Item) AnswerFor(protocol string) string {
-	switch protocol {
-	case "VPN":
-		return item.VPN
-	case "Disk":
-		return item.DataAtRest
+// HarvestNow, Proof and Overall are the words of the three summary lines,
+// without their reasons: "partly protected", "not post-quantum", "not yet".
+func (item Item) HarvestNow() string { return item.Summary.Harvest.State }
+func (item Item) Overall() string    { return item.Summary.Status.State }
+
+// Proof is "not used" for a protocol with no certificates or keys, and "" for
+// a container image, which has no such line.
+func (item Item) Proof() string {
+	if item.Summary.Certificate.State == "" && item.Overall() != "" {
+		return "not used"
 	}
-	return item.OtherAnswers[protocol]
+	return item.Summary.Certificate.State
 }
+
+// HarvestReason is the reason the summary gives for HarvestNow.
+func (item Item) HarvestReason() string { return item.Summary.Harvest.Reason }
+
+// AnswerFor is a machine's answer for a topic (hostreport.AnswerVPN), "" if it
+// has none.
+func (item Item) AnswerFor(id string) string { return item.Answers.Of(id) }
 
 // Item is one server, machine or client.
 type Item struct {
@@ -76,35 +86,23 @@ type Item struct {
 	Service string `json:"service"` // for a machine, its operating system
 	Answer  string `json:"answer"`  // Yes, Partly, No, Unknown or None
 
-	// HarvestNow, Proof and Overall are the words of the three summary
-	// lines, without their reasons: "partly protected", "not
-	// post-quantum", "not yet". Proof is "not used" for a protocol with no
-	// certificates or keys. A container image has HarvestNow only, as it
-	// has no report of its own.
-	HarvestNow string `json:"harvest_now"`
-	Proof      string `json:"certificate_or_host_key,omitempty"`
-	Overall    string `json:"overall,omitempty"`
+	// Summary is the three lines that head the item's own report. A
+	// container image has the first only, as it has no report of its own.
+	Summary judgement.Summary `json:"summary"`
 
-	// HarvestReason is the reason the summary gives for HarvestNow, for the
-	// readable reports.
-	HarvestReason string `json:"-"`
+	// RecordID is the saved result the item was made from, "" if that has
+	// none (one from v0.5.0 or earlier). A container image has its machine's.
+	RecordID string `json:"record_id"`
 
 	// Record is the saved result the item was made from, so that its full
 	// report can follow the overview. A server that redirected has two
 	// items with one Record. A container image has none.
 	Record *results.Record `json:"-"`
 
-	// TLS, SSH and VPN are a machine's answers about key exchange (VPN
-	// only where VPN settings were found). DataAtRest (encrypted disks) is
-	// shown beside them but does not change Answer.
-	TLS        string `json:"tls,omitempty"`
-	SSH        string `json:"ssh,omitempty"`
-	VPN        string `json:"vpn,omitempty"`
-	DataAtRest string `json:"data_at_rest,omitempty"`
-
-	// OtherAnswers are a machine's answers from checks that have no field
-	// above, by the protocol of their parts (see AnswerFor).
-	OtherAnswers map[string]string `json:"other_answers,omitempty"`
+	// Answers are a machine's or an image's answers, topic by topic. Those
+	// with HarvestNow make up Answer; the others (encrypted disks, the
+	// machine's certificates) are shown beside it.
+	Answers hostreport.Answers `json:"answers"`
 
 	// Reasons say why Answer is what it is. For a machine they are the
 	// parts that are not ready (or all of them, if it is ready).
@@ -118,19 +116,17 @@ type Item struct {
 	RunsOnHarvestNow string `json:"runs_on_harvest_now,omitempty"`
 	NotLinked        string `json:"not_linked,omitempty"`
 
-	// Certificates is the host scan's answer for the machine's own
-	// certificates, and CertificateLines one line for each, with the
-	// service that uses it. For information only: they never change Answer
-	// (a certificate's signature matters when a quantum computer can break
-	// it, not for traffic recorded today).
-	Certificates     string   `json:"certificates,omitempty"`
-	CertificateLines []string `json:"certificate_lines,omitempty"`
+	// CertificateLines are one line for each of the machine's own
+	// certificates, with the service that uses it. For information only: they
+	// never change Answer (a certificate's signature matters when a quantum
+	// computer can break it, not for traffic recorded today).
+	CertificateLines []string `json:"certificate_lines"`
 
 	// TPM is a machine's security chip, for information only.
 	TPM string `json:"tpm,omitempty"`
 
 	// Serves lists the servers found to run on a machine.
-	Serves []string `json:"serves,omitempty"`
+	Serves []string `json:"serves"`
 
 	Checked time.Time `json:"checked"` // when it was scanned
 }
@@ -154,8 +150,8 @@ func (r *Report) Reports() []Item {
 // The words of the harvest now and overall lines, worst first, which is how
 // the reports list and count them.
 var (
-	HarvestWords = []string{"exposed", "partly protected", "unknown", "protected"}
-	OverallWords = []string{"not yet", "unknown", "PQC capable", "PQC safe"}
+	HarvestWords = []string{judgement.Exposed, judgement.PartlyProtected, judgement.Unknown, judgement.Protected}
+	OverallWords = []string{judgement.NotYet, judgement.Unknown, judgement.PQCCapable, judgement.PQCSafe}
 )
 
 // CountWords counts the items with each of the words (HarvestWords or
@@ -171,8 +167,8 @@ func CountWords(items []Item, words []string, word func(Item) string) []int {
 }
 
 // HarvestNowOf and OverallOf are CountWords' ways of picking a word.
-func HarvestNowOf(item Item) string { return item.HarvestNow }
-func OverallOf(item Item) string    { return item.Overall }
+func HarvestNowOf(item Item) string { return item.HarvestNow() }
+func OverallOf(item Item) string    { return item.Overall() }
 
 // NoSoftware counts the machines with no TLS or SSH software found.
 func NoSoftware(items []Item) int {
@@ -189,7 +185,7 @@ func NoSoftware(items []Item) int {
 func Build(subjects subject.Set, servers, clients, hosts []results.Record, failed []string, source string) *Report {
 	report := &Report{
 		Source:     source,
-		Made:       time.Now().UTC(),
+		Made:       time.Now().UTC().Truncate(time.Second),
 		Servers:    []Item{},
 		Machines:   []Item{},
 		Clients:    []Item{},
@@ -203,7 +199,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	for _, record := range hosts {
 		item := machineItem(subjects, report.Answers, record)
 		saved := record
-		item.Record = &saved
+		item.Record, item.RecordID = &saved, record.RecordID
 		machines[results.HostKey(record)] = &item
 	}
 
@@ -215,7 +211,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 			return
 		}
 		machine := machines[results.HostKey(*match.Host)]
-		item.RunsOn, item.RunsOnAnswer, item.RunsOnHarvestNow = machine.Name, machine.Answer, machine.HarvestNow
+		item.RunsOn, item.RunsOnAnswer, item.RunsOnHarvestNow = machine.Name, machine.Answer, machine.HarvestNow()
 		if isServer {
 			machine.Serves = append(machine.Serves, item.Name)
 		}
@@ -230,7 +226,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		saved := record
 		for server := record.Server; server != nil; server = server.RedirectScan {
 			item := serverItem(subjects, server)
-			item.Name, item.Site, item.Checked, item.Record = name, record.Site, record.SavedAt, &saved
+			item.Name, item.Site, item.Checked, item.Record, item.RecordID = name, record.Site, record.SavedAt, &saved, record.RecordID
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
 			link(&item, record, target.IPAddress, local, true)
@@ -244,7 +240,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	for _, record := range clients {
 		item := clientItem(subjects, record.Client)
 		saved := record
-		item.Name, item.Site, item.Checked, item.Record = results.ClientLabel(record), record.Site, record.SavedAt, &saved
+		item.Name, item.Site, item.Checked, item.Record, item.RecordID = results.ClientLabel(record), record.Site, record.SavedAt, &saved, record.RecordID
 		address := record.Client.Client.IPAddress
 		link(&item, record, address, results.IsLocal(address), false)
 		report.Clients = append(report.Clients, item)
@@ -270,35 +266,21 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 func worstFirst(items []Item) {
 	sort.SliceStable(items, func(i, j int) bool {
 		a, b := items[i], items[j]
-		if x, y := slices.Index(HarvestWords, a.HarvestNow), slices.Index(HarvestWords, b.HarvestNow); x != y {
+		if x, y := slices.Index(HarvestWords, a.HarvestNow()), slices.Index(HarvestWords, b.HarvestNow()); x != y {
 			return x < y
 		}
-		if x, y := slices.Index(OverallWords, a.Overall), slices.Index(OverallWords, b.Overall); x != y {
+		if x, y := slices.Index(OverallWords, a.Overall()), slices.Index(OverallWords, b.Overall()); x != y {
 			return x < y
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
 }
 
-// summarised fills in the three answers from the summary lines of an item's
-// own report.
-func (item *Item) summarised(summary subject.Summary) {
-	item.HarvestNow = subject.FirstWord(summary.Harvest)
-	if _, reason, found := strings.Cut(summary.Harvest, " ("); found {
-		item.HarvestReason = strings.TrimSuffix(reason, ")")
-	}
-	item.Proof = subject.FirstWord(summary.Certificate)
-	if item.Proof == "" {
-		item.Proof = "not used"
-	}
-	item.Overall = subject.FirstWord(summary.Status)
-}
-
 // serverItem answers for one server: what it was scanned as, and the QUIC
 // (HTTP/3) service it advertised, if that was scanned.
 func serverItem(subjects subject.Set, server *netreport.Server) Item {
 	item := Item{Service: server.Service}
-	item.summarised(subjects.ServerSummary(server))
+	item.Summary = subjects.ServerSummary(server)
 	item.Answer, item.Reasons = serverAnswer(subjects, server)
 	if quic := server.QUICScan; quic != nil {
 		answer, reasons := serverAnswer(subjects, quic)
@@ -345,13 +327,13 @@ func serverAnswer(subjects subject.Set, server *netreport.Server) (string, []str
 func harvestWord(answer string) string {
 	switch answer {
 	case Yes:
-		return "protected"
+		return judgement.Protected
 	case Partly:
-		return "partly protected"
+		return judgement.PartlyProtected
 	case No:
-		return "exposed"
+		return judgement.Exposed
 	}
-	return "unknown"
+	return judgement.Unknown
 }
 
 // imageItems are the container images found on one machine.
@@ -361,13 +343,13 @@ func imageItems(record results.Record) []Item {
 		return items
 	}
 	for _, image := range record.Host.PQReadiness.Images {
-		answer := combine(image.TLS, image.SSH)
+		answer := combine(image.Answers.Of(hostreport.AnswerTLS), image.Answers.Of(hostreport.AnswerSSH))
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
-			TLS: image.TLS, SSH: image.SSH, Answer: answer, HarvestNow: harvestWord(answer),
+			Answers: image.Answers, Answer: answer, Summary: judgement.Summary{Harvest: judgement.Line{State: harvestWord(answer)}}, RecordID: record.RecordID,
 			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
-				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies())
+				item.Reasons = append(item.Reasons, part.Protocol+": "+part.Title()+": "+part.Why+" ("+part.Path+")"+part.Copies())
 			}
 		}
 		items = append(items, item)
@@ -389,13 +371,13 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 		item.TPM = chip.String()
 	}
 	readiness := record.Host.PQReadiness
-	item.summarised(hostanswer.Summarise(subjects, readiness))
+	item.Summary = hostanswer.Summarise(subjects, readiness)
 	if readiness == nil {
-		item.Answer, item.Proof = Unknown, Unknown
+		item.Answer, item.Summary.Certificate.State = Unknown, Unknown
 		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
 		return item
 	}
-	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
+	item.Answers = readiness.Answers
 	counted := []string{}
 	for _, own := range subjects.HarvestNowAnswers() {
 		counted = append(counted, readiness.Answer(own.Protocol))
@@ -405,12 +387,6 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 		if !own.HarvestNow {
 			beside[own.Protocol] = true
 		}
-		if other, found := readiness.Other[own.Protocol]; found {
-			if item.OtherAnswers == nil {
-				item.OtherAnswers = map[string]string{}
-			}
-			item.OtherAnswers[own.Protocol] = other
-		}
 	}
 	item.Answer = combine(counted...)
 
@@ -419,18 +395,17 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
-	item.Certificates = readiness.Certificates
 	for _, part := range parts {
-		if part.Protocol == "Certificate" {
+		if part.Protocol == hostreport.AnswerCertificate {
 			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
 		}
 	}
 	for _, part := range hostreport.GroupParts(parts) {
-		if part.Protocol == "Certificate" {
+		if part.Protocol == hostreport.AnswerCertificate {
 			continue // listed on their own, for information
 		}
 		if (item.Answer == Yes && !beside[part.Protocol]) || part.PostQuantum != Yes {
-			reason := part.Protocol + ": " + part.What + ": " + part.Why
+			reason := part.Protocol + ": " + part.Title() + ": " + part.Why
 			if part.Path != "" {
 				reason += " (" + part.Path + ")" + part.Copies()
 			}
@@ -439,9 +414,9 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 			}
 			switch part.Use {
 			case hostreport.UseListening, hostreport.UseRunning:
-				reason += " [in use: " + part.UsedBy + "]"
+				reason += " [in use: " + part.UsedBy() + "]"
 			case hostreport.UseLinked:
-				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy + "]"
+				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy() + "]"
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}
@@ -454,15 +429,15 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 // certificateLine is one machine certificate as a line: what it is, the
 // answer for its key and chain, and the service using it.
 func certificateLine(part hostreport.PQPart) string {
-	line := part.What + ": " + part.PostQuantum + " (" + part.Why + ")"
+	line := part.Title() + ": " + part.PostQuantum + " (" + part.Why + ")"
 	switch part.Use {
 	case hostreport.UseListening, hostreport.UseRunning:
-		line += " [used by " + part.UsedBy + ", running]"
+		line += " [used by " + part.UsedBy() + ", running]"
 	case hostreport.UseNotSeen:
-		line += " [named by " + part.UsedBy + ", not running]"
+		line += " [named by " + part.UsedBy() + ", not running]"
 	default:
-		if part.UsedBy != "" {
-			line += " [named by " + part.UsedBy + "]"
+		if part.UsedBy() != "" {
+			line += " [named by " + part.UsedBy() + "]"
 		}
 	}
 	return line

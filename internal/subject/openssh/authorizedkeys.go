@@ -28,7 +28,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
@@ -54,8 +54,8 @@ const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
 // server's settings name them. It returns the counts for the report, and
 // every key read, which sortAuthorizedKeys sorts into the
 // report's lists.
-func readAuthorizedKeys(root, setting, command string) (*hostreport.AuthorizedKeys, []authorizedKey) {
-	result := &hostreport.AuthorizedKeys{Files: setting, Kinds: []hostreport.AuthorizedKeyKind{}}
+func readAuthorizedKeys(root, setting, command string) (*opensshreport.AuthorizedKeys, []authorizedKey) {
+	result := &opensshreport.AuthorizedKeys{Files: setting, Kinds: []opensshreport.AuthorizedKeyKind{}}
 	if setting == "" {
 		result.Files = defaultAuthorizedKeysFile
 	}
@@ -215,9 +215,9 @@ func keyTypeWord(line string) string {
 }
 
 // kindsOf counts keys by kind, most first.
-func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve string) string) []hostreport.AuthorizedKeyKind {
+func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve string) string) []opensshreport.AuthorizedKeyKind {
 	at := map[string]int{}
-	kinds := []hostreport.AuthorizedKeyKind{}
+	kinds := []opensshreport.AuthorizedKeyKind{}
 	for _, k := range keys {
 		name := text(k.algorithm, k.bits, k.curve)
 		if i, seen := at[name]; seen {
@@ -225,7 +225,7 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 			continue
 		}
 		at[name] = len(kinds)
-		kinds = append(kinds, hostreport.AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve, Count: 1})
+		kinds = append(kinds, opensshreport.AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve, Count: 1})
 	}
 	sort.SliceStable(kinds, func(i, j int) bool { return kinds[i].Count > kinds[j].Count })
 	return kinds
@@ -235,7 +235,7 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 // server's report: a certificate authority line is listed on its own, the
 // others by user, file and kind, and counted by kind. Which keys are poor
 // is decided later, by the policy (policy/host.go).
-func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
+func sortAuthorizedKeys(keysOf map[*opensshreport.AuthorizedKeys][]authorizedKey) {
 	for a, keys := range keysOf {
 		ordinary := []authorizedKey{}
 		at := map[string]int{} // user, file and kind: place in a.UserKeys
@@ -243,7 +243,7 @@ func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
 		for _, k := range keys {
 			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
 			if k.authority {
-				a.Authorities = append(a.Authorities, hostreport.AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
+				a.Authorities = append(a.Authorities, opensshreport.AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
 					Key: text, Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve})
 				continue
 			}
@@ -253,7 +253,7 @@ func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
 			if !seen {
 				i = len(a.UserKeys)
 				at[id] = i
-				a.UserKeys = append(a.UserKeys, hostreport.UserKey{User: k.user, File: k.file, Key: text,
+				a.UserKeys = append(a.UserKeys, opensshreport.UserKey{User: k.user, File: k.file, Key: text,
 					Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve})
 			}
 			a.UserKeys[i].Lines = append(a.UserKeys[i].Lines, k.line)

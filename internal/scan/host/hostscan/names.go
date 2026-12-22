@@ -19,8 +19,9 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
 
@@ -28,15 +29,15 @@ import (
 // file. It needs the files to be where the report says, and runs after the
 // package owners and the use of each file are known.
 func mergeNames(report *hostreport.Report, root string) {
-	report.Libraries = listedOnce(root, report.Libraries, entry[hostreport.Library]{
-		path:     func(l *hostreport.Library) string { return l.Path },
-		packaged: func(l *hostreport.Library) bool { return l.Package != nil },
+	report.Libraries = listedOnce(root, report.Libraries, entry[softwarereport.Library]{
+		path:     func(l *softwarereport.Library) string { return l.Path },
+		packaged: func(l *softwarereport.Library) bool { return l.Package != nil },
 		// One file can hold two libraries, which stay two entries.
-		alike: func(a, b *hostreport.Library) bool {
+		alike: func(a, b *softwarereport.Library) bool {
 			return a.FoundBy == "disk search" && b.FoundBy == a.FoundBy && a.Name == b.Name &&
 				a.UpstreamVersion == b.UpstreamVersion && a.Description == b.Description
 		},
-		merge: func(kept *hostreport.Library, others []*hostreport.Library) {
+		merge: func(kept *softwarereport.Library, others []*softwarereport.Library) {
 			for _, other := range others {
 				kept.OtherPaths = append(kept.OtherPaths, other.Path)
 				kept.LinkedBy = union(kept.LinkedBy, other.LinkedBy)
@@ -46,11 +47,11 @@ func mergeNames(report *hostreport.Report, root string) {
 			shareUse(report, kept.Path, kept.OtherPaths)
 		},
 	})
-	report.GoPrograms = listedOnce(root, report.GoPrograms, entry[hostreport.GoProgram]{
-		path:     func(g *hostreport.GoProgram) string { return g.Path },
-		packaged: func(g *hostreport.GoProgram) bool { return g.Package != nil },
-		alike:    func(a, b *hostreport.GoProgram) bool { return true },
-		merge: func(kept *hostreport.GoProgram, others []*hostreport.GoProgram) {
+	report.GoPrograms = listedOnce(root, report.GoPrograms, entry[goreport.Program]{
+		path:     func(g *goreport.Program) string { return g.Path },
+		packaged: func(g *goreport.Program) bool { return g.Package != nil },
+		alike:    func(a, b *goreport.Program) bool { return true },
+		merge: func(kept *goreport.Program, others []*goreport.Program) {
 			for _, other := range others {
 				kept.OtherPaths = append(kept.OtherPaths, other.Path)
 			}
@@ -122,26 +123,26 @@ func shareUse(report *hostreport.Report, kept string, others []string) {
 	if report.ReadinessFacts == nil {
 		return
 	}
-	usage := readiness.NewUsage()
+	together := newUsage()
 	files := []hostreport.FileUse{}
 	for _, file := range report.ReadinessFacts.Files {
 		if file.Path == kept || slices.Contains(others, file.Path) {
 			for _, program := range file.Programs {
-				usage.Add(program, nil, nil)
+				together.add(program, nil, nil)
 			}
 			if len(file.ProgramPorts) == 0 {
-				usage.AddPorts(file.Ports, file.UDPPorts) // an earlier version: no more is known
+				together.addPorts(file.Ports, file.UDPPorts) // an earlier version: no more is known
 			}
 			for _, own := range file.ProgramPorts {
-				usage.Add(own.Program, own.Ports, own.UDPPorts)
+				together.add(own.Program, own.Ports, own.UDPPorts)
 			}
 		}
 		if file.Path != kept {
 			files = append(files, file)
 		}
 	}
-	if programs := usage.Programs(); len(programs) > 0 {
-		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: usage.Ports(), UDPPorts: usage.UDPPorts(), ProgramPorts: usage.ByProgram()})
+	if programs := together.Programs(); len(programs) > 0 {
+		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: together.Ports(), UDPPorts: together.UDPPorts(), ProgramPorts: together.ByProgram()})
 	}
 	report.ReadinessFacts.Files = files
 }

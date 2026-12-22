@@ -18,6 +18,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -44,7 +45,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.Servi
 
 // Collect reads the settings. Windows' services use SChannel, whose settings
 // are read by their own subject.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	if runtime.GOOS != "windows" {
 		report.ServiceSettings = Read(root)
 	}
@@ -52,9 +53,6 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
-
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindSetting }
 
 // Stacks gives a part for each setting that rules post-quantum key exchange
 // out, saying what to change.
@@ -64,16 +62,24 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !r.Counts() {
 			continue
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: rowName(r.Setting), Path: r.Setting.File,
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File,
 			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + ". To fix: " + r.Fix})
 	}
-	return subject.Settings(parts)
+	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }
 
-// ExtraRows gives a row for each other setting read: those that hold nothing
+// Rows is what the settings add to the software tables.
+func (s Subject) Rows(report *hostreport.Report, v *judgement.Report, _ subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Extra:   s.extraRows(report),
+		Reasons: s.policyReasons(report, v),
+	}
+}
+
+// extraRows gives a row for each other setting read: those that hold nothing
 // back, and those that would but only for connections from the machine
 // itself, which cannot be recorded on the way (see Restriction.Counts).
-func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	ruledOut := map[string]Restriction{}
 	for _, r := range Restrictions(report) {
 		ruledOut[settingKey(r.Setting)] = r
@@ -94,10 +100,10 @@ func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
 }
 
 // settingKey tells one setting from another: its place in a file.
-func settingKey(s hostreport.ServiceSetting) string { return Where(s) + " " + s.Name }
+func settingKey(s servicereport.Setting) string { return Where(s) + " " + s.Name }
 
 // rowName is how a setting is named in the software tables.
-func rowName(s hostreport.ServiceSetting) string {
+func rowName(s servicereport.Setting) string {
 	service := strings.TrimSpace(s.Service + " " + s.Version)
 	if isBuiltIn(s) {
 		return service + " key exchange groups"
@@ -107,7 +113,7 @@ func rowName(s hostreport.ServiceSetting) string {
 
 // settingWhere says where a setting is, and what it says, as the start of
 // a sentence about it.
-func settingWhere(s hostreport.ServiceSetting) string {
+func settingWhere(s servicereport.Setting) string {
 	switch {
 	case isBuiltIn(s):
 		return "its own list (`" + s.Value + "`)"
@@ -120,7 +126,7 @@ func settingWhere(s hostreport.ServiceSetting) string {
 // titleStart is how the findings about a setting begin.
 const titleStart = "setting of "
 
-// Shown says those findings are in the rows of the Settings table (PolicyReasons).
+// Shown says those findings are in the rows of the Settings table (policyReasons).
 func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
 
 // Judge classifies the TLS versions the settings switch on by name. Cipher
@@ -138,7 +144,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 }
 
 // SettingName names a setting for a reader.
-func SettingName(s hostreport.ServiceSetting) string {
+func SettingName(s servicereport.Setting) string {
 	switch {
 	case isBuiltIn(s):
 		return "its built-in key exchange groups"
@@ -149,7 +155,7 @@ func SettingName(s hostreport.ServiceSetting) string {
 }
 
 // shownValue is a setting's value, saying so if it was set to nothing.
-func shownValue(s hostreport.ServiceSetting) string {
+func shownValue(s servicereport.Setting) string {
 	if s.Value == "" {
 		if s.Service == serviceconf.HAProxy.Name {
 			return "(on)" // a word that stands alone
@@ -160,7 +166,7 @@ func shownValue(s hostreport.ServiceSetting) string {
 }
 
 // Where is the file, and the line if the setting is in it.
-func Where(s hostreport.ServiceSetting) string {
+func Where(s servicereport.Setting) string {
 	if s.Default {
 		return s.File
 	}
@@ -170,9 +176,9 @@ func Where(s hostreport.ServiceSetting) string {
 // partVersion names the verdicts on the versions in the report's verdicts.
 const partVersion = "service_setting_version"
 
-// PolicyReasons says, for each setting that names a TLS version the policy
+// policyReasons says, for each setting that names a TLS version the policy
 // finds non-compliant, so in its row of the Settings table.
-func (Subject) PolicyReasons(report *hostreport.Report, v *judgement.Report) map[string]string {
+func (Subject) policyReasons(report *hostreport.Report, v *judgement.Report) map[string]string {
 	reasons := map[string]string{}
 	for _, s := range report.ServiceSettings {
 		start := titleStart + s.Service + " at " + Where(s) + ": "
@@ -196,7 +202,7 @@ func lowerFirst(text string) string {
 }
 
 // Draw writes nothing: the settings are rows of the Settings table in the
-// TLS software (Stacks, ExtraRows and PolicyReasons).
+// TLS software (Stacks, extraRows and policyReasons).
 func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadiness, subject.Drawing) {
 }
 
@@ -207,7 +213,7 @@ const componentPrefix = "service-settings:"
 // something about TLS, with each setting as written and where. It gives no
 // verdicts: the CBOM holds facts only.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
-	names, byService := []string{}, map[string][]hostreport.ServiceSetting{}
+	names, byService := []string{}, map[string][]servicereport.Setting{}
 	for _, s := range report.ServiceSettings {
 		if _, seen := byService[s.Service]; !seen {
 			names = append(names, s.Service)
@@ -228,7 +234,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 
 // commonVersion is the service's version, if the settings that give one
 // agree: two installations (PostgreSQL's clusters) can differ.
-func commonVersion(settings []hostreport.ServiceSetting) string {
+func commonVersion(settings []servicereport.Setting) string {
 	version := ""
 	for _, s := range settings {
 		switch {
@@ -244,7 +250,7 @@ func commonVersion(settings []hostreport.ServiceSetting) string {
 
 // settingFact puts one setting in words: its name, value and place. version
 // is the component's, so that only a different one is said here.
-func settingFact(s hostreport.ServiceSetting, version string) string {
+func settingFact(s servicereport.Setting, version string) string {
 	text := s.Name + " " + shownValue(s) + " (" + Where(s)
 	switch {
 	case isBuiltIn(s):

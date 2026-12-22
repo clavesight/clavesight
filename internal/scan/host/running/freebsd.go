@@ -17,7 +17,7 @@ import (
 )
 
 // Read lists the running programs.
-func Read() (Result, error) {
+func Read(settings []StartSetting) (Result, error) {
 	run := func(program string, args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -50,7 +50,10 @@ func Read() (Result, error) {
 	// Command lines are read only for Java programs that listen; without
 	// them the programs are still listed.
 	arguments, _ := run("/usr/bin/procstat", "-ac")
-	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments, readJarClasses, describeFreeBSD, os.Getpid()), nil
+	describe := func(pid int, process *Process, arguments []string) {
+		describeFreeBSD(pid, process, arguments, settings)
+	}
+	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments, readJarClasses, describe, os.Getpid()), nil
 }
 
 // ReadContainer is not supported on this system.

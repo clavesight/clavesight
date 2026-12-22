@@ -4,23 +4,13 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
-func TestMinorVersion(t *testing.T) {
-	for text, want := range map[string]int{"go1.24.4": 24, "go1.22.5 X:boringcrypto": 22, "go1.25rc1": 25, "go1.21": 21} {
-		if got, ok := minorVersion(text); !ok || got != want {
-			t.Errorf("%s: %d", text, got)
-		}
-	}
-	for _, text := range []string{"devel go1.26-abc", ""} {
-		if _, ok := minorVersion(text); ok {
-			t.Errorf("%q accepted", text)
-		}
-	}
-}
-
 // statuses gives "name=status (setting)" for each check.
-func statuses(list []Check) string {
+func statuses(list []settingreport.Check) string {
 	parts := []string{}
 	for _, c := range list {
 		parts = append(parts, c.Name+"="+c.Status+" ("+c.Setting+")")
@@ -32,7 +22,7 @@ func TestDefaults(t *testing.T) {
 	// Docker's defaults: built with Go 1.24.4, but its old go.mod line
 	// keeps older behaviour (real values from /usr/bin/docker).
 	docker := parseGODEBUG("asynctimerchan=1,rsa1024min=0,tls10server=1,tls3des=1,tlsmlkem=0,tlsrsakex=1,tlsunsafeekm=1,x509usepolicies=0")
-	if capability, primitive := postQuantum(24, docker); capability != "" || primitive != primitiveNoPQ {
+	if capability, primitive := catalogue.GoTLS(24, docker); capability != "" || primitive != catalogue.GoWithout {
 		t.Errorf("Docker post-quantum: %q %s", capability, primitive)
 	}
 	want := "TLS 1.0 and 1.1 as a server=allowed (tls10server=1); RSA key exchange (TLS_RSA cipher suites)=allowed (tlsrsakex=1); " +
@@ -42,7 +32,7 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// A current program with no GODEBUG changes.
-	if capability, primitive := postQuantum(26, map[string]string{}); primitive != primitiveMLKEM || capability == "" {
+	if capability, primitive := catalogue.GoTLS(26, map[string]string{}); primitive != catalogue.GoMLKEM || capability == "" {
 		t.Errorf("Go 1.26: %q %s", capability, primitive)
 	}
 	for _, c := range checks(26, map[string]string{}) {
@@ -53,10 +43,10 @@ func TestDefaults(t *testing.T) {
 
 	// Go 1.23 offers the Kyber draft unless tlskyber=0; Go 1.21 has
 	// nothing post-quantum and allows TLS 1.0 for servers.
-	if _, primitive := postQuantum(23, map[string]string{}); primitive != primitiveKyberDraft {
+	if _, primitive := catalogue.GoTLS(23, map[string]string{}); primitive != catalogue.GoKyberDraft {
 		t.Errorf("Go 1.23: %s", primitive)
 	}
-	if _, primitive := postQuantum(23, map[string]string{"tlskyber": "0"}); primitive != primitiveNoPQ {
+	if _, primitive := catalogue.GoTLS(23, map[string]string{"tlskyber": "0"}); primitive != catalogue.GoWithout {
 		t.Errorf("Go 1.23 with tlskyber=0: %s", primitive)
 	}
 	if got := statuses(checks(21, map[string]string{})); !strings.HasPrefix(got, "TLS 1.0 and 1.1 as a server=allowed (Go 1.21 default)") {

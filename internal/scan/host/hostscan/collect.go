@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -104,8 +105,8 @@ func collectWindowsPrograms(report *hostreport.Report) {
 }
 
 // toPackage turns a package manager's answer into the report's form.
-func toPackage(p packages.Package) *hostreport.Package {
-	return &hostreport.Package{Manager: p.Manager, Name: p.Name, Version: p.FullVersion(), PURL: p.PURL(), Publisher: p.Publisher}
+func toPackage(p packages.Package) *softwarereport.Package {
+	return &softwarereport.Package{Manager: p.Manager, Name: p.Name, Version: p.FullVersion(), PURL: p.PURL(), Publisher: p.Publisher}
 }
 
 // collectFIPS reads whether the system is in FIPS mode. The libraries'

@@ -1,0 +1,1163 @@
+# The descriptions and words that schema_test.go puts in
+# docs/schema/record.schema.json.
+#
+#   == type: what the type is
+#   field: what the field holds {word|word}
+#
+# The words in {} are every value Clavesight writes in that text field. The
+# "== *" part describes fields that mean the same wherever they are; a type's
+# own line wins over it.
+
+== *
+primitives: The building blocks this uses, by the names a policy judges.
+sha256_fingerprint: The SHA-256 fingerprint, of the certificate or the key.
+bits: The size of the key in bits; null where there is none or it is not known.
+curve: The elliptic curve, for an elliptic-curve key.
+subject: The certificate's subject name.
+issuer: The certificate's issuer name.
+not_before: When the certificate starts to be valid.
+not_after: When the certificate stops being valid.
+serial_number: The certificate's serial number, in hexadecimal.
+signature_algorithm: The algorithm the issuer used to sign the certificate.
+public_key: The certificate's public key.
+subject_key_id: The identifier of the certificate's own key, in hexadecimal.
+authority_key_id: The identifier of the issuer's key, which signed the certificate, in hexadecimal.
+details: Everything else the certificate says, the certificate itself included.
+expired: Whether its end date had passed at the time of the scan.
+self_signed: Whether the certificate signs itself, with no authority above it.
+notes: Sentences for you to read that help explain the results.
+problems: Sentences for you to read about anything that went wrong during the scan.
+capabilities: Notable things it can do, such as "ML-KEM".
+package: The installed package it came from, where a package manager knows.
+not_from_package: True when Clavesight could list packages and none owns this, so system updates do not reach it.
+checks: For each known weakness, whether the settings refuse it.
+
+== jsonreport.Document: One record, as saved or as printed.
+record: The kind of record, which tells you which report it holds.
+format: The version of the record's layout.
+clavesight_version: The version of Clavesight that wrote the record.
+record_id: A UUID that tells this record from every other.
+run_id: A UUID shared by the records of one run of Clavesight.
+run_targets: The number of targets in the run, one record each; null for a listening session.
+saved_at: When Clavesight wrote the record, by the scanning machine's clock.
+scanned_from: The name of the machine Clavesight ran on.
+machine_id: Identifies the machine Clavesight ran on.
+machine_id_source: Where machine_id came from; "system" is the most dependable. {system|mac|hostname|option}
+site: The network you scanned from, as you named it with --site.
+server_report: The report of a server scan (record "server").
+client_report: The report on a client seen in listening mode (record "client").
+host_report: The report on the machine Clavesight ran on (record "host").
+target: The target Clavesight could not scan (record "error").
+error: A sentence saying why Clavesight could not scan the target.
+judged: What Clavesight worked out from the record. Only --format json prints it; a results file never holds it.
+readiness_report: The overview of a results file (record "readiness", which only clavesight report prints).
+
+== jsonreport.Judged: What Clavesight says about one report, by its own rules and your policy.
+clavesight_version: The version of Clavesight whose rules these are, which can be newer than the one that scanned.
+policy: The security policy that gave the verdicts. It has no effect on the summary or the readiness.
+summary: The three lines at the top of a readable report.
+software: What each library, Java, Go program and so on of a machine can do, worked out from what the report says was seen of it.
+verdicts: The policy's verdicts, under the name of the protocol or topic they are about.
+readiness: Whether each piece of the machine's software can use post-quantum cryptography.
+redirect_scan: The same for the redirect scan inside the report.
+quic_scan: The same for the QUIC scan inside the report.
+
+== judgement.Summary: The three lines at the top of a readable report.
+harvest_now: "Harvest now, decrypt later": whether traffic recorded today is safe from a later quantum computer. {protected|partly protected|exposed|unknown}
+certificate: Whether the certificate or host key is post-quantum. Its state is empty for a protocol with neither.
+certificate_label: What the readable report calls that line.
+overall: The two together.
+
+== judgement.Line: One summary line.
+state: The answer. {protected|partly protected|exposed|post-quantum|post-quantum and older|not post-quantum|not checked|none found|PQC safe|PQC capable|not yet|not assessed|unknown}
+reason: Why, in words for you to read.
+
+== judgement.Report: The policy's verdicts on one protocol or topic.
+items: One verdict for each thing judged. This is the data; the lists below say the same in sentences for you to read.
+compliant: What the policy accepts, best first. Always empty for a machine.
+non_compliant: What the policy rejects.
+not_covered: What the policy has no rule for.
+
+== judgement.Item: The verdict on one thing in the report.
+part: The part of the report it is in.
+item: Which one, by its name, path or fingerprint in the report.
+classification: The verdict. {recommended|acceptable|non-compliant|unclassified}
+reasons: Why, one entry for each different reason.
+
+== judgement.Reason: One reason for a verdict.
+primitives: The building blocks it is about; empty if it is about the whole item.
+text: The reason, as the policy words it.
+
+== policyinfo.Info: A security policy.
+name: Its name.
+version: Its own version, as its author numbers it.
+description: What it is for, as its author puts it.
+source: Where it came from: "built-in", or the policy file.
+
+== hostreport.PQReadiness: Whether a machine can use post-quantum cryptography.
+answers: One answer for each topic.
+parts: Each piece of software, setting, service, disk or certificate that the answers come from.
+images: The container images, each judged on its own.
+
+== hostreport.TopicAnswer: The answer on one topic.
+id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate}
+label: What the readable reports call it.
+answer: Whether the machine is ready; "none" if it has nothing of the kind. {yes|partly|no|unknown|none}
+harvest_now: Whether the topic is traffic that somebody can record today to decrypt later.
+
+== hostreport.PQPart: One thing that can or cannot use post-quantum cryptography.
+answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate}
+name: The software's name, such as "OpenSSL"; empty if it is not software.
+version: The software's version, where known.
+item: Which entry of the report it is, where the path does not say: a certificate's SHA-256 fingerprint, or the name of a VPN connection.
+what: What it is, in words for you to read.
+bundled: Whether this copy of a library came with other software rather than with the system.
+path: The file or folder.
+other_names: How many further names the file has.
+post_quantum: Whether it can use post-quantum cryptography. {yes|no|partly|unknown}
+why: The reason, in words for you to read.
+use: Whether it was in use during the scan; empty if that is not known. {listening|running|linked|not seen}
+programs: Every program using it.
+ports: The TCP ports those programs listen on.
+udp_ports: The UDP ports those programs receive on.
+program_ports: Which program listens on which port, where the scan could tell.
+in: The container or image it is in.
+kind: What sort of thing it is; empty for a library, disk or certificate. {program|runtime|setting|service}
+
+== hostreport.ImageReadiness: Whether one container image can use post-quantum cryptography.
+name: The image or container.
+answers: One answer for each topic.
+parts: The software in it.
+
+== estate.Report: The post-quantum overview of a results file.
+source: The results file, and the site if you chose one.
+made: When Clavesight made the overview.
+servers: The servers, those that need the most work first.
+machines: The machines, in the same order.
+clients: The clients, in the same order.
+images: The container images found on the machines, in the same order.
+not_scanned: A sentence for each target whose latest scan failed.
+
+== estate.Item: One line of the overview.
+name: The server, machine, client or image.
+site: The network it is in, as named with --site.
+service: The service; for a machine its operating system, and for an image the machine it is on.
+answer: Whether it can use post-quantum key exchange. {yes|partly|no|unknown|none}
+summary: The three lines at the top of its own report. An image has the first only.
+record_id: The record it comes from. Empty for a record from v0.5.0 or earlier.
+answers: A machine's or image's answer on each topic.
+reasons: Why the answer is what it is, in sentences for you to read.
+runs_on: The scanned machine that a server or client runs on.
+runs_on_answer: That machine's answer. {yes|partly|no|unknown|none}
+runs_on_harvest_now: The state of that machine's harvest_now line. {protected|partly protected|exposed|unknown}
+not_linked: Why Clavesight could not tell which machine it runs on.
+certificate_lines: A sentence for each of a machine's own certificates.
+tpm: The machine's security chip, in words for you to read.
+serves: The scanned servers that run on this machine.
+checked: When Clavesight saved the result.
+
+== results.FailedTarget: A target Clavesight could not scan.
+host: The host name or address, as you typed it.
+port: The port.
+
+== netreport.Server: A scan of one server over the network.
+target: The scanned target.
+protocol: The protocol Clavesight scanned. {tls|quic|dtls|ssh|ike|oracle|pptp|vnc|openvpn}
+starttls: For a server that starts in plain text, the protocol Clavesight used to ask it for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
+service: The port's usual use.
+protocol_detection: A sentence saying how Clavesight chose the protocol.
+scan_started: When the scan began.
+scan_duration_seconds: How long the scan took.
+tls: TLS, QUIC or DTLS scan results.
+vnc: VNC scan results.
+mssql_strict: SQL Server only: what it accepts with "strict" encryption (TDS 8.0).
+ssh: SSH scan results.
+ike: IKE (IPsec VPN) scan results.
+oracle: Oracle listener scan results.
+pptp: PPTP scan results.
+https_check: The server's answer to an HTTPS request, including redirects and HTTP/3.
+https_check_note: A sentence saying why Clavesight did or did not make the HTTPS check.
+redirect_scan: The scan of the server this one redirects to.
+quic_scan: The scan of the server's QUIC (HTTP/3) service.
+coverage: How much the scan covered; null in results from older releases.
+
+== netreport.Target: The scanned target.
+host: The host name or address, as you typed it.
+port: The port.
+ip_address: The address connected to.
+transport: What the protocol was carried over; absent in results from older releases. {tcp|udp}
+name: The name the server was asked for (in TLS, the server name sent), where that is not the host.
+
+== netreport.Client: A client seen in listening mode.
+mode: Always "client". {client}
+listening_on: The address and port Clavesight listened on.
+client: The client's address.
+protocol: The protocol the client spoke. {tls|quic|dtls|ssh|ike}
+introduced: How the client introduced itself, in its own words: an SSH client's banner. Absent for protocols without one.
+starttls: For a client that started in plain text, the protocol it used to ask for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
+protocol_detection: A sentence saying how Clavesight recognised the protocol.
+connected_at: When the client connected.
+starttls_transcript: The plain-text lines exchanged before TLS began.
+tls: The client's TLS offer.
+ssh: The client's SSH offer.
+ike: The client's IKE offer.
+coverage: How much the scan covered; null in results from older releases.
+
+== netreport.ClientAddress: A client's address.
+ip_address: The client's IP address.
+port: The port the client connected from.
+
+== tlsreport.Report: TLS scan results.
+server_name_sent: The server name Clavesight asked for (SNI).
+protocol_versions: Each TLS version, and whether the server accepts it.
+key_exchange: The key exchanges the server accepts.
+signature_schemes: The signature schemes the server uses.
+cipher_suites: The cipher suites accepted, for each TLS version.
+certificates: The certificates the server presented.
+session_features: Features of the connection other than algorithms; null if not tested.
+
+== tlsreport.VersionReport: A TLS version.
+version: The version, such as "TLS 1.3".
+supported: Whether the server accepts it, or the client offers it.
+
+== tlsreport.KeyExchangeReport: The key exchanges a server accepts.
+tls13_groups: The groups accepted for TLS 1.3, post-quantum ones included.
+tls13_groups_preference: Whose order tls13_groups is in; empty if not known. {server|client}
+legacy_ecdhe_curves: The curves accepted for ECDHE in TLS 1.2 or older.
+legacy_ecdhe_curves_preference: Whose order legacy_ecdhe_curves is in; empty if not known. {server|client}
+legacy_dhe_groups: The finite-field Diffie-Hellman groups used in TLS 1.2 or older.
+legacy_rsa_key_transport: Whether the server accepts RSA key transport suites, which have no forward secrecy.
+
+== tlsreport.DHEGroupReport: A finite-field Diffie-Hellman group.
+bits: The size of the group's prime, in bits.
+
+== tlsreport.GroupReport: A key exchange group.
+id: The group's number in TLS, in hexadecimal.
+name: The group's name.
+type: The kind of key exchange. {elliptic curve|finite-field Diffie-Hellman|hybrid post-quantum (ML-KEM + elliptic curve)|post-quantum (ML-KEM only)|obsolete draft post-quantum hybrid|ML-KEM under a pre-standard number|unknown}
+
+== tlsreport.SignatureReport: The signature schemes a server uses.
+tls13: The schemes used with TLS 1.3.
+tls12: The schemes used with TLS 1.2 or older.
+
+== tlsreport.SchemeReport: A signature scheme.
+id: The scheme's number in TLS, in hexadecimal.
+name: The scheme's name.
+
+== tlsreport.CipherSuiteListing: The cipher suites of one TLS version.
+version: The TLS version.
+suites: The suites accepted.
+preference: Whose order the suites are in; empty if not known. {server|client}
+
+== tlsreport.CipherSuiteReport: A cipher suite.
+id: The suite's number in TLS, in hexadecimal.
+name: The suite's name.
+key_exchange: The key exchange the suite uses, or where to find it for TLS 1.3.
+authentication: How the server proves who it is, or where to find it for TLS 1.3.
+
+== tlsreport.CertificateReport: A certificate a server presented.
+dns_names: The DNS names the certificate is for.
+issuer_key: The key of the authority that signed it, where Clavesight has that certificate.
+issuer_sha256_fingerprint: The fingerprint of that authority's certificate.
+issuer_match: How Clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
+seen_during: Which of the scan's connections received this certificate.
+trusted_by_system_roots: Whether it chains to a root the scanning machine trusts.
+verification_error: A sentence saying why the certificate did not verify.
+chain: The certificates above it.
+
+== tlsreport.ChainCertReport: A certificate in a server certificate's chain.
+issuer_key: The key of the authority that signed it, where Clavesight has that certificate.
+issuer_sha256_fingerprint: The fingerprint of that authority's certificate.
+issuer_match: How Clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
+from_trust_store: Whether it is a root taken from the scanning machine's trust store, not sent by the server.
+
+== tlsreport.SessionFeatures: Features of a TLS connection other than algorithms. Null means not tested or not applicable.
+tested_with: The TLS version Clavesight used to test the features of TLS 1.2 and older.
+extended_master_secret: Whether the connection uses the extended master secret.
+secure_renegotiation: Whether the server supports secure renegotiation.
+encrypt_then_mac: Whether the server uses encrypt-then-MAC; absent where it has no CBC suites.
+compression: The server's choice when offered DEFLATE and none. {none|DEFLATE}
+session_tickets: Whether the server issues session tickets.
+ocsp_stapling: Whether the server sent an OCSP response with its certificate.
+ocsp_tested_with: The TLS version of the connection that tested OCSP stapling.
+
+== tlsreport.ClientReport: A TLS client's offer.
+server_name_requested: The server name the client asked for (SNI).
+alpn_protocols: The application protocols the client offered, such as "h2".
+protocol_versions: The TLS versions offered.
+cipher_suites: The cipher suites offered, in the client's order.
+groups: The key exchange groups offered.
+key_shares: The groups the client sent a public key for straight away.
+signature_schemes: The schemes accepted for the server's handshake signature.
+certificate_signature_schemes: The schemes accepted in certificates, where the client lists them apart.
+signals: Markers in the ClientHello that are not algorithms.
+extensions: Every extension sent, in order, by name and number.
+session_features: The client's requests other than algorithms.
+
+== tlsreport.KeyShareReport: A group a client sent a public key for.
+id: The group's number in TLS, in hexadecimal.
+name: The group's name.
+key_bytes: The size of the public key, in bytes.
+
+== tlsreport.ClientSessionFeatures: A TLS client's requests other than algorithms.
+extended_master_secret: Whether the client offered the extended master secret.
+secure_renegotiation: Whether the client offered secure renegotiation.
+encrypt_then_mac: Whether the client offered encrypt-then-MAC.
+session_tickets: Whether the client asked for session tickets.
+ocsp_stapling: Whether the client asked for an OCSP response.
+compression: The compression methods offered, in order. {none|DEFLATE}
+
+== certinfo.PublicKeyReport: A public key.
+algorithm: The key's algorithm, such as "RSA" or "ECDSA".
+
+== certinfo.CertificateDetails: The rest of what a certificate says.
+version: The X.509 version.
+key_usage: The key's permitted uses, by RFC 5280's names.
+extended_key_usage: The purposes the certificate allows, such as "serverAuth".
+basic_constraints: Whether it belongs to a certificate authority; null if the certificate does not say.
+ip_addresses: The IP addresses the certificate is for.
+email_addresses: The email addresses the certificate is for.
+uris: The URIs the certificate is for.
+ocsp_servers: Where you can ask whether the certificate is revoked (OCSP).
+issuing_certificate_urls: Where you can fetch the issuer's certificate.
+crl_distribution_points: Where the revocation lists are.
+certificate_policies: The policy numbers (OIDs) the authority issued it under.
+signed_certificate_timestamps: The Certificate Transparency timestamps inside the certificate.
+extensions: Every extension, in the certificate's order.
+tbs_sha256: The SHA-256 hash of the certificate without its signature.
+der_base64: The whole certificate in DER form, base64 encoded.
+
+== certinfo.BasicConstraints: Whether a certificate belongs to an authority.
+ca: Whether it is a certificate authority's certificate.
+max_path_length: How many authorities may follow below it; null if not limited.
+
+== certinfo.SCTReport: A Certificate Transparency log's promise.
+log_id: The log's identifier.
+timestamp: When the log made the promise.
+
+== certinfo.ExtensionReport: A certificate extension.
+oid: The extension's number (OID).
+name: The extension's name, where known.
+critical: Whether software that does not understand the extension must reject the certificate.
+
+== httpreport.Report: The answer to an HTTPS request.
+requested: The address Clavesight asked for.
+status: The server's answer, such as "200 OK"; empty if there was none.
+location: Where a redirect points; empty if there was no redirect.
+location_source: How the server gave the redirect. {http|meta-refresh|javascript}
+redirect_note: A sentence saying what Clavesight did about the redirect.
+http3_advertised: The "Alt-Svc" header advertising HTTP/3, if one was sent.
+http3_note: A sentence saying whether Clavesight scanned the advertised QUIC service.
+problem: A sentence saying why the check failed.
+
+== sshreport.Report: SSH scan results.
+server_banner: The line the server introduced itself with.
+key_exchange: The key exchange algorithms offered, in order of preference.
+host_key_algorithms: The host key signature algorithms offered, in order of preference.
+extension_markers: Protocol features signalled in the key exchange list; not algorithms.
+encryption: The ciphers offered, in order of preference.
+mac: The message authentication codes offered.
+compression: The compression methods offered.
+host_keys: Each distinct host key the server holds.
+
+== sshreport.ClientReport: An SSH client's offer.
+client_banner: The line the client introduced itself with.
+key_exchange: The key exchange algorithms offered, in order of preference.
+host_key_algorithms: The host key algorithms accepted, in order of preference.
+extension_markers: Protocol features signalled in the key exchange list; not algorithms.
+encryption: The ciphers offered, in order of preference.
+mac: The message authentication codes offered.
+compression: The compression methods offered.
+
+== sshreport.AlgorithmReport: An SSH algorithm.
+name: The algorithm's SSH name.
+type: The kind of algorithm, in words.
+description: A short account of the algorithm.
+direction: Present when offered in one direction only; empty means both. {client to server only|server to client only}
+
+== sshreport.HostKeyReport: A host key an SSH server holds.
+key_type: The SSH name of the key type, such as "ssh-rsa".
+algorithm: The key's algorithm.
+used_for: The host key algorithms that gave this key.
+certificate: The OpenSSH certificate, if the server presented one.
+
+== sshreport.CertificateReport: An OpenSSH certificate.
+key_id: The certificate's key ID.
+serial: The certificate's serial number.
+valid_principals: The names it is valid for.
+valid_after: When it starts to be valid.
+valid_before: When it stops being valid.
+signing_key_type: The SSH name of the authority's key type.
+signing_key_algorithm: The algorithm of the authority's key.
+signing_key_bits: The size of the authority's key, in bits.
+signing_key_curve: The curve of the authority's key.
+signing_key_sha256_fingerprint: The fingerprint of the authority's key.
+
+== ikereport.Report: IKE (IPsec VPN) scan results.
+ikev2_supported: Whether the server answered in IKEv2 and did not refuse everything.
+ikev2_refused: Whether it answered in IKEv2 but accepted nothing.
+ikev1: A sentence saying what the server answered in IKEv1.
+ikev1_detected: Whether the server speaks IKEv1.
+key_exchange: The key exchanges accepted.
+post_quantum_key_exchange: The additional post-quantum key exchanges accepted.
+encryption: The encryption algorithms accepted.
+prf: The pseudo-random functions accepted.
+integrity: The integrity algorithms accepted.
+post_quantum_required: Whether the server refuses an exchange without ML-KEM; null if not tested.
+signature_hashes: The hashes supported for certificate authentication.
+certificate_requested: Whether the server asked for a certificate.
+certificate_authorities_requested: How many certificate authorities the server named.
+server_choice: The server's choice when offered everything.
+features: Protocol features the server announced.
+
+== ikereport.ClientReport: An IKE client's offer.
+version: The IKE version. {IKEv2|IKEv1}
+proposals: The client's offers, in order of preference.
+key_exchange_sent: The group the client sent a public key for straight away.
+key_exchange_bytes: The size of that public key, in bytes.
+signature_hashes: The hashes supported for certificate authentication.
+ikev1_transforms: An IKEv1 client's offers, one line each.
+ikev1_mode: The IKEv1 exchange mode. {Main Mode|Aggressive Mode}
+features: Protocol features the client announced.
+vendor_ids: The vendor ID payloads sent, named where known.
+
+== ikereport.ClientProposal: One proposal from an IKE client.
+number: The proposal's number.
+encryption: The encryption algorithms in it.
+prf: The pseudo-random functions in it.
+integrity: The integrity algorithms in it.
+key_exchange: The key exchanges in it.
+additional_key_exchanges: Extra key exchange rounds (RFC 9370), which add ML-KEM.
+
+== ikereport.AdditionalKeyExchange: An extra IKE key exchange round.
+round: The round's number.
+algorithms: The algorithms offered for it.
+optional: Whether the client will go ahead without it.
+
+== ikereport.AlgorithmReport: An IKE algorithm.
+name: The algorithm's name.
+id: The algorithm's IANA number.
+key_bits: The key size in bits, where the algorithm has a choice.
+
+== ikereport.ServerChoiceReport: An IKE server's choice.
+encryption: The encryption algorithm.
+prf: The pseudo-random function.
+integrity: The integrity algorithm.
+key_exchange: The key exchange.
+
+== oraclereport.Report: Oracle listener scan results.
+listener_detected: Whether the server answered like an Oracle listener.
+listener_reply: A sentence saying what the listener said.
+listener_version: The version the listener announced, if it did.
+encryption: The protection on connections to the port.
+
+== pptpreport.Report: PPTP scan results.
+server_detected: Whether the server answered like a PPTP server.
+server_reply: A sentence saying what the server said.
+protocol_version: The PPTP version the server gave.
+host_name: The host name the server gave.
+vendor: The vendor the server gave.
+firmware_revision: The firmware revision the server gave.
+security: The cryptography PPTP uses, in words.
+
+== vncreport.Report: VNC scan results.
+protocol_version: The RFB protocol version.
+offered: The security types as the server listed them.
+security_types: Each security type.
+
+== vncreport.TypeReport: A VNC security type.
+id: The type's number.
+name: The type's name.
+vencrypt_subtype: Whether it is a subtype of VeNCrypt.
+key_bits: The size of the server's RSA key or Diffie-Hellman group, in bits.
+
+== hostreport.Report: A scan of the machine Clavesight ran on.
+running_openssl_configs: The OpenSSL configuration files that running programs were started with (OPENSSL_CONF).
+mode: Always "host". {host}
+machine: The machine Clavesight scanned.
+scan_started: When the scan began.
+scan_duration_seconds: How long the scan took.
+readiness_facts: Facts only the machine could give, which Clavesight needs to judge the record later.
+running: The visibility of running programs; null if Clavesight did not look.
+container_folders: Which folders in this report's paths belong to a container or image.
+tpm: The TPM; null if Clavesight saw none.
+disk_encryption: The encrypted volumes; null where Clavesight does not look for them.
+vpn: IPsec and WireGuard settings; null where there are none.
+vpn_software: The IPsec software found, whether or not connections are set up.
+libraries: The cryptography libraries found.
+package_manager: The package manager Clavesight asked; empty if it supports none here.
+packages: Cryptography packages installed that are not already listed with a library.
+fips_mode: Whether the system runs in FIPS mode; null if not known.
+crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
+ssh_servers: The OpenSSH server settings found.
+ssh_clients: The OpenSSH clients found, with their settings.
+openssl_configs: The configuration file of each OpenSSL found.
+schannel: Windows' own TLS settings; null on other systems.
+dotnet_framework: The .NET Framework and its TLS settings (Windows).
+winhttp: WinHTTP's protocol settings, where set (Windows).
+service_check: Results from connecting to the machine's own services; null unless you asked.
+service_settings: The TLS settings of installed services.
+windows_crypto: Windows' cryptography files and algorithms; null on other systems.
+trust_stores: The lists of trusted certificate authorities.
+certificates: The certificates the machine holds for its own use.
+refused_cas: Certificate authorities that the administrator or distribution refuses on purpose.
+certificate_files: Certificates found in files by the disk search.
+key_files: Private keys found in files by the disk search.
+certificate_files_left_out: Certificate files counted but not listed, by reason.
+store_certificates: Certificates in other Windows certificate stores.
+store_certificates_left_out: Store certificates counted but not listed, by reason.
+software_signing_keys: The keys package managers trust to sign packages.
+unsigned_repositories: Package repositories whose packages are not checked at all.
+secure_boot: Secure Boot's state and keys; null where Clavesight does not look.
+kernel_keys: How Linux checks kernel modules, and the keys it trusts; null elsewhere.
+java: The Java installations found.
+go_programs: Go programs found by the disk search.
+dotnet_programs: .NET Framework programs with TLS settings of their own.
+java_libraries: Cryptography libraries found inside Java archives.
+disk_search: The disk search's coverage; null if it did not run.
+coverage: How much the scan covered; null in results from older releases.
+
+== hostreport.Machine: The machine Clavesight scanned.
+host_name: The machine's name, or the one you gave with --machine.
+machine_id: Identifies the machine.
+machine_id_source: Where machine_id came from. {system|mac|hostname|option}
+os: The operating system, by Go's short name. {linux|windows|darwin|freebsd}
+architecture: The processor type, such as "amd64".
+os_name: The operating system's full name.
+os_id: The operating system's short identity, such as "rhel".
+os_version: The operating system's version.
+addresses: The machine's own IP addresses, loopback and link-local ones left out.
+internal_addresses: The addresses on networks inside the machine, for containers or virtual machines.
+administrator: Whether the scan ran with administrator (root) rights; null if not known.
+
+== softwarereport.Library: A cryptography library.
+name: The library's usual name, such as "OpenSSL".
+upstream_version: The version its authors gave it, read from the file.
+path: Where the library file is.
+other_paths: Further names of the same file (hard links), which is listed once.
+description: Extra text from the file.
+found_by: How it was found. {library folder|disk search|package}
+no_tls: Whether this copy of a TLS library has only its cryptography, without TLS.
+tls_unused: Whether the programs that need this library use its cryptography and not its TLS. False where that was not shown.
+looked_for: The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.
+found_in_file: Those of them that were there.
+built_with: What the file says it was built with, or by, such as "ring 0.17.14" for a Rust program.
+linked_by: The programs and modules that use this file, as their own files say.
+provider_folder: Where this OpenSSL loads its providers from.
+follows_fips_mode: Whether it switches to its FIPS provider when the system is in FIPS mode.
+
+== softwarereport.Package: An installed package or program.
+manager: The package manager, such as "rpm".
+name: The package's name.
+version: The full version, with the distribution's release number.
+purl: The package URL used in SBOMs; absent for Windows programs.
+publisher: Who made a Windows program.
+
+== hostreport.ReadinessFacts: Facts only the machine could give.
+file_use: Which running programs used each library, program and Java installation.
+images: Container images, and containers with files of their own.
+
+== hostreport.FileUse: Who used one file.
+path: The file.
+programs: The programs using it.
+ports: The TCP ports those programs listen on.
+udp_ports: The UDP ports they receive on.
+program_ports: Which of those ports each program listens on; absent in results saved before Clavesight recorded it, and lists only programs that listen.
+
+== hostreport.ProgramPorts: What one program listens on.
+program: The program.
+ports: The TCP ports it listens on.
+udp_ports: The UDP ports it receives on.
+
+== hostreport.ContainerImage: A container image's files.
+name: The image or container.
+layers: Its layer folders, bottom first.
+container: True for a container's own files, over those of its image.
+hidden: Files in these layers that a container cannot see.
+
+== hostreport.RunningPrograms: The visibility of running programs.
+seen: Programs seen.
+hidden: Programs that could not be read.
+protected: Windows protected processes.
+debug_privilege_off: True if Windows was scanned as administrator without the debug privilege switched on, so many processes could not be read. See the host option --debug-privilege.
+containers: Programs in containers, which Clavesight leaves out.
+complete: Whether Clavesight could see every program, so that "not seen" means something.
+replaced: Libraries replaced on disk whose old copy programs still run.
+java_programs: The Java programs that were running, each with the name a person would give it.
+
+== javareport.Program: A Java program that was running.
+name: What the program is called, such as "Apache Kafka" or "Tomcat".
+name_from: Where the name came from {known server|jar manifest|jar file name|main class}.
+path: The jar or server folder that gave the name; empty if none.
+installation: The Java installation folder it ran on; empty if Clavesight did not find that installation.
+ports: The TCP ports it listens on.
+processes: How many processes of it ran.
+
+== hostreport.ReplacedLibrary: A library replaced on disk but still running.
+path: The file that an update or change replaced.
+programs: The programs to restart.
+ports: The TCP ports those programs listen on.
+udp_ports: The UDP ports they receive on.
+program_ports: Which of those ports each program listens on; absent in results saved before Clavesight recorded it.
+name: The library the running copy holds, where it could be read; empty if not.
+version: The version of the running copy.
+looked_for: The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.
+found_in_file: Those of them that were there.
+built_with: What the file says it was built with, or by, such as "ring 0.17.14" for a Rust program.
+
+== hostreport.ContainerFolder: A folder belonging to a container or image.
+folder: The folder.
+is: The folder's container or image.
+
+== diskreport.TPM: The machine's security chip.
+version: The TPM version. {1.2|2.0|unknown}
+manufacturer: Who made it.
+model: The maker's vendor string.
+firmware: Its firmware version.
+note: A sentence saying why details are missing.
+
+== diskreport.Encryption: The encrypted volumes.
+volumes: Each encrypted volume.
+not_checked: A sentence saying why Clavesight could not list the volumes.
+disks_not_readable: Disks Clavesight could not look at.
+
+== diskreport.Volume: An encrypted volume.
+device: The device or drive.
+mapped_as: The name the system gives the unlocked volume.
+format: The encryption format. {LUKS1|LUKS2|BitLocker}
+unprotected: Whether protection is off, leaving the key on the disk.
+cipher: The cipher, as the volume names it.
+key_bits: The key size in bits.
+algorithm: The data cipher by its real strength, such as "AES-256-XTS".
+unlock: The ways you can unlock the volume.
+unread: A sentence saying why Clavesight could not read the details.
+
+== diskreport.UnlockMethod: A way to unlock an encrypted volume.
+type: The kind of method, in words.
+detail: More about it, in words.
+public_key: Whether it relies on public-key cryptography; null if not known.
+
+== vpnreport.Settings: VPN settings.
+ipsec: The IPsec connections.
+wireguard: The WireGuard tunnels.
+not_read: Settings files or folders that exist but could not be read.
+
+== vpnreport.Program: IPsec software found.
+name: The software. {strongSwan|Libreswan}
+version: Its version, from its package.
+program: The daemon's file; empty if only the package was found.
+
+== vpnreport.IPsecConnection: An IPsec connection.
+software: The software it belongs to. {strongSwan|Libreswan}
+name: The connection's name.
+file: The settings file.
+ike_version: The IKE versions it uses. {IKEv2|IKEv1|IKEv1 or IKEv2}
+proposals: The IKE proposals as written; empty if the defaults apply.
+proposals_set_in: The file the proposals come from.
+adds_default_proposals: Whether the software adds its default proposals to the list.
+esp_proposals: The ESP proposals, as written.
+key_exchange: The key exchanges the proposals name.
+
+== vpnreport.WireGuardTunnel: A WireGuard tunnel.
+name: The tunnel's name.
+file: The settings file.
+source: The tunnel's manager. {wg-quick|systemd-networkd|NetworkManager}
+peers: How many peers it has.
+peers_with_preshared_key: Peers with a pre-shared key.
+peers_preshared_key_elsewhere: Peers whose pre-shared key is kept outside the file.
+key_exchange: The key exchange, always X25519.
+
+== cryptopolicyreport.Policy: Red Hat's system-wide crypto policy.
+name: The policy as set, such as "DEFAULT:PQ".
+base: The base policy.
+sub_policies: The sub-policies added to it.
+tls_versions: The TLS versions OpenSSL may use.
+tls_groups: The TLS key exchange groups OpenSSL may use.
+tls_groups_note: Why tls_groups is empty, where the policy sets none.
+tls_signature_schemes: The TLS signature schemes OpenSSL may use.
+ssh_server_key_exchange: The key exchanges the OpenSSH server may use.
+ssh_server_host_key_algorithms: The host key algorithms the OpenSSH server may use.
+gnutls_groups: The key exchange groups GnuTLS may use.
+nss_groups: The key exchange groups NSS may use.
+libssh_key_exchange: The key exchanges libssh may use.
+ssh_client_key_exchange: The key exchanges the OpenSSH client may use.
+gnutls_set: Whether the policy sets gnutls_groups.
+nss_set: Whether the policy sets nss_groups.
+libssh_set: Whether the policy sets libssh_key_exchange.
+ssh_client_set: Whether the policy sets ssh_client_key_exchange.
+files: The policy files these come from.
+
+== settingreport.Algorithm: An algorithm named in a setting.
+name: The name as the setting uses it.
+
+== opensshreport.Server: An SSH server's settings.
+software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
+path: Its sshd_config.
+files: Every settings file read.
+program: The sshd program, if found.
+version: The OpenSSH version written in the program.
+windows_build: Whether it is Microsoft's build of OpenSSH.
+kex_algorithms_setting: KexAlgorithms as written; empty if not set.
+set_in: The file KexAlgorithms is set in.
+key_exchange: The key exchanges the setting allows or adds.
+host_key_algorithms_setting: HostKeyAlgorithms as written; empty if not set.
+host_key_algorithms_set_in: The file HostKeyAlgorithms is set in.
+host_key_algorithms: The host key algorithms the setting allows or adds.
+ciphers_setting: Ciphers as written; empty if not set.
+ciphers_set_in: The file Ciphers is set in.
+ciphers: The ciphers the setting allows or adds.
+macs_setting: MACs as written; empty if not set.
+macs_set_in: The file MACs is set in.
+macs: The message authentication codes the setting allows or adds.
+host_keys: The server's own host keys.
+user_ca_keys: Certificate authority keys whose user certificates let people log in.
+host_certificates: The OpenSSH host certificates configured.
+authorized_keys: A summary of users' keys that can log in; null if not looked at.
+host_keys_unreadable: A file that could not be read, so host_keys may be incomplete.
+unreadable: A file that could not be read, so the setting is not known.
+
+== opensshreport.Client: An SSH client's settings.
+software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
+path: Its ssh_config.
+files: Every settings file read.
+program: The ssh program.
+version: The OpenSSH version written in the program.
+windows_build: Whether it is Microsoft's build of OpenSSH.
+kex_algorithms_setting: KexAlgorithms as written, for every connection; empty if not set.
+set_in: The file KexAlgorithms is set in.
+key_exchange: The key exchanges the setting allows or adds.
+ciphers_setting: Ciphers as written; empty if not set.
+ciphers_set_in: The file Ciphers is set in.
+ciphers: The ciphers the setting allows or adds.
+macs_setting: MACs as written; empty if not set.
+macs_set_in: The file MACs is set in.
+macs: The message authentication codes the setting allows or adds.
+host_authorities: Certificate authorities whose host certificates the client accepts.
+overrides: KexAlgorithms settings for particular hosts or conditions.
+user_includes: Include lines naming users' own files, which are not read.
+unreadable: A file that could not be read, so the setting is not known.
+
+== opensshreport.ClientOverride: An SSH client setting for particular hosts.
+file: The file it is in.
+condition: The Host or Match line it is under.
+value: The setting's value.
+
+== opensshreport.AuthorityKey: A certificate authority key SSH trusts.
+file: The file it is in.
+hosts: The host pattern it applies to, for a known hosts line.
+note: A sentence saying why Clavesight could not describe the key.
+type: The SSH key type.
+kind: The key's family, such as "RSA".
+comment: The comment on the key.
+algorithm: The key type as a network scan names it.
+
+== opensshreport.HostKey: A server's host key.
+path: The private key file named in the settings.
+type: The SSH key type.
+kind: The key's family, such as "RSA".
+algorithm: The key type as a network scan names it.
+not_offered: Whether no configured algorithm uses this key, so it is not presented.
+note: A sentence saying why Clavesight could not describe the key.
+
+== opensshreport.HostCertificate: A server's OpenSSH host certificate.
+path: The certificate file named in the settings.
+note: A sentence saying why Clavesight could not describe the file.
+type: The certificate's type.
+key: The host key inside the certificate.
+key_kind: The family of the host key.
+key_id: The certificate's key ID.
+serial: The certificate's serial number.
+principals: The names it is valid for.
+valid_after: When it starts to be valid.
+valid_before: When it stops being valid.
+authority: The certificate authority's key that signed it.
+authority_kind: The family of the authority's key.
+authority_bits: The size of the authority's key, in bits.
+authority_curve: The curve of the authority's key.
+authority_sha256_fingerprint: The fingerprint of the authority's key.
+
+== opensshreport.AuthorizedKeys: A summary of users' SSH keys that can log in.
+files: The AuthorizedKeysFile setting in force.
+command: An AuthorizedKeysCommand, which Clavesight never runs, so it cannot list its keys.
+users: Users with at least one key.
+keys: The number of keys.
+kinds: The keys counted by kind.
+user_keys: Every key that can log in, by user, file and kind.
+poor: Only older releases wrote this: the keys their policy called poor.
+authorities: Lines that trust a certificate authority.
+not_read: Users whose files could not be read.
+
+== opensshreport.AuthorizedKeyKind: A count of keys of one kind.
+key: The kind, such as "RSA 3072 bits".
+algorithm: The key's algorithm.
+count: How many there are.
+
+== opensshreport.UserKey: A user's key.
+user: The user.
+file: The file it is in.
+lines: The line numbers.
+key: The kind of key.
+algorithm: The key's algorithm.
+
+== opensshreport.AuthorizedAuthority: A line in a user's file that trusts an authority.
+user: The user.
+file: The file it is in.
+line: The line number.
+key: The kind of key.
+algorithm: The key's algorithm.
+
+== opensslreport.Config: An OpenSSL configuration file.
+path: The file.
+libraries: The OpenSSL library files that use it.
+uses_crypto_policy: Whether it includes the system crypto policy's settings.
+includes: The files it includes.
+providers: The providers the file switches on.
+automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
+settings: TLS settings made in the file itself.
+default_settings: Those of the settings that OpenSSL applies to every TLS connection.
+
+== windowsreport.SChannel: Windows' own TLS settings.
+windows_build: The Windows build whose defaults Clavesight used.
+dll: SChannel's file.
+protocols: Each TLS version, as a server and as a client.
+cipher_suites: The cipher suites, in Windows' order of preference.
+cipher_suites_from: Where the cipher suite list came from.
+groups: The key exchange groups, in order of preference.
+groups_from: Where the group list came from.
+signature_schemes: The signature schemes, in order of preference.
+signature_schemes_from: Where the signature scheme list came from.
+key_sizes: The smallest keys accepted.
+other_settings: Registry values Clavesight shows but does not apply to the lists.
+registry_keys: The registry keys read.
+
+== windowsreport.SChannelEntry: One item SChannel allows or refuses.
+name: The name.
+windows_name: The name Windows uses.
+side: For a protocol, which side it applies to. {server|client}
+status: Whether Windows allows it. {enabled|disabled|only if an application asks for it|not supported by this Windows}
+setting: The source of the status.
+
+== windowsreport.SChannelKeySize: The smallest key SChannel accepts.
+name: Which kind of key, and for which side.
+bits: The smallest size, in bits.
+setting: The source of the size.
+
+== windowsreport.Crypto: Windows' cryptography files and algorithms.
+system_files: Windows' cryptography files.
+cng_algorithms: The public-key algorithms CNG offers.
+
+== windowsreport.File: A Windows cryptography file.
+name: The file's name.
+path: Where it is.
+version: Its version.
+description: Its description.
+role: The file's purpose.
+
+== windowsreport.CNGAlgorithm: An algorithm CNG offers.
+name: The name CNG gives it.
+kind: The kind of algorithm, such as "signature", in words.
+
+== dotnetreport.Framework: The .NET Framework and its TLS settings.
+version: The 4.x version.
+has_3_5: Whether .NET Framework 3.5 is installed.
+settings: Its TLS settings.
+
+== dotnetreport.Setting: A .NET Framework TLS setting.
+runtime: The runtime it applies to.
+programs: The programs it applies to, 64-bit or 32-bit.
+system_default_tls_versions: The SystemDefaultTlsVersions value; empty if not set.
+sch_use_strong_crypto: The SchUseStrongCrypto value; empty if not set.
+
+== dotnetreport.Program: A .NET Framework program with TLS settings of its own.
+path: The program.
+built_for: The .NET Framework version it was built for.
+config: Its configuration file.
+why: A sentence saying what in the program's files matters.
+
+== windowsreport.WinHTTPSetting: WinHTTP's protocol setting.
+programs: The programs it applies to. {64-bit|32-bit}
+protocols: The TLS versions it allows.
+allows_tls_1_3: Whether it allows TLS 1.3.
+
+== javareport.Installation: A Java installation.
+running: The programs that were running on this Java with options that change its TLS settings.
+path: The installation folder.
+version: Its version.
+vendor: Who built it.
+image_type: A JDK, with development tools, or a JRE. {JDK|JRE}
+found_by: How it was found. {JAVA_HOME|Java folder|registry|disk search}
+version_from: The file the version was read from.
+trust_store: The list of trusted authorities it uses by default.
+hybrid_group_in_files: Whether the key exchange group X25519MLKEM768 is in its own TLS code; null if its files could not tell.
+nss_fips_only: True for Red Hat's Java in FIPS mode, which has only the algorithms of the NSS FIPS module.
+follows_crypto_policy: Whether it follows the crypto policy; null if there is none.
+crypto_policy_how: How the policy is brought into its settings.
+settings_files: The settings files read, in order.
+security_providers: The security providers in force, in order.
+security_providers_note: A sentence about the providers.
+tls_disabled_algorithms: The setting that refuses algorithms for TLS.
+certpath_disabled_algorithms: The setting that refuses algorithms in certificates.
+
+== javareport.Run: Options a running Java program was started with.
+program: The program.
+named_groups: The key exchange groups it was told to use (-Djdk.tls.namedGroups).
+security_file: The settings file it was told to read (-Djava.security.properties).
+security_file_replaces: Whether that file takes the place of Java's own settings, rather than adding to them.
+security_file_status: What came of that file; absent without one. {read|not read|ignored}
+tls_disabled_algorithms: The setting that refuses algorithms for TLS, as in force for this program; empty unless the file was read.
+certpath_disabled_algorithms: The setting that refuses algorithms in certificates, as in force for this program; empty unless the file was read.
+
+== settingreport.Check: Whether a Java or a Go program refuses a known weakness.
+name: The weakness.
+setting: The setting the answer comes from.
+status: The result. {disabled|partly disabled|allowed}
+detail: More about it, in words.
+
+== hostreport.Ability: What one piece of a machine's software can do.
+part: The kind of software, with the word the verdicts use, such as "library".
+item: Which one, with the words the verdicts use: its path, in most cases.
+name: What it is called.
+version: Its version, where known.
+note: Why something you might expect is missing.
+
+== goreport.Program: A Go program.
+path: The program.
+other_paths: Further names of the same file (hard links), which is listed once.
+go_version: The Go version it was built with.
+main_module: Its main module.
+version: The module's version.
+uses_crypto_tls: Whether Go's TLS package is built in.
+default_godebug: The default GODEBUG settings built in, which can bring back older behaviour.
+fips_module: The version of Go's FIPS 140-3 module it was built with.
+boring_crypto: Whether it was built with BoringCrypto, the older FIPS module.
+running_without_godebug: Whether a running copy had no GODEBUG setting, so that the defaults apply to it.
+running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at. {not-supported|not-listed|container|not-administrator|not-readable}
+running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.
+crypto_modules: Cryptography modules built in.
+
+== javareport.Library: A cryptography library inside a Java archive.
+name: The library's name.
+artifact: The name of its archive or artifact.
+version: Its version.
+group: Its Maven group, where known.
+maven_artifact: Its Maven artifact, where known.
+purl: Its package URL, where the Maven names are known.
+archive: The archive file on disk.
+inside: The path within the archive; empty for the file itself.
+found_in_file: What its classes hold that decides what it can do: "TLS" for Bouncy Castle's TLS part, the post-quantum algorithms, and the key exchange group X25519MLKEM768, with "first" where it is offered first.
+identified_by: How Clavesight recognised it. {pom.properties|manifest|file name|class files|class files (shaded)}
+
+== hostreport.DiskSearch: The disk search's coverage.
+started: The folders it started from.
+skipped: The folders left out.
+folders: Folders read.
+files: Files read.
+seconds: How long the search took.
+folders_not_read: Folders that could not be read.
+not_read_examples: Some of what could not be read.
+archives_not_read: Archives that could not be read, or were read only in part because more is packed inside them than Clavesight unpacks.
+link_files: Programs and libraries read for the libraries they need.
+link_seconds: How long working that out took.
+whole_disk: Whether Clavesight searched the whole machine.
+
+== servicereport.Check: Results from connecting to the machine's services.
+services: Each listening port Clavesight considered.
+
+== servicereport.Service: One listening service.
+port: The port.
+transport: What the port uses; absent in results from older releases, which looked at TCP only. {tcp}
+address: The address Clavesight connected to.
+programs: The programs listening.
+container: The running container it is in; empty for the machine's own.
+application: The kind of Java server, where Clavesight could tell.
+protocol: The protocol Clavesight assumed for the port; "auto" means it looked.
+service: The port's use.
+not_checked: A sentence saying why there is no result.
+tls: The service's TLS scan results; null if none.
+sites: Other host names on the port that answer differently.
+names_skipped: Sentences saying why Clavesight did not try some host names.
+
+== servicereport.SiteResult: The answer for one host name on a port.
+name: The server name sent.
+tls: TLS scan results for that name.
+
+== servicereport.Setting: A TLS setting of an installed service.
+service: The service, such as "nginx".
+programs: The names of its programs.
+file: The settings file.
+line: The line number; 0 for a default.
+name: The setting's name, in lower case.
+value: Its value.
+version: The service's version, where the meaning depends on it.
+default: Whether the setting is not in the file, so value is the service's default.
+local_only: Whether the service takes connections from this machine only.
+
+== trustreport.Store: A list of trusted certificate authorities.
+kind: Whose list it is. {system|OpenSSL CA file|OpenSSL CA folder|Java cacerts|Java jssecacerts|application CA bundle}
+path: The file, folder or registry store.
+also_at: Other places holding exactly the same certificates.
+links: The entries in also_at that are symbolic links.
+used_by: The libraries and Java installations that use this list by default.
+note: A sentence about the list.
+roots: The trusted root certificates.
+added_locally: Roots an administrator added.
+expired_left_out: Expired certificates not listed.
+not_self_signed_left_out: Certificates that are not self-signed, not listed.
+not_in_system_store: Roots trusted here that the system store does not trust.
+missing_added_locally: Locally added authorities that this Java list does not have.
+
+== trustreport.MissingRoot: A locally added authority missing from a Java list.
+added_in: The file it was added from.
+
+== trustreport.Root: A trusted root certificate.
+signature_algorithm: The root's own signature, which nothing relies on.
+not_a_ca: Whether it is self-signed but not an authority's certificate.
+not_in_system_store: Whether the system store does not trust it.
+source: Where it came from. {distribution|added locally|group policy|Active Directory}
+added_from: The file or registry store it was added from.
+friendly_name: The name Windows shows.
+trusted_for: The uses Windows trusts it for; none listed means any.
+limits: Microsoft's limits on trusting it, as sentences.
+
+== trustreport.RefusedCAs: Authorities the system refuses.
+path: The file or folder.
+count: How many there are.
+note: A sentence with more about the list.
+
+== certreport.MachineCertificate: A certificate the machine holds for its own use.
+store: Where Clavesight found it.
+owner: Whether it belongs to the machine or to a user.
+container: The running container it is in; empty for the machine's own.
+friendly_name: The name Windows gives it.
+uses: The certificate's intended uses.
+dns_names: The DNS names it is for.
+sha1_thumbprint: The SHA-1 thumbprint that Windows shows.
+issuer_key: The key of the authority that signed it, where known.
+chain: The authorities above it, nearest first.
+chain_complete: Whether the chain reaches a root.
+private_key: Where the private key is, in words.
+key_provider: The Windows key provider holding it.
+used_by: The services whose settings name this certificate.
+
+== certreport.Service: A service that uses a certificate.
+service: The service.
+config: The settings file naming the certificate.
+host: The host name it is used for; empty for any.
+use: Whether the service was running; empty if not checked. {listening|running|not seen}
+ports: The ports it listens on for other machines.
+
+== certreport.Link: A certificate authority in a machine certificate's chain.
+root: Whether it is the root.
+
+== certreport.CertificateFile: A certificate found in a file or store.
+path: The file, or the registry key of a Windows store.
+owner: Whose it is, in words.
+format: The file's format. {PEM|DER|PKCS #12|JKS|JCEKS|Windows certificate store}
+store: The Windows store's name.
+friendly_name: The name Windows gives it.
+not_read: A sentence saying why Clavesight could not read the file.
+ca: Whether it is an authority's certificate.
+private_key: Where its private key is, in words, if known.
+
+== certreport.KeyFile: A private key found in a file.
+path: The file.
+owner: Whose it is, in words.
+format: The file's format. {PKCS #8|PKCS #1|SEC1|OpenSSL DSA|OpenSSH|PuTTY|PEM (OpenSSL's older encrypted form)|SSH}
+algorithm: The key's algorithm; empty where only the secret would tell.
+ssh_type: The SSH key type, for an SSH key.
+encrypted: Whether a password protects the key; null if the file was not opened.
+described_from: The public file the key was described from.
+
+== certreport.FilesLeftOut: Certificate files counted but not listed.
+reason: Why they were left out.
+files: How many there are.
+
+== certreport.StoreLeftOut: Store certificates counted but not listed.
+reason: Why they were left out.
+certificates: How many there are.
+
+== signingreport.Key: A key trusted to sign packages.
+manager: The package manager. {apt|rpm|pkg}
+algorithm: The key's algorithm; empty where not_read says why.
+not_read: A sentence saying why Clavesight could not read the key.
+fingerprint: The key's fingerprint.
+name: The key's user ID.
+subkey: Whether it is a subkey.
+created: When the key was made.
+expires: When the key expires.
+expired: Whether it has expired, which means the machine accepts nothing it signs.
+revoked: Whether it has been revoked.
+trusted_by: The files it was found in, with the repositories that use them.
+
+== signingreport.KeySource: Where a signing key was found.
+file: The file, or the rpm database.
+repositories: The repositories that use it.
+all_repositories: Whether it applies to every repository that names no keys of its own.
+
+== signingreport.SecureBoot: Secure Boot.
+state: Whether Secure Boot is on. {on|off|setup mode|not UEFI|not read}
+note: A sentence with more about the state.
+keys: The certificates and keys the firmware trusts.
+allowed_hashes: Boot programs allowed by their hash.
+refused_hashes: Hashes that are refused.
+refused_certificates: Certificates that are refused.
+
+== signingreport.SecureBootKey: A certificate or key Secure Boot trusts.
+variable: The list it is in. {PK|KEK|db|MokListRT}
+owner: The entry's owner, by name where known, otherwise by GUID.
+kind: A certificate, or a bare key. {X.509|RSA-2048}
+not_read: A sentence saying why Clavesight could not read it.
+past_not_after: Whether its end date has passed. Firmware ignores dates, so the key still works.
+
+== signingreport.KernelKeys: The kernel's module checks and keys.
+kernel: The kernel version.
+module_signatures: Whether modules must be signed. {required|checked, not required|not checked|not known}
+required_by: The reason signatures are required.
+hash: The hash the kernel's own modules were signed with.
+keys: The keys in the kernel's keyrings.
+refused: Entries in the keyring of refused keys.
+note: A sentence with more about the keys.
+
+== signingreport.KernelKey: A key in a kernel keyring.
+keyring: The keyring it is in. {.builtin_trusted_keys|.secondary_trusted_keys|.machine|.platform|.ima}
+name: The key's name.
+key_id: The key's identifier.
+algorithm: The key's algorithm.
+
+== coverage.Server: A server scan's coverage.
+complete: Whether the scan finished every check it set out to make.
+incomplete: The reasons the scan did not finish; empty when complete. {blocked|connection failed|no answer|no handshake|not tested|host key not fetched|certificate not read}
+not_looked_at: Parts the scan left out, by choice or by its nature. {https_check|quic_scan|cipher_suites|signature_schemes}
+options: The options that change what the scan looks at.
+
+== coverage.ServerOptions: A server scan's options.
+timeout_seconds: The wait for each connection and reply.
+follow_redirects: Whether -follow-redirects was given.
+redirect_check: The -redirect-check setting. {auto|on|off}
+quic_check: The -quic-check setting. {on|off}
+
+== coverage.Client: A listening client's coverage.
+complete: Whether Clavesight read the client's offer in full.
+incomplete: The reasons it did not; empty when complete. {not read in full}
+options: The options that change what Clavesight reads.
+
+== coverage.ClientOptions: Listening options.
+timeout_seconds: The wait for each client's messages.
+
+== coverage.Host: A host scan's coverage.
+complete: Whether the scan could read and check everything it tried to.
+incomplete: The reasons it could not; empty when complete. {not administrator|folders not read|programs not seen|settings not read|disks not read|service check failed|service check incomplete|problems}
+not_looked_at: Parts of the report that the scan did not look at. {service_check|running|containers|libraries|vpn|service_settings|disk_encryption|secure_boot|kernel_keys}
+options: The options that change what the scan looks at. See disk_search for the folders.
+
+== coverage.HostOptions: A host scan's options.
+probe_services: Whether --probe-services was given.
+include_caches: Whether -include-caches was given.
+
+== opensslreport.RunningConfig: A configuration file named by the OPENSSL_CONF of running programs.
+path: The file.
+programs: The programs that were started with the file.
+read: Whether the file could be read.
+uses_crypto_policy: Whether it brings in the system's crypto policy.
+settings: The TLS settings written in the file.
+default_settings: Those of the settings that OpenSSL applies to every TLS connection.

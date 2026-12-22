@@ -3,7 +3,10 @@ package cryptopolicy
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -12,7 +15,7 @@ import (
 // Collect reads the crypto policy and puts it in the report. A system
 // without crypto policies (Debian, for example) has none, and the report has
 // no such part.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	policy, err := Read(root)
 	if err != nil {
 		report.Problems = append(report.Problems, "could not read the crypto policy: "+err.Error())
@@ -34,12 +37,12 @@ func orEmpty(list []string) []string {
 // describe turns the crypto policy's settings into lists of
 // algorithms named as the network scan names them, with their primitives.
 // (They are classified later, with everything else.)
-func describe(policy *Policy) *hostreport.CryptoPolicy {
-	described := &hostreport.CryptoPolicy{
+func describe(policy *Policy) *cryptopolicyreport.Policy {
+	described := &cryptopolicyreport.Policy{
 		Name: policy.Name, Base: policy.Base, SubPolicies: policy.SubPolicies,
-		TLSVersions: []hostreport.Algorithm{}, TLSGroups: []hostreport.Algorithm{}, TLSSignatureSchemes: []hostreport.Algorithm{},
-		SSHServerKeyExchange: []hostreport.Algorithm{}, SSHServerHostKeys: []hostreport.Algorithm{}, Files: []string{},
-		GnuTLSGroups: []hostreport.Algorithm{}, NSSGroups: []hostreport.Algorithm{}, LibsshKeyExchange: []hostreport.Algorithm{}, SSHClientKeyExchange: []hostreport.Algorithm{},
+		TLSVersions: []settingreport.Algorithm{}, TLSGroups: []settingreport.Algorithm{}, TLSSignatureSchemes: []settingreport.Algorithm{},
+		SSHServerKeyExchange: []settingreport.Algorithm{}, SSHServerHostKeys: []settingreport.Algorithm{}, Files: []string{},
+		GnuTLSGroups: []settingreport.Algorithm{}, NSSGroups: []settingreport.Algorithm{}, LibsshKeyExchange: []settingreport.Algorithm{}, SSHClientKeyExchange: []settingreport.Algorithm{},
 		GnuTLSSet: policy.GnuTLSGroupsSet, NSSSet: policy.NSSAllowedSet,
 		LibsshSet: policy.LibsshKeyExchangeSet, SSHClientSet: policy.SSHClientKexSet,
 	}
@@ -51,14 +54,14 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.OpenSSLSettingsFile)
 		names, primitives := tlsreport.VersionsBetween(policy.TLSMinProtocol, policy.TLSMaxProtocol)
 		for i, name := range names {
-			described.TLSVersions = append(described.TLSVersions, hostreport.Algorithm{Name: name, Primitives: primitives[i]})
+			described.TLSVersions = append(described.TLSVersions, settingreport.Algorithm{Name: name, Primitives: primitives[i]})
 		}
 		seen := map[string]bool{} // aliases ("x25519_mlkem768") repeat a group
 		for _, name := range policy.TLSGroups {
 			canonical, primitives, _ := tlsreport.GroupByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
-				described.TLSGroups = append(described.TLSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.TLSGroups = append(described.TLSGroups, settingreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 		if !policy.TLSGroupsSet {
@@ -68,7 +71,7 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 			canonical, primitives, _ := tlsreport.SignatureSchemeByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
-				described.TLSSignatureSchemes = append(described.TLSSignatureSchemes, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.TLSSignatureSchemes = append(described.TLSSignatureSchemes, settingreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 	}
@@ -77,11 +80,11 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.SSHSettingsFile)
 		for _, name := range policy.SSHServerKeyExchange {
 			described.SSHServerKeyExchange = append(described.SSHServerKeyExchange,
-				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 		for _, name := range policy.SSHServerHostKeys {
 			described.SSHServerHostKeys = append(described.SSHServerHostKeys,
-				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.HostKeyAlgorithmPrimitives(name))})
+				settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.HostKeyAlgorithmPrimitives(name))})
 		}
 	}
 
@@ -91,11 +94,11 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.GnuTLSSettingsFile)
 		for _, name := range policy.GnuTLSGroups {
 			short := strings.TrimPrefix(name, "GROUP-")
-			if strings.Contains(strings.ToUpper(short), "MLKEM") {
+			if catalogue.NamesKEM(short) {
 				short = strings.ReplaceAll(short, "-", "")
 			}
 			canonical, primitives, _ := tlsreport.GroupByName(short)
-			described.GnuTLSGroups = append(described.GnuTLSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+			described.GnuTLSGroups = append(described.GnuTLSGroups, settingreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 		}
 	}
 	// NSS's allow list holds all kinds of algorithms; only the key exchange
@@ -104,7 +107,7 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.NSSSettingsFile)
 		for _, name := range policy.NSSAllowed {
 			if canonical, primitives, found := tlsreport.GroupByName(name); found {
-				described.NSSGroups = append(described.NSSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.NSSGroups = append(described.NSSGroups, settingreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 	}
@@ -112,14 +115,14 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.LibsshSettingsFile)
 		for _, name := range policy.LibsshKeyExchange {
 			described.LibsshKeyExchange = append(described.LibsshKeyExchange,
-				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	if policy.SSHClientSettingsFile != "" {
 		described.Files = append(described.Files, policy.SSHClientSettingsFile)
 		for _, name := range policy.SSHClientKeyExchange {
 			described.SSHClientKeyExchange = append(described.SSHClientKeyExchange,
-				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	return described

@@ -8,7 +8,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -42,13 +41,9 @@ func (Finder) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) 
 		names = append(names, owner.Name)
 		// Libraries without version text (NSS, Nettle) get the
 		// package's upstream version.
-		// Their capabilities and primitives then come from that version.
 		if library.UpstreamVersion == "" && owner.Upstream != "" && !isOpenSSLProvider(library.Name) &&
 			packageVersionIsLibrarys(library.Name, owner.Name) {
 			library.UpstreamVersion = owner.Upstream
-			if len(library.Primitives) == 0 && len(library.Capabilities) == 0 {
-				library.Capabilities, library.Primitives = libfiles.Details(library.Name, library.UpstreamVersion)
-			}
 		}
 	}
 	return names

@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// A real process's GODEBUG is read, by whichever means this system has. The
+// A setting in a real process's environment is read, by whichever means this system has. The
 // process is this test program, run again to wait until it is told to end.
-func TestGODEBUGOfARunningProcess(t *testing.T) {
+func TestSettingOfARunningProcess(t *testing.T) {
 	if os.Getenv("CLAVESIGHT_TEST_WAIT") != "" {
 		os.Stdout.WriteString("ready\n")
 		io.Copy(io.Discard, os.Stdin)
@@ -22,9 +22,9 @@ func TestGODEBUGOfARunningProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child := exec.Command(self, "-test.run=^TestGODEBUGOfARunningProcess$")
+	child := exec.Command(self, "-test.run=^TestSettingOfARunningProcess$")
 	child.Stderr = os.Stderr
-	child.Env = append(os.Environ(), "CLAVESIGHT_TEST_WAIT=1", "OTHER=GODEBUG=no=1", "GODEBUG=tlsmlkem=1,http2server=0")
+	child.Env = append(os.Environ(), "CLAVESIGHT_TEST_WAIT=1", "OTHER=MODE=no", "MODE=tlsmlkem=1,http2server=0")
 	input, err := child.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestGODEBUGOfARunningProcess(t *testing.T) {
 	if _, err := bufio.NewReader(output).ReadString('\n'); err != nil {
 		t.Fatal(err)
 	}
-	got, unread := readProcessGODEBUG(child.Process.Pid, self)
+	got, unread := readProcessMode(child.Process.Pid, self)
 	if got != "tlsmlkem=1,http2server=0" || unread {
 		t.Errorf("got %q, unread %v", got, unread)
 	}

@@ -59,7 +59,5 @@ func IdentifyEmbedded(path, inside string) (result Found, found bool, err error)
 	if match == nil {
 		return Found{}, false, nil
 	}
-	result = Found{Name: "OpenSSL", Version: string(match[1]), Path: path, Description: inside}
-	result.Capabilities, result.Primitives = details(result.Name, result.Version, contents)
-	return result, true, nil
+	return Found{Name: "OpenSSL", Version: string(match[1]), Path: path, Description: inside}, true, nil
 }

@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -138,8 +139,8 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	// A machine's TLS and SSH answers come from what was found when it was
 	// scanned; check that they are still read.
 	for _, machine := range report.Machines {
-		if machine.TLS == "" || machine.SSH == "" {
-			t.Errorf("machine %s: TLS %q, SSH %q, want both answered", machine.Name, machine.TLS, machine.SSH)
+		if machine.AnswerFor(hostreport.AnswerTLS) == "" || machine.AnswerFor(hostreport.AnswerSSH) == "" {
+			t.Errorf("machine %s: %+v, want TLS and SSH answered", machine.Name, machine.Answers)
 		}
 	}
 
@@ -205,9 +206,13 @@ func checkWellFormed(t *testing.T, format string, out []byte) {
 	t.Helper()
 	switch format {
 	case "json", "cbom":
-		var parsed map[string]any
-		if err := json.Unmarshal(out, &parsed); err != nil {
-			t.Errorf("-from as %s is not valid JSON: %v", format, err)
+		// JSON reports can be JSON Lines: one object after another.
+		for decoder := json.NewDecoder(bytes.NewReader(out)); decoder.More(); {
+			var parsed map[string]any
+			if err := decoder.Decode(&parsed); err != nil {
+				t.Errorf("-from as %s is not valid JSON: %v", format, err)
+				return
+			}
 		}
 	case "csv":
 		if _, err := csv.NewReader(bytes.NewReader(out)).ReadAll(); err != nil {

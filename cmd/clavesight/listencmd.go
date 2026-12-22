@@ -16,11 +16,15 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
+	"github.com/clavesight/clavesight/internal/util/crash"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -82,9 +86,9 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 	if err != nil {
 		return err
 	}
-	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout, Policy: securityPolicy}
+	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout}
 	origin := machineid.ThisMachine(o.machine)
-	if err := listen(address, options, o.format, o.compact, o.wanted(), dest, origin, o.site); err != nil {
+	if err := listen(address, options, securityPolicy, o.format, o.compact, o.wanted(), dest, origin, o.site); err != nil {
 		return failure{err}
 	}
 	return nil
@@ -93,13 +97,13 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 // listen runs listening mode: it waits for clients on address and prints
 // a summary (or, if asked for, the full report: wantReport) on each one as
 // soon as it is ready, in the chosen format, and saves each to dest. With
-// --format json or cbom each client gets its own JSON document; with --compact
-// that is one line per client (JSON Lines). With html or markdown and
+// --format json several clients are JSON Lines, a line for each; with cbom each
+// client gets its own document. With html or markdown and
 // more than one client (--count other than 1), the reports are kept and
 // printed together as one page or document when the last client is done,
 // or when Ctrl-C is pressed. The protocol and count have already been
 // checked by the command.
-func listen(address string, options listener.Options, format string, compact, wantReport bool, dest destination, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, securityPolicy *policy.Policy, format string, compact, wantReport bool, dest destination, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
@@ -108,13 +112,18 @@ func listen(address string, options listener.Options, format string, compact, wa
 	combine := wantReport && options.Count != 1 && (format == formatHTML || format == formatMarkdown)
 	var parts []output.Part
 
+	// Several clients as JSON are JSON Lines.
+	asLines := format == formatJSON && options.Count != 1
+
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
 	lastClient := ""
 	printReport := func(report *netreport.Client) error {
 		printed++
 		lastClient = report.Client.IPAddress
-		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
+		judgeClient(securityPolicy, report)
+		record := results.NewClientRecord(report, origin, site)
+		if err := dest.save(record); err != nil {
 			return err
 		}
 		if !wantReport {
@@ -123,7 +132,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 			// As for servers: the summary in full when one client was
 			// asked for, and a line each in a list of several.
 			if options.Count == 1 {
-				writeBrief(dest.messages(), name, asClient(brief))
+				writeBrief(dest.messages(), name, brief)
 			} else {
 				fmt.Fprintln(dest.messages(), briefLine(name, brief))
 			}
@@ -138,7 +147,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 			fmt.Println() // a blank line between text reports
 		}
 		w := newReportWriter(format, "client "+report.Client.IPAddress)
-		return errors.Join(writeClient(w, report, format, compact), w.Close())
+		return errors.Join(writeRecord(w, record, format, compact || asLines), w.Close())
 	}
 
 	// Open the socket: some clients (IKE, for VPNs) use UDP; the rest TCP.
@@ -209,4 +218,14 @@ func listen(address string, options listener.Options, format string, compact, wa
 		err = printErr
 	}
 	return err
+}
+
+// judgeClient judges what one client offered. What it offered came from
+// outside, so a fault here must not end the listening: it becomes a problem
+// in that client's report.
+func judgeClient(securityPolicy *policy.Policy, report *netreport.Client) {
+	if fault := crash.Catch(func() { judge.Client(securityPolicy, report) }); fault != nil {
+		report.Problems = append(report.Problems, fault.Error())
+		report.Verdicts = &judgement.Verdicts{Policy: securityPolicy.Info()}
+	}
 }

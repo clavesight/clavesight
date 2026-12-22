@@ -78,6 +78,9 @@ var finders = []subject.Finder{
 	goprog.Finder{},
 }
 
+// hosts are the subjects of the machine's report, in the order they are judged
+// and their readiness parts listed. They are not collected in this order: the
+// scan works that out from what each says it needs (subject.Needing).
 var hosts = []subject.Host{
 	installed.Subject{},
 	signingkeys.Subject{},
@@ -97,7 +100,7 @@ var hosts = []subject.Host{
 	// The machine's certificates come last: their readiness parts always
 	// followed every other subject's.
 	machinecerts.Subject{},
-	certfiles.Subject{}, // after the machine's certificates, which it leaves out
+	certfiles.Subject{},
 	servicesettings.Subject{},
 	opensslsettings.Subject{},
 	services.Subject{},

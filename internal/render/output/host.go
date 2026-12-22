@@ -108,7 +108,7 @@ func writeHostReport(text *document, report *hostreport.Report) {
 		}
 		endTopic(text)
 	}
-	writeOtherFindings(text, report)
+	writeOtherFindings(text, report, found.findings)
 	writeOtherLibraries(text, found.others)
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
 	writeList(text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
@@ -145,11 +145,12 @@ func drawHosts(text *document, report *hostreport.Report, section subject.Sectio
 // 2026-12-11), so the section is written only when something is left: a
 // kind of finding added later, until its section shows it. The full list
 // is in the JSON report and the readiness report made by clavesight report.
-// NOT COVERED BY POLICY follows in the same way.
-func writeOtherFindings(text *document, report *hostreport.Report) {
+// NOT COVERED BY POLICY follows in the same way. tabled names the findings the
+// software tables show.
+func writeOtherFindings(text *document, report *hostreport.Report, tabled []string) {
 	other := func(lines []string) []string {
 		kept := []string{}
-		for _, line := range tableFindings(text.subjects, report, lines) {
+		for _, line := range withoutTabled(lines, tabled) {
 			if !shownInItsSection(text.subjects, line) {
 				kept = append(kept, line)
 			}

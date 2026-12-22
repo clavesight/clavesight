@@ -15,6 +15,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -40,7 +41,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.WinHT
 
 // Collect reads WinHTTP's protocol setting, and says what a list without
 // TLS 1.3 means. On other systems than Windows there is nothing.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	is64 := report.Machine.Architecture != "386" || libfiles.Uses32BitView()
 	record(report, readSystem(is64))
 }
@@ -49,7 +50,7 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 // TLS 1.3 out. It is apart from Collect so that any system can test it.
 func record(report *hostreport.Report, settings []Setting) {
 	for _, s := range settings {
-		report.WinHTTP = append(report.WinHTTP, hostreport.WinHTTPSetting{Programs: s.Programs, Protocols: s.Versions(), AllowsTLS13: s.AllowsTLS13()})
+		report.WinHTTP = append(report.WinHTTP, windowsreport.WinHTTPSetting{Programs: s.Programs, Protocols: s.Versions(), AllowsTLS13: s.AllowsTLS13()})
 		if !s.AllowsTLS13() {
 			report.Notes = append(report.Notes, "WinHTTP: DefaultSecureProtocols limits "+s.Programs+" programs that use WinHTTP (installers, updaters, services, scripts) to "+
 				s.String()+", so they never use TLS 1.3 or ML-KEM, whatever SChannel allows.")
@@ -66,7 +67,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, s := range report.WinHTTP {
 		if !s.AllowsTLS13 {
-			parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: "WinHTTP (" + s.Programs + " programs)", PostQuantum: hostreport.ReadyNo, BySettings: true,
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "WinHTTP", What: "WinHTTP (" + s.Programs + " programs)", PostQuantum: hostreport.ReadyNo, BySettings: true,
 				Why: "DefaultSecureProtocols allows only " + strings.Join(s.Protocols, ", ") + ", so they do not use TLS 1.3"})
 		}
 	}

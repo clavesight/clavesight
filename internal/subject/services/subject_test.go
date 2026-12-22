@@ -6,8 +6,11 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 )
 
 func TestTargets(t *testing.T) {
@@ -125,7 +128,7 @@ func TestCause(t *testing.T) {
 	} {
 		report := &hostreport.Report{
 			ReadinessFacts: &hostreport.ReadinessFacts{},
-			ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+			ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
 				{Port: 443, Programs: []string{"web"}, TLS: accepting("x25519", "X25519")},
 				{Port: 444, Programs: []string{"web"}, NotChecked: "no answer"},
 			}},
@@ -144,13 +147,13 @@ func TestCause(t *testing.T) {
 // library that Java has loaded for its PKCS #11 support.
 func TestCauseOfJavaServer(t *testing.T) {
 	parts := []hostreport.PQPart{
-		{Protocol: "TLS", What: "NSS 3.124", Path: "/lib/libnss.so", PostQuantum: hostreport.ReadyYes},
-		{Protocol: "TLS", What: "Java 21.0.13", Path: "/jvm", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
+		{Protocol: "TLS", Name: "NSS", What: "NSS 3.124", Path: "/lib/libnss.so", PostQuantum: hostreport.ReadyYes},
+		{Protocol: "TLS", Name: javareport.NameJava, What: "Java 21.0.13", Path: "/jvm", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
 	}
 	report := &hostreport.Report{
 		ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{
 			{Path: "/lib/libnss.so", Programs: []string{"java"}}, {Path: "/jvm", Programs: []string{"java"}}}},
-		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+		ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
 			{Port: 8443, Programs: []string{"java"}, Application: "Jetty", TLS: accepting("x25519", "X25519")},
 			{Port: 9443, Programs: []string{"java"}, TLS: accepting("x25519", "X25519")}, // not recognised
 		}},
@@ -170,10 +173,10 @@ func TestCauseOfJavaServer(t *testing.T) {
 // On Windows, a service with no library of its own uses SChannel.
 func TestCauseOnWindows(t *testing.T) {
 	report := &hostreport.Report{Machine: hostreport.Machine{OS: "windows"},
-		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+		ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
 			{Port: 443, Programs: []string{windowsKernel}, TLS: accepting("x25519", "X25519")},
 		}}}
-	parts := []hostreport.PQPart{{Protocol: "TLS", What: "Windows SChannel (build 29706)", PostQuantum: hostreport.ReadyYes}}
+	parts := []hostreport.PQPart{{Protocol: "TLS", Name: windowsreport.NameSChannel, What: "Windows SChannel (build 29706)", PostQuantum: hostreport.ReadyYes}}
 	got := Subject{}.Conclude(report, parts)
 	if len(got) != 1 || !strings.Contains(got[0].Why, "Windows SChannel (build 29706) can do ML-KEM") {
 		t.Errorf("got %+v", got)
@@ -183,10 +186,10 @@ func TestCauseOnWindows(t *testing.T) {
 // Postfix's listening program is "master", though its layout gives the folder
 // too.
 func TestSettingLinesProgramInFolder(t *testing.T) {
-	report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{
+	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{
 		{Service: "HAProxy", Programs: []string{"postfix/master"}, File: "/etc/x", Line: 3, Name: "bind curves", Value: "prime256v1"},
 	}}
-	got := settingLines(report, hostreport.Service{Programs: []string{"master"}})
+	got := settingLines(report, servicereport.Service{Programs: []string{"master"}})
 	if !strings.Contains(got, "`bind curves` at /etc/x line 3") {
 		t.Errorf("got %q", got)
 	}
@@ -211,15 +214,15 @@ func TestDatabaseOnOneAddress(t *testing.T) {
 // a port without other sites gives the one part it always did.
 func TestConcludeSites(t *testing.T) {
 	plain := &tlsreport.Report{}
-	service := hostreport.Service{Port: 443, Programs: []string{"nginx"}, TLS: plain}
-	report := &hostreport.Report{ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{service}}}
+	service := servicereport.Service{Port: 443, Programs: []string{"nginx"}, TLS: plain}
+	report := &hostreport.Report{ServiceCheck: &servicereport.Check{Services: []servicereport.Service{service}}}
 	got := Subject{}.Conclude(report, nil)
 	if len(got) != 1 || strings.Contains(got[0].What, " for ") {
 		t.Fatalf("a port with one answer: %+v", got)
 	}
 
-	service.Sites = []hostreport.SiteResult{{Name: "old.example.com", TLS: &tlsreport.Report{}}}
-	report.ServiceCheck.Services = []hostreport.Service{service}
+	service.Sites = []servicereport.SiteResult{{Name: "old.example.com", TLS: &tlsreport.Report{}}}
+	report.ServiceCheck.Services = []servicereport.Service{service}
 	got = Subject{}.Conclude(report, nil)
 	if len(got) != 2 || got[1].What != "service on port 443 (nginx) for old.example.com" {
 		t.Fatalf("a port with another site: %+v", got)
@@ -229,8 +232,8 @@ func TestConcludeSites(t *testing.T) {
 // A service in a container is named for it, and its cause is not worked out
 // from the machine's libraries.
 func TestConcludeContainer(t *testing.T) {
-	service := hostreport.Service{Port: 443, Programs: []string{"nginx"}, Container: "Podman container web", TLS: &tlsreport.Report{}}
-	report := &hostreport.Report{ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{service}}}
+	service := servicereport.Service{Port: 443, Programs: []string{"nginx"}, Container: "Podman container web", TLS: &tlsreport.Report{}}
+	report := &hostreport.Report{ServiceCheck: &servicereport.Check{Services: []servicereport.Service{service}}}
 	got := Subject{}.Conclude(report, nil)
 	if len(got) != 1 || got[0].What != "service on port 443 (nginx) in Podman container web" {
 		t.Fatalf("%+v", got)

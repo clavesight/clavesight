@@ -3,6 +3,8 @@ package subject
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
@@ -19,59 +21,40 @@ func Decide(names []string, classicalAccepted, postSig, classicalSig bool, label
 	list := strings.Join(names, ", ")
 	result := Summary{CertificateLabel: label, Certificate: Proof(postSig, classicalSig)}
 	if classicalAccepted {
-		result.Harvest = "partly protected (offers " + list + "; still accepts older key exchange)"
+		result.Harvest = judgement.Line{State: judgement.PartlyProtected, Reason: "offers " + list + "; still accepts older key exchange"}
 	} else {
-		result.Harvest = "protected (" + list + ")"
+		result.Harvest = judgement.Line{State: judgement.Protected, Reason: list}
 	}
 	switch {
 	case postSig && !classicalSig && !classicalAccepted:
-		result.Status = "PQC safe"
+		result.Status.State = judgement.PQCSafe
 	case postSig:
-		result.Status = "PQC capable"
+		result.Status.State = judgement.PQCCapable
 	default:
-		result.Status = "not yet"
+		result.Status.State = judgement.NotYet
 	}
 	return result
 }
 
-// FirstWord gives a summary line's verdict without its reason: "partly
-// protected (X25519MLKEM768; ...)" becomes "partly protected", "PQC
-// capable (classical still accepted)" becomes "PQC capable".
-func FirstWord(line string) string {
-	word, _, _ := strings.Cut(line, " (")
-	return word
-}
-
 // Proof words the line about certificates or host keys, from the kinds of
 // signature an end can prove itself with.
-func Proof(post, classical bool) string {
+func Proof(post, classical bool) judgement.Line {
 	switch {
 	case post && classical:
-		return "post-quantum and older"
+		return judgement.Line{State: judgement.ProofBoth}
 	case post:
-		return "post-quantum"
+		return judgement.Line{State: judgement.ProofPostQuantum}
 	case classical:
-		return "not post-quantum"
+		return judgement.Line{State: judgement.ProofClassical}
 	}
-	return "unknown"
-}
-
-// IsPostQuantumSignature says whether an algorithm's primitives include a
-// post-quantum signature (ML-DSA or SLH-DSA).
-func IsPostQuantumSignature(primitives []string) bool {
-	for _, p := range primitives {
-		if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
-			return true
-		}
-	}
-	return false
+	return judgement.Line{State: judgement.Unknown}
 }
 
 // SignatureKinds says whether TLS signature schemes include post-quantum
 // ones (ML-DSA or SLH-DSA) and whether they include classical ones.
 func SignatureKinds(schemes []tlsreport.SchemeReport) (post, classical bool) {
 	for _, scheme := range schemes {
-		if IsPostQuantumSignature(scheme.Primitives) {
+		if catalogue.HasSignature(scheme.Primitives) {
 			post = true
 		} else {
 			classical = true

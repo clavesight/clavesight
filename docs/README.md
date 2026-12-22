@@ -29,7 +29,7 @@ New here? Start with [Getting started](GETTING-STARTED.md).
 | make an inventory (CBOM, a Cryptography Bill of Materials) | [The CBOM](CBOM.md) |
 | change what counts as acceptable | [Security policies](POLICIES.md) |
 | see what is supported and tried | [Supported protocols](PROTOCOLS.md), [What has been tested](TESTED.md) |
-| build on the results file | [The results file's records](SCHEMA.md) |
+| build on the results file | [The results file and the JSON report](SCHEMA.md) |
 | understand how it works | [How Clavesight works](INTERNALS.md), which lists its own three pages |
 
 ## Getting the program

@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
@@ -25,13 +25,13 @@ var vsftpdVersions = map[string]string{"ssl_sslv2": "SSLv2", "ssl_sslv3": "SSLv3
 var vsftpd = service{
 	names: []string{serviceconf.Vsftpd.Name},
 	read:  readVsftpd,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if vsftpdVersions[s.Name] == "TLSv1.3" && !isOn(s.Value) {
 			return noTLS13, "set it to `YES`, or remove the line"
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if version, known := vsftpdVersions[s.Name]; known && isOn(s.Value) {
 			return []string{version}
 		}
@@ -40,8 +40,8 @@ var vsftpd = service{
 }
 
 // readVsftpd gives the TLS settings of a vsftpd that has TLS on.
-func readVsftpd(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readVsftpd(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout := serviceconf.Vsftpd
 	if !installed(root, layout.Programs) {
 		return found

@@ -1,6 +1,8 @@
 package hostreport
 
-import ()
+import (
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+)
 
 // The answers, for the whole machine and for each part.
 const (
@@ -27,85 +29,46 @@ func AnswerWord(answer string) string {
 	return answer // partly, unknown
 }
 
-// PQReadiness is the summary. TLS and SSH are answered separately: a
-// machine can be ready for one and not the other.
+// PQReadiness is the summary. Each topic is answered separately: a machine can
+// be ready for TLS and not for SSH.
 type PQReadiness struct {
+	Answers Answers  `json:"answers"`
+	Parts   []PQPart `json:"parts"`
+
 	// Images judges each container image on its own (containers.go).
 	Images []ImageReadiness `json:"images"`
-
-	TLS string `json:"tls"`
-	SSH string `json:"ssh"`
-
-	// DataAtRest answers for encrypted volumes (diskcrypt.go): "yes" means
-	// no volume can be unlocked using public-key cryptography. "" where
-	// not looked for.
-	DataAtRest string `json:"data_at_rest,omitempty"`
-
-	// VPN answers for the machine's VPN settings (vpn.go): "yes" means
-	// every IPsec connection requires ML-KEM and every WireGuard tunnel
-	// has a pre-shared key on every peer. It counts towards "harvest now,
-	// decrypt later" with TLS and SSH, as it is the same question. ""
-	// where no VPN settings were found.
-	VPN string `json:"vpn,omitempty"`
-
-	// Certificates answers for the machine's own certificates
-	// (certificates.go): "yes" means every certificate's key, signature
-	// and chain is post-quantum. It is separate from TLS and SSH, and
-	// "" where certificates are not looked for.
-	Certificates string   `json:"certificates,omitempty"`
-	Parts        []PQPart `json:"parts"`
-
-	// Other holds the answers that have no field above, by the Protocol of
-	// their parts: a check added later keeps its answer here.
-	Other map[string]string `json:"other_answers,omitempty"`
 }
 
-// SetAnswer sets the machine's summary answer for a protocol named as a
-// part's Protocol ("VPN").
-func (r *PQReadiness) SetAnswer(protocol, answer string) {
-	switch protocol {
-	case "TLS":
-		r.TLS = answer
-	case "SSH":
-		r.SSH = answer
-	case "VPN":
-		r.VPN = answer
-	case "Disk":
-		r.DataAtRest = answer
-	case "Certificate":
-		r.Certificates = answer
-	default:
-		if r.Other == nil {
-			r.Other = map[string]string{}
-		}
-		r.Other[protocol] = answer
-	}
-}
-
-// Answer is the machine's summary answer for such a protocol, "" if there is
-// none.
-func (r *PQReadiness) Answer(protocol string) string {
-	switch protocol {
-	case "TLS":
-		return r.TLS
-	case "SSH":
-		return r.SSH
-	case "VPN":
-		return r.VPN
-	case "Disk":
-		return r.DataAtRest
-	case "Certificate":
-		return r.Certificates
-	}
-	return r.Other[protocol]
-}
+// Answer is the machine's answer for a topic, "" if there is none.
+func (r *PQReadiness) Answer(id string) string { return r.Answers.Of(id) }
 
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key
 // exchange.
 type PQPart struct {
-	Protocol string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
-	What     string `json:"what"`     // for example "OpenSSL 3.5.9"
-	Path     string `json:"path,omitempty"`
+	// Protocol is the id of the answer the part counts towards: AnswerTLS and
+	// the others.
+	Protocol string `json:"answer_id"`
+
+	// Name and Version are the software the part is ("OpenSSL", "3.5.9"),
+	// for code and programs to go by. Name is a fixed word for each kind of
+	// software; both are "" for a part that is no software (a certificate).
+	Name    string `json:"name"`
+	Version string `json:"version"`
+
+	// Item says which entry of the report the part is, where its path does
+	// not: a certificate's SHA-256 fingerprint, or the name of a VPN
+	// connection or tunnel.
+	Item string `json:"item,omitempty"`
+
+	// What describes the part for people, and may say more than the name:
+	// "Go program restic (go1.26.4)". Nothing should be worked out from it.
+	What string `json:"what"`
+
+	// Bundled says that this copy of a library came with other software,
+	// such as Firefox's own NSS, and is not the system's (see Title).
+	Bundled bool `json:"bundled"`
+
+	Path string `json:"path,omitempty"`
 	// OtherNames is how many further names the file at Path has.
 	OtherNames  int    `json:"other_names"`
 	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
@@ -118,10 +81,16 @@ type PQPart struct {
 	BySettings bool `json:"-"`
 
 	// Use says whether it was in use during the scan (UseListening,
-	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
-	// and UsedBy by which programs (inuse.go).
-	Use    string `json:"use,omitempty"`
-	UsedBy string `json:"used_by,omitempty"`
+	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told).
+	Use string `json:"use,omitempty"`
+
+	// Programs are all the programs that use it, and Ports and UDPPorts what
+	// they listen on; ProgramPorts says which program listens on which, if
+	// the scan could tell. UsedBy says it for people.
+	Programs     []string       `json:"programs"`
+	Ports        []int          `json:"ports"`
+	UDPPorts     []int          `json:"udp_ports"`
+	ProgramPorts []ProgramPorts `json:"program_ports"`
 
 	// In is the container or image the file is in, if any.
 	In string `json:"in,omitempty"`
@@ -169,20 +138,21 @@ func (p *PQPart) NotReadyBySettings(why string) {
 // NotKnown marks the part as one that could not be told either way.
 func (p *PQPart) NotKnown(why string) { p.PostQuantum, p.Why, p.BySettings = ReadyUnknown, why, false }
 
-// VersionText is "OpenSSL 3.5.9", or the name alone without a version.
-func VersionText(name, version string) string {
-	if version == "" {
-		return name
+// bundledMark goes after the name of a library that came with other software
+// ("NSS 3.125.1 (bundled copy)"). It is part of the name, not of the reason,
+// since it says which copy this is, whatever the answer.
+const bundledMark = " (bundled copy)"
+
+// Title is the part as the readable reports name it.
+func (p PQPart) Title() string {
+	if p.Bundled {
+		return p.What + bundledMark
 	}
-	return name + " " + version
+	return p.What
 }
 
-// BundledMark (used by the libraries' readiness parts, and left off a part inside a container image) goes after the name of a library found by the disk search
-// ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
-// such as Firefox's own NSS, not the system's. It is part of the name, not
-// of the reason, since it says which copy this is, whatever the answer.
-const BundledMark = " (bundled copy)"
-
-// JudgedByFile are the libraries whose post-quantum answer comes from what
-// the file holds, so they need no version for it.
-var JudgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}
+// SoftwarePart starts a part for a piece of software, described by its name
+// and version.
+func SoftwarePart(answer, name, version string) PQPart {
+	return PQPart{Protocol: answer, Name: name, Version: version, What: softwarereport.VersionText(name, version)}
+}

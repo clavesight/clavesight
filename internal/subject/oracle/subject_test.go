@@ -22,8 +22,8 @@ func TestJudge(t *testing.T) {
 	found := &netreport.Server{Oracle: &oraclereport.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclereport.AllPrimitives()}}
 	verdicts := p.JudgeServer(found).Of("oracle")
 	verdict := verdicts.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet)
-	if verdict.Classification != policy.NonCompliant || !strings.Contains(verdict.Reason, "not quantum-safe") {
-		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
+	if verdict.Classification != policy.NonCompliant || !strings.Contains(verdict.Reason(), "not quantum-safe") {
+		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason())
 	}
 	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "Encryption: Oracle Net without TLS (Oracle-NNE: ") {
 		t.Errorf("non-compliant = %v", verdicts.NonCompliant)

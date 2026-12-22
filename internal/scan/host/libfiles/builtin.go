@@ -46,6 +46,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -110,12 +111,10 @@ func (m *builtInMarks) look(block []byte) {
 		bytes.Contains(block, []byte(`third_party\boringssl`))
 	m.tls = m.tls || bytes.Contains(block, []byte("ECDHE-RSA-AES128-GCM-SHA256"))
 	m.wolfSSLTLS = m.wolfSSLTLS || bytes.Contains(block, []byte("TLS13-AES128-GCM-SHA256"))
-	for _, text := range wolfSSLGroupTexts {
-		m.wolfSSLPQ = m.wolfSSLPQ || bytes.Contains(block, text)
-	}
+	m.wolfSSLPQ = m.wolfSSLPQ || containsAny(block, wolfSSLGroupTexts)
 	m.mbedTLS = m.mbedTLS || bytes.Contains(block, []byte("TLS1-3-AES-128-GCM-SHA256"))
-	m.mbedPQ = m.mbedPQ || bytes.Contains(block, []byte("MLKEM")) || bytes.Contains(block, []byte("ML-KEM"))
-	m.mlkem = m.mlkem || bytes.Contains(block, []byte("X25519MLKEM768"))
+	m.mbedPQ = m.mbedPQ || containsAny(block, marks["Mbed TLS"][catalogue.MLKEM])
+	m.mlkem = m.mlkem || bytes.Contains(block, []byte(catalogue.HybridGroup))
 	m.openSSLDir = m.openSSLDir || openSSLDirText.Match(block)
 	each(block, "OpenSSL ", func(at int) {
 		window := block[at:min(at+64, len(block))]
@@ -244,20 +243,19 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 		if !m.tls {
 			library.Description, library.NoTLS = InsideNoTLS, true
 		}
-		library.Capabilities, library.Primitives = details(library.Name, library.Version, nil)
 		result = append(result, library)
 	}
 	if m.wolfSSLTLS {
 		library := Found{Name: "wolfSSL", Path: path, Description: InsideProgram}
-		library.Capabilities, library.Primitives = wolfSSLDetails(m.wolfSSLPQ)
+		library.saw(catalogue.MLKEM, m.wolfSSLPQ)
 		result = append(result, library)
 	}
 	if m.mbedTLS {
 		library := Found{Name: "Mbed TLS", Path: path, Description: InsideProgram}
-		library.Capabilities, library.Primitives = mbedTLSDetails(m.mbedPQ, false) // ML-DSA's name is not looked for
+		library.saw(catalogue.MLKEM, m.mbedPQ) // ML-DSA's name is not looked for
 		result = append(result, library)
 	}
-	if versions := m.crates["rustls"]; len(versions) > 0 {
+	if versions := m.crates[catalogue.Rustls]; len(versions) > 0 {
 		result = append(result, m.rustls(path, oldest(versions)))
 	}
 	if m.boringSSL && m.tls {
@@ -271,33 +269,27 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 		if chromium && m.electron != "" {
 			library.Description = InsideElectron + " " + m.electron
 		}
-		if m.mlkem {
-			library.Capabilities, library.Primitives = []string{"ML-KEM"}, []string{primitiveBoringSSLPQ}
-		} else {
-			library.Primitives = []string{primitiveBoringSSLNoPQ}
-		}
+		library.saw(catalogue.MLKEM, m.mlkem)
 		result = append(result, library)
 	}
 	return result
 }
 
 // rustls describes a copy of rustls: whether it has ML-KEM depends on its
-// provider. With both providers, or neither seen, it cannot be told, and
-// no primitive is given.
+// provider, so what it was built with is recorded.
 func (m *builtInMarks) rustls(path, version string) Found {
-	library := Found{Name: "rustls", Version: version, Path: path, Description: InsideRust}
-	aws, ring := m.crates["aws-lc-rs"], m.crates["ring"]
+	library := Found{Name: catalogue.Rustls, Version: version, Path: path, Description: InsideRust}
+	for _, crate := range []string{catalogue.AWSLC, catalogue.Ring, catalogue.RustlsPostQuantum} {
+		if versions := m.crates[crate]; len(versions) > 0 {
+			library.BuiltWith = append(library.BuiltWith, crate+" "+oldest(versions))
+		}
+	}
+	aws, ring := m.crates[catalogue.AWSLC], m.crates[catalogue.Ring]
 	switch {
 	case aws != nil && ring == nil:
 		library.Description += ", with aws-lc-rs " + oldest(aws)
-		if atLeast(version, 0, 23, 22) || m.crates["rustls-post-quantum"] != nil {
-			library.Capabilities, library.Primitives = []string{"ML-KEM"}, []string{primitiveRustlsPQ}
-		} else {
-			library.Primitives = []string{primitiveRustlsNoPQ}
-		}
 	case ring != nil && aws == nil:
 		library.Description += ", with ring " + oldest(ring)
-		library.Primitives = []string{primitiveRustlsNoPQ}
 	case ring != nil:
 		library.Description += ", with both ring and aws-lc-rs"
 	default:

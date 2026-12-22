@@ -37,9 +37,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
+	"github.com/clavesight/clavesight/internal/render/jsonreport"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -63,13 +64,6 @@ func printCombined(parts []output.Part, format, name string) error {
 	return errors.Join(write(subjects, w, parts), w.Close())
 }
 
-// printServerReport prints one server report in the chosen format: text,
-// json, cbom, markdown or html.
-func printServerReport(report *netreport.Server, format string, compact bool) error {
-	w := newReportWriter(format, report.Target.Host+" "+report.Target.Port.String())
-	return errors.Join(writeServer(w, report, format, compact), w.Close())
-}
-
 // printPolicyWarnings prints anything in the policy file that is probably
 // a mistake (such as a misspelt primitive), on standard error so it stays
 // out of the report. The scan goes ahead.
@@ -79,7 +73,7 @@ func printPolicyWarnings(p *policy.Policy) {
 	}
 }
 
-// writeJSON writes a report (or CBOM) as JSON, indented unless compact is true.
+// writeJSON writes a CBOM, indented unless compact is true.
 func writeJSON(w io.Writer, report any, compact bool) error {
 	encoder := json.NewEncoder(w)
 	if !compact {
@@ -88,12 +82,24 @@ func writeJSON(w io.Writer, report any, compact bool) error {
 	return encoder.Encode(report)
 }
 
-// writeServer, writeClient and writeHost write one report in the chosen
-// format, as a scan prints it (formats text, json, markdown, html, cbom).
+// writeRecord writes the report of one judged record in the chosen format
+// (text, json, markdown, html or cbom), as the scan that made it prints it.
+func writeRecord(w io.Writer, record results.Record, format string, compact bool) error {
+	switch {
+	case format == formatJSON:
+		return jsonreport.Write(w, jsonreport.New(subjects, record), compact)
+	case record.Kind == results.KindServer:
+		return writeServer(w, record.Server, format, compact)
+	case record.Kind == results.KindClient:
+		return writeClient(w, record.Client, format, compact)
+	}
+	return writeHost(w, record.Host, format, compact)
+}
+
+// writeServer, writeClient and writeHost write one report in a format that is
+// about the report alone, not the record it is in (all but json).
 func writeServer(w io.Writer, report *netreport.Server, format string, compact bool) error {
 	switch format {
-	case formatJSON:
-		return writeJSON(w, report, compact)
 	case formatCBOM:
 		return writeJSON(w, cbom.Build(subjects, report), compact)
 	case formatMarkdown:
@@ -106,8 +112,6 @@ func writeServer(w io.Writer, report *netreport.Server, format string, compact b
 
 func writeClient(w io.Writer, report *netreport.Client, format string, compact bool) error {
 	switch format {
-	case formatJSON:
-		return writeJSON(w, report, compact)
 	case formatCBOM:
 		return writeJSON(w, cbom.BuildClient(subjects, report), compact)
 	case formatMarkdown:
@@ -120,8 +124,6 @@ func writeClient(w io.Writer, report *netreport.Client, format string, compact b
 
 func writeHost(w io.Writer, report *hostreport.Report, format string, compact bool) error {
 	switch format {
-	case formatJSON:
-		return writeJSON(w, report, compact)
 	case formatCBOM:
 		return writeJSON(w, cbom.BuildHost(subjects, report), compact)
 	case formatMarkdown:
@@ -133,20 +135,17 @@ func writeHost(w io.Writer, report *hostreport.Report, format string, compact bo
 }
 
 // judgeRecords judges every record read from a results file with the
-// policy. A record holds facts only, so this is where its verdicts (and a
-// machine's post-quantum readiness, by this version's rules) are worked
-// out, the same judging a scan does when it is done. "report" and
+// policy, as a new scan's report is judged (package judge). "report" and
 // "policy check" both read records through it, so they cannot disagree.
 func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) {
 	for _, record := range servers {
-		pol.JudgeSavedServer(record.Server)
+		judge.Server(pol, record.Server)
 	}
 	for _, record := range clients {
-		record.Client.Verdicts = pol.JudgeClient(record.Client)
+		judge.Client(pol, record.Client)
 	}
 	for _, record := range hosts {
-		readiness.AssessSaved(subjects, record.Host)
-		record.Host.Verdicts = pol.JudgeHost(record.Host)
+		judge.Host(subjects, pol, record.Host)
 	}
 }
 

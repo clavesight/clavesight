@@ -29,7 +29,7 @@ func TestCipherJudgedByItsMACs(t *testing.T) {
 		{nil, Acceptable},
 	} {
 		if got := verdict(test.macs...); got.Classification != test.want {
-			t.Errorf("MACs %v: got %s (%s), want %s", test.macs, got.Classification, got.Reason, test.want)
+			t.Errorf("MACs %v: got %s (%s), want %s", test.macs, got.Classification, got.Reason(), test.want)
 		}
 	}
 

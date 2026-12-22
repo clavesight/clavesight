@@ -27,16 +27,14 @@ const Name = "dotnet-framework"
 type Subject struct{}
 
 var (
-	_ subject.Host         = Subject{}
-	_ subject.Stacked      = Subject{}
-	_ subject.BeforeSearch = Subject{}
-	_ subject.Described    = Subject{}
+	_ subject.Host      = Subject{}
+	_ subject.Stacked   = Subject{}
+	_ subject.Described = Subject{}
 )
 
-// BeforeSearch says the settings are collected before the disk search (see
-// subject.BeforeSearch): its .NET program finder reads them.
-func (Subject) BeforeSearch() {}
-
+// Name is the subject's name. The .NET program finder needs what this subject
+// collects, so the scan collects it before the disk search (see
+// subject.Needing).
 func (Subject) Name() string { return Name }
 
 // ReadinessAnswer is empty: the parts count towards the TLS answer, which
@@ -51,9 +49,6 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // Judge does nothing: the settings have no rule of their own. What they mean
 // for the programs is judged with the programs (package dotnetprog).
 func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
-
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindRuntime }
 
 // Stacks gives the .NET Framework's entries in the readiness summary. .NET
 // programs use SChannel, which has its own entry, so only what stops them
@@ -71,14 +66,14 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 	}
 	if len(off) > 0 {
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, BySettings: true,
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework", Version: d.Version, What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, BySettings: true,
 			Why: "`SystemDefaultTlsVersions` is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
 	}
 	if d.Version35 {
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework", Version: "3.5", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
 			Why: "its programs have no TLS 1.3"})
 	}
-	return subject.Settings(parts)
+	return subject.OfKind(hostreport.KindRuntime, subject.Settings(parts))
 }
 
 // Draw shows the .NET Framework's TLS settings.

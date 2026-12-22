@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 )
 
@@ -26,7 +27,7 @@ func TestOneFaultDoesNotEndTheList(t *testing.T) {
 
 	results := map[string]error{}
 	targets := []target{{Host: "bad.example", Port: "443"}, {Host: "good.example", Port: "443"}}
-	scanTargets(targets, scanner.Options{}, 1, func(_ int, t target, _ *netreport.Server, err error) {
+	scanTargets(targets, scanner.Options{}, policy.Default(subjects), 1, func(_ int, t target, _ *netreport.Server, err error) {
 		results[t.Host] = err
 	})
 	if len(results) != 2 || results["good.example"] != nil {

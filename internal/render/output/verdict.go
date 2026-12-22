@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // The characters that make up a mark: start, level, split, word, end.
@@ -101,12 +102,12 @@ func withClass(classification string, reason string) string {
 
 // verdictText is classText for a verdict from the policy's judgement.
 func verdictText(verdict judgement.Verdict) string {
-	return classText(verdict.Classification, verdict.Reason)
+	return classText(verdict.Classification, verdict.Reason())
 }
 
 // withVerdict is withClass for a verdict from the policy's judgement.
 func withVerdict(verdict judgement.Verdict) string {
-	return withClass(verdict.Classification, verdict.Reason)
+	return withClass(verdict.Classification, verdict.Reason())
 }
 
 // orNotJudged gives a judgement to read even for a report the policy did
@@ -120,17 +121,17 @@ func orNotJudged(v *judgement.Report) *judgement.Report {
 
 // serverVerdicts gives a server report's verdicts, or none if it was not
 // judged, so each protocol's judgement can be read without checking.
-func serverVerdicts(report *netreport.Server) *netreport.ServerVerdicts {
+func serverVerdicts(report *netreport.Server) *judgement.Verdicts {
 	if report.Verdicts == nil {
-		return &netreport.ServerVerdicts{}
+		return &judgement.Verdicts{}
 	}
 	return report.Verdicts
 }
 
 // clientVerdicts is serverVerdicts for a client report.
-func clientVerdicts(report *netreport.Client) *netreport.ClientVerdicts {
+func clientVerdicts(report *netreport.Client) *judgement.Verdicts {
 	if report.Verdicts == nil {
-		return &netreport.ClientVerdicts{}
+		return &judgement.Verdicts{}
 	}
 	return report.Verdicts
 }
@@ -161,11 +162,12 @@ func notAssessed(reason string) string {
 // rootVerdict is a root key's classification, with the reason only when it
 // needs attention: every sound root key has the same long reason (no
 // post-quantum roots exist yet), which would only repeat.
-func rootVerdict(classification, reason string) string {
+func rootVerdict(v judgement.Verdict) string {
+	classification := v.Classification
 	if classification == policy.Acceptable || classification == policy.Recommended {
 		return classWord(classification)
 	}
-	return classText(classification, extraReasons(reason))
+	return classText(classification, extraReasons(v))
 }
 
 // policyColumn is a row's COMPLIANCE column in the host report: the
@@ -175,11 +177,11 @@ func rootVerdict(classification, reason string) string {
 // "non-compliant (end of life upstream since September 2023); also
 // allows: SHA-1 handshake signatures, RSA keys under 2048 bits". Empty if
 // not classified.
-func policyColumn(classification, reason string, also []string) string {
-	if classification == "" {
+func policyColumn(v judgement.Verdict, also []string) string {
+	if v.Classification == "" {
 		return ""
 	}
-	text := classText(classification, extraReasons(reason))
+	text := classText(v.Classification, extraReasons(v))
 	if len(also) > 0 {
 		text += "; also allows: " + strings.Join(also, ", ")
 	}
@@ -189,14 +191,11 @@ func policyColumn(classification, reason string, also []string) string {
 // extraReasons is a verdict's reason without the names of the policy's
 // rules ("OpenSSL-1.1: ") and without "no post-quantum key exchange", which
 // the REASON column already explains.
-func extraReasons(reason string) string {
+func extraReasons(v judgement.Verdict) string {
 	kept := []string{}
-	for _, part := range strings.Split(reason, "; ") {
-		if _, text, found := strings.Cut(part, ": "); found {
-			part = text
-		}
-		if part != "" && part != policy.NoPostQuantumReason {
-			kept = append(kept, part)
+	for _, reason := range v.Reasons {
+		if reason.Text != policy.NoPostQuantumReason {
+			kept = append(kept, reason.Text)
 		}
 	}
 	return strings.Join(kept, "; ")
@@ -228,13 +227,13 @@ func answerText(answer string) string {
 // assessed" and "not checked" have none.
 func summaryLevel(word string) string {
 	switch word {
-	case "protected", "PQC safe", "PQC capable", "post-quantum", "post-quantum and older":
+	case judgement.Protected, judgement.PQCSafe, judgement.PQCCapable, judgement.ProofPostQuantum, judgement.ProofBoth:
 		return levelGood
-	case "partly protected", "not post-quantum":
+	case judgement.PartlyProtected, judgement.ProofClassical:
 		return levelFair
-	case "exposed":
+	case judgement.Exposed:
 		return levelBad
-	case "unknown":
+	case judgement.Unknown:
 		return levelUnknown
 	}
 	return ""
@@ -250,33 +249,31 @@ func marked(level, value string) string {
 	return markVerdict(level, word) + strings.TrimPrefix(value, word)
 }
 
-// summaryValue marks a summary line with the level of its first words.
-func summaryValue(value string) string {
-	word, _, _ := strings.Cut(value, " (")
-	return marked(summaryLevel(word), value)
+// summaryValue marks a summary line with the level of its state.
+func summaryValue(line judgement.Line) string {
+	return marked(summaryLevel(line.State), line.String())
 }
 
 // statusValue is summaryValue for the overall line, where "not yet" is bad
 // when there is no post-quantum key exchange at all, and only fair when the
 // key exchange is fine and the certificate or host key holds it back.
-func statusValue(sum overview) string {
-	word, _, _ := strings.Cut(sum.status, " (")
-	if word != "not yet" {
-		return summaryValue(sum.status)
+func statusValue(sum subject.Summary) string {
+	switch {
+	case sum.Status.State != judgement.NotYet:
+		return summaryValue(sum.Status)
+	case sum.Harvest.State == judgement.Exposed:
+		return marked(levelBad, sum.Status.String())
 	}
-	if strings.HasPrefix(sum.harvest, "exposed") {
-		return marked(levelBad, sum.status)
-	}
-	return marked(levelFair, sum.status)
+	return marked(levelFair, sum.Status.String())
 }
 
 // summaryLines writes the summary lines at the top of a report, as a table
 // with no heading.
-func summaryLines(text *document, sum overview) {
+func summaryLines(text *document, sum subject.Summary) {
 	fmt.Fprintln(text)
-	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.harvest)}}
-	if sum.certificate != "" {
-		rows = append(rows, []string{sum.certificateLabel + ":", summaryValue(sum.certificate)})
+	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.Harvest)}}
+	if sum.Certificate.State != "" {
+		rows = append(rows, []string{sum.CertificateLabel + ":", summaryValue(sum.Certificate)})
 	}
 	rows = append(rows, []string{"Overall:", statusValue(sum)})
 	if text.html {

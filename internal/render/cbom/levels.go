@@ -37,8 +37,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 )
 
 // cipherFamilies are the cipher primitives' families; the key size is in
@@ -181,7 +181,7 @@ func familyOf(role string, primitives []string) string {
 func keyExchangeParts(primitives []string) []string {
 	parts := []string{}
 	for _, primitive := range primitives {
-		if pqc.IsKEMOrDraft(primitive) || strings.HasPrefix(primitive, "FFDH") || curveLevels[primitive] > 0 {
+		if catalogue.IsKEMOrDraft(primitive) || strings.HasPrefix(primitive, "FFDH") || curveLevels[primitive] > 0 {
 			parts = append(parts, primitive)
 		}
 	}

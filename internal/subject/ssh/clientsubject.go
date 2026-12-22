@@ -10,10 +10,10 @@ import (
 	"io"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -44,6 +44,7 @@ func (ClientSubject) SilentReason() string {
 // ReadClient reads what the client offers (client.go).
 func (ClientSubject) ReadClient(report *netreport.Client, in *bufio.Reader, out io.Writer) {
 	report.SSH = ScanClient(in, out)
+	report.Introduced = report.SSH.ClientBanner
 }
 
 func (ClientSubject) Present(report *netreport.Client) bool { return report.SSH != nil }
@@ -74,7 +75,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ssh := report.SSH
 	names, classicalAccepted := []string{}, false
 	for _, kex := range ssh.KeyExchange {
-		if pqc.HasKEM(kex.Primitives) {
+		if catalogue.HasKEM(kex.Primitives) {
 			names = append(names, kex.Name)
 		} else {
 			classicalAccepted = true
@@ -82,21 +83,21 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	post, classicalSig := false, false
 	for _, algorithm := range ssh.HostKeyAlgorithms {
-		if subject.IsPostQuantumSignature(algorithm.Primitives) {
+		if catalogue.HasSignature(algorithm.Primitives) {
 			post = true
 		} else {
 			classicalSig = true
 		}
 	}
 	const label = "Host keys accepted"
-	without := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
+	without := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
 	}
 	if len(names) == 0 {
 		if len(ssh.KeyExchange) == 0 {
-			return without("unknown (no key exchange list was read)", "unknown")
+			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without("exposed (no post-quantum key exchange offered)", "not yet")
+		return without(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
 	}
 	return subject.Decide(names, classicalAccepted, post, classicalSig, label)
 }

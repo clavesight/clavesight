@@ -164,7 +164,7 @@ func recordImages(report *hostreport.Report, names *containers.Names, root strin
 	}
 	report.ReadinessFacts.Images = nil
 	for _, image := range images {
-		recorded := hostreport.ContainerImage{Name: image.Name, Layers: image.Layers}
+		recorded := hostreport.ContainerImage{Name: image.Name, Layers: image.Layers, Container: image.Container}
 		for level, folder := range image.Layers {
 			for _, path := range paths {
 				inside, found := strings.CutPrefix(path, folder+"/")

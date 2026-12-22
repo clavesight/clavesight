@@ -13,9 +13,11 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/dotnet"
 )
 
 // Name is the finder's name.
@@ -34,10 +36,15 @@ type Finder struct{}
 var (
 	_ subject.Finder  = Finder{}
 	_ subject.Stacked = Finder{}
+	_ subject.Needing = Finder{}
 	_ subject.Tabled  = Finder{}
 )
 
 func (Finder) Name() string { return Name }
+
+// Needs (subject.Needing): the framework's settings can make every program use
+// the system's TLS versions.
+func (Finder) Needs() []string { return []string{dotnet.Name} }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.DotNetPrograms) > 0 }
 
@@ -58,7 +65,7 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 		return false
 	}
 	if below, why := program.StaysBelowTLS13(systemDefault(report.DotNet)); below && !underSystemRoot(full) {
-		report.DotNetPrograms = append(report.DotNetPrograms, hostreport.DotNetProgram{
+		report.DotNetPrograms = append(report.DotNetPrograms, dotnetreport.Program{
 			Path: path, Target: program.Target, Config: program.Config, Why: why,
 			Primitives: []string{PrimitiveBelowTLS13}})
 	}
@@ -74,7 +81,7 @@ func underSystemRoot(path string) bool {
 // systemDefault says whether the registry makes every .NET Framework
 // program use the system's TLS versions (SystemDefaultTlsVersions is 1 for
 // 64-bit and 32-bit programs alike).
-func systemDefault(d *hostreport.DotNetFramework) bool {
+func systemDefault(d *dotnetreport.Framework) bool {
 	if d == nil {
 		return false
 	}
@@ -104,43 +111,48 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for i := range report.DotNetPrograms {
 		d := &report.DotNetPrograms[i]
 		verdict := c.Classify(subject.ProtocolHost, policyName, d.Primitives)
-		f.Judge(hostreport.PartDotNetProgram, d.Path, verdict)
-		f.NoteItem(hostreport.DotNetItem(*d), verdict)
+		f.Judge(dotnetreport.PartDotNetProgram, d.Path, verdict)
+		f.NoteItem(dotnetreport.ProgramItem(*d), verdict)
 	}
 }
-
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Finder) StackKind() string { return hostreport.KindProgram }
 
 // Stacks gives a part for each program: it will not use TLS 1.3, so not
 // the post-quantum key exchange.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, d := range report.DotNetPrograms {
-		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
+		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework program", What: ".NET Framework program " + filepath.Base(d.Path),
 			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why, BySettings: true}, File: d.Path})
 	}
-	return parts
+	return subject.OfKind(hostreport.KindProgram, parts)
 }
 
-// Cells gives each program's COMPLIANCE cell.
-func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+// Rows is what the .NET programs add to the software tables.
+func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+	}
+}
+
+// compliance gives each program's COMPLIANCE cell.
+func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, p := range report.DotNetPrograms {
-		cells[p.Path] = d.PolicyColumn(v.Of(hostreport.PartDotNetProgram, p.Path), nil)
+		cells[p.Path] = d.PolicyColumn(v.Of(dotnetreport.PartDotNetProgram, p.Path), nil)
 	}
 	return cells
 }
 
-// TableItems are the programs that are rows of the table, and only where
+// findingsShown are the programs that are rows of the table, and only where
 // the report has readiness answers.
-func (Finder) TableItems(report *hostreport.Report) []string {
+func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness == nil {
 		return items
 	}
 	for _, d := range report.DotNetPrograms {
-		items = append(items, hostreport.DotNetItem(d))
+		items = append(items, dotnetreport.ProgramItem(d))
 	}
 	return items
 }

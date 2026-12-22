@@ -6,6 +6,8 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
@@ -31,7 +33,7 @@ func TestSoftwareParts(t *testing.T) {
 		if test.fips {
 			mode = sysconfig.FIPSOn
 		}
-		report := &hostreport.Report{FIPSMode: scalar.ParseTri(mode), VPNSoftware: []hostreport.VPNProgram{{Name: test.name, Version: test.version, Program: "/usr/lib/ipsec/x"}}}
+		report := &hostreport.Report{FIPSMode: scalar.ParseTri(mode), VPNSoftware: []vpnreport.Program{{Name: test.name, Version: test.version, Program: "/usr/lib/ipsec/x"}}}
 		parts := softwareParts(report)
 		if len(parts) != 1 {
 			t.Fatalf("%s %s: %d parts", test.name, test.version, len(parts))
@@ -51,12 +53,12 @@ func TestCollectSoftware(t *testing.T) {
 	}
 	root := t.TempDir()
 	writeFile(t, root, "/usr/lib/ipsec/charon", "")
-	report := &hostreport.Report{Packages: []hostreport.Package{
+	report := &hostreport.Report{Packages: []softwarereport.Package{
 		{Manager: "dpkg", Name: "strongswan", Version: "1:6.0.1+dfsg-2ubuntu1"},
 		{Manager: "dpkg", Name: "libreswan", Version: "4.12-1"}, // the package only: no program
 	}}
 	collectSoftware(report, root)
-	want := []hostreport.VPNProgram{
+	want := []vpnreport.Program{
 		{Name: "Libreswan", Version: "4.12"},
 		{Name: "strongSwan", Version: "6.0.1", Program: "/usr/lib/ipsec/charon"},
 	}

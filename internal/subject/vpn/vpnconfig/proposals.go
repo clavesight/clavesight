@@ -35,6 +35,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 )
 
 // Proposal is one IKE proposal's key exchanges.
@@ -87,8 +90,8 @@ func KeyExchangeID(name string) (int, bool) {
 	return 0, false
 }
 
-// IsMLKEM says whether an IANA key exchange number is ML-KEM.
-func IsMLKEM(id int) bool { return id >= 35 && id <= 37 }
+// IsMLKEM says whether an IANA key exchange number is a post-quantum one.
+func IsMLKEM(id int) bool { return catalogue.HasKEM(ikereport.DescribeKeyExchange(id).Primitives) }
 
 // additionalRound matches strongSwan's "keN_name".
 var additionalRound = regexp.MustCompile(`^ke([1-7])_(.+)$`)

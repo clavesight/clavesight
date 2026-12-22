@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
@@ -23,8 +23,8 @@ type webServer struct {
 }
 
 // read lists the server's settings, if it is installed. Every block counts.
-func (s webServer) read(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func (s webServer) read(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	if !installed(root, s.layout.Programs) {
 		return found
 	}
@@ -42,7 +42,7 @@ func (s webServer) read(root string) []hostreport.ServiceSetting {
 }
 
 // setting makes a report's setting of a line, if it is one that is kept.
-func (s webServer) setting(line serviceconf.Line) (hostreport.ServiceSetting, bool) {
+func (s webServer) setting(line serviceconf.Line) (servicereport.Setting, bool) {
 	// nginx allows more than one directive on a line: stop at the first ";".
 	values := []string{}
 	for _, value := range line.Values {
@@ -57,9 +57,9 @@ func (s webServer) setting(line serviceconf.Line) (hostreport.ServiceSetting, bo
 	kept := slices.Contains(s.settings, line.Word) ||
 		line.Word == s.command && len(values) > 1 && slices.Contains(commands, strings.ToLower(values[0]))
 	if !kept || len(values) == 0 {
-		return hostreport.ServiceSetting{}, false
+		return servicereport.Setting{}, false
 	}
-	return hostreport.ServiceSetting{Service: s.layout.Name, Programs: s.layout.Programs,
+	return servicereport.Setting{Service: s.layout.Name, Programs: s.layout.Programs,
 		Line: line.Number, Name: line.Word, Value: strings.Join(values, " ")}, true
 }
 

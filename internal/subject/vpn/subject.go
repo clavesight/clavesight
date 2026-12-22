@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/layout"
@@ -26,7 +27,7 @@ import (
 const Name = "vpn"
 
 // readinessProtocol is what the machine's summary calls these parts.
-const readinessProtocol = "VPN"
+const readinessProtocol = hostreport.AnswerVPN
 
 // Subject is the VPN settings as a subject. It holds nothing.
 type Subject struct{}
@@ -74,7 +75,7 @@ func (Subject) Present(report *hostreport.Report) bool { return report.VPN != ni
 
 // Collect finds the IPsec software and reads the settings. It needs the
 // FIPS mode and the packages, so it runs after both are in the report.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	collectSoftware(report, root)
 	collectVPN(report, root)
 }
@@ -115,7 +116,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for i := range connection.KeyExchange {
 			algorithm := &connection.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartVPNKex, algorithm.Name, verdict)
+			f.Judge(vpnreport.PartVPNKex, algorithm.Name, verdict)
 			f.Note(connection.ProposalsSetIn+" allows "+connection.Software+" key exchange", algorithm.Name, verdict)
 		}
 	}
@@ -123,7 +124,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for i := range tunnel.KeyExchange {
 			algorithm := &tunnel.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
+			f.Judge(vpnreport.PartWireGuardKex, algorithm.Name, verdict)
 			f.Note(tunnel.File+" uses WireGuard key exchange", algorithm.Name, verdict)
 		}
 	}
@@ -135,8 +136,8 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 	vpn := report.VPN
 	d.Heading("CONNECTIONS")
 	d.Explain("The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
-	if r != nil && r.VPN != "" {
-		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.VPN)}})
+	if r != nil && r.Answer(readinessProtocol) != "" {
+		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.Answer(readinessProtocol))}})
 	}
 	for _, c := range vpn.IPsec {
 		d.Subheading(c.Software + " connection " + c.Name)
@@ -157,7 +158,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		for _, a := range c.KeyExchange {
 			names = append(names, a.Name)
 		}
-		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartVPNKex); len(rows) > 0 {
+		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, vpnreport.PartVPNKex); len(rows) > 0 {
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 	}
@@ -176,7 +177,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		for _, a := range t.KeyExchange {
 			names = append(names, a.Name)
 		}
-		d.NamedTable(6, layout.AlgorithmColumns(d), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
+		d.NamedTable(6, layout.AlgorithmColumns(d), layout.AlgorithmRows(d, names, "(key exchange)", v, vpnreport.PartWireGuardKex))
 	}
 	if len(vpn.NotRead) > 0 {
 		d.Line(2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))

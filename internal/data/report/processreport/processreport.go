@@ -4,6 +4,8 @@
 // does not need the code that reads it.
 package processreport
 
+import "path/filepath"
+
 // Process is one running program.
 type Process struct {
 	Program string   // the program file's full path
@@ -33,24 +35,10 @@ type Process struct {
 	// or folder that gave it. "" if the program is not Java.
 	JavaName, JavaNameFrom, JavaPath string
 
-	// GODEBUG is the GODEBUG setting in the environment of a program written
-	// in Go ("tlsmlkem=1,tls10server=1"), "" if it has none or it could not
-	// be read. It is the only part of the environment that is
-	// read, and only for Go programs: the environment can hold passwords,
-	// so nothing else is kept, and what is kept is cut to well-formed
-	// "name=value" settings (see the running package).
-	GODEBUG string
-
-	// OpenSSLConf is the OPENSSL_CONF of a program that uses OpenSSL, ""
-	// if it has none.
-	OpenSSLConf string
-
-	// JavaNamedGroups and JavaSecurityFile are a Java program's
-	// -Djdk.tls.namedGroups and -Djava.security.properties, and
-	// JavaSecurityReplaces says the file replaces java.security ("==").
-	JavaNamedGroups      string
-	JavaSecurityFile     string
-	JavaSecurityReplaces bool
+	// Settings are what it was started with that overrides the files on the
+	// disk, by StartSetting.Name: only those a check asked for (start.go).
+	// One that is not set is not there.
+	Settings map[string]string
 
 	// EnvironmentUnread means the program has settings to look for and its
 	// environment could not be opened, so that their being empty says
@@ -71,6 +59,15 @@ type Process struct {
 	// which a program takes only to send from). There is no connection to
 	// accept, so a socket bound to a port and not connected counts.
 	UDPPorts []int
+}
+
+// Called is what a person would call the program: every Java program is
+// "java", so its own name says more.
+func (p Process) Called() string {
+	if p.JavaName != "" {
+		return p.JavaName
+	}
+	return filepath.Base(p.Program)
 }
 
 // UnknownProgram stands for the program of a listening port whose owner

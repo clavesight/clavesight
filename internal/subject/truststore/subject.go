@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -27,8 +28,8 @@ const Name = "trust-stores"
 // of RubyGems' ssl_certs folders. The programs with a list of their own are
 // noted by the finders that know them (libraries, Go programs).
 const (
-	BundleTopic   = "ca-bundle"
-	RubyGemsTopic = "rubygems-certificate"
+	BundleTopic   subject.Topic = "ca-bundle"
+	RubyGemsTopic subject.Topic = "rubygems-certificate"
 )
 
 // Subject is the trust stores as a subject. It holds nothing.
@@ -120,15 +121,15 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			key := &root.PublicKey
 			// Named as the network scan names a root's key.
 			verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseCertificateAuthorityRoot,
-				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
+				key.Text()+" in root CA certificate "+trustreport.RootName(*root),
 				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
-			f.Judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
+			f.Judge(trustreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
 			fingerprint := root.SHA256Fingerprint
 			if _, seen := verdicts[fingerprint]; !seen {
 				order = append(order, fingerprint)
 				verdicts[fingerprint] = verdict
-				names[fingerprint] = hostreport.RootName(*root) + " (" + hostreport.KeyText(*key) + " key)"
-				if root.Source == hostreport.SourceDistribution && verdict.FailsOnlyFor(judgement.RootKeyReason) {
+				names[fingerprint] = trustreport.RootName(*root) + " (" + key.Text() + " key)"
+				if root.Source == trustreport.SourceDistribution && verdict.FailsOnlyFor(judgement.RootKeyReason) {
 					counted[fingerprint] = true
 				}
 			}
@@ -150,7 +151,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	}
 	if len(counted) > 0 {
 		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
-			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
+			judgement.Because(judgement.NonCompliant, judgement.RootKeyReason))
 	}
 }
 
@@ -232,7 +233,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		stores      []string
 		fingerprint string
 	}
-	collect := func(wanted func(hostreport.TrustedRoot) (bool, string)) []*rootRow {
+	collect := func(wanted func(trustreport.Root) (bool, string)) []*rootRow {
 		rows := []*rootRow{}
 		seen := map[string]*rootRow{}
 		for _, store := range stores {
@@ -260,7 +261,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 					name += " (" + limit + ")"
 				}
 				key2 := root.PublicKey
-				verdict := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint)
+				verdict := v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint)
 				cells := []string{name, certinfo.KeyText(key2.Algorithm, int(key2.Bits), key2.Curve), formatDate(root.NotAfter), d.RootVerdict(verdict)}
 				if from != "" {
 					cells = append(cells, from)
@@ -309,16 +310,16 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	// counted below the table, as in the findings (Judge), not listed. A
 	// root is judged by its key only: its own signature is not relied on.
 	// Only written when there are some.
-	publicQuantum := func(root hostreport.TrustedRoot) bool {
-		return root.Source == hostreport.SourceDistribution &&
-			v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).FailsOnlyFor(judgement.RootKeyReason)
+	publicQuantum := func(root trustreport.Root) bool {
+		return root.Source == trustreport.SourceDistribution &&
+			v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint).FailsOnlyFor(judgement.RootKeyReason)
 	}
-	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
-		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
+	weak := collect(func(root trustreport.Root) (bool, string) {
+		c := v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
 		return (c == "non-compliant" || c == "unclassified") && !publicQuantum(root), ""
 	})
 	countedNote := ""
-	if counted := collect(func(root hostreport.TrustedRoot) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {
+	if counted := collect(func(root trustreport.Root) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {
 		countedNote = fmt.Sprintf("%d root certificates from the distribution have quantum-vulnerable keys, which only their CAs can replace. They are counted in the findings, not listed.", len(counted))
 	}
 	switch {
@@ -330,11 +331,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		d.NoteAt(4, countedNote)
 	}
 
-	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
+	local := collect(func(root trustreport.Root) (bool, string) {
 		switch root.Source {
-		case hostreport.SourceAddedLocally:
+		case trustreport.SourceAddedLocally:
 			return true, root.AddedFrom
-		case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
+		case trustreport.SourceGroupPolicy, trustreport.SourceActiveDirectory:
 			return true, root.Source
 		}
 		return false, ""
@@ -388,10 +389,10 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 // systemStoreName names the system's own store for the NOT IN SYSTEM
 // STORE note: its path when there is one store of that kind, otherwise
 // "the system store".
-func systemStoreName(stores []hostreport.TrustStore) string {
+func systemStoreName(stores []trustreport.Store) string {
 	paths := []string{}
 	for _, store := range stores {
-		if store.Kind == hostreport.TrustStoreSystem {
+		if store.Kind == trustreport.StoreSystem {
 			paths = append(paths, store.Path)
 		}
 	}
@@ -431,15 +432,15 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 
 		for _, root := range store.Roots {
 			ref := b.AddCertificate(subject.RootCertificate(root))
-			plain := root.Source == hostreport.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
+			plain := root.Source == trustreport.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
 			if plain {
 				continue
 			}
 			text := ref + " in " + store.Path
 			switch root.Source {
-			case hostreport.SourceAddedLocally:
+			case trustreport.SourceAddedLocally:
 				text += "; added locally from " + root.AddedFrom
-			case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
+			case trustreport.SourceGroupPolicy, trustreport.SourceActiveDirectory:
 				text += "; from " + root.Source
 			}
 			if len(root.TrustedFor) > 0 {
@@ -480,8 +481,8 @@ func upperFirst(words string) string {
 }
 
 // TrustedRoots gives the roots in every trust store (subject.Rooting).
-func (Subject) TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot {
-	roots := []hostreport.TrustedRoot{}
+func (Subject) TrustedRoots(report *hostreport.Report) []trustreport.Root {
+	roots := []trustreport.Root{}
 	for _, store := range report.TrustStores {
 		roots = append(roots, store.Roots...)
 	}

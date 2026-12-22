@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -13,8 +14,8 @@ import (
 
 // rootFile makes a self-signed CA certificate with an RSA key, as found in
 // a file.
-func rootFile(name string) hostreport.CertificateFile {
-	return hostreport.CertificateFile{Path: "/etc/" + name + ".pem", Format: "PEM", Subject: "CN=" + name,
+func rootFile(name string) certreport.CertificateFile {
+	return certreport.CertificateFile{Path: "/etc/" + name + ".pem", Format: "PEM", Subject: "CN=" + name,
 		SHA256Fingerprint: "fp-" + name, SelfSigned: true, CA: true,
 		PublicKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}}
 }
@@ -23,7 +24,7 @@ func rootFile(name string) hostreport.CertificateFile {
 // quantum-vulnerable key are one finding, not one each; the tables, which
 // read the verdicts, still judge every one; and one alone is named.
 func TestRootFilesAreCounted(t *testing.T) {
-	judge := func(files ...hostreport.CertificateFile) *hostreport.Report {
+	judge := func(files ...certreport.CertificateFile) *hostreport.Report {
 		report := &hostreport.Report{CertificateFiles: files}
 		report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 		return report
@@ -35,7 +36,7 @@ func TestRootFilesAreCounted(t *testing.T) {
 		t.Errorf("findings:\n%s", findings)
 	}
 	for _, name := range []string{"a", "b", "c"} {
-		if got := class(many, hostreport.PartCertificateFileKey, "fp-"+name); got != policy.NonCompliant {
+		if got := class(many, certreport.PartCertificateFileKey, "fp-"+name); got != policy.NonCompliant {
 			t.Errorf("%s judged %q", name, got)
 		}
 	}

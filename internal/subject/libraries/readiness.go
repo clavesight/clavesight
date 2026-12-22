@@ -24,8 +24,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
@@ -33,8 +36,7 @@ import (
 )
 
 var (
-	_ subject.Stacked  = Finder{}
-	_ subject.Trailing = Finder{}
+	_ subject.Stacked = Finder{}
 )
 
 // Stacks gives the readiness parts of the TLS libraries, the SSH clients with
@@ -51,15 +53,17 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || withoutTLS(library) {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
 		// Copies found by the disk search are bundled with other software:
 		// they follow neither the crypto policy nor (as far as is known)
 		// FIPS mode.
 		inLibraryFolder := library.FoundBy == "library folder"
 		switch {
-		case !vercmp.Readable(library.UpstreamVersion) && !hostreport.JudgedByFile[library.Name]:
+		case !vercmp.Readable(library.UpstreamVersion) && !catalogue.ByFile(library.Name):
 			part.NotKnown("version not known")
-		case !slices.Contains(library.Capabilities, "ML-KEM"):
+		case evidence(library.Name, library.UpstreamVersion, library.LibraryEvidence).Undecided(catalogue.MLKEM):
+			part.NotKnown("only its file tells whether it was built with ML-KEM, and that was not read")
+		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady(noMLKEMWhy(library))
 		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
 			part.NotReadyBySettings(libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why)
@@ -108,7 +112,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case library.Description == libfiles.InsideNode || library.Description == libfiles.InsideProgram:
 			part.What = builtInName(library) // says where it is already
 		case library.FoundBy == "disk search":
-			part.What += hostreport.BundledMark
+			part.Bundled = true
 		}
 		parts = append(parts, part)
 	}
@@ -120,8 +124,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if library.Description != libfiles.InsideSSHClient || judged {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
-			What: hostreport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
+			What: softwarereport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
 			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
 		if len(library.Capabilities) > 0 {
 			part.Ready("has " + strings.Join(library.Capabilities, " and ") + " key exchange")
@@ -131,12 +135,12 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 
 	// TLS compiled into programs (libfiles/builtin.go).
 	for _, library := range report.Libraries {
-		if library.Name != "rustls" && library.Name != "BoringSSL" {
+		if library.Name != catalogue.Rustls && library.Name != "BoringSSL" {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", Path: library.Path, OtherNames: len(library.OtherPaths), What: builtInName(library)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: library.Name, Version: library.UpstreamVersion, Path: library.Path, OtherNames: len(library.OtherPaths), What: builtInName(library)}, File: library.Path}
 		switch {
-		case slices.Contains(library.Capabilities, "ML-KEM"):
+		case slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.Ready("supports ML-KEM" + rustlsProvider(library, ", through "))
 		case len(library.Primitives) > 0:
 			part.NotReady(noMLKEM(library))
@@ -145,22 +149,21 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		parts = append(parts, part)
 	}
-	return parts
+	return append(parts, libsshStacks(report)...)
 }
 
-// TrailingStacks gives the readiness parts of libssh, which come after the
-// machine's other SSH parts (see subject.Trailing).
-func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
+// libsshStacks gives the readiness parts of libssh.
+func libsshStacks(report *hostreport.Report) []subject.StackPart {
 	policySSH, policySSHWhy := policyAllowsTLSOrSSH(report.CryptoPolicy, "SSH")
 	parts := []subject.StackPart{}
 	for _, library := range report.Libraries {
 		if library.Name != "libssh" {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText("libssh", library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
 		switch {
-		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.NotReady("libssh has post-quantum key exchange only from 0.12")
+		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
+			part.NotReady("libssh has post-quantum key exchange only from " + catalogue.Since(library.Name, catalogue.MLKEM))
 		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).allowed:
 			part.NotReadyBySettings(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why)
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
@@ -176,8 +179,13 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 // withoutTLS says whether a copy of a TLS library takes no part in TLS: it
 // has only its cryptography, or that is all its programs use.
 // Records from before the NoTLS field have only the description to go by.
-func withoutTLS(library hostreport.Library) bool {
-	return library.NoTLS || library.TLSUnused || library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
+func withoutTLS(library softwarereport.Library) bool {
+	return hasNoTLS(library) || library.TLSUnused
+}
+
+// hasNoTLS says whether a copy of a TLS library has only its cryptography.
+func hasNoTLS(library softwarereport.Library) bool {
+	return library.NoTLS || library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
 }
 
 // builtInName names a TLS library built into a program's file: "BoringSSL
@@ -187,9 +195,9 @@ func withoutTLS(library hostreport.Library) bool {
 // Electron's version tells which Chromium it has ("BoringSSL in
 // claude-desktop (Electron 45.6.1)"); a Node.js that is not called "node"
 // is named as Node.js. A Chromium-based browser's name says it already.
-func builtInName(library hostreport.Library) string {
+func builtInName(library softwarereport.Library) string {
 	file := filepath.Base(library.Path)
-	name := hostreport.VersionText(library.Name, library.UpstreamVersion) + " in " + file
+	name := softwarereport.VersionText(library.Name, library.UpstreamVersion) + " in " + file
 	if electron, found := strings.CutPrefix(library.Description, libfiles.InsideElectron+" "); found {
 		name += " (Electron " + electron + ")"
 	}
@@ -202,12 +210,11 @@ func builtInName(library hostreport.Library) string {
 // noMLKEM says why a TLS library built into a program has no ML-KEM. For
 // rustls the reason is the cryptography library the program was built with,
 // whose name alone ("ring") means little to a reader.
-func noMLKEM(library hostreport.Library) string {
-	provider := rustlsProvider(library, "")
-	if version, ring := strings.CutPrefix(provider, "ring "); ring {
-		return "no ML-KEM: built with the ring cryptography library (" + version + "), which has none"
+func noMLKEM(library softwarereport.Library) string {
+	if version, ring := catalogue.Built(library.BuiltWith, catalogue.Ring); ring {
+		return strings.Replace("no ML-KEM: built with the ring cryptography library ("+version+"), which has none", " ()", "", 1)
 	}
-	if strings.HasPrefix(provider, "aws-lc-rs ") {
+	if _, aws := catalogue.Built(library.BuiltWith, catalogue.AWSLC); aws {
 		// The provider can do ML-KEM; it is rustls that does not offer it.
 		return "no ML-KEM: this version of rustls is too old to offer it"
 	}
@@ -218,7 +225,7 @@ func noMLKEM(library hostreport.Library) string {
 // decides its answer, its cryptography provider, after the words given:
 // ", through aws-lc-rs 1.17.1" or ": built with both ring and aws-lc-rs". It is "" for
 // anything that is not rustls.
-func rustlsProvider(library hostreport.Library, words string) string {
+func rustlsProvider(library softwarereport.Library, words string) string {
 	provider, found := strings.CutPrefix(library.Description, libfiles.InsideRust+", with ")
 	if !found {
 		return ""
@@ -235,7 +242,7 @@ var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": 
 // policyAllowsTLSOrSSH says whether the crypto policy lets TLS (or the SSH
 // server) use a post-quantum key exchange, and says why in words. No
 // crypto policy allows everything.
-func policyAllowsTLSOrSSH(policy *hostreport.CryptoPolicy, protocol string) (bool, string) {
+func policyAllowsTLSOrSSH(policy *cryptopolicyreport.Policy, protocol string) (bool, string) {
 	if policy == nil {
 		return true, ""
 	}
@@ -278,7 +285,7 @@ func libraryPolicyAllows(report *hostreport.Report, library string, fallback boo
 }
 
 // listAllows judges one list of the policy's algorithms.
-func listAllows(policy *hostreport.CryptoPolicy, library string, list []hostreport.Algorithm, what string) policyAnswer {
+func listAllows(policy *cryptopolicyreport.Policy, library string, list []settingreport.Algorithm, what string) policyAnswer {
 	names := postQuantumNames(list)
 	if len(names) == 0 {
 		return policyAnswer{false, "the crypto policy " + policy.Name + " allows " + library + " no post-quantum " + what}
@@ -287,10 +294,10 @@ func listAllows(policy *hostreport.CryptoPolicy, library string, list []hostrepo
 }
 
 // postQuantumNames picks the post-quantum algorithms out of a list.
-func postQuantumNames(list []hostreport.Algorithm) []string {
+func postQuantumNames(list []settingreport.Algorithm) []string {
 	names := []string{}
 	for _, a := range list {
-		if pqc.HasKEM(a.Primitives) {
+		if catalogue.HasKEM(a.Primitives) {
 			names = append(names, a.Name)
 		}
 	}
@@ -300,7 +307,7 @@ func postQuantumNames(list []hostreport.Algorithm) []string {
 // followsPolicy says whether a library uses the crypto policy's
 // settings: an OpenSSL whose openssl.cnf brings them in, or the
 // distribution's own GnuTLS and NSS when there is a crypto policy.
-func followsPolicy(report *hostreport.Report, library hostreport.Library) bool {
+func followsPolicy(report *hostreport.Report, library softwarereport.Library) bool {
 	if report.CryptoPolicy == nil {
 		return false
 	}
@@ -328,7 +335,7 @@ const (
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its
 // FIPS provider in FIPS mode: Red Hat's does by itself, and any other
 // when its openssl.cnf switches the fips provider on.
-func usesFIPSProvider(report *hostreport.Report, openssl hostreport.Library) bool {
+func usesFIPSProvider(report *hostreport.Report, openssl softwarereport.Library) bool {
 	if openssl.FollowsFIPSMode {
 		return true
 	}
@@ -342,7 +349,7 @@ func usesFIPSProvider(report *hostreport.Report, openssl hostreport.Library) boo
 
 // fipsProviderAnswer judges an OpenSSL in FIPS mode by its FIPS
 // provider's version: ML-KEM came with OpenSSL 3.5's FIPS provider.
-func fipsProviderAnswer(report *hostreport.Report, openssl hostreport.Library) (string, string) {
+func fipsProviderAnswer(report *hostreport.Report, openssl softwarereport.Library) (string, string) {
 	for _, library := range report.Libraries {
 		if library.Name != "OpenSSL FIPS provider" || openssl.ProviderFolder == "" || filepath.Dir(library.Path) != filepath.Clean(openssl.ProviderFolder) {
 			continue
@@ -359,8 +366,8 @@ func fipsProviderAnswer(report *hostreport.Report, openssl hostreport.Library) (
 }
 
 // noMLKEMWhy says why a library version has no ML-KEM.
-func noMLKEMWhy(library hostreport.Library) string {
-	if slices.Contains(library.Primitives, "GnuTLS-without-ML-KEM") {
+func noMLKEMWhy(library softwarereport.Library) string {
+	if (catalogue.Abilities{Primitives: library.Primitives}).BuiltWithout() {
 		return "built without ML-KEM (no leancrypto or liboqs)"
 	}
 	switch library.Name {
@@ -371,6 +378,5 @@ func noMLKEMWhy(library hostreport.Library) string {
 	case "wolfSSL":
 		return "built without ML-KEM (a build option)"
 	}
-	since := map[string]string{"OpenSSL": "3.5", "GnuTLS": "3.8.8", "NSS": "3.105", "LibreSSL": "4.3"}[library.Name]
-	return "no ML-KEM before " + library.Name + " " + since
+	return "no ML-KEM before " + library.Name + " " + catalogue.Since(library.Name, catalogue.MLKEM)
 }

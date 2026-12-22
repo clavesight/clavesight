@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -64,22 +65,12 @@ func propertyValue(args, properties []string) string {
 			if !found {
 				value, found = strings.CutPrefix(arg, property+"=")
 			}
-			if found && absolute(value) {
+			if found && processreport.Absolute(value) {
 				return value
 			}
 		}
 	}
 	return ""
-}
-
-// absolute says whether a path is a full one on Linux or Windows ("C:\app",
-// "C:/app", or a network path "\\\\host\\share").
-func absolute(name string) bool {
-	if strings.HasPrefix(name, "/") || strings.HasPrefix(name, `\\`) {
-		return true
-	}
-	return len(name) >= 3 && name[1] == ':' && (name[2] == '\\' || name[2] == '/') &&
-		(name[0] >= 'A' && name[0] <= 'Z' || name[0] >= 'a' && name[0] <= 'z')
 }
 
 // jarArgument gives the file named after -jar, "" if there is none.
@@ -128,13 +119,13 @@ func jarHome(application string, args []string, cwd string) string {
 		return ""
 	}
 	jar := jarArgument(args)
-	if jar != "" && !absolute(jar) && absolute(cwd) {
+	if jar != "" && !processreport.Absolute(jar) && processreport.Absolute(cwd) {
 		jar = cwd + "/" + jar
 	}
 	if strings.HasPrefix(jar, "/") {
 		return path.Clean(jar)
 	}
-	if !absolute(jar) {
+	if !processreport.Absolute(jar) {
 		return ""
 	}
 	return jar

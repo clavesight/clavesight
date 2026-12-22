@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // Name is the subject's name.
@@ -30,6 +32,7 @@ type Subject struct{}
 
 var (
 	_ subject.Host         = Subject{}
+	_ subject.Needing      = Subject{}
 	_ subject.Placed       = Subject{}
 	_ subject.AfterRunning = Subject{}
 	_ subject.Pathed       = Subject{}
@@ -38,12 +41,16 @@ var (
 )
 
 // The optional parts of a host subject it takes part in: placed where the
-// section always was (after the trust stores), collected after them (the list
-// order), and told what was running.
+// section always was (after the trust stores), and told what
+// was running.
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 // Name is the subject's name.
 func (Subject) Name() string { return Name }
+
+// Needs (subject.Needing): a certificate's issuer is looked for among the
+// roots that the trust stores' subject read.
+func (Subject) Needs() []string { return []string{truststore.Name} }
 
 // Paths are the files and folders the findings are at (see
 // subject.Pathed).
@@ -66,7 +73,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.Certi
 
 // ReadinessAnswer describes the answer the parts below make up.
 func (Subject) ReadinessAnswer() subject.MachineAnswer {
-	return subject.MachineAnswer{Protocol: "Certificate", Label: "Certificates", Information: true}
+	return subject.MachineAnswer{Protocol: hostreport.AnswerCertificate, Label: "Certificates", Information: true}
 }
 
 // Judge classifies the key and signature of each of the machine's own
@@ -85,15 +92,15 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		where := "certificate " + certinfo.FriendlyNames(certificate.Subject) + " (" + certificate.Store + ")"
 
 		key := &certificate.PublicKey
-		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, hostreport.KeyText(*key)+" in "+where,
+		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, key.Text()+" in "+where,
 			certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
-		f.Judge(hostreport.PartMachineKey, certificate.SHA256Fingerprint, verdict)
-		f.NoteItem("Machine "+where+": key "+hostreport.KeyText(*key), verdict)
+		f.Judge(certreport.PartMachineKey, certificate.SHA256Fingerprint, verdict)
+		f.NoteItem("Machine "+where+": key "+key.Text(), verdict)
 
 		if !certificate.SelfSigned {
 			verdict = c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, certinfo.SignatureText(certificate.SignatureAlgorithm, certificate.IssuerKey)+" on "+where,
 				certinfo.CertificateSignaturePrimitives(certificate.SignatureAlgorithm))
-			f.Judge(hostreport.PartMachineSignature, certificate.SHA256Fingerprint, verdict)
+			f.Judge(certreport.PartMachineSignature, certificate.SHA256Fingerprint, verdict)
 			f.NoteItem("Machine "+where+": signature "+certinfo.SignatureText(certificate.SignatureAlgorithm, certificate.IssuerKey), verdict)
 		}
 
@@ -105,14 +112,14 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			}
 			role += certinfo.FriendlyNames(link.Subject)
 			key := &link.PublicKey
-			verdict := c.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
+			verdict := c.ClassifyAs(subject.ProtocolTLS, use, key.Text()+" in "+role,
 				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 			f.Judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 			if !link.Root {
-				f.NoteItem("Machine "+where+": "+role+" key "+hostreport.KeyText(*key), verdict)
+				f.NoteItem("Machine "+where+": "+role+" key "+key.Text(), verdict)
 				sig := c.ClassifyAs(subject.ProtocolTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
 					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-				f.Judge(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint, sig)
+				f.Judge(certreport.PartChainIntermediateSig, link.SHA256Fingerprint, sig)
 				f.NoteItem("Machine "+where+": "+role+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), sig)
 			}
 		}
@@ -163,11 +170,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			judged = nil
 		}
 		key := c.PublicKey
-		rows = append(rows, []string{"Key:", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve) + d.VerdictSuffix(judged.Of(hostreport.PartMachineKey, c.SHA256Fingerprint))})
+		rows = append(rows, []string{"Key:", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve) + d.VerdictSuffix(judged.Of(certreport.PartMachineKey, c.SHA256Fingerprint))})
 		if c.SelfSigned {
 			rows = append(rows, []string{"Signature:", "self-signed"})
 		} else {
-			rows = append(rows, []string{"Signature:", certinfo.SignatureName(c.SignatureAlgorithm) + d.VerdictSuffix(judged.Of(hostreport.PartMachineSignature, c.SHA256Fingerprint))})
+			rows = append(rows, []string{"Signature:", certinfo.SignatureName(c.SignatureAlgorithm) + d.VerdictSuffix(judged.Of(certreport.PartMachineSignature, c.SHA256Fingerprint))})
 		}
 		for _, link := range c.Chain {
 			what := "intermediate"
@@ -181,7 +188,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			signature := certinfo.SignatureName(link.SignatureAlgorithm)
 			if !link.Root {
 				keyWords += d.VerdictSuffix(judged.Of(link.KeyPart(), link.SHA256Fingerprint))
-				signature += d.VerdictSuffix(judged.Of(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint))
+				signature += d.VerdictSuffix(judged.Of(certreport.PartChainIntermediateSig, link.SHA256Fingerprint))
 			}
 			rows = append(rows, []string{"Issuer above:", certinfo.FriendlyNames(link.Subject) + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
 		}
@@ -202,7 +209,7 @@ func formatDate(t time.Time) string { return t.UTC().Format("2006-01-02") }
 
 // serviceUseText says whether a service was running: " - listening on 443,
 // 80", " - running", " - not running", or nothing if that was not checked.
-func serviceUseText(s hostreport.CertificateService) string {
+func serviceUseText(s certreport.Service) string {
 	switch s.Use {
 	case hostreport.UseListening:
 		ports := []string{}
@@ -228,7 +235,7 @@ func providerText(provider string) string {
 
 // owner says whose a certificate is: the account, or the running container
 // it is in.
-func owner(c hostreport.MachineCertificate) string {
+func owner(c certreport.MachineCertificate) string {
 	if c.Container != "" {
 		return "in " + c.Container
 	}
@@ -324,7 +331,7 @@ func certificateName(name, fingerprint string) string {
 
 // issuerKeyAbove is the key that signed link i of a chain: the next link's,
 // a root's own, or none if the chain stops there.
-func issuerKeyAbove(chain []hostreport.CertificateLink, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
+func issuerKeyAbove(chain []certreport.Link, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
 	if root {
 		return own
 	}
@@ -344,7 +351,7 @@ func providerSuffix(provider string) string {
 }
 
 // inContainer is ", in <container>" for a certificate in a running container.
-func inContainer(c hostreport.MachineCertificate) string {
+func inContainer(c certreport.MachineCertificate) string {
 	if c.Container == "" {
 		return ""
 	}
@@ -357,8 +364,8 @@ func inContainer(c hostreport.MachineCertificate) string {
 // read. "Not seen" means something only if everything could be seen.
 // signs are the signs of each certificate's services, in the report's
 // order (DescribeIn).
-func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostProcesses *processreport.Result) {
-	kept, ok := work.Kept(stateKey).(*state)
+func (Subject) MarkUse(report *hostreport.Report, work *subject.Workspace, hostProcesses *processreport.Result) {
+	kept, ok := stateSlot.Kept(work)
 	if !ok {
 		return
 	}

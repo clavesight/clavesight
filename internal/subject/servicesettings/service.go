@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // service is what is known about one program.
@@ -22,21 +23,21 @@ type service struct {
 	// with no setting for it, is listed as one; "" if there is none.
 	builtIn string
 	// read lists its settings under root, if it is installed.
-	read func(root string) []hostreport.ServiceSetting
+	read func(root string) []servicereport.Setting
 	// restriction says what one of its settings rules out, and how to
 	// change it; "" for a setting that does not. all is every setting in
 	// the report, for a program whose settings are judged together.
-	restriction func(s hostreport.ServiceSetting, all []hostreport.ServiceSetting) (why, fix string)
+	restriction func(s servicereport.Setting, all []servicereport.Setting) (why, fix string)
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
-	versions func(s hostreport.ServiceSetting) []string
+	versions func(s servicereport.Setting) []string
 }
 
 // services are the programs whose settings are read, in the report's order.
 var services = []service{nginx, apache, postgreSQL, mySQL, postfix, dovecot, haproxy, exim, proFTPD, vsftpd, openLDAP}
 
 // serviceOf is the program a setting is from; nil if it is not one of ours.
-func serviceOf(s hostreport.ServiceSetting) *service {
+func serviceOf(s servicereport.Setting) *service {
 	for i := range services {
 		if slices.Contains(services[i].names, s.Service) {
 			return &services[i]
@@ -46,14 +47,14 @@ func serviceOf(s hostreport.ServiceSetting) *service {
 }
 
 // isBuiltIn says whether a listed setting is something built in.
-func isBuiltIn(s hostreport.ServiceSetting) bool {
+func isBuiltIn(s servicereport.Setting) bool {
 	of := serviceOf(s)
 	return of != nil && of.builtIn != "" && s.Name == of.builtIn
 }
 
 // Read lists the TLS settings of the installed services under root.
-func Read(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func Read(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	for _, s := range services {
 		found = append(found, s.read(root)...)
 	}
@@ -62,7 +63,7 @@ func Read(root string) []hostreport.ServiceSetting {
 
 // Restriction is a setting that rules post-quantum key exchange out.
 type Restriction struct {
-	Setting hostreport.ServiceSetting
+	Setting servicereport.Setting
 	Why     string // what it does
 	Fix     string // what to change
 }
@@ -93,7 +94,7 @@ var policyNames = map[string]string{"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "tls
 
 // versionsNamed lists the TLS versions a setting switches on by name, as the
 // policy knows them ("TLS 1.1").
-func versionsNamed(s hostreport.ServiceSetting) []string {
+func versionsNamed(s servicereport.Setting) []string {
 	names := []string{}
 	if of := serviceOf(s); of != nil {
 		for _, word := range of.versions(s) {

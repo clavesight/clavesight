@@ -16,8 +16,10 @@ package cryptopolicy
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -52,17 +54,17 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // lists are the algorithm lists the policy gives, in the order the report
 // shows them, with how each is judged and drawn.
-func lists(c *hostreport.CryptoPolicy) []list {
+func lists(c *cryptopolicyreport.Policy) []list {
 	return []list{
-		{"TLS versions (OpenSSL)", "allows TLS version", hostreport.PartPolicyTLSVersion, subject.ProtocolTLS, "", c.TLSVersions, "", false},
-		{"TLS groups (OpenSSL)", "allows TLS group", hostreport.PartPolicyTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.TLSGroups, c.TLSGroupsNote, false},
-		{"TLS signature schemes (OpenSSL)", "allows TLS signature scheme", hostreport.PartPolicyTLSScheme, subject.ProtocolTLS, subject.UseEndEntity, c.TLSSignatureSchemes, "", false},
-		{"TLS groups (GnuTLS)", "allows GnuTLS group", hostreport.PartPolicyGnuTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.GnuTLSGroups, "", true},
-		{"TLS groups (NSS)", "allows NSS group", hostreport.PartPolicyNSSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.NSSGroups, "", true},
-		{"SSH server key exchange (OpenSSH)", "allows SSH server key exchange", hostreport.PartPolicySSHKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHServerKeyExchange, "", false},
-		{"SSH client key exchange (OpenSSH)", "allows SSH client key exchange", hostreport.PartPolicySSHClientKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHClientKeyExchange, "", true},
-		{"SSH key exchange (libssh)", "allows libssh key exchange", hostreport.PartPolicyLibsshKex, subject.ProtocolSSH, subject.UseKeyExchange, c.LibsshKeyExchange, "", true},
-		{"SSH server host key algorithms (OpenSSH)", "allows SSH server host key algorithm", hostreport.PartPolicySSHHostKey, subject.ProtocolSSH, subject.UseEndEntity, c.SSHServerHostKeys, "", false},
+		{"TLS versions (OpenSSL)", "allows TLS version", cryptopolicyreport.PartPolicyTLSVersion, subject.ProtocolTLS, "", c.TLSVersions, "", false},
+		{"TLS groups (OpenSSL)", "allows TLS group", cryptopolicyreport.PartPolicyTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.TLSGroups, c.TLSGroupsNote, false},
+		{"TLS signature schemes (OpenSSL)", "allows TLS signature scheme", cryptopolicyreport.PartPolicyTLSScheme, subject.ProtocolTLS, subject.UseEndEntity, c.TLSSignatureSchemes, "", false},
+		{"TLS groups (GnuTLS)", "allows GnuTLS group", cryptopolicyreport.PartPolicyGnuTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.GnuTLSGroups, "", true},
+		{"TLS groups (NSS)", "allows NSS group", cryptopolicyreport.PartPolicyNSSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.NSSGroups, "", true},
+		{"SSH server key exchange (OpenSSH)", "allows SSH server key exchange", cryptopolicyreport.PartPolicySSHKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHServerKeyExchange, "", false},
+		{"SSH client key exchange (OpenSSH)", "allows SSH client key exchange", cryptopolicyreport.PartPolicySSHClientKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHClientKeyExchange, "", true},
+		{"SSH key exchange (libssh)", "allows libssh key exchange", cryptopolicyreport.PartPolicyLibsshKex, subject.ProtocolSSH, subject.UseKeyExchange, c.LibsshKeyExchange, "", true},
+		{"SSH server host key algorithms (OpenSSH)", "allows SSH server host key algorithm", cryptopolicyreport.PartPolicySSHHostKey, subject.ProtocolSSH, subject.UseEndEntity, c.SSHServerHostKeys, "", false},
 	}
 }
 
@@ -73,7 +75,7 @@ type list struct {
 	part       string // where its verdicts are kept
 	protocol   string // the policy's rules to judge it by
 	use        string // what the algorithms are used for (see Classifier.ClassifyAs)
-	algorithms []hostreport.Algorithm
+	algorithms []settingreport.Algorithm
 	note       string // said instead of the table, if it is not empty
 	optional   bool   // left out when empty: older releases have no file for it
 }

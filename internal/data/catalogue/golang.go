@@ -1,0 +1,60 @@
+package catalogue
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// The primitives for a Go program's post-quantum key exchange.
+const (
+	GoWithout = "Go-TLS-no-post-quantum" // nothing post-quantum offered
+	GoMLKEM   = "Go-TLS-ML-KEM"          // X25519MLKEM768 offered
+	// A Go 1.23 program offers the Kyber draft: the existing primitive
+	// (non-compliant in the built-in policy) is used.
+	GoKyberDraft = "Kyber-draft"
+)
+
+// GoVersion reads "go1.24.4" (or "go1.22.5 X:boringcrypto") as 24.
+func GoVersion(goVersion string) (minor int, known bool) {
+	fields := strings.Fields(goVersion)
+	if len(fields) == 0 {
+		return 0, false
+	}
+	text, found := strings.CutPrefix(fields[0], "go1.")
+	if !found {
+		return 0, false // "devel …" and the like
+	}
+	// The digits at the start: "24.4" and "25rc1" give 24 and 25.
+	digits := 0
+	for digits < len(text) && text[digits] >= '0' && text[digits] <= '9' {
+		digits++
+	}
+	n, err := strconv.Atoi(text[:digits])
+	return n, err == nil
+}
+
+// GoHasMLKEM says whether a Go version's crypto/tls has ML-KEM, which is then
+// on unless a GODEBUG setting switches it off.
+func GoHasMLKEM(minor int) bool { return minor >= 24 }
+
+// GoTLS says what post-quantum key exchange crypto/tls offers in a program
+// built with a version of Go and run with these GODEBUG settings: a
+// capability, "" if there is none, and a primitive.
+func GoTLS(minor int, godebug map[string]string) (capability, primitive string) {
+	switch {
+	case GoHasMLKEM(minor) && godebug["tlsmlkem"] != "0":
+		return HybridGroup + " key exchange", GoMLKEM
+	case minor == 23 && godebug["tlskyber"] != "0":
+		return "X25519Kyber768Draft00 (pre-standard Kyber draft)", GoKyberDraft
+	}
+	return "", GoWithout
+}
+
+// GoWeaker says whether primitive a offers less than b.
+func GoWeaker(a, b string) bool {
+	order := []string{GoWithout, GoKyberDraft, GoMLKEM}
+	return slices.Index(order, a) < slices.Index(order, b)
+}
+
+func goPrimitives() []string { return []string{GoWithout, GoMLKEM} } // Kyber-draft comes from the TLS scan's list

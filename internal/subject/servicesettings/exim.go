@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
@@ -18,14 +18,14 @@ var exim = service{
 	read:        readExim,
 	restriction: eximRestriction,
 	// It only switches versions off.
-	versions: func(hostreport.ServiceSetting) []string { return nil },
+	versions: func(servicereport.Setting) []string { return nil },
 }
 
 // readExim gives the TLS settings of an Exim that offers TLS. Only the main
 // section of its configuration counts: what follows "begin" is for routers,
 // transports and the rest.
-func readExim(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readExim(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout := serviceconf.Exim
 	if !installed(root, layout.Programs) {
 		return found
@@ -43,7 +43,7 @@ func readExim(root string) []hostreport.ServiceSetting {
 				if line.Word == "begin" {
 					break
 				}
-				values[line.Word] = hostreport.ServiceSetting{File: file, Line: line.Number,
+				values[line.Word] = servicereport.Setting{File: file, Line: line.Number,
 					Name: line.Word, Value: strings.Join(line.Values, " ")}
 			}
 		})
@@ -79,7 +79,7 @@ func eximLocalOnly(value string) bool {
 }
 
 // eximRestriction is the restriction of Exim's settings.
-func eximRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+func eximRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 	// A value that is a macro's name ("MAIN_CURVE") is not judged.
 	if strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value) {
 		return "", ""

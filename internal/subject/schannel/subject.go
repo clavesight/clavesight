@@ -16,9 +16,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -67,18 +69,18 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 }
 
 // part judges Windows' SChannel by its TLS groups.
-func part(s *hostreport.SChannel) hostreport.PQPart {
-	part := hostreport.PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
+func part(s *windowsreport.SChannel) hostreport.PQPart {
+	part := hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: windowsreport.NameSChannel, Version: strconv.Itoa(s.WindowsBuild), What: windowsreport.NameSChannel + " (build " + strconv.Itoa(s.WindowsBuild) + ")",
 		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
 	for _, g := range s.Groups {
 		mlkem := false
 		for _, primitive := range g.Primitives {
-			mlkem = mlkem || strings.HasPrefix(primitive, "ML-KEM-")
+			mlkem = mlkem || catalogue.IsKEM(primitive)
 		}
 		if !mlkem {
 			continue
 		}
-		if g.Status == hostreport.StatusEnabled {
+		if g.Status == windowsreport.StatusEnabled {
 			part.Ready(g.Name + " is switched on")
 			return part
 		}
@@ -98,17 +100,17 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	}
 	for i := range s.Protocols {
 		version := &s.Protocols[i]
-		judgeEntry(c, f, "", hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
+		judgeEntry(c, f, "", windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
 	}
 	lists := []struct {
 		use     string // see Classifier.ClassifyAs
 		what    string
 		part    string
-		entries []hostreport.SChannelEntry
+		entries []windowsreport.SChannelEntry
 	}{
-		{"", "allows cipher suite ", hostreport.PartSChannelSuite, s.CipherSuites},
-		{subject.UseKeyExchange, "allows group ", hostreport.PartSChannelGroup, s.Groups},
-		{subject.UseEndEntity, "allows signature scheme ", hostreport.PartSChannelScheme, s.SignatureSchemes},
+		{"", "allows cipher suite ", windowsreport.PartSChannelSuite, s.CipherSuites},
+		{subject.UseKeyExchange, "allows group ", windowsreport.PartSChannelGroup, s.Groups},
+		{subject.UseEndEntity, "allows signature scheme ", windowsreport.PartSChannelScheme, s.SignatureSchemes},
 	}
 	for _, list := range lists {
 		for i := range list.entries {
@@ -121,7 +123,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			continue
 		}
 		verdict := c.Classify(subject.ProtocolTLS, k.Name, k.Primitives)
-		f.Judge(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits), verdict)
+		f.Judge(windowsreport.PartSChannelKeySize, windowsreport.KeySizeItem(k.Name, k.Bits), verdict)
 		f.NoteAbout(findingsName, "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
 	}
 }
@@ -129,13 +131,13 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // judgeEntry classifies one SChannel entry that can be used: enabled, or
 // used when an application asks for it (which the finding says). Disabled
 // and unsupported entries are not classified.
-func judgeEntry(c subject.Classifier, f subject.HostFindings, use, part, item string, e *hostreport.SChannelEntry, what string) {
-	if e.Status != hostreport.StatusEnabled && e.Status != hostreport.StatusOnRequest {
+func judgeEntry(c subject.Classifier, f subject.HostFindings, use, part, item string, e *windowsreport.SChannelEntry, what string) {
+	if e.Status != windowsreport.StatusEnabled && e.Status != windowsreport.StatusOnRequest {
 		return
 	}
 	verdict := c.ClassifyAs(subject.ProtocolTLS, use, e.Name, e.Primitives)
 	f.Judge(part, item, verdict)
-	if e.Status == hostreport.StatusOnRequest {
+	if e.Status == windowsreport.StatusOnRequest {
 		what += " (" + e.Status + ")"
 	} else if strings.HasPrefix(e.Setting, "Windows default") {
 		what += " (" + e.Setting + ")"
@@ -158,9 +160,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	rows := [][]string{}
 	for i := 0; i+1 < len(s.Protocols); i += 2 {
 		server, client := s.Protocols[i], s.Protocols[i+1]
-		verdict := v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(server.Name, server.Side))
+		verdict := v.Of(windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(server.Name, server.Side))
 		if verdict.Classification == "" {
-			verdict = v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(client.Name, client.Side))
+			verdict = v.Of(windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(client.Name, client.Side))
 		}
 		rows = append(rows, []string{server.Name, server.Status, client.Status, d.VerdictCell(verdict)})
 	}
@@ -175,11 +177,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		title   string
 		from    string
 		part    string
-		entries []hostreport.SChannelEntry
+		entries []windowsreport.SChannelEntry
 	}{
-		{"Cipher suites, in order", s.CipherSuitesFrom, hostreport.PartSChannelSuite, s.CipherSuites},
-		{"Groups (key exchange), in order", s.GroupsFrom, hostreport.PartSChannelGroup, s.Groups},
-		{"Signature schemes", s.SignatureSchemesFrom, hostreport.PartSChannelScheme, s.SignatureSchemes},
+		{"Cipher suites, in order", s.CipherSuitesFrom, windowsreport.PartSChannelSuite, s.CipherSuites},
+		{"Groups (key exchange), in order", s.GroupsFrom, windowsreport.PartSChannelGroup, s.Groups},
+		{"Signature schemes", s.SignatureSchemesFrom, windowsreport.PartSChannelScheme, s.SignatureSchemes},
 	}
 	for _, section := range sections {
 		d.Subheading(section.title + " (from " + section.from + ")")
@@ -209,7 +211,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	d.Subheading("Smallest keys accepted")
 	rows = [][]string{}
 	for _, k := range s.KeySizes {
-		verdict := v.Of(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits))
+		verdict := v.Of(windowsreport.PartSChannelKeySize, windowsreport.KeySizeItem(k.Name, k.Bits))
 		classification := d.VerdictCell(verdict)
 		if verdict.Classification == "" {
 			classification = d.NotAssessed("no suites using it are on")
@@ -227,7 +229,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 
 // usable says whether an entry can be used: enabled, or used when an
 // application asks for it.
-func usable(e hostreport.SChannelEntry) bool {
+func usable(e windowsreport.SChannelEntry) bool {
 	return e.Status == "enabled" || e.Status == "only if an application asks for it"
 }
 

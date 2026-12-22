@@ -1,0 +1,52 @@
+// Package opensslreport is the part of a machine's report about OpenSSL's
+// configuration files.
+package opensslreport
+
+// RunningConfig is a configuration file named by the OPENSSL_CONF of
+// running programs.
+type RunningConfig struct {
+	Path     string   `json:"path"`
+	Programs []string `json:"programs"`
+
+	// Read is false if the file could not be read, when nothing below says
+	// anything.
+	Read             bool     `json:"read"`
+	UsesCryptoPolicy bool     `json:"uses_crypto_policy"`
+	Settings         []string `json:"settings"`
+
+	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
+	// connection of a program that reads the file (see OpenSSLConfig).
+	DefaultSettings []string `json:"default_settings"`
+}
+
+// Config is what matters in one openssl.cnf file.
+type Config struct {
+	// Path is the file, for example "/etc/pki/tls/openssl.cnf", and
+	// Libraries the OpenSSL library files that use it (often several
+	// versions share one).
+	Path      string   `json:"path"`
+	Libraries []string `json:"libraries"`
+
+	// UsesCryptoPolicy says whether it includes the system crypto
+	// policy's settings, so the policy applies to OpenSSL.
+	UsesCryptoPolicy bool     `json:"uses_crypto_policy"`
+	Includes         []string `json:"includes"`
+
+	// Providers lists the OpenSSL 3 providers it switches on.
+	Providers []string `json:"providers"`
+
+	// AutomaticProviders lists the providers OpenSSL loads by itself,
+	// whatever the file says: "base" and "fips" when the system is in FIPS
+	// mode and the OpenSSL is Red Hat's, which then uses only the fips
+	// provider's algorithms.
+	AutomaticProviders []string `json:"automatic_providers"`
+
+	// Settings are TLS settings made in the file itself ("MinProtocol =
+	// TLSv1.3"), which add to or change the crypto policy's.
+	Settings []string `json:"settings"`
+
+	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
+	// connection of a program that reads the file. One in a section that the
+	// file does not name for this does nothing, and is only in Settings.
+	DefaultSettings []string `json:"default_settings"`
+}

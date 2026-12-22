@@ -4,30 +4,20 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/subject"
 )
-
-// keptOnly is a subject.Workspace that holds what Collect keeps for MarkUse.
-type keptOnly struct{ value any }
-
-func (keptOnly) Notes(string) []string { return nil }
-func (keptOnly) Keep(string, any)      {}
-func (k keptOnly) Kept(key string) any {
-	if key == stateKey {
-		return k.value
-	}
-	return nil
-}
 
 // TestMarkUse checks that each certificate's service is marked as
 // listening, running or not seen, from the running programs.
 func TestMarkUse(t *testing.T) {
-	services := func(names ...string) (certificates []hostreport.MachineCertificate, kept *state) {
+	services := func(names ...string) (certificates []certreport.MachineCertificate, kept *state) {
 		kept = &state{}
 		for _, name := range names {
-			certificates = append(certificates, hostreport.MachineCertificate{UsedBy: []hostreport.CertificateService{{Service: name}}})
+			certificates = append(certificates, certreport.MachineCertificate{UsedBy: []certreport.Service{{Service: name}}})
 			kept.signs = append(kept.signs, []serviceSigns{{programs: []string{name}}})
 		}
 		return certificates, kept
@@ -50,7 +40,9 @@ func TestMarkUse(t *testing.T) {
 			report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.ParseTri(test.administrator)}}
 			var kept *state
 			report.Certificates, kept = services("nginx", "slapd", "postgres")
-			Subject{}.MarkUse(report, keptOnly{kept}, test.processes)
+			work := subject.NewWorkspace()
+			stateSlot.Keep(work, kept)
+			Subject{}.MarkUse(report, work, test.processes)
 			for i, want := range test.want {
 				service := report.Certificates[i].UsedBy[0]
 				if service.Use != want {

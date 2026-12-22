@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -107,7 +107,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 // ML-KEM: every first exchange it offers is ML-KEM, or it has an additional
 // ML-KEM exchange that is not optional.
 func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
-	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !pqc.HasKEM(a.Primitives) })
+	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !catalogue.HasKEM(a.Primitives) })
 	if len(proposal.KeyExchange) > 0 && !classical {
 		return true
 	}
@@ -116,7 +116,7 @@ func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
 			continue
 		}
 		for _, algorithm := range round.Algorithms {
-			if pqc.HasKEM(algorithm.Primitives) {
+			if catalogue.HasKEM(algorithm.Primitives) {
 				return true
 			}
 		}
@@ -132,14 +132,14 @@ func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
 // so the second line says it was not assessed.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ike := report.IKE
-	summary := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: "Certificate", Certificate: "not checked"}
+	summary := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
 	}
 	if ike.Version == "IKEv1" {
-		return summary("exposed (IKEv1 has no post-quantum key exchange)", "not yet")
+		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
 	}
 	if ike.Version == "" || len(ike.Proposals) == 0 {
-		return summary("unknown (no proposals were read)", "unknown")
+		return summary(judgement.Unknown, "no proposals were read", judgement.Unknown)
 	}
 	names, required := []string{}, true
 	for _, proposal := range ike.Proposals {
@@ -148,20 +148,19 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 			offered = append(offered, round.Algorithms...)
 		}
 		for _, algorithm := range offered {
-			if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
+			if catalogue.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
 				names = append(names, algorithm.Name)
 			}
 		}
 		required = required && requiresPostQuantum(&proposal)
 	}
-	const notAssessed = "not assessed"
 	switch {
 	case len(names) == 0:
-		return summary("exposed (no post-quantum key exchange offered)", "not yet")
+		return summary(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
 	case required:
-		return summary("protected ("+strings.Join(names, ", ")+")", notAssessed)
+		return summary(judgement.Protected, strings.Join(names, ", "), judgement.NotAssessed)
 	}
-	return summary("partly protected ("+strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted)", notAssessed)
+	return summary(judgement.PartlyProtected, strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted", judgement.NotAssessed)
 }
 
 // Readiness looks for ML-KEM in any of the client's proposals.
@@ -173,7 +172,7 @@ func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 			offered = append(offered, round.Algorithms...)
 		}
 		for _, algorithm := range offered {
-			if pqc.HasKEM(algorithm.Primitives) {
+			if catalogue.HasKEM(algorithm.Primitives) {
 				return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + algorithm.Name}
 			}
 		}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -21,10 +22,16 @@ import (
 type Client struct {
 	// Mode is always "client", so JSON readers can tell these reports
 	// from server scans.
-	Mode               string                  `json:"mode"`
-	ListeningOn        string                  `json:"listening_on"`
-	Client             ClientAddress           `json:"client"`
-	Protocol           string                  `json:"protocol,omitempty"`
+	Mode        string        `json:"mode"`
+	ListeningOn string        `json:"listening_on"`
+	Client      ClientAddress `json:"client"`
+	Protocol    string        `json:"protocol,omitempty"`
+
+	// Introduced is how the client introduced itself, in its own words (an
+	// SSH client's banner), where its protocol has it do so. It tells
+	// apart two programs at one address. The protocol's subject sets it.
+	Introduced string `json:"introduced,omitempty"`
+
 	StartTLS           string                  `json:"starttls,omitempty"`
 	ProtocolDetection  string                  `json:"protocol_detection"`
 	ConnectedAt        time.Time               `json:"connected_at"`
@@ -35,8 +42,8 @@ type Client struct {
 	Problems           []string                `json:"problems"`
 
 	// Verdicts is what the policy says about this report (see
-	// ClientVerdicts).
-	Verdicts *ClientVerdicts `json:"verdicts,omitempty"`
+	// Server.Verdicts).
+	Verdicts *judgement.Verdicts `json:"-"`
 
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.

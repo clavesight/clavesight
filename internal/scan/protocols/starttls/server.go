@@ -65,11 +65,16 @@ func (a *Accepted) server(text string) { a.Transcript = append(a.Transcript, "se
 func Accept(conn net.Conn, reader *bufio.Reader, protocol string) (*Accepted, error) {
 	accepted := &Accepted{Reader: reader, Writer: conn, Transcript: []string{}}
 
+	p, found := Named(protocol)
+	if !found || p.accept == nil {
+		return accepted, fmt.Errorf("STARTTLS is not supported for protocol %q", protocol)
+	}
+
 	// Clients of the binary protocols speak first, and some can be set
 	// to start with TLS straight away. A first byte of 22 is a TLS
-	// handshake record.
-	switch protocol {
-	case LDAP, RDP, Postgres, MSSQL, XMPP:
+	// handshake record. (Where the server greets, the client is waiting for
+	// that, and must not be waited for.)
+	if p.Greets == nil {
 		if first, err := reader.Peek(1); err == nil && first[0] == 22 {
 			accepted.DirectTLS = true
 			accepted.client("started TLS straight away, without the " + protocol + " exchange")
@@ -77,37 +82,12 @@ func Accept(conn net.Conn, reader *bufio.Reader, protocol string) (*Accepted, er
 		}
 	}
 
-	var err error
-	switch protocol {
-	case SMTP:
-		err = acceptSMTP(conn, reader, accepted)
-	case IMAP:
-		err = acceptIMAP(conn, reader, accepted)
-	case POP3:
-		err = acceptPOP3(conn, reader, accepted)
-	case FTP:
-		err = acceptFTP(conn, reader, accepted)
-	case XMPP:
-		err = acceptXMPP(conn, reader, accepted)
-	case LDAP:
-		err = acceptLDAP(conn, reader, accepted)
-	case RDP:
-		err = acceptRDP(conn, reader, accepted)
-	case Postgres:
-		err = acceptPostgres(conn, reader, accepted)
-	case MySQL:
-		err = acceptMySQL(conn, reader, accepted)
-	case MSSQL:
-		err = acceptMSSQL(conn, reader, accepted)
-		if err == nil {
-			wrapped := newTDSConnWithReader(conn, reader)
-			accepted.Reader, accepted.Writer = wrapped, wrapped
-		}
-	default:
-		return accepted, fmt.Errorf("STARTTLS is not supported for protocol %q", protocol)
-	}
-	if err != nil {
+	if err := p.accept(conn, reader, accepted); err != nil {
 		return accepted, fmt.Errorf("%s STARTTLS: %w", protocol, err)
+	}
+	if p.insidePackets {
+		wrapped := newTDSConnWithReader(conn, reader)
+		accepted.Reader, accepted.Writer = wrapped, wrapped
 	}
 	return accepted, nil
 }

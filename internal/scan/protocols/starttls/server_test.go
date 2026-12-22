@@ -52,10 +52,11 @@ func readClientHelloStart(reader io.Reader) bool {
 }
 
 func TestAcceptWithOurOwnClient(t *testing.T) {
-	for _, protocol := range Protocols {
-		if !CanAccept(protocol) {
+	for _, p := range Protocols() {
+		if !p.CanAccept() {
 			continue // the protocols only scanning knows
 		}
+		protocol := p.Name
 		clientSide, serverSide := loopbackPair(t)
 
 		// The client side: Negotiate, then start a TLS handshake.

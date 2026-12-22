@@ -29,24 +29,19 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
-// What the search of a Java's files found.
-const (
-	groupUnknown = ""        // neither name found: the files tell nothing
-	groupPresent = "present" // X25519MLKEM768 is in the Java's TLS code
-	groupAbsent  = "absent"  // the Java's TLS code is there, without it
-)
-
 var (
-	hybridGroupName  = []byte("X25519MLKEM768")
+	hybridGroupName  = []byte(catalogue.HybridGroup)
 	classicGroupName = []byte("x25519")
 )
 
-// tlsGroupState searches one Java installation's files for the hybrid
-// group.
-func tlsGroupState(locate locator, home string) string {
+// hybridGroupIn searches one Java installation's files for the hybrid group:
+// Unknown if neither name was found, so that the files tell nothing.
+func hybridGroupIn(locate locator, home string) scalar.Tri {
 	// Java 9 and later.
 	if file, err := regularfile.Open(locate(filepath.Join(home, "lib", "modules"))); err == nil {
 		defer file.Close()
@@ -60,27 +55,27 @@ func tlsGroupState(locate locator, home string) string {
 			return state
 		}
 	}
-	return groupUnknown
+	return scalar.Unknown
 }
 
-// groupFrom turns what was found into a state.
-func groupFrom(hybrid, classic bool) string {
+// groupFrom turns what was found into an answer.
+func groupFrom(hybrid, classic bool) scalar.Tri {
 	switch {
 	case hybrid:
-		return groupPresent
+		return scalar.Yes
 	case classic:
-		return groupAbsent
+		return scalar.No
 	}
-	return groupUnknown
+	return scalar.Unknown
 }
 
 // searchJar searches the TLS classes inside a Java 8 jar file; read is
 // false when the file is not there or not a jar, or holds no TLS classes,
 // so another file can be tried.
-func searchJar(path string) (state string, read bool) {
+func searchJar(path string) (state scalar.Tri, read bool) {
 	archive, file, err := openZip(path)
 	if err != nil {
-		return groupUnknown, false
+		return scalar.Unknown, false
 	}
 	defer file.Close()
 	hybrid, classic, seen := false, false, false
@@ -101,7 +96,7 @@ func searchJar(path string) (state string, read bool) {
 		}
 	}
 	if !seen {
-		return groupUnknown, false
+		return scalar.Unknown, false
 	}
 	return groupFrom(hybrid, classic), true
 }

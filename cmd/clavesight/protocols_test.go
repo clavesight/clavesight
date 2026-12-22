@@ -27,6 +27,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/cbom"
@@ -51,9 +52,9 @@ var serverSamples = []serverSample{
 		r.StartTLS = netreport.StartTLSMSSQL // SQL Server's two reports have their own path
 		r.TLS = oldTLS()
 	}},
-	{"TLSStrict", "TLS 1.0", func(r *netreport.Server) {
+	{"MSSQLStrict", "TLS 1.0", func(r *netreport.Server) {
 		r.StartTLS = netreport.StartTLSMSSQL // only SQL Server has a strict report
-		r.TLSStrict = oldTLS()
+		r.MSSQLStrict = oldTLS()
 	}},
 	{"SSH", "diffie-hellman-group1-sha1", func(r *netreport.Server) {
 		r.SSH = &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
@@ -159,9 +160,9 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(list.All(), emptyServer())), asJSON(t, cbom.Build(list.All(), report)))
 
 			// Judging it (as policy check does) gives it a verdict.
-			policy.Default(list.All()).JudgeSavedServer(report)
+			judge.Server(policy.Default(list.All()), report)
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
-				t.Error("JudgeSavedServer: nothing was judged")
+				t.Error("judge.Server: nothing was judged")
 			}
 
 			// Readiness report.

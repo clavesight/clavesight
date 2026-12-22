@@ -1,8 +1,7 @@
 // Package opensslsettings is the subject (see package subject) of the TLS
 // settings in OpenSSL's configuration files: openssl.cnf, and a file a running
-// program was started with in its place (OPENSSL_CONF). The files are read
-// elsewhere (the libraries, and the host scan once it has the running
-// programs). Here a file that rules out post-quantum key exchange is a part of
+// program was started with in its place (OPENSSL_CONF, started.go). OpenSSL's
+// own are read with the libraries. Here a file that rules out post-quantum key exchange is a part of
 // the TLS answer, and each other OPENSSL_CONF file a row of the Settings
 // table.
 package opensslsettings
@@ -13,6 +12,8 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -35,46 +36,48 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineA
 
 func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.RunningOpenSSLConfigs) > 0 ||
-		slices.ContainsFunc(report.OpenSSLConfigs, func(c hostreport.OpenSSLConfig) bool { return c.Restriction != "" })
+		slices.ContainsFunc(report.OpenSSLConfigs, func(c opensslreport.Config) bool { return restricts(c.DefaultSettings) })
 }
 
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
-// StackKind says these parts are settings (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindSetting }
-
 // Stacks gives a part for each file that rules post-quantum key exchange out.
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range report.OpenSSLConfigs {
-		if c.Restriction != "" {
-			parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: "OpenSSL configuration", Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: c.Restriction + ", for programs that do not set their own. To fix: remove the line" + fix(c.Restriction)})
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: "OpenSSL configuration", Path: c.Path,
+				PostQuantum: hostreport.ReadyNo, Why: restriction.Why + ", for programs that do not set their own. To fix: remove the line, or " + restriction.Fix})
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if c.Restriction != "" {
-			parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: rowName(c), Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + c.Restriction})
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: c.Path,
+				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
 		}
 	}
-	return subject.Settings(parts)
+	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }
 
-// fix finishes the advice: a groups line can also be added to.
-func fix(restriction string) string {
-	if strings.Contains(restriction, "ML-KEM group") {
-		return ", or add `X25519MLKEM768` to it"
+// restricts says whether settings rule post-quantum key exchange out.
+func restricts(defaults []string) bool {
+	_, found := sysconfig.Restricts(defaults)
+	return found
+}
+
+// Rows is what the OpenSSL configuration files add to the software tables.
+func (s Subject) Rows(report *hostreport.Report, _ *judgement.Report, _ subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Extra: s.extraRows(report),
 	}
-	return ", or allow `TLSv1.3`"
 }
 
-// ExtraRows gives a row for each other file.
-func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+// extraRows gives a row for each other file.
+func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	rows := []subject.ExtraRow{}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if c.Restriction != "" {
+		if restricts(c.DefaultSettings) {
 			continue
 		}
 		reason := "named by `OPENSSL_CONF`: nothing seen that holds it back"
@@ -93,7 +96,7 @@ func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
 }
 
 // rowName names the programs a file was given to, the first few of them.
-func rowName(c hostreport.RunningOpenSSLConfig) string {
+func rowName(c opensslreport.RunningConfig) string {
 	names := c.Programs
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")
@@ -121,8 +124,8 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {
 		text := c.Path + ": used by " + strings.Join(c.Programs, ", ")
-		if c.Restriction != "" {
-			text += "; " + c.Restriction
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+			text += "; " + restriction.Why
 		}
 		properties = append(properties, subject.Property{Name: "clavesight:openssl-run-config", Value: text})
 	}
@@ -131,4 +134,4 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 
 // Collect reads nothing: the files are those the running programs name, so
 // the host scan reads them once it has the programs.
-func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
+func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}

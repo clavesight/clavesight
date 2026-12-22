@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -31,11 +32,11 @@ import (
 func Summarise(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary {
 	if r == nil {
 		// Reports saved before readiness existed have no answers.
-		return subject.Summary{Harvest: "unknown (this report has no readiness answers)", Status: "unknown"}
+		return judgement.UnknownSummary("this report has no readiness answers")
 	}
-	result := subject.Summary{CertificateLabel: "Certificates", Certificate: certificates(r.Certificates)}
-	with := func(harvest, status string) subject.Summary {
-		result.Harvest, result.Status = harvest, status
+	result := subject.Summary{CertificateLabel: "Certificates", Certificate: certificates(r.Answer(hostreport.AnswerCertificate))}
+	with := func(harvest, reason, status string) subject.Summary {
+		result.Harvest, result.Status = judgement.Line{State: harvest, Reason: reason}, judgement.Line{State: status}
 		return result
 	}
 
@@ -56,7 +57,7 @@ func Summarise(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary 
 		answers = append(answers, protocol.answer)
 		parts = append(parts, protocol.name+" "+hostreport.AnswerWord(protocol.answer))
 	}
-	reason := " (" + strings.Join(parts, ", ") + ")"
+	reason := strings.Join(parts, ", ")
 
 	var harvest string
 	switch {
@@ -66,49 +67,49 @@ func Summarise(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary 
 			names = append(names, protocol.name)
 		}
 		last := len(names) - 1
-		return with("unknown (no "+strings.Join(names[:last], ", ")+" or "+names[last]+" software found)", "unknown")
+		return with(judgement.Unknown, "no "+strings.Join(names[:last], ", ")+" or "+names[last]+" software found", judgement.Unknown)
 	case allAre(answers, hostreport.ReadyYes):
-		harvest = "protected" + reason
+		harvest = judgement.Protected
 	case slices.Contains(answers, hostreport.ReadyYes) || slices.Contains(answers, hostreport.ReadyPartly):
-		harvest = "partly protected" + reason
+		harvest = judgement.PartlyProtected
 	case slices.Contains(answers, hostreport.ReadyNo):
-		harvest = "exposed" + reason
+		harvest = judgement.Exposed
 	default:
-		return with("unknown"+reason, "unknown")
+		return with(judgement.Unknown, reason, judgement.Unknown)
 	}
 
 	var status string
 	switch {
-	case strings.HasPrefix(harvest, "exposed"):
-		status = "not yet"
-	case r.Certificates == hostreport.ReadyNo:
-		status = "not yet"
-	case r.Certificates == hostreport.ReadyUnknown:
-		status = "not yet"
-	case r.Certificates == hostreport.ReadyPartly:
-		status = "PQC capable"
-	case strings.HasPrefix(harvest, "protected"):
-		status = "PQC safe" // every certificate post-quantum, or none
+	case harvest == judgement.Exposed:
+		status = judgement.NotYet
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyNo:
+		status = judgement.NotYet
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyUnknown:
+		status = judgement.NotYet
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyPartly:
+		status = judgement.PQCCapable
+	case harvest == judgement.Protected:
+		status = judgement.PQCSafe // every certificate post-quantum, or none
 	default:
-		status = "PQC capable"
+		status = judgement.PQCCapable
 	}
-	return with(harvest, status)
+	return with(harvest, reason, status)
 }
 
 // certificates words the line about a machine's own certificates, from its
 // readiness answer for them.
-func certificates(answer string) string {
+func certificates(answer string) judgement.Line {
 	switch answer {
 	case hostreport.ReadyYes:
-		return "post-quantum"
+		return judgement.Line{State: judgement.ProofPostQuantum}
 	case hostreport.ReadyPartly:
-		return "post-quantum and older"
+		return judgement.Line{State: judgement.ProofBoth}
 	case hostreport.ReadyNo:
-		return "not post-quantum"
+		return judgement.Line{State: judgement.ProofClassical}
 	case hostreport.ReadyUnknown:
-		return "unknown"
+		return judgement.Line{State: judgement.Unknown}
 	}
-	return "none found"
+	return judgement.Line{State: judgement.ProofNoneFound}
 }
 
 // allAre says whether every answer in the list is the given one.

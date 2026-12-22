@@ -41,7 +41,7 @@ func testReport() *Report {
 		server("ready.example", "192.0.2.1", netreport.Server{TLS: ready}),
 		server("draft.example", "192.0.2.2", netreport.Server{TLS: draft}),
 		server("=old.example", "192.0.2.3", netreport.Server{TLS: old}),
-		server("sql.example", "192.0.2.4", netreport.Server{StartTLS: netreport.StartTLSMSSQL, TLS: old, TLSStrict: ready}),
+		server("sql.example", "192.0.2.4", netreport.Server{StartTLS: netreport.StartTLSMSSQL, TLS: old, MSSQLStrict: ready}),
 		server("ssh.example", "192.0.2.5", netreport.Server{SSH: hostile}),
 		server("front.example", "192.0.2.6", netreport.Server{TLS: ready,
 			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: 443}}}),
@@ -50,7 +50,7 @@ func testReport() *Report {
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyNo, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyNo, hostreport.AnswerSSH, hostreport.ReadyYes), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 1.1.1", PostQuantum: hostreport.ReadyNo, Why: "too old"},
 			{Protocol: "SSH", What: "OpenSSH", PostQuantum: hostreport.ReadyYes, Why: "fine"},
 		}},
@@ -77,7 +77,7 @@ func TestBuild(t *testing.T) {
 	}
 	for _, item := range report.Servers {
 		if strings.HasPrefix(item.Name, "web.example") {
-			if strings.Contains(item.Name, "QUIC") || item.HarvestNow != "partly protected" || item.Overall != "not yet" ||
+			if strings.Contains(item.Name, "QUIC") || item.HarvestNow() != "partly protected" || item.Overall() != "not yet" ||
 				!strings.Contains(strings.Join(item.Reasons, "; "), "QUIC on UDP port 8443: ") {
 				t.Errorf("the web server and its QUIC service: %+v", item)
 			}
@@ -100,13 +100,13 @@ func TestBuild(t *testing.T) {
 func TestCertificatesAreInformation(t *testing.T) {
 	host := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "web"},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyYes, Certificates: hostreport.ReadyNo,
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes, hostreport.AnswerSSH, hostreport.ReadyYes, hostreport.AnswerCertificate, hostreport.ReadyNo),
 			Parts: []hostreport.PQPart{
 				{Protocol: "TLS", What: "OpenSSL 3.5", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 				{Protocol: "Certificate", What: "web.example (private key: key file)", PostQuantum: hostreport.ReadyNo,
-					Why: "key RSA 2048 classical", Use: hostreport.UseListening, UsedBy: "nginx"},
+					Why: "key RSA 2048 classical", Use: hostreport.UseListening, Programs: []string{"nginx"}},
 				{Protocol: "Certificate", What: "old.example", PostQuantum: hostreport.ReadyNo, Why: "key RSA 2048 classical",
-					Use: hostreport.UseNotSeen, UsedBy: "Apache"},
+					Use: hostreport.UseNotSeen, Programs: []string{"Apache"}},
 			}},
 	}
 	report := Build(list.All(), nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "w", Host: host}}, nil, "results.jsonl")
@@ -114,8 +114,8 @@ func TestCertificatesAreInformation(t *testing.T) {
 	if machine.Answer != Yes {
 		t.Errorf("answer %s: certificates changed it", machine.Answer)
 	}
-	if machine.Certificates != hostreport.ReadyNo || len(machine.CertificateLines) != 2 {
-		t.Fatalf("certificates: %q %v", machine.Certificates, machine.CertificateLines)
+	if machine.AnswerFor(hostreport.AnswerCertificate) != hostreport.ReadyNo || len(machine.CertificateLines) != 2 {
+		t.Fatalf("certificates: %q %v", machine.AnswerFor(hostreport.AnswerCertificate), machine.CertificateLines)
 	}
 	if !strings.Contains(machine.CertificateLines[0], "[used by nginx, running]") ||
 		!strings.Contains(machine.CertificateLines[1], "[named by Apache, not running]") {
@@ -158,9 +158,9 @@ func TestAnswersAreTheSummarys(t *testing.T) {
 	item := Build(subjects, []results.Record{server("web.example", "192.0.2.7", *report)}, nil, nil, nil, "r").Servers[0]
 	summary := subjects.ServerSummary(report)
 	for name, pair := range map[string][2]string{
-		"harvest now": {item.HarvestNow, summary.Harvest},
-		"certificate": {item.Proof, summary.Certificate},
-		"overall":     {item.Overall, summary.Status},
+		"harvest now": {item.HarvestNow(), summary.Harvest.State},
+		"certificate": {item.Proof(), summary.Certificate.State},
+		"overall":     {item.Overall(), summary.Status.State},
 	} {
 		if pair[0] == "" || !strings.HasPrefix(pair[1], pair[0]) {
 			t.Errorf("%s: the line has %q, the summary %q", name, pair[0], pair[1])

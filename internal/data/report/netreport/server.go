@@ -7,6 +7,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -25,7 +26,7 @@ import (
 // SQL Server is the exception: it has two ways to start TLS, and both are
 // scanned (see scanSQLServer). TLS holds the result of the usual way
 // (TDS 7.x, where TLS travels inside SQL Server's own packets) and
-// TLSStrict the result of "strict" encryption (TDS 8.0, where TLS starts
+// MSSQLStrict the result of "strict" encryption (TDS 8.0, where TLS starts
 // at the first byte, as with HTTPS). A way the server refused is left
 // out (nil), and the other report has a note saying so.
 //
@@ -47,7 +48,7 @@ type Server struct {
 	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
 	TLS                 *tlsreport.Report    `json:"tls"`
 	VNC                 *vncreport.Report    `json:"vnc"`
-	TLSStrict           *tlsreport.Report    `json:"tls_strict"`
+	MSSQLStrict         *tlsreport.Report    `json:"mssql_strict"`
 	SSH                 *sshreport.Report    `json:"ssh"`
 	IKE                 *ikereport.Report    `json:"ike"`
 	Oracle              *oraclereport.Report `json:"oracle"`
@@ -57,9 +58,10 @@ type Server struct {
 	RedirectScan        *Server              `json:"redirect_scan"`
 	QUICScan            *Server              `json:"quic_scan"`
 
-	// Verdicts is what the policy says about this report (see
-	// ServerVerdicts). A redirect or QUIC scan has its own.
-	Verdicts *ServerVerdicts `json:"verdicts,omitempty"`
+	// Verdicts is what the policy says about this report. A redirect or QUIC
+	// scan has its own. It is no part of the report's facts, so the JSON has
+	// it elsewhere (package jsonreport).
+	Verdicts *judgement.Verdicts `json:"-"`
 
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
@@ -72,9 +74,14 @@ type Target struct {
 	Port      scalar.Port `json:"port"`
 	IPAddress string      `json:"ip_address"`
 	// Transport is what the protocol was carried over, TransportTCP or
-	// TransportUDP. Records written before it was added have none, so read
-	// it with Server.Transport.
+	// TransportUDP. Read it with Server.Transport.
 	Transport string `json:"transport,omitempty"`
+
+	// Name is the name the server was asked for, where that is not the
+	// host: one address can hold many sites, each a server of its own. A
+	// subject whose protocol asks for something by name (a database, say)
+	// sets it; NoteName does for TLS.
+	Name string `json:"name,omitempty"`
 }
 
 // The values of Target.Transport.
@@ -83,16 +90,23 @@ const (
 	TransportUDP = "udp"
 )
 
+// NoteName sets the target's name from the server name sent in TLS, if it is
+// not set already and is not just the host again.
+func (s *Server) NoteName() {
+	for _, tls := range []*tlsreport.Report{s.TLS, s.MSSQLStrict} {
+		if s.Target.Name == "" && tls != nil && !strings.EqualFold(tls.ServerNameSent, s.Target.Host) {
+			s.Target.Name = tls.ServerNameSent
+		}
+	}
+}
+
 // Transport says whether the server was scanned over TCP or UDP: as
-// recorded, or for a record written before it was, as the protocol tells.
-// TLS inside OpenVPN is the one protocol that can be either, and those
-// records named UDP only in the service's name.
+// recorded, or if it was not, as the protocol tells.
 func (s *Server) Transport() string {
 	switch {
 	case s.Target.Transport != "":
 		return s.Target.Transport
-	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike",
-		strings.HasPrefix(s.Service, "OpenVPN over UDP"):
+	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike":
 		return TransportUDP
 	}
 	return TransportTCP

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
@@ -37,8 +38,8 @@ import (
 // Node.js programs, which carry a list of root certificates of their own, and
 // the programs with Chromium's list in them.
 const (
-	NodeListTopic     = "node-list"
-	ChromiumListTopic = "chromium-list"
+	NodeListTopic     subject.Topic = "node-list"
+	ChromiumListTopic subject.Topic = "chromium-list"
 )
 
 var _ subject.Searcher = Finder{}
@@ -284,10 +285,10 @@ func mayEmbed(path string) bool {
 
 // diskLibrary turns a library found by the disk search into the report's
 // form.
-func diskLibrary(f libfiles.Found) hostreport.Library {
-	return hostreport.Library{
+func diskLibrary(f libfiles.Found) softwarereport.Library {
+	return softwarereport.Library{
 		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description, NoTLS: f.NoTLS,
-		FoundBy: "disk search", Capabilities: orEmpty(f.Capabilities), Primitives: orEmpty(f.Primitives),
+		FoundBy: "disk search", LibraryEvidence: EvidenceOf(f),
 	}
 }
 

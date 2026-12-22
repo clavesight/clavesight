@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
@@ -53,14 +54,14 @@ func TestDescribeAndJudge(t *testing.T) {
 	}
 	s := report.SChannel
 
-	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || class(report, hostreport.PartSChannelGroup, g.Name) != policy.NonCompliant {
+	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || class(report, windowsreport.PartSChannelGroup, g.Name) != policy.NonCompliant {
 		t.Errorf("group = %+v", g)
 	}
-	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || class(report, hostreport.PartSChannelScheme, sig.Name) != policy.NonCompliant {
+	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || class(report, windowsreport.PartSChannelScheme, sig.Name) != policy.NonCompliant {
 		t.Errorf("signature = %+v", sig)
 	}
-	version := func(p hostreport.SChannelEntry) string {
-		return class(report, hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(p.Name, p.Side))
+	version := func(p windowsreport.SChannelEntry) string {
+		return class(report, windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(p.Name, p.Side))
 	}
 	if p := s.Protocols[0]; version(p) != "" {
 		t.Errorf("a disabled version was classified: %+v", p)
@@ -70,8 +71,8 @@ func TestDescribeAndJudge(t *testing.T) {
 	}
 	// RSA key exchange is on, so its smallest key is assessed; no
 	// Diffie-Hellman suite is on, so that one is not.
-	size := func(k hostreport.SChannelKeySize) string {
-		return class(report, hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits))
+	size := func(k windowsreport.SChannelKeySize) string {
+		return class(report, windowsreport.PartSChannelKeySize, windowsreport.KeySizeItem(k.Name, k.Bits))
 	}
 	if k := s.KeySizes[1]; size(k) != policy.NonCompliant {
 		t.Errorf("RSA size = %+v", k)

@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/judge"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/util/crash"
@@ -274,12 +276,12 @@ scan:
 
 // scanTargets scans every target, at most parallel at a time. template
 // holds the settings from the command line; each target's own settings
-// override them. Each result is passed to done as soon as it is ready
+// override them; pol judges what is found. Each result is passed to done as soon as it is ready
 // (report, or err if the scan could not start), with the target's place
 // in the list (0 for the first), so results that finish out of order can
 // be put back in the list's order. done is never called by two scans at
 // once, so it can print and save without mixing them up.
-func scanTargets(targets []target, template scanner.Options, parallel int, done func(int, target, *netreport.Server, error)) {
+func scanTargets(targets []target, template scanner.Options, pol *policy.Policy, parallel int, done func(int, target, *netreport.Server, error)) {
 	work := make(chan int) // each target's place in the list
 	var finished sync.WaitGroup
 	var oneAtATime sync.Mutex
@@ -290,7 +292,7 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 			defer finished.Done()
 			for place := range work {
 				t := targets[place]
-				report, err := scanOne(targetOptions(template, t))
+				report, err := scanOne(targetOptions(template, t), pol)
 
 				oneAtATime.Lock()
 				done(place, t, report, err)
@@ -309,10 +311,16 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 // scan is scanner.Scan. (A variable so that a test can make it fail.)
 var scan = scanner.Scan
 
-// scanOne scans one target of a list. A fault in the scanner becomes that
-// target's error, and the rest of the list is still scanned.
-func scanOne(options scanner.Options) (report *netreport.Server, err error) {
-	if fault := crash.Catch(func() { report, err = scan(options) }); fault != nil {
+// scanOne scans one target of a list and judges what was seen with the
+// policy. A fault in either becomes that target's error, and the rest of the
+// list is still scanned.
+func scanOne(options scanner.Options, pol *policy.Policy) (report *netreport.Server, err error) {
+	fault := crash.Catch(func() {
+		if report, err = scan(options); err == nil {
+			judge.Server(pol, report)
+		}
+	})
+	if fault != nil {
 		return nil, fault
 	}
 	return report, err

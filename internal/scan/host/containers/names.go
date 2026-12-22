@@ -41,6 +41,9 @@ type Names struct {
 type Image struct {
 	Name   string // for example "Docker image alpine:latest"
 	Layers []string
+
+	// Container is true for a container's own files, over its image's.
+	Container bool
 }
 
 // Read collects the layer folders. root is "/" except in tests.
@@ -199,7 +202,7 @@ func (n *Names) docker(root, base string) {
 		}
 		if mount != "" {
 			n.add(base+"/overlay2/"+mount+"/diff", "Docker container "+name)
-			n.Images = append(n.Images, Image{Name: "Docker container " + name + " (its own files)", Layers: []string{base + "/overlay2/" + mount + "/diff"}})
+			n.Images = append(n.Images, Image{Name: "Docker container " + name + " (its own files)", Layers: []string{base + "/overlay2/" + mount + "/diff"}, Container: true})
 		}
 	}
 }
@@ -239,7 +242,7 @@ func (n *Names) storage(root, base string) {
 	for _, container := range list("overlay-containers/containers.json") {
 		if container.Layer != "" {
 			n.add(base+"/overlay/"+container.Layer+"/diff", "Podman container "+label(container))
-			n.Images = append(n.Images, Image{Name: "Podman container " + label(container) + " (its own files)", Layers: []string{base + "/overlay/" + container.Layer + "/diff"}})
+			n.Images = append(n.Images, Image{Name: "Podman container " + label(container) + " (its own files)", Layers: []string{base + "/overlay/" + container.Layer + "/diff"}, Container: true})
 		}
 	}
 }

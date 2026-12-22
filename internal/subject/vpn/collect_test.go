@@ -8,6 +8,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // writeFile makes a file under root, with its folders.
@@ -116,7 +117,7 @@ conn old
 	// The installed Libreswan's version: ML-KEM only from 5.4, and an
 	// additional round enforced only from 5.4.2.
 	for version, answer := range map[string]string{"5.4.2-1.el10_3": hostreport.ReadyYes, "5.4.1-1.fc43": hostreport.ReadyNo, "4.12_4": hostreport.ReadyNo, "1:5.5.0-1": hostreport.ReadyYes} {
-		report = &hostreport.Report{FIPSMode: scalar.No, Packages: []hostreport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
+		report = &hostreport.Report{FIPSMode: scalar.No, Packages: []softwarereport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
 		collectVPN(report, root)
 		Subject{}.AnswerEntries(report)
 		for _, part := range vpnParts(report.VPN) {

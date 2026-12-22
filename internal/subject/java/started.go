@@ -1,0 +1,154 @@
+package java
+
+// The running Java programs: what each is, the installation it runs on, and
+// the options it was started with that change its TLS.
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+var _ subject.Started = InstallationFinder{}
+
+// The two properties, which are also what their values are kept under.
+const (
+	namedGroupsProperty  = "jdk.tls.namedGroups"
+	securityFileProperty = "java.security.properties"
+)
+
+// replacesMark goes before a security file's name when the file takes the place
+// of java.security instead of adding to it, as in Java's own "==".
+const replacesMark = "="
+
+// optionVariables are the variables Java reads options from. The order they
+// apply in is in option.
+var optionVariables = []string{"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
+
+// StartSettings asks for the two properties, of Java programs.
+func (InstallationFinder) StartSettings() []processreport.StartSetting {
+	setting := func(property string, value func(processreport.Start) string) processreport.StartSetting {
+		return processreport.StartSetting{Name: property, Variables: optionVariables, Arguments: true,
+			UsedBy: func(program processreport.Program) bool { return program.Java }, Value: value}
+	}
+	return []processreport.StartSetting{
+		setting(namedGroupsProperty, func(start processreport.Start) string { return option(start, namedGroupsProperty) }),
+		setting(securityFileProperty, securityFile),
+	}
+}
+
+// option gives the value of a property from a Java program's options. They
+// apply in this order, a later one winning: JAVA_TOOL_OPTIONS,
+// JDK_JAVA_OPTIONS, the command line, _JAVA_OPTIONS.
+func option(start processreport.Start, property string) string {
+	options := strings.Fields(start.Variables["JAVA_TOOL_OPTIONS"])
+	options = append(options, strings.Fields(start.Variables["JDK_JAVA_OPTIONS"])...)
+	options = append(options, running.JavaOptions(start.Arguments)...)
+	options = append(options, strings.Fields(start.Variables["_JAVA_OPTIONS"])...)
+	found := ""
+	for _, option := range options {
+		if value, ok := strings.CutPrefix(strings.Trim(option, `"'`), "-D"+property+"="); ok {
+			found = value
+		}
+	}
+	return found
+}
+
+// securityFile gives the full name of the security file, after replacesMark
+// if it replaces java.security.
+func securityFile(start processreport.Start) string {
+	name, replaces := strings.CutPrefix(option(start, securityFileProperty), "=")
+	name = start.FullName(strings.TrimPrefix(name, "file:"))
+	if replaces && name != "" {
+		return replacesMark + name
+	}
+	return name
+}
+
+// MarkStarted lists the running Java programs, and gives each installation the
+// settings the programs on it were started with.
+func (InstallationFinder) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+	runs := map[string][]RunSettings{}
+	for _, process := range started.Processes() {
+		groups := process.Settings[namedGroupsProperty]
+		file, replaces := strings.CutPrefix(process.Settings[securityFileProperty], replacesMark)
+		if process.JavaName == "" && groups == "" && file == "" {
+			continue
+		}
+		installation := installationOfProcess(process, report.Java, started.Same)
+		if process.JavaName != "" && report.Running != nil {
+			report.Running.JavaPrograms = addJavaProgram(report.Running.JavaPrograms, process, installation)
+		}
+		if groups != "" || file != "" {
+			runs[installation] = append(runs[installation], RunSettings{Program: process.Called(),
+				NamedGroups: groups, SecurityFile: file, SecurityReplaces: replaces})
+		}
+	}
+	for i := range report.Java {
+		MarkRunning(&report.Java[i], runs[report.Java[i].Path], report.FIPSMode.IsYes())
+	}
+	if len(report.Java) == 0 {
+		return nil
+	}
+	return []string{"Java options"}
+}
+
+// installationOfProcess gives the Java installation a process runs: the one its
+// program is in, or else one it has loaded a file from. A service wrapper
+// (Tomcat's tomcat11.exe) is not part of a Java, and loads its jvm.dll.
+func installationOfProcess(process processreport.Process, installations []javareport.Installation, same func(string) string) string {
+	if path := installationOf(same(process.Program), installations, same); path != "" {
+		return path
+	}
+	for _, file := range process.Files {
+		name := strings.ToLower(filepath.Base(file))
+		if name == "jvm.dll" || name == "libjvm.so" {
+			return installationOf(same(file), installations, same)
+		}
+	}
+	return ""
+}
+
+// installationOf gives the Java installation (its folder) that a program file
+// is in, "" if it is in none of them. program has been through same.
+func installationOf(program string, installations []javareport.Installation, same func(string) string) string {
+	for _, j := range installations {
+		if folder := same(j.Path); strings.HasPrefix(program, folder+string(filepath.Separator)) {
+			return j.Path
+		}
+	}
+	return ""
+}
+
+// addJavaProgram adds a running Java program to the list, or counts one more
+// process of it, and the ports it listens on, if it is there already.
+func addJavaProgram(programs []javareport.Program, process processreport.Process, installation string) []javareport.Program {
+	for i := range programs {
+		p := &programs[i]
+		if p.Name == process.JavaName && p.Path == process.JavaPath && p.Installation == installation {
+			p.Processes++
+			p.Ports = mergePorts(p.Ports, process.Ports)
+			return programs
+		}
+	}
+	return append(programs, javareport.Program{Name: process.JavaName, NameFrom: process.JavaNameFrom, Path: process.JavaPath,
+		Installation: installation, Ports: mergePorts(nil, process.Ports), Processes: 1})
+}
+
+// mergePorts adds ports to a sorted list of them, without repeats.
+func mergePorts(have, more []int) []int {
+	ports := append([]int{}, have...)
+	for _, port := range more {
+		if !slices.Contains(ports, port) {
+			ports = append(ports, port)
+		}
+	}
+	slices.Sort(ports)
+	return ports
+}

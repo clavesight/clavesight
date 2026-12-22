@@ -66,16 +66,31 @@ func writeClientReport(text *document, report *netreport.Client) {
 	}
 }
 
-// clientProtocolText names the client's protocol, for example "SSH" or
-// "TLS (after SMTP STARTTLS)".
-func clientProtocolText(report *netreport.Client) string {
+// clientProtocol names the client's protocol, and says more about it if there
+// is more to say: "SSH", or "TLS" with "after SMTP STARTTLS".
+func clientProtocol(report *netreport.Client) (name, detail string) {
 	switch {
 	case report.StartTLS != "" && report.Protocol != "":
-		return strings.ToUpper(report.Protocol) + " (after " + strings.ToUpper(report.StartTLS) + " STARTTLS)"
+		return strings.ToUpper(report.Protocol), "after " + strings.ToUpper(report.StartTLS) + " STARTTLS"
 	case report.StartTLS != "":
-		return strings.ToUpper(report.StartTLS) + " STARTTLS (TLS not reached)"
+		return strings.ToUpper(report.StartTLS) + " STARTTLS", "TLS not reached"
 	}
-	return noneIfEmpty(strings.ToUpper(report.Protocol))
+	return noneIfEmpty(strings.ToUpper(report.Protocol)), ""
+}
+
+// clientProtocolText is clientProtocol as one text: "TLS (after SMTP
+// STARTTLS)".
+func clientProtocolText(report *netreport.Client) string {
+	name, detail := clientProtocol(report)
+	return withReason(name, detail)
+}
+
+// withReason adds a reason in brackets, if there is one.
+func withReason(text, reason string) string {
+	if reason == "" {
+		return text
+	}
+	return text + " (" + reason + ")"
 }
 
 // writeTranscript writes, for a STARTTLS client, what was said before TLS

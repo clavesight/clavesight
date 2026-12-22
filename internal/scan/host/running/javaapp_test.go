@@ -1,6 +1,10 @@
 package running
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+)
 
 func TestJavaApplication(t *testing.T) {
 	for _, test := range []struct {
@@ -57,8 +61,8 @@ func TestWindowsJavaNames(t *testing.T) {
 		t.Error("tomcatService")
 	}
 	for name, want := range map[string]bool{`C:\app`: true, "c:/app": true, `\\host\share`: true, "/srv": true, "app": false, `C:app`: false, "": false, "1:/x": false} {
-		if absolute(name) != want {
-			t.Errorf("absolute(%q) want %v", name, want)
+		if processreport.Absolute(name) != want {
+			t.Errorf("processreport.Absolute(%q) want %v", name, want)
 		}
 	}
 	if name, home := javaApplication([]string{"java.exe", `-Dcatalina.base=C:\Program Files\Tomcat`, "org.apache.catalina.startup.Bootstrap"}); name != "Tomcat" || home != `C:\Program Files\Tomcat` {

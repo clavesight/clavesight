@@ -6,19 +6,19 @@ package servicesettings
 // servers behind it are not read.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 var haproxy = service{
 	names:       []string{serviceconf.HAProxy.Name},
 	read:        readHAProxy,
 	restriction: haproxyRestriction,
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if strings.TrimPrefix(s.Name, "bind ") == "ssl-min-ver" {
 			return []string{s.Value}
 		}
@@ -34,19 +34,19 @@ var haproxyWords = []string{"curves", "ciphers", "ciphersuites", "ssl-min-ver", 
 
 // readHAProxy gives the TLS settings of an HAProxy that takes TLS
 // connections.
-func readHAProxy(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readHAProxy(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout := serviceconf.HAProxy
 	if !installed(root, layout.Programs) {
 		return found
 	}
 	for _, config := range layout.Open(root) {
-		defaults, binds := []hostreport.ServiceSetting{}, []hostreport.ServiceSetting{}
+		defaults, binds := []servicereport.Setting{}, []servicereport.Setting{}
 		tls, reachable := false, false
 		config.Read(func(file string, lines []serviceconf.Line) {
 			for _, line := range lines {
-				setting := func(name, value string) hostreport.ServiceSetting {
-					return hostreport.ServiceSetting{Service: layout.Name, Programs: layout.Programs,
+				setting := func(name, value string) servicereport.Setting {
+					return servicereport.Setting{Service: layout.Name, Programs: layout.Programs,
 						File: file, Line: line.Number, Name: name, Value: value}
 				}
 				switch {
@@ -118,7 +118,7 @@ func localBind(address string) bool {
 var haproxyBelowTLS13 = []string{"sslv3", "tlsv1.0", "tlsv1.1", "tlsv1.2"}
 
 // haproxyRestriction is the restriction of HAProxy's settings.
-func haproxyRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+func haproxyRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 	name, onBind := strings.CutPrefix(s.Name, "bind ")
 	switch {
 	case name == "ssl-default-bind-curves" || onBind && name == "curves":

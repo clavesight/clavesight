@@ -15,6 +15,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -241,17 +242,17 @@ func TestHTMLOfEverythingIsSafe(t *testing.T) {
 // text.
 func TestHTMLClassificationColour(t *testing.T) {
 	for value, want := range map[string]string{
-		classText("recommended", ""):                         `<span class="good">recommended</span>`,
-		classText("non-compliant", "SHA-1: old"):             `<span class="bad">non-compliant</span> (SHA-1: old)`,
-		classText("acceptable", ""):                          `<span class="fair">acceptable</span>`,
-		classText("unclassified", ""):                        `<span class="unknown">unclassified</span>`,
-		policyColumn("non-compliant", "", []string{"SHA-1"}): `<span class="bad">non-compliant</span>; also allows: SHA-1`,
-		"RSA 2048" + withClass("acceptable", "fine"):         `RSA 2048 [<span class="fair">acceptable</span> (fine)]`,
-		notAssessed(""):                                      "not assessed",
-		"recommended":                                        "recommended",
-		"non-compliant (SHA-1: old)":                         "non-compliant (SHA-1: old)",
-		"<b>x</b> & \"y\"":                                   "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
-		classText("non-compliant", "<b>x</b>"):               `<span class="bad">non-compliant</span> (&lt;b&gt;x&lt;/b&gt;)`,
+		classText("recommended", ""):                                            `<span class="good">recommended</span>`,
+		classText("non-compliant", "SHA-1: old"):                                `<span class="bad">non-compliant</span> (SHA-1: old)`,
+		classText("acceptable", ""):                                             `<span class="fair">acceptable</span>`,
+		classText("unclassified", ""):                                           `<span class="unknown">unclassified</span>`,
+		policyColumn(judgement.Because("non-compliant", ""), []string{"SHA-1"}): `<span class="bad">non-compliant</span>; also allows: SHA-1`,
+		"RSA 2048" + withClass("acceptable", "fine"):                            `RSA 2048 [<span class="fair">acceptable</span> (fine)]`,
+		notAssessed(""):                                                         "not assessed",
+		"recommended":                                                           "recommended",
+		"non-compliant (SHA-1: old)":                                            "non-compliant (SHA-1: old)",
+		"<b>x</b> & \"y\"":                                                      "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
+		classText("non-compliant", "<b>x</b>"):                                  `<span class="bad">non-compliant</span> (&lt;b&gt;x&lt;/b&gt;)`,
 	} {
 		if got := htmlText(value); got != want {
 			t.Errorf("htmlText(%q) = %q, want %q", value, got, want)
@@ -468,11 +469,11 @@ func TestPageScriptIsFixed(t *testing.T) {
 // using a library behind a button, where the saved text stops at five
 // ("and 21 more"), and keeps the ports; other formats keep the short form.
 func TestRunningByIsListedInFull(t *testing.T) {
-	programs := []string{"d", "a", "b", "c", "e", "f", "g"}
-	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs}}}}
-	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 2 more; listening on 25, 443"}
+	programs := []string{"a", "b", "c", "d", "e", "f", "g"}
+	part := hostreport.PQPart{Path: "/lib/libssl.so"}
+	part.SetUsers(hostreport.FileUse{Path: "/lib/libssl.so", Programs: programs, Ports: []int{25, 443}})
 
-	web := runningByText(&document{html: true}, report, part)
+	web := runningByText(&document{html: true}, part)
 	for _, want := range []string{"7 programs", "<li>g</li>", "; listening on 25, 443"} {
 		if !strings.Contains(htmlCell(web), want) {
 			t.Errorf("the cell lacks %q: %s", want, htmlCell(web))
@@ -481,7 +482,7 @@ func TestRunningByIsListedInFull(t *testing.T) {
 	if strings.Contains(htmlCell(web), "and 2 more") {
 		t.Error("the web page still says \"and 2 more\"")
 	}
-	if got := runningByText(&document{}, report, part); got != part.UsedBy {
+	if got := runningByText(&document{}, part); got != "a, b, c, d, e, and 2 more; listening on 25, 443" {
 		t.Errorf("plain text changed: %q", got)
 	}
 }
@@ -490,9 +491,9 @@ func TestRunningByIsListedInFull(t *testing.T) {
 // off with "..." are all in the web page, behind a button.
 func TestManyPortsAreListedInFull(t *testing.T) {
 	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995, 8080}
-	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: []string{"a"}, Ports: ports, UDPPorts: []int{500}}}}}
-	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
-	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	part := hostreport.PQPart{Path: "/lib/libssl.so"}
+	part.SetUsers(hostreport.FileUse{Path: "/lib/libssl.so", Programs: []string{"a"}, Ports: ports, UDPPorts: []int{500}})
+	cell := htmlCell(runningByText(&document{html: true}, part))
 	for _, want := range []string{"11 ports", "<li>8080</li>", "<li>UDP 500</li>"} {
 		if !strings.Contains(cell, want) {
 			t.Errorf("the cell lacks %q: %s", want, cell)
@@ -508,9 +509,9 @@ func TestManyPortsAreListedInFull(t *testing.T) {
 func TestProgramsAndPortsShareAPopup(t *testing.T) {
 	programs := []string{"a", "b", "c", "d", "e", "f"}
 	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995}
-	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs, Ports: ports}}}}
-	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 1 more; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
-	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	part := hostreport.PQPart{Path: "/lib/libssl.so"}
+	part.SetUsers(hostreport.FileUse{Path: "/lib/libssl.so", Programs: programs, Ports: ports})
+	cell := htmlCell(runningByText(&document{html: true}, part))
 	if strings.Count(cell, `class="more"`) != 1 {
 		t.Errorf("want one button: %s", cell)
 	}
@@ -557,19 +558,18 @@ func TestHelpButton(t *testing.T) {
 // ports, and the short lists are written out without a button.
 func TestPortsBesideTheirPrograms(t *testing.T) {
 	listening := []hostreport.ProgramPorts{{Program: "nginx", Ports: []int{80, 443}}, {Program: "charon", UDPPorts: []int{500, 4500}}}
-	report := func(programs []string) *hostreport.Report {
-		return &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{
-			Path: "/lib/libssl.so", Programs: programs, Ports: []int{80, 443}, UDPPorts: []int{500, 4500}, ProgramPorts: listening}}}}
+	usedBy := func(programs ...string) hostreport.PQPart {
+		part := hostreport.PQPart{Path: "/lib/libssl.so"}
+		part.SetUsers(hostreport.FileUse{Programs: programs, Ports: []int{80, 443}, UDPPorts: []int{500, 4500}, ProgramPorts: listening})
+		return part
 	}
-	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "charon, nginx, sshd; listening on 80, 443, UDP 500, 4500"}
 
-	short := runningByText(&document{html: true}, report([]string{"sshd", "nginx", "charon"}), part)
+	short := runningByText(&document{html: true}, usedBy("charon", "nginx", "sshd"))
 	if want := "charon (UDP 500, UDP 4500), nginx (80, 443), sshd"; short != want {
 		t.Errorf("short list: got %q, want %q", short, want)
 	}
 
-	many := []string{"a", "b", "c", "d", "sshd", "nginx", "charon"}
-	cell := htmlCell(runningByText(&document{html: true}, report(many), part))
+	cell := htmlCell(runningByText(&document{html: true}, usedBy("a", "b", "c", "charon", "d", "nginx", "sshd")))
 	for _, want := range []string{"7 programs", "<li>nginx (80, 443)</li>", "<li>sshd</li>"} {
 		if !strings.Contains(cell, want) {
 			t.Errorf("the popup lacks %q: %s", want, cell)

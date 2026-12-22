@@ -35,5 +35,5 @@ func TestAlgorithms(t *testing.T) {
 	if !hasRSA {
 		t.Error("RSA not listed")
 	}
-	t.Logf("capabilities: %v", Capabilities(algorithms))
+	t.Logf("algorithms: %v", algorithms)
 }
