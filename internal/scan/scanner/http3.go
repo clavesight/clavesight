@@ -66,7 +66,12 @@ func checkHTTP3(report *netreport.Server, options Options) {
 		return
 	}
 
-	scanned, scanErr := Scan(http3Options(options, host, port))
+	next := http3Options(options, host, port)
+	if host == options.Host {
+		// The machine that sent the advert, if the name leads to several.
+		next.addresses = []string{report.Target.IPAddress}
+	}
+	scanned, scanErr := Scan(next)
 	if scanErr != nil {
 		check.HTTP3Note = fmt.Sprintf("tried to scan it, but could not: %v", scanErr)
 		return
@@ -89,6 +94,7 @@ func http3Options(options Options, host, port string) Options {
 		// goes there but asks for the site it wanted, and the certificate must
 		// be for that (RFC 7838, section 2.1).
 		next.Host = host
+		next.addresses = nil // another name: look it up
 		next.ServerName = hostname.ToAskFor(scannedName(options))
 	}
 	return next

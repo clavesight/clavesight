@@ -11,11 +11,16 @@ import (
 )
 
 // TestNotOpenVPNOnItsPort checks what follows when nothing on OpenVPN's
-// port answers as OpenVPN. The test server is on another port, so the
-// functions are given 1194 as the port's number.
+// port answers as OpenVPN. The test server is on another port, and
+// leadsTo connects there when 1194 is asked for.
 func TestNotOpenVPNOnItsPort(t *testing.T) {
 	t.Parallel()
-	options := Options{Host: "127.0.0.1", Port: "1194", Timeout: 500 * time.Millisecond}
+	options := Options{Host: "127.0.0.1", Port: "1194", Timeout: 500 * time.Millisecond, addresses: []string{"127.0.0.1"}}
+	at := func(address string) Options {
+		there := options
+		there.Via = leadsTo(address)
+		return there
+	}
 	if !guessedByProbePort(options) {
 		t.Fatal("port 1194 is not probed")
 	}
@@ -24,7 +29,7 @@ func TestNotOpenVPNOnItsPort(t *testing.T) {
 	// Something else that greets is detected and scanned.
 	report := &netreport.Server{}
 	address := startListener(t, "SSH-2.0-Test\r\n")
-	if err := scanWithoutGuess(report, options, address, first); err != nil {
+	if err := scanWithoutGuess(report, at(address), first); err != nil {
 		t.Fatal(err)
 	}
 	if report.Protocol != "ssh" || report.SSH == nil || !strings.Contains(report.ProtocolDetection, "openvpn was tried first") {
@@ -38,11 +43,11 @@ func TestNotOpenVPNOnItsPort(t *testing.T) {
 	}
 	address = listener.Addr().String()
 	listener.Close()
-	err = scanWithoutGuess(&netreport.Server{}, options, address, first)
+	err = scanWithoutGuess(&netreport.Server{}, at(address), first)
 	if !errors.Is(err, first) || !strings.Contains(err.Error(), "--openvpn-key") {
 		t.Errorf("nothing listening: %v", err)
 	}
-	err = scanWithoutGuess(&netreport.Server{}, options, startListener(t, ""), first)
+	err = scanWithoutGuess(&netreport.Server{}, at(startListener(t, "")), first)
 	if !errors.Is(err, first) || !strings.Contains(err.Error(), "TLS server either") {
 		t.Errorf("silent server: %v", err)
 	}

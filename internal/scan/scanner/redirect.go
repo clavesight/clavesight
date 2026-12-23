@@ -93,11 +93,13 @@ func followRedirect(report *netreport.Server, options Options, seen []string, ho
 	next.Port = port
 	next.Protocol = ProtocolTLS
 	next.ServerName = "" // the redirect names the server, so use that name
+	next.addresses = nil // another name: look it up
 	if strings.EqualFold(host, scannedName(options)) {
 		// Another port of the same server. It may have been scanned by its
 		// address with the name given (--sni), and looking the name up could
 		// lead to another machine.
 		next.Host, next.ServerName = options.Host, options.ServerName
+		next.addresses = scannedFirst(report.Target.IPAddress, options.addresses)
 	}
 	next.visited = seen
 

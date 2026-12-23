@@ -137,6 +137,11 @@ type Options struct {
 	// of redirects. It is used only inside this package.
 	visited []string
 
+	// addresses are the IP addresses Host may be reached at, the best first.
+	// It is empty until Scan looks the name up, and used only inside this
+	// package.
+	addresses []string
+
 	// advertisedQUIC is set when the QUIC scan was asked for by a web
 	// server's HTTP/3 advert (http3.go). Such a port is known to be QUIC,
 	// so silence there is not followed by a DTLS check (see dtlsinstead.go).
@@ -153,15 +158,18 @@ func Scan(options Options) (*netreport.Server, error) {
 	}
 
 	// Look the host up once, so every connection goes to the same machine
-	// even if the name has several addresses.
-	ip, err := lookUpHost(options.Host)
-	if err != nil {
-		return nil, err
+	// even if the name has several addresses. chooseProtocol settles which of
+	// them that is (see addresses.go); until then it is the first.
+	if len(options.addresses) == 0 {
+		addresses, err := lookUpHost(options.Host)
+		if err != nil {
+			return nil, err
+		}
+		options.addresses = addresses
 	}
-	address := net.JoinHostPort(ip, options.Port)
 
 	report := &netreport.Server{
-		Target:      netreport.Target{Host: options.Host, Port: scalar.ParsePort(options.Port), IPAddress: ip},
+		Target:      netreport.Target{Host: options.Host, Port: scalar.ParsePort(options.Port), IPAddress: options.addresses[0]},
 		ScanStarted: started.UTC().Truncate(time.Second),
 	}
 
@@ -169,24 +177,25 @@ func Scan(options Options) (*netreport.Server, error) {
 	// connection does for both.
 	detects := detectsByGreeting(options)
 	if options.StopAtMySQL && !detects {
-		if err := stopAtMySQL(options.Via, address, options.Timeout); err != nil {
+		if err := stopAtMySQL(options.Via, scannedAddress(report, options), options.Timeout); err != nil {
 			return nil, err
 		}
 	}
-	if err := chooseProtocol(report, options, address); err != nil {
+	if err := chooseProtocol(report, options); err != nil {
 		return nil, err
 	}
+	address := scannedAddress(report, options)
 	// By its greeting, or by the port number if it said nothing: a database
 	// that is slow to greet is better left alone too.
 	if options.StopAtMySQL && detects && report.StartTLS == starttls.MySQL {
 		return nil, ErrMySQLLeftAlone
 	}
-	err = runScan(report, options, address)
+	err := runScan(report, options, address)
 	if err == nil {
 		err = retryOnLateGreeting(report, options, address)
 	}
 	if err != nil && guessedByProbePort(options) {
-		err = scanWithoutGuess(report, options, address, err)
+		err = scanWithoutGuess(report, options, err)
 	}
 	if err != nil {
 		return nil, err
@@ -210,17 +219,22 @@ func detectsByGreeting(options Options) bool {
 
 // chooseProtocol fills in the report's protocol, how it was chosen, and the
 // service's name: from what the user asked for, or else by looking at the
-// server (or its port number).
-func chooseProtocol(report *netreport.Server, options Options, address string) error {
+// server (or its port number). It also settles which address of the host is
+// scanned (report.Target.IPAddress), if the name has several.
+func chooseProtocol(report *netreport.Server, options Options) error {
 	// Which protocol?
 	switch {
 	case options.Protocol == ProtocolTLS || subjects.Scannable(options.Protocol) != nil || subjects.Carrier(options.Protocol) != nil:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
+		if usesTCP(options.Protocol) {
+			chooseAddress(report, options)
+		}
 	case starttls.IsSupported(options.Protocol):
 		report.Protocol = ProtocolTLS
 		report.StartTLS = options.Protocol
 		report.ProtocolDetection = "chosen by user"
+		chooseAddress(report, options)
 	case (options.Protocol == ProtocolAuto || options.Protocol == "") && subjects.CarrierOnProbePort(options.Port) != nil:
 		// A protocol that cannot be told from others by connecting
 		// (OpenVPN) is tried first on its usual port.
@@ -232,7 +246,7 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 		report.Protocol = subjects.ScannableOnUDPPort(options.Port).Protocol()
 		report.ProtocolDetection = "guessed from the port number (" + strings.ToUpper(report.Protocol) + " uses UDP); use --protocol NAME to override"
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
-		protocol, startTLS, how, err := detectProtocol(options.Via, address, options.Port, options.Timeout)
+		protocol, startTLS, how, err := detectAtAnyAddress(report, options)
 		switch {
 		case err != nil && subjects.CarrierOnFallbackPort(options.Port) != nil && errors.Is(err, errCannotConnect):
 			// Nothing answers over TCP, and this is a port that a
@@ -273,18 +287,18 @@ func guessedByProbePort(options Options) bool {
 // scanWithoutGuess detects the server as on any other port, after the
 // protocol usual for this one (OpenVPN) got no answer: first is that
 // failure.
-func scanWithoutGuess(report *netreport.Server, options Options, address string, first error) error {
+func scanWithoutGuess(report *netreport.Server, options Options, first error) error {
 	tried := subjects.CarrierOnProbePort(options.Port).Protocol()
 	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (--openvpn-key FILE)"
 
-	protocol, startTLS, how, err := detectProtocol(options.Via, address, options.Port, options.Timeout)
+	protocol, startTLS, how, err := detectAtAnyAddress(report, options)
 	if err != nil {
 		return fmt.Errorf("%w. Nothing else was recognised either (%v). Note that %s", first, err, hint)
 	}
 	report.Protocol, report.StartTLS = protocol, startTLS
 	report.ProtocolDetection = how + "; " + tried + " was tried first, as usual on this port, and got no answer"
 	nameService(report, options.Port)
-	if err := runScan(report, options, address); err != nil {
+	if err := runScan(report, options, scannedAddress(report, options)); err != nil {
 		return err
 	}
 	// A silent server is taken to be TLS. If it is not that either, a
@@ -476,22 +490,6 @@ func mysqlDetection(greeting []byte) string {
 		return "detected automatically from the server's greeting (a MySQL/MariaDB error message)"
 	}
 	return fmt.Sprintf("detected automatically from the server's greeting (server version %q)", version)
-}
-
-// lookUpHost turns a host name into an IP address. IP addresses are
-// returned unchanged. If a name has several addresses we use the first.
-func lookUpHost(host string) (string, error) {
-	if hostname.IsAddress(host) {
-		return host, nil
-	}
-	addresses, err := net.LookupHost(host)
-	if err != nil {
-		return "", fmt.Errorf("cannot find host %q: %w", host, err)
-	}
-	if len(addresses) == 0 {
-		return "", fmt.Errorf("host %q has no addresses", host)
-	}
-	return addresses[0], nil
 }
 
 // recordHeader is the length of a TLS record's header, which is what a TLS
