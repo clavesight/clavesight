@@ -56,7 +56,7 @@ MACHINES
     SSH:           ready
     VPN:           partly
     Data at rest:  none found
-    TPM:           TPM 2.0, IBM SW TPM, firmware 8217.4131.22.13878
+    TPM:           2.0, IBM SW TPM, firmware 8217.4131.22.13878
     Serves:        172.28.135.80:22 on localhost.localdomain
     Why:
       * VPN: strongSwan connection defaults-only: no proposals set, so strongSwan's default ones apply,
@@ -128,9 +128,6 @@ NOT SCANNED
   The targets whose latest scan failed, so they have no answer.
   * 127.0.0.1 port 9 on localhost.localdomain: cannot connect to 127.0.0.1:9: dial tcp 127.0.0.1:9:
     connect: connection refused (at 2026-12-20T13:10:10Z)
-
-Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
-saving.
 
 CLAVESIGHT REPORT
 =================
@@ -353,9 +350,6 @@ HTTPS REQUEST
 #############################################
 # QUIC (HTTP/3): 172.28.135.60 UDP PORT 443 #
 #############################################
-Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
-saving.
-
 CLAVESIGHT REPORT
 =================
 Target:     172.28.135.60 port 443 (IP address 172.28.135.60)
@@ -425,9 +419,6 @@ PROBLEMS
   What the scan could not do, so the report may be incomplete there.
   * the server answered but the QUIC handshake failed: peer closed connection: CONNECTION_REFUSED: "".
     Many servers need a host name: give it with -sni NAME
-
-Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
-saving.
 
 CLAVESIGHT REPORT
 =================
@@ -577,9 +568,6 @@ PROBLEMS
 --------
   What the scan could not do, so the report may be incomplete there.
   (none)
-
-Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
-saving.
 
 CLAVESIGHT HOST REPORT
 ======================
@@ -1403,9 +1391,6 @@ PROBLEMS
     which could not be read: it does not exist
   * ProFTPD (/etc/proftpd/mod_tls.conf) names the certificate file /etc/pki/tls/certs/proftpd-cert.pem,
     which could not be read: it does not exist
-
-Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
-saving.
 
 CLAVESIGHT CLIENT REPORT
 ========================

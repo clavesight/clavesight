@@ -101,7 +101,9 @@ func pageSection(title, name, service, empty, prefix string, items []estate.Item
 		// worst of them (see overallClass).
 		notReady := &made.Overall[slices.Index(estate.OverallWords, judgement.KeyExchangeNotReady)]
 		notReady.Class = levelClass(levelFair)
-		if slices.ContainsFunc(items, func(item estate.Item) bool { return item.KeyExchange() == judgement.NoPQ }) {
+		if slices.ContainsFunc(items, func(item estate.Item) bool {
+			return statusLevel(item.Summary) == levelBad // only this answer can be
+		}) {
 			notReady.Class = levelClass(levelBad)
 		}
 	}

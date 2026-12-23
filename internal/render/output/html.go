@@ -254,20 +254,26 @@ func htmlCellIn(value string, prose bool) string {
 // they are never split; a hash or long file name is.
 const longestUnbroken = 20
 
+// escapedInNames are the characters that a backslash comes before in a
+// certificate's name ("O=VeriSign\, Inc."), where it ends no folder.
+const escapedInNames = ` ,+"\<>;=#`
+
 // breakable escapes text for the page and puts a <wbr> ("a line may break
-// here") after every "/", so a file path wraps at its folders, and inside
-// any run of more than longestUnbroken characters that has no space,
-// hyphen or "/" in it. The browser already wraps at spaces and hyphens.
+// here") after every "/" and "\", so a file path wraps at its folders, and
+// inside any run of more than longestUnbroken characters that has no space,
+// hyphen or slash in it. The browser already wraps at spaces and hyphens.
 func breakable(text string) string {
 	var out, piece strings.Builder
 	run := 0 // characters since the last place the line could wrap
-	for _, r := range text {
+	letters := []rune(text)
+	for i, r := range letters {
 		piece.WriteRune(r)
 		run++
 		if r == ' ' || r == '-' {
 			run = 0
 		}
-		if r == '/' || run >= longestUnbroken {
+		folder := r == '/' || r == '\\' && i+1 < len(letters) && !strings.ContainsRune(escapedInNames, letters[i+1])
+		if folder || run >= longestUnbroken {
 			out.WriteString(html.EscapeString(piece.String()))
 			out.WriteString("<wbr>")
 			piece.Reset()
@@ -305,9 +311,6 @@ func nextRef(text *document) string {
 // reference of its rows, and which its heading shows ("4", or "2.4" in the
 // second report of a combined page). "" before the first section.
 func sectionRef(text *document) string {
-	if text.refLetter != "" {
-		return text.refLetter
-	}
 	ref := ""
 	if text.refSection > 0 {
 		ref = strconv.Itoa(text.refSection)

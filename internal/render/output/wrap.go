@@ -70,19 +70,13 @@ func wrap(line, hang string) []string {
 	for width(line) > lineWidth {
 		// Where the words start: the indent is never a place to break.
 		start := len(line) - len(strings.TrimLeft(line, " "))
-		if len(out) > 0 {
-			start = len(hang)
-		}
 		at, column := -1, 0
 		for i, r := range line {
 			if r == ' ' && i > start {
 				if column > lineWidth && at >= 0 {
-					break
+					break // at is the last place that fits, or the first word alone is too long
 				}
 				at = i
-				if column > lineWidth {
-					break // the first word alone is too long
-				}
 			}
 			column++
 		}
