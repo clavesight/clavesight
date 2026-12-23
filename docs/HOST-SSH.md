@@ -87,8 +87,9 @@ certificate that lets someone in.
 ## Keys that can log in
 
 Clavesight reads every user's `authorized_keys` files, as `sshd` would, and on
-Windows the administrators' shared file. It counts the keys by kind, with how
-many users have each and the policy's verdict:
+Windows the administrators' shared file. On a Mac, it looks in the home folders
+in `/Users` as well. It counts the keys by kind, with how many users have each
+and the policy's verdict:
 
 ```text
 KEY            KEYS  USERS  COMPLIANCE
@@ -120,12 +121,12 @@ Windows'. It is judged like the server, from `ssh_config`, with the rules
 | outside any block, or under `Host *` | yes |
 | `Match all`, or conditions always true | yes |
 | `Match final all`, where RHEL puts its crypto policy | only if nothing in the rows above sets it, as OpenSSH reads it last |
-| `Host` blocks for particular servers, and files included inside one | no: listed as "Only for some hosts" |
+| `Host` blocks for particular servers, and files included inside one | no: listed as "Only for some hosts", unless an earlier setting for every host makes them useless |
 | `Match canonical` | no: it applies only when host names are made canonical |
 | `Match exec` | no: the command is not run |
 
 The report also lists certificate authorities that the machine-wide
-`ssh_known_hosts` file trusts.
+`ssh_known_hosts` files trust.
 
 ## Limits
 

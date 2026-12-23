@@ -703,7 +703,7 @@ func TestHostTrustStoreDifferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, want := range []string{"NOT IN SYSTEM STORE", "  62  ", "The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store (/etc/ssl/certs/ca-certificates.crt) does not trust.",
+	for _, want := range []string{"NOT IN SYSTEM STORE", "  62\n", "The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store (/etc/ssl/certs/ca-certificates.crt) does not trust.",
 		"NOT IN JAVA STORES", "/etc/ssl/certs/ca-certificates.crt  /opt/java/lib/security/cacerts",
 		"The NOT IN JAVA STORES column lists the Java trust stores without the root."} {
 		if !strings.Contains(text, want) {

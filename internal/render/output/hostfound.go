@@ -360,6 +360,7 @@ func withoutColumnsIn(rows [][]string, drop ...int) [][]string {
 // a setting (ssl_ecdh_curve, jdk.tls.namedGroups) is left as it is.
 func capitalReason(reason string) string {
 	word, _, _ := strings.Cut(reason, " ")
+	word = strings.TrimSuffix(word, "'s") // "sshd's default ..."
 	if strings.ContainsAny(word, "_./") || word != strings.ToLower(word) || slices.Contains(lowerCaseNames, word) {
 		return reason
 	}
@@ -367,7 +368,7 @@ func capitalReason(reason string) string {
 }
 
 // lowerCaseNames are names that start a reason and are never capitalised.
-var lowerCaseNames = []string{"libssh", "nginx", "sshd", "httpd", "systemd"}
+var lowerCaseNames = []string{"libssh", "nginx", "ssh", "sshd", "httpd", "systemd"}
 
 // capitalise gives text a capital first letter.
 func capitalise(text string) string {

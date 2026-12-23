@@ -1373,55 +1373,6 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "algorithm:Ed25519 256",
-      "name": "Ed25519 256",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "oid": "1.3.101.112",
-        "algorithmProperties": {
-          "primitive": "signature",
-          "algorithmFamily": "EdDSA",
-          "ellipticCurve": "other/Ed25519",
-          "cryptoFunctions": [
-            "sign",
-            "verify"
-          ],
-          "nistQuantumSecurityLevel": 0,
-          "classicalSecurityLevel": 128
-        }
-      },
-      "properties": [
-        {
-          "name": "clavesight:primitives",
-          "value": "Ed25519"
-        }
-      ]
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "algorithm:RSA 1024",
-      "name": "RSA 1024",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "signature",
-          "cryptoFunctions": [
-            "sign",
-            "verify"
-          ],
-          "nistQuantumSecurityLevel": 0,
-          "classicalSecurityLevel": 80
-        }
-      },
-      "properties": [
-        {
-          "name": "clavesight:primitives",
-          "value": "RSA-1024"
-        }
-      ]
-    },
-    {
-      "type": "cryptographic-asset",
       "bom-ref": "protocol:sshd:/etc/ssh/sshd_config",
       "name": "SSH server (/etc/ssh/sshd_config)",
       "cryptoProperties": {
@@ -1456,11 +1407,11 @@
             },
             {
               "type": "algorithm",
-              "ref": "algorithm:Ed25519 256"
+              "ref": "algorithm:Ed25519"
             },
             {
               "type": "algorithm",
-              "ref": "algorithm:RSA 1024"
+              "ref": "algorithm:RSA-1024"
             },
             {
               "type": "algorithm",

@@ -166,7 +166,7 @@ TLS
       Own TLS settings:        MinProtocol = TLSv1.2
 
     /opt/app/openssl.cnf
-      Used by:                 
+      Used by:
       Uses the crypto policy:  no
       Providers switched on:   (none)
       Includes:                (none)
@@ -302,7 +302,6 @@ SSH
       Only for some hosts:
         FILE                 CONDITION         SETTING                     POST-QUANTUM
         /etc/ssh/ssh_config  Host old.example  diffie-hellman-group1-sha1  no post-quantum key exchange
-                                                                           named
 
     /opt/ssh_config
       Program:         (version not known)
@@ -533,9 +532,9 @@ DISK AND BOOT
       Cipher:  AES-256-XTS (aes-xts-plain64, 512-bit key) [compliant]
       Unlocked by:
         METHOD      PUBLIC-KEY?  COMPLIANCE                                 DETAIL
-        passphrase  no                                                      
+        passphrase  no
         tpm2        yes          non-compliant (P-256: quantum-vulnerable)  bound to PCR 7
-        token       unknown                                                 
+        token       unknown
 
     /dev/sdb1 (LUKS1)
       Not read:  its header is damaged

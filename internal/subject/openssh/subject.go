@@ -180,11 +180,7 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			d.Label(4, "Only for some hosts:")
 			rows = [][]string{}
 			for _, o := range client.Overrides {
-				ready := "no post-quantum key exchange named"
-				if namesPostQuantum(o.Value) {
-					ready = "names a post-quantum key exchange"
-				}
-				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})
+				rows = append(rows, []string{o.File, o.Condition, o.Value, overrideAnswer(client, o.Value)})
 			}
 			d.NamedTable(6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
 		}

@@ -1,0 +1,97 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:
+Architecture:
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight strict policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS, SSH or VPN software found)
+Certificates:  None found
+Overall:       Unknown
+
+SSH
+---
+  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
+  crypto policy that limits which algorithms that software may use.
+
+  SERVER SETTINGS
+    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
+    its identity.
+
+    /etc/ssh/sshd_config
+      Program:            /usr/sbin/sshd (OpenSSH 10.2)
+      KexAlgorithms:      not known: could not read /etc/ssh/sshd_config
+      HostKeyAlgorithms:  ssh-ed25519
+      Set in:             /etc/ssh/sshd_config.d/1.conf
+      Ciphers:            not set: sshd's default list applies
+      MACs:               not set: sshd's default list applies
+      Algorithms the settings above allow:
+        NAME                              COMPLIANCE
+        ssh-ed25519 (host key algorithm)  non-compliant (Ed25519: quantum-vulnerable)
+
+    Host keys
+      Host keys may be incomplete: could not read /etc/ssh/sshd_config.
+
+  CLIENT SETTINGS
+    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+
+    /etc/ssh/ssh_config
+      Program:        /usr/bin/ssh (OpenSSH 10.2)
+      KexAlgorithms:  not known: could not read /etc/ssh/ssh_config
+      Ciphers:        not set: ssh's default list applies
+      MACs:           not set: ssh's default list applies
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "sshd_host_key_algorithm",
+      "item": "ssh-ed25519",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "/etc/ssh/sshd_config.d/1.conf allows SSH server host key algorithm: ssh-ed25519 (Ed25519: quantum-vulnerable)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": [
+    "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+  ]
+}

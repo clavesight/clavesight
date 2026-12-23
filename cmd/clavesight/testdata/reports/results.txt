@@ -112,7 +112,7 @@ CONTAINER IMAGES
 ----------------
   The container images found on the machines, each judged on its own software.
   IMAGE                                        MACHINE                KEY EXCHANGE  REASON
-  Podman image docker.io/library/nginx:alpine  localhost.localdomain  Unknown       
+  Podman image docker.io/library/nginx:alpine  localhost.localdomain  Unknown
 
 CLIENTS
 -------
@@ -198,8 +198,8 @@ PROTOCOL VERSIONS
   VERSION  OFFERED  COMPLIANCE
   TLS 1.3  yes      compliant
   TLS 1.2  yes      compliant (fallback for clients without post-quantum)
-  TLS 1.1  no       
-  TLS 1.0  no       
+  TLS 1.1  no
+  TLS 1.0  no
 
 KEY EXCHANGE
 ------------
@@ -383,7 +383,7 @@ PROTOCOL VERSIONS
   The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
   post-quantum key exchange.
   VERSION  OFFERED  COMPLIANCE
-  TLS 1.3  no       
+  TLS 1.3  no
 
 KEY EXCHANGE
 ------------
@@ -932,7 +932,7 @@ SSH
       /etc/ssh/ssh_host_rsa_key      RSA 3072 bits  compliant
           Compliance:   (RSA: post-quantum certificates and keys are not yet widely available)
           Fingerprint:  SHA256:xos0AoXrE+oxx7l8l+WJbIW1Mb5rhzpL9GEYMB+8t8E
-      /etc/ssh/ssh_host_ecdsa_key    ECDSA          compliant
+      /etc/ssh/ssh_host_ecdsa_key    ECDSA P-256    compliant
           Compliance:   (ECDSA, P-256: post-quantum certificates and keys are not yet widely available)
           Fingerprint:  SHA256:qlbOLp1WADILEYlWko89csZWLfbp9QLy3tdVLgKcHkw
       /etc/ssh/ssh_host_ed25519_key  Ed25519        compliant

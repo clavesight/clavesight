@@ -118,10 +118,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if key.Type == "" {
 				continue
 			}
-			name := key.Kind
-			if key.Bits > 0 {
-				name += " " + strconv.Itoa(int(key.Bits))
-			}
+			name := certinfo.KeyText(key.Kind, int(key.Bits), key.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
 			f.Judge(opensshreport.PartSSHDHostKey, key.Path, verdict)
 			f.Note("SSH server host key "+key.Path, name, verdict)
@@ -325,7 +322,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			if key.NotOffered {
 				verdict = addToVerdict(verdict, "not offered, because `HostKeyAlgorithms` leaves it out")
 			}
-			rows = append(rows, []string{key.Path, certinfo.KeyText(key.Kind, int(key.Bits), ""), verdict, key.SHA256Fingerprint})
+			rows = append(rows, []string{key.Path, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve), verdict, key.SHA256Fingerprint})
 		}
 		// What the list is, and what it lacks, is said above it, to be read
 		// before it.
@@ -378,11 +375,11 @@ func drawHostCertificates(d subject.Drawing, v *judgement.Report, report *hostre
 		}
 		d.Label(4, cert.Path)
 		d.Table(6, [][]string{
-			{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(opensshreport.PartHostCertKey, cert.Path))},
+			{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), cert.Curve) + d.VerdictSuffix(v.Of(opensshreport.PartHostCertKey, cert.Path))},
 			{"Certificate ID:", cert.KeyID},
 			{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
 			{"Valid:", valid},
-			{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), "") + ", " + cert.AuthoritySHA256 +
+			{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), cert.AuthorityCurve) + ", " + cert.AuthoritySHA256 +
 				d.VerdictSuffix(v.Of(opensshreport.PartHostCertAuthority, cert.Path))},
 		})
 	}
@@ -490,14 +487,9 @@ func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			if key.Type == "" {
 				continue
 			}
-			name := key.Kind
-			if key.Bits > 0 {
-				name += " " + strconv.Itoa(int(key.Bits))
-			}
-			if key.Curve != "" {
-				name += " " + key.Curve
-			}
-			assets = append(assets, subject.Algorithm{Name: name, Role: subject.Signature, Primitives: key.Algorithm.Primitives})
+			// Named as every other key's algorithm is, so that it is the same
+			// component.
+			assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, int(key.Bits), key.Curve), Role: subject.Signature, Primitives: key.Algorithm.Primitives})
 		}
 		assets = append(assets, authorityAssets(server.UserCAKeys)...)
 		for _, cert := range server.HostCertificates {

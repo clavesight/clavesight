@@ -254,8 +254,11 @@ func (LibraryFinder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		if version == "" {
 			version = "unknown"
 		}
+		// One archive can have several libraries packed into it, often all of
+		// unknown version, so the name is part of the reference: components
+		// with the same one would be taken for one.
 		b.AddApplication(subject.ApplicationComponent{
-			Ref: "jar:" + where + "@" + version, Name: l.Name, Version: l.Version, PURL: l.PURL,
+			Ref: "jar:" + where + "#" + l.Name + "@" + version, Name: l.Name, Version: l.Version, PURL: l.PURL,
 			Library: true, Properties: properties,
 		})
 	}

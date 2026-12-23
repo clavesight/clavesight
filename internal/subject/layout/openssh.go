@@ -80,7 +80,7 @@ func AuthorityKeys(d subject.Drawing, heading string, keys []opensshreport.Autho
 		if who == "" {
 			who = "(any user)"
 		}
-		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), "") + ", " + key.SHA256Fingerprint,
+		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve) + ", " + key.SHA256Fingerprint,
 			d.VerdictCell(v.Of(part, opensshreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
 	}
 	d.NamedTable(tableAt, []string{"FOR", "KEY", d.VerdictColumn()}, rows)

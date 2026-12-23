@@ -16,7 +16,7 @@ package cbom
 //     bom-ref "package:<purl>".
 //   - Each Go program is a component of type "application",
 //     bom-ref "go:<path>@<Go version>", and each library inside a Java
-//     archive one of type "library", bom-ref "jar:<archive>!<inside>@<version>",
+//     archive one of type "library", bom-ref "jar:<archive>!<inside>#<name>@<version>",
 //     with a Maven purl when known. What the disk search covered is a
 //     property of the host.
 //   - Each Java installation is a component of type "framework", bom-ref

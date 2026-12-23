@@ -65,6 +65,8 @@ func TestReasonsStartWithACapital(t *testing.T) {
 		"libssh allows mlkem768x25519-sha256": "libssh allows mlkem768x25519-sha256",
 		"ssl_ecdh_curve is not set":           "ssl_ecdh_curve is not set",
 		"jdk.tls.namedGroups needs a value":   "jdk.tls.namedGroups needs a value",
+		"ssh's default key exchanges apply":   "ssh's default key exchanges apply",
+		"sshd's default key exchanges apply":  "sshd's default key exchanges apply",
 		"line 12 (ssl_ecdh_curve x)":          "Line 12 (ssl_ecdh_curve x)",
 		"strongSwan has ML-KEM only from 6.0": "strongSwan has ML-KEM only from 6.0",
 		"":                                    "",

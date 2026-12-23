@@ -16,7 +16,8 @@ package sysconfig
 //     policy. "Match canonical" counts for some connections only, as there
 //     is no second pass for it alone (tried with OpenSSH 10.0's "ssh -G");
 //   - settings in the other blocks are kept apart (SSHClientHostSetting),
-//     because they change the answer for some hosts only;
+//     because they change the answer for some hosts only. One that comes
+//     after the setting for every connection is never used, and left out;
 //   - Ciphers and MACs are read too, for every connection only: unlike
 //     KexAlgorithms, their per-host values are not kept;
 //   - "Include" lines are read where they stand, and a block continues
@@ -78,8 +79,10 @@ type SSHClientConfig struct {
 	Unreadable string
 
 	// final holds the settings of "Match final" blocks, which count only if
-	// nothing outside them sets the same.
-	final finalSettings
+	// nothing outside them sets the same, and finalHosts those of them that
+	// are for some connections.
+	final      finalSettings
+	finalHosts []SSHClientHostSetting
 }
 
 // finalSettings are the values of "Match final" blocks that apply to every
@@ -127,6 +130,9 @@ func ReadSSHClientConfig(root, path string) *SSHClientConfig {
 	}
 	// The second pass. After a file that could not be read, it is not known
 	// whether something there comes before these.
+	if config.KexAlgorithms == "" {
+		config.HostSettings = append(config.HostSettings, config.finalHosts...)
+	}
 	if config.Unreadable == "" {
 		final := config.final
 		setFirst(&config.KexAlgorithms, &config.KexFile, final.kex, final.kexFile)
@@ -184,8 +190,15 @@ func (c *SSHClientConfig) read(root, path string, outer sshBlock, depth int) err
 // set records one algorithm list, by the block it is in.
 func (c *SSHClientConfig) set(keyword, value, path string, block sshBlock) {
 	if !block.everyone {
-		if keyword == "kexalgorithms" {
-			c.HostSettings = append(c.HostSettings, SSHClientHostSetting{Condition: block.condition, Value: value, File: path})
+		// The first value wins, so one after that for every connection does
+		// nothing (tried with OpenSSH 10.0's "ssh -G").
+		setting := SSHClientHostSetting{Condition: block.condition, Value: value, File: path}
+		switch {
+		case keyword != "kexalgorithms" || c.KexAlgorithms != "":
+		case !block.final:
+			c.HostSettings = append(c.HostSettings, setting)
+		case c.final.kex == "":
+			c.finalHosts = append(c.finalHosts, setting)
 		}
 		return
 	}

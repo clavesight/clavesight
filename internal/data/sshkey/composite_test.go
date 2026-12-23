@@ -1,6 +1,7 @@
 package sshkey
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -21,24 +22,9 @@ func TestParseFileDescribesTheMLDSAKey(t *testing.T) {
 	}
 }
 
-// TestParseLineFindsOptions: an authorized_keys line starts with options.
-func TestParseLineFindsOptions(t *testing.T) {
-	line := `cert-authority,from="10.0.0.*" ` + strings.TrimSpace(testKey)
-	report, options, found := ParseLine(line)
-	if !found || report.Algorithm != CompositeName {
-		t.Fatalf("found %v, %+v", found, report)
-	}
-	if !strings.Contains(options, "cert-authority") {
-		t.Errorf("options = %q", options)
-	}
-	if _, _, found := ParseLine("ssh-ed25519 AAAA"); found {
-		t.Error("another key type was taken for this one")
-	}
-}
-
 // TestParseBlobRejectsBadKeys: wrong size, wrong name, short or lying lengths.
 func TestParseBlobRejectsBadKeys(t *testing.T) {
-	good, found := parseCompositeLineBlob(testKey)
+	good, found := wireForm(testKey)
 	if !found {
 		t.Fatal("no blob")
 	}
@@ -56,18 +42,16 @@ func TestParseBlobRejectsBadKeys(t *testing.T) {
 
 // FuzzParseBlob: no bytes may make the reader panic.
 func FuzzParseBlob(f *testing.F) {
-	if blob, ok := parseCompositeLineBlob(testKey); ok {
+	if blob, ok := wireForm(testKey); ok {
 		f.Add(blob)
 	}
 	f.Add([]byte{0, 0, 0, 19})
 	f.Fuzz(func(t *testing.T, blob []byte) { ParseBlob(blob) })
 }
 
-// parseCompositeLineBlob gives the wire form of the key on a line.
-func parseCompositeLineBlob(line string) ([]byte, bool) {
-	key, _, ok := parseCompositeLine(line)
-	if !ok {
-		return nil, false
-	}
-	return key.Marshal(), true
+// wireForm gives the binary form of the key on a line.
+func wireForm(line string) ([]byte, bool) {
+	fields := strings.Fields(line)
+	blob, err := base64.StdEncoding.DecodeString(fields[1])
+	return blob, err == nil
 }
