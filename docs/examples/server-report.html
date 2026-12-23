@@ -72,8 +72,8 @@ details.guide { max-width: 52rem; }
 details.guide[open] { padding-bottom: 0.4rem; }
 details.guide p { margin: 0.2rem 0 0.4rem; }
 details.guide p.label { margin-top: 1rem; }
-details.guide table { margin: 0.3rem 0 0.6rem; }
-details.guide th { white-space: nowrap; padding-right: 1.5rem; }
+details.guide table { width: 100%; margin: 0.3rem 0 0.6rem; }
+details.guide th { white-space: nowrap; width: 13rem; }
 p.not-trusted { margin: 0 0 0.8rem; padding-left: 0.7rem; border-left: 4px solid #d4a72c; }
 details.facts { margin: 0 0 0.8rem; font-size: 0.9rem; }
 details.facts > summary { cursor: pointer; color: #57606a; }
@@ -197,17 +197,25 @@ nav.contents a { color: inherit; }
 </table>
 <p class="label"><strong>Certificate or host key</strong></p>
 <p>What proves who the other end is. A classical one could be forged once there is a quantum computer, but does not put traffic recorded today at risk.</p>
+<table>
+<tr><th scope="row"><span class="good">PQ</span></th><td>post-quantum: a quantum computer could not forge it</td></tr>
+<tr><th scope="row"><span class="good">PQ with fallback</span></th><td>both kinds, post-quantum and classical</td></tr>
+<tr><th scope="row"><span class="fair">Classical</span></th><td>RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough</td></tr>
+<tr><th scope="row"><span class="unknown">Not checked</span></th><td>the scan cannot see it, as with an IPsec VPN</td></tr>
+<tr><th scope="row"><span class="unknown">Unknown</span></th><td>the scan could not tell</td></tr>
+</table>
 <p class="label"><strong>Overall</strong></p>
 <p>The two together, judged by the policy named at the top of the report.</p>
 <table>
 <tr><th scope="row"><span class="good">Ready</span></th><td>there is nothing to do under that policy</td></tr>
 <tr><th scope="row"><span class="fair">Certificate not ready</span></th><td>the key exchange is ready, but the policy asks for a post-quantum certificate</td></tr>
 <tr><th scope="row"><span class="bad">Key exchange not ready</span></th><td>the key exchange has to change first</td></tr>
+<tr><th scope="row"><span class="unknown">Unknown</span></th><td>one of the two is not known, and the answer depends on it</td></tr>
 </table>
 <p class="label"><strong>Policy</strong></p>
 <p>The rules that decide what is good enough. Clavesight&#39;s standard policy accepts classical certificates, as post-quantum ones are not yet widely available. Its strict policy does not. An organisation can also write its own.</p>
 <p class="label"><strong>Colours</strong></p>
-<p>Green means that there is nothing more to do. Amber and red mean that something needs changing, red most of all. Grey means that the scan could not tell.</p>
+<p>Green means that there is nothing more to do. Amber means that it could be better, though the policy may accept it for now. Red means that it needs changing. Grey means that the scan could not tell, or found nothing to judge.</p>
 <p class="label"><strong>Finding things</strong></p>
 <p>The search box and the menus beside it choose which rows are shown. The contents list jumps to a section.</p>
 </details>

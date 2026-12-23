@@ -142,6 +142,15 @@ HOW TO READ THIS REPORT
     What proves who the other end is. A classical one could be forged once there is a quantum computer,
     but does not put traffic recorded today at risk.
 
+      PQ:                post-quantum: a quantum computer could not forge it
+      PQ with fallback:  both kinds, post-quantum and classical
+      PQ in some:        some of the machine's certificates are post-quantum
+      Classical:         RSA or elliptic curve, as nearly all are today. The policy decides whether that
+                         is good enough
+      Not checked:       the scan cannot see it, as with an IPsec VPN
+      None found:        the machine has no certificates of its own
+      Unknown:           the scan could not tell
+
   Overall
     The two together, judged by the policy named at the top of the report.
 
@@ -149,6 +158,7 @@ HOW TO READ THIS REPORT
       Certificate not ready:   the key exchange is ready, but the policy asks for a post-quantum
                                certificate
       Key exchange not ready:  the key exchange has to change first
+      Unknown:                 one of the two is not known, and the answer depends on it
 
   Policy
     The rules that decide what is good enough. Clavesight's standard policy accepts classical

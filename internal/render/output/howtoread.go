@@ -52,11 +52,30 @@ func guide(of guideFor) []guidePart {
 		guideAnswer(judgement.NoPQ, "there is no post-quantum key exchange"),
 		guideAnswer(judgement.Unknown, "the scan could not tell"))
 
+	certificate := guidePart{heading: "Certificate or host key",
+		text: "What proves who the other end is. A classical one could be forged once there is a quantum computer, " +
+			"but does not put traffic recorded today at risk.",
+		words: []guideWord{guideAnswer(judgement.ProofPostQuantum, "post-quantum: a quantum computer could not forge it")}}
+	if of.servers {
+		certificate.words = append(certificate.words, guideAnswer(judgement.ProofBoth, "both kinds, post-quantum and classical"))
+	}
+	if of.machines {
+		certificate.words = append(certificate.words, guideAnswer(judgement.ProofSome, "some of the machine's certificates are post-quantum"))
+	}
+	certificate.words = append(certificate.words,
+		guideAnswer(judgement.ProofClassical, "RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough"))
+	if of.servers {
+		// The readiness report draws this one and the next in grey.
+		certificate.words = append(certificate.words, guideWord{levelUnknown, judgement.ProofNotChecked, "the scan cannot see it, as with an IPsec VPN"})
+	}
+	if of.machines {
+		certificate.words = append(certificate.words, guideWord{levelUnknown, judgement.ProofNoneFound, "the machine has no certificates of its own"})
+	}
+	certificate.words = append(certificate.words, guideAnswer(judgement.Unknown, "the scan could not tell"))
+
 	return []guidePart{
 		keyExchange,
-		{heading: "Certificate or host key",
-			text: "What proves who the other end is. A classical one could be forged once there is a quantum computer, " +
-				"but does not put traffic recorded today at risk."},
+		certificate,
 		{heading: "Overall",
 			text: "The two together, judged by the policy named at the top of the report.",
 			words: []guideWord{
@@ -64,6 +83,7 @@ func guide(of guideFor) []guidePart {
 				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for a post-quantum certificate"),
 				// Its colour is that of the key exchange (statusLevel); red is the worst.
 				{levelBad, judgement.KeyExchangeNotReady, "the key exchange has to change first"},
+				guideAnswer(judgement.Unknown, "one of the two is not known, and the answer depends on it"),
 			}},
 		{heading: "Policy",
 			text: "The rules that decide what is good enough. Clavesight's standard policy accepts classical certificates, " +
@@ -87,8 +107,8 @@ func writeHowToRead(text *document, of guideFor) {
 	fmt.Fprintln(text, `<details class="facts guide"><summary>How to read this report</summary>`)
 	parts := append(guide(of),
 		guidePart{heading: "Colours",
-			text: "Green means that there is nothing more to do. Amber and red mean that something needs changing, red most of all. " +
-				"Grey means that the scan could not tell."},
+			text: "Green means that there is nothing more to do. Amber means that it could be better, though the policy may accept it for now. " +
+				"Red means that it needs changing. Grey means that the scan could not tell, or found nothing to judge."},
 		guidePart{heading: "Finding things",
 			text: "The search box and the menus beside it choose which rows are shown. The contents list jumps to a section."})
 	for _, part := range parts {

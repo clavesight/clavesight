@@ -1,6 +1,7 @@
 package output
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,8 +37,26 @@ func TestGuideCoversEveryAnswer(t *testing.T) {
 			}
 		}
 	}
-	// "Unknown" is explained under key exchange, and means the same here.
-	overall := map[string]bool{judgement.Unknown: true}
+	// The certificate's answers, which have no list of their own elsewhere.
+	server := []string{judgement.ProofPostQuantum, judgement.ProofBoth, judgement.ProofClassical, judgement.ProofNotChecked, judgement.Unknown}
+	machine := []string{judgement.ProofPostQuantum, judgement.ProofSome, judgement.ProofClassical, judgement.ProofNoneFound, judgement.Unknown}
+	for _, test := range []struct {
+		of   guideFor
+		want []string
+	}{{guideFor{servers: true}, server}, {guideFor{machines: true}, machine}} {
+		var got []string
+		for _, word := range guide(test.of)[1].words {
+			got = append(got, word.word)
+			if want := summaryLevel(word.word); want != "" && word.level != want {
+				t.Errorf("the certificate answer %q has the colour %q, want %q", word.word, word.level, want)
+			}
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("certificate answers: %q, want %q", got, test.want)
+		}
+	}
+
+	overall := map[string]bool{}
 	for _, word := range guide(guideFor{})[2].words {
 		overall[word.word] = true
 	}
@@ -53,7 +72,7 @@ func TestGuideCoversEveryAnswer(t *testing.T) {
 func TestHowToReadLayout(t *testing.T) {
 	page := drawn(document{html: true}, func(d *document) { writeHowToRead(d, guideFor{servers: true}) })
 	wantInOrder(t, page, "<strong>Key exchange</strong>", `<th scope="row"><span class="good">PQ only</span></th><td>nothing but`,
-		"</table>", "<strong>Certificate or host key</strong>", "<strong>Overall</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Finding things</strong>", "</details>")
+		"</table>", "<strong>Certificate or host key</strong>", `<span class="fair">Classical</span></th>`, "<strong>Overall</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Finding things</strong>", "</details>")
 	if strings.Contains(page, judgement.PQInSome) {
 		t.Error("a server's page explains a machine's answers")
 	}
