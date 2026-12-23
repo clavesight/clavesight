@@ -215,8 +215,9 @@ counted in one finding each in the same way, and their tables list every one.
 You can change any of this with a
 [rule for root authorities](POLICIES.md#rules-for-one-use).
 
-On Windows, the report also shows what each root is trusted for and any limits
-Microsoft has set on it. Refused roots are counted.
+On Windows, the report also shows what each root is trusted for, any limits
+Microsoft has set on it, and whether an administrator switched off its every
+purpose. Refused roots are counted.
 
 ## Keys that protect updates and startup
 

@@ -9,6 +9,7 @@ package disk
 import (
 	"errors"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
@@ -32,6 +33,12 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 	} else {
 		result, err = diskcrypt.Read(root)
 	}
+	record(report, result, err)
+}
+
+// record puts what was read in the report. It is apart from
+// collectDiskEncryption so that a test needs no encrypted disk.
+func record(report *hostreport.Report, result diskcrypt.Result, err error) {
 	report.DiskEncryption = &diskreport.Encryption{Volumes: []diskreport.Volume{}, DisksNotReadable: result.Unreadable}
 	if err != nil {
 		report.DiskEncryption.NotChecked = err.Error()
@@ -63,6 +70,15 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 	}
 }
 
+// addNew adds a text to a list that does not have it yet: a volume can have two
+// unlock methods of one kind (two Tang servers).
+func addNew(list []string, text string) []string {
+	if slices.Contains(list, text) {
+		return list
+	}
+	return append(list, text)
+}
+
 // diskParts are the "data at rest" parts of the readiness summary.
 func diskParts(d *diskreport.Encryption) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
@@ -75,9 +91,9 @@ func diskParts(d *diskreport.Encryption) []hostreport.PQPart {
 		for _, method := range v.Unlock {
 			switch method.PublicKey {
 			case scalar.Yes:
-				exposed = append(exposed, method.Type)
+				exposed = addNew(exposed, method.Type)
 			case scalar.Unknown:
-				unknown = append(unknown, method.Detail)
+				unknown = addNew(unknown, method.Detail)
 			}
 		}
 		switch {

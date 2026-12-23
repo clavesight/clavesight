@@ -260,8 +260,6 @@ func schemeRows(d subject.Drawing, schemes []tlsreport.SchemeReport, v *judgemen
 	return rows
 }
 
-// note writes a short line of explanation under a heading, such as
-// "(none found)".
 // orderNote says whose order a list of groups or curves is in (see
 // tlsscan.CipherSuiteListing.Preference), for a list of cipher suites, groups
 // or curves.

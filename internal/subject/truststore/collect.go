@@ -20,6 +20,7 @@ package truststore
 //     long and mostly the same everywhere.
 
 import (
+	"cmp"
 	"encoding/hex"
 	"runtime"
 	"slices"
@@ -257,7 +258,11 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 				missing = append(missing, trustreport.MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
 			}
 		}
-		sort.Slice(missing, func(a, b int) bool { return missing[a].Subject < missing[b].Subject })
+		// By name, then by fingerprint: a CA that was renewed has two
+		// certificates with one name.
+		slices.SortFunc(missing, func(a, b trustreport.MissingRoot) int {
+			return cmp.Or(cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.SHA256Fingerprint, b.SHA256Fingerprint))
+		})
 		for i := range report.TrustStores {
 			if report.TrustStores[i].Path == store.Path && len(missing) > 0 {
 				report.TrustStores[i].MissingAddedLocally = missing
@@ -284,7 +289,7 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 	}
 }
 
-// unique removes repeats from a sorted list.
+// uniqueNames removes repeats from a sorted list.
 func uniqueNames(sorted []string) []string {
 	result := []string{}
 	for i, item := range sorted {

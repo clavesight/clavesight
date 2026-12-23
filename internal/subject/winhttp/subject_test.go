@@ -21,3 +21,9 @@ func TestStacks(t *testing.T) {
 		t.Error("nothing set should give nothing")
 	}
 }
+
+func TestPresent(t *testing.T) {
+	if (Subject{}).Present(&hostreport.Report{}) || !(Subject{}).Present(&hostreport.Report{WinHTTP: []windowsreport.WinHTTPSetting{{}}}) {
+		t.Error("the section is there when there is a setting, and only then")
+	}
+}

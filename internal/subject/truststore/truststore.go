@@ -25,6 +25,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -486,21 +487,10 @@ func Read(root string, openSSLDirs []string) *Result {
 	}
 
 	for _, local := range localFolders {
-		for file, certificates := range result.readFolder(root, local) {
-			for _, certificate := range certificates {
-				result.AddedLocally[certread.Fingerprint(certificate)] = file
-			}
-		}
+		noteFiles(result.AddedLocally, result.readFolder(root, local))
 	}
 	for _, refused := range refusedFolders {
-		count := 0
-		for file, certificates := range result.readFolder(root, refused) {
-			count += len(certificates)
-			for _, certificate := range certificates {
-				result.RefusedCAs[certread.Fingerprint(certificate)] = file
-			}
-		}
-		if count > 0 {
+		if count := noteFiles(result.RefusedCAs, result.readFolder(root, refused)); count > 0 {
 			result.Refused = append(result.Refused, Refused{Path: refused.path, Count: count, Note: refused.note})
 		}
 	}
@@ -509,6 +499,23 @@ func Read(root string, openSSLDirs []string) *Result {
 			Note: "lines starting with \"!\": mostly CAs the distribution's list once held and has since dropped (the package marks them so), plus any an administrator turned off"})
 	}
 	return result
+}
+
+// noteFiles notes which file each certificate was found in, by fingerprint, and
+// gives how many certificates the files hold. One that is in several files
+// keeps the first, by name, so that every scan names the same one.
+func noteFiles(noted map[string]string, files map[string][]*x509.Certificate) int {
+	count := 0
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		count += len(files[file])
+		for _, certificate := range files[file] {
+			fingerprint := certread.Fingerprint(certificate)
+			if _, seen := noted[fingerprint]; !seen {
+				noted[fingerprint] = file
+			}
+		}
+	}
+	return count
 }
 
 // MarkLinks finds, for each store, which of its other names (AlsoAt) are
