@@ -100,10 +100,12 @@ const (
 )
 
 // NoteName sets the target's name from the server name sent in TLS, if it is
-// not set already and is not just the host again.
+// not set already and is not just the host again. (The dot that may end a full
+// DNS name is never sent.)
 func (s *Server) NoteName() {
+	host := strings.TrimSuffix(s.Target.Host, ".")
 	for _, tls := range []*tlsreport.Report{s.TLS, s.MSSQLStrict} {
-		if s.Target.Name == "" && tls != nil && !strings.EqualFold(tls.ServerNameSent, s.Target.Host) {
+		if s.Target.Name == "" && tls != nil && !strings.EqualFold(tls.ServerNameSent, host) {
 			s.Target.Name = tls.ServerNameSent
 		}
 	}

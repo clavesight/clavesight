@@ -50,8 +50,10 @@ func mustBeRegular(path string, info os.FileInfo) error {
 }
 
 // runningContainer splits the path of a file in a running container, whose
-// whole file system Linux shows as /proc/<pid>/root.
-var runningContainer = regexp.MustCompile(`^(/proc/[0-9]+/root)/+(.+)$`)
+// whole file system Linux shows as /proc/<pid>/root. (?s) lets "." match a line
+// break, which a file's name may hold: without it such a path would be taken for
+// one of this machine's, and its links followed out of the container.
+var runningContainer = regexp.MustCompile(`(?s)^(/proc/[0-9]+/root)/+(.+)$`)
 
 // Open opens a file for reading, if it is an ordinary one.
 func Open(path string) (*os.File, error) {

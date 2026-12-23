@@ -74,3 +74,45 @@ func TestDescribeRSAPSSKey(t *testing.T) {
 		t.Errorf("unknown key: got %q, want %q", got.Algorithm, "unknown key type 1.2.3.4")
 	}
 }
+
+// TestDamagedKeyBlocks: a key block that does not read cleanly is an unknown
+// key, never a guess.
+func TestDamagedKeyBlocks(t *testing.T) {
+	block := func(oid asn1.ObjectIdentifier, key []byte) []byte {
+		var info subjectPublicKeyInfo
+		info.Algorithm.Algorithm = oid
+		info.PublicKey = asn1.BitString{Bytes: key, BitLength: len(key) * 8}
+		raw, err := asn1.Marshal(info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	key, err := asn1.Marshal(struct{ Modulus, Exponent int }{77, 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const pss = "unknown key type 1.2.840.113549.1.1.10"
+	for _, c := range []struct {
+		name string
+		raw  []byte
+		want string
+	}{
+		{"nothing", nil, "unknown key type"},
+		{"not a key block", []byte("damaged"), "unknown key type"},
+		{"more after the key block", append(block(oidRSAPSS, key), 0), "unknown key type"},
+		{"no key", block(oidRSAPSS, nil), pss},
+		{"more after the key", block(oidRSAPSS, append(append([]byte{}, key...), 0)), pss},
+	} {
+		if got := DescribePublicKey(&x509.Certificate{RawSubjectPublicKeyInfo: c.raw}); got.Algorithm != c.want || got.Bits != 0 {
+			t.Errorf("%s: %+v, want %q", c.name, got, c.want)
+		}
+	}
+	// A type Go names, but whose key is not one described here.
+	if got := DescribePublicKey(&x509.Certificate{PublicKeyAlgorithm: x509.DSA}); got.Algorithm != "DSA" {
+		t.Errorf("DSA: %+v", got)
+	}
+	if got := SignatureAlgorithmName(&x509.Certificate{Raw: []byte("damaged")}); got != "unknown signature algorithm" {
+		t.Errorf("a damaged certificate's signature: %q", got)
+	}
+}

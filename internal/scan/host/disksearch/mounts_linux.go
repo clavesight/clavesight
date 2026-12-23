@@ -57,16 +57,19 @@ func skipFolders(root string) map[string]string {
 	if root != "" && root != "/" {
 		return skips
 	}
-	data, err := os.ReadFile("/proc/self/mountinfo")
-	if err != nil {
-		return skips
+	if data, err := os.ReadFile("/proc/self/mountinfo"); err == nil {
+		skipMounts(skips, string(data))
 	}
-	for folder, fsType := range parseMountInfo(string(data)) {
+	return skips
+}
+
+// skipMounts adds the folders of a mount table that are to be left out.
+func skipMounts(skips map[string]string, table string) {
+	for folder, fsType := range parseMountInfo(table) {
 		if reason, skip := skippedTypes[fsType]; skip {
 			skips[folder] = reason + ", " + fsType
 		}
 	}
-	return skips
 }
 
 // mountEscapes undoes the escapes of the mount table.

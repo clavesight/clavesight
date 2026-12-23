@@ -2,6 +2,7 @@ package scalar
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 )
@@ -49,6 +50,22 @@ func TestReadsEveryFormat(t *testing.T) {
 		var got holder
 		if err := json.Unmarshal([]byte(test.json), &got); err != nil || got != test.want {
 			t.Errorf("%s: got %+v (%v), want %+v", test.json, got, err, test.want)
+		}
+	}
+	// A value that was there before is replaced, also by nothing. Called
+	// directly, as another program may, the types allow for spaces.
+	port, flag, size := Port(1), Yes, Bits(1)
+	if err := errors.Join(port.UnmarshalJSON([]byte(" null ")), flag.UnmarshalJSON([]byte(" null ")), size.UnmarshalJSON([]byte(" null "))); err != nil ||
+		port != 0 || flag != Unknown || size != 0 {
+		t.Errorf("after null: %v, %v, %v (%v)", port, flag, size, err)
+	}
+	flag = Yes
+	if err := flag.UnmarshalJSON([]byte("false")); err != nil || flag != No {
+		t.Errorf("after false: %v (%v)", flag, err)
+	}
+	for _, damaged := range []string{"", `"44`, "4x"} {
+		if err := port.UnmarshalJSON([]byte(damaged)); err == nil {
+			t.Errorf("%q was read as port %d", damaged, port)
 		}
 	}
 	for _, bad := range []string{`{"flag":3}`, `{"port":[1]}`, `{"size":"big"}`} {
