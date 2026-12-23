@@ -516,7 +516,7 @@ certificate_files_left_out: Certificate files counted but not listed, by reason.
 store_certificates: Certificates in other Windows certificate stores.
 store_certificates_left_out: Store certificates counted but not listed, by reason.
 software_signing_keys: The keys package managers trust to sign packages.
-unsigned_repositories: Package repositories whose packages are not checked at all.
+unsigned_repositories: Package repositories whose packages are not checked at all (trusted=yes for apt, gpgcheck=0 for rpm, no signature_type for pkg).
 secure_boot: Secure Boot's state and keys; null where Clavesight does not look.
 kernel_keys: How Linux checks kernel modules, and the keys it trusts; null elsewhere.
 java: The Java installations found.

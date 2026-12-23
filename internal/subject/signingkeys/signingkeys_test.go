@@ -176,7 +176,8 @@ Signed-By:
 	write(t, root, "etc/apt/trusted.gpg.d/notes.txt", "not a keyring")
 
 	got := map[string]Keyring{}
-	for _, k := range AptKeyrings(root) {
+	keyrings, _ := AptKeyrings(root)
+	for _, k := range keyrings {
 		got[k.Path] = k
 	}
 	if len(got) != 4 {
@@ -217,7 +218,7 @@ enabled=0
 	for _, name := range []string{"RPM-GPG-KEY-AlmaLinux-10", "RPM-GPG-KEY-Extra", "RPM-GPG-KEY-Off"} {
 		write(t, root, "etc/pki/rpm-gpg/"+name, "key")
 	}
-	keyrings := RPMKeyrings(root)
+	keyrings, _ := RPMKeyrings(root)
 	if len(keyrings) != 2 || keyrings[0].Path != "/etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-10" ||
 		strings.Join(keyrings[0].Repositories, ",") != "baseos,extras" || keyrings[1].Path != "/etc/pki/rpm-gpg/RPM-GPG-KEY-Extra" {
 		t.Errorf("keyrings: %+v", keyrings)
@@ -326,6 +327,44 @@ func TestParseSignatureLists(t *testing.T) {
 	}
 	if _, err := ParseSignatureLists(data[:40]); err == nil {
 		t.Error("a list cut short should be an error")
+	}
+}
+
+// Sizes that do not fit are an error, and what came before them is kept.
+func TestDamagedSignatureLists(t *testing.T) {
+	good := signatureList(sha256GUID, [16]byte{1}, make([]byte, 32))
+	damaged := func(at int, value uint32) []byte {
+		list := bytes.Clone(good)
+		binary.LittleEndian.PutUint32(list[at:], value)
+		return append(bytes.Clone(good), list...)
+	}
+	for what, data := range map[string][]byte{
+		"list smaller than its head":    damaged(16, 27),
+		"list larger than the data":     damaged(16, uint32(len(good)+1)),
+		"list of the largest size":      damaged(16, 0xffffffff),
+		"header larger than the list":   damaged(20, uint32(len(good)-27)),
+		"header of the largest size":    damaged(20, 0xffffffff),
+		"entry with only an owner":      damaged(24, 16),
+		"entry of the largest size":     damaged(24, 0xffffffff),
+		"entry larger than the list":    damaged(24, uint32(len(good)+1)),
+		"a second list cut to 27 bytes": append(bytes.Clone(good), good[:27]...),
+	} {
+		if entries, err := ParseSignatureLists(data); err == nil || len(entries) != 1 {
+			t.Errorf("%s: %d entries, %v", what, len(entries), err)
+		}
+	}
+	// An empty list is not an error, whatever size it gives its entries.
+	empty := bytes.Clone(good[:28])
+	binary.LittleEndian.PutUint32(empty[16:], 28)
+	if entries, err := ParseSignatureLists(append(empty, good...)); err != nil || len(entries) != 1 {
+		t.Errorf("an empty list: %+v, %v", entries, err)
+	}
+	// A header is passed over.
+	list := append(append(bytes.Clone(good[:28]), 1, 2, 3, 4), good[28:]...)
+	binary.LittleEndian.PutUint32(list[16:], uint32(len(list)))
+	binary.LittleEndian.PutUint32(list[20:], 4)
+	if entries, err := ParseSignatureLists(list); err != nil || len(entries) != 1 || !bytes.Equal(entries[0].Data, make([]byte, 32)) {
+		t.Errorf("with a header: %+v, %v", entries, err)
 	}
 }
 

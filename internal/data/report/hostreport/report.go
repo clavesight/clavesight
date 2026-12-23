@@ -155,7 +155,8 @@ type Report struct {
 
 	// SigningKeys are the keys the package managers trust to sign
 	// packages (apt, rpm, FreeBSD's pkg), and UnsignedRepositories the
-	// repositories whose packages are not checked at all (pkg only).
+	// repositories whose packages are not checked at all ("trusted=yes" for
+	// apt, "gpgcheck=0" for rpm, no "signature_type" for pkg).
 	// SecureBoot is Secure Boot's state and keys. Both are graded as
 	// "software-signing" keys.
 	SigningKeys          []signingreport.Key       `json:"software_signing_keys"`

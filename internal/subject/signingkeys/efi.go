@@ -62,12 +62,16 @@ func ParseSignatureLists(data []byte) ([]SignatureEntry, error) {
 			return entries, errors.New("signature list cut short")
 		}
 		kind := guidText(data[0:16])
-		listSize := int(binary.LittleEndian.Uint32(data[16:20]))
-		headerSize := int(binary.LittleEndian.Uint32(data[20:24]))
-		entrySize := int(binary.LittleEndian.Uint32(data[24:28]))
-		if listSize < 28 || listSize > len(data) || entrySize <= 16 || 28+headerSize > listSize {
+		// Compared as 64-bit numbers, as a damaged size could be negative as
+		// an int on a 32-bit machine.
+		list64 := int64(binary.LittleEndian.Uint32(data[16:20]))
+		header64 := int64(binary.LittleEndian.Uint32(data[20:24]))
+		entry64 := int64(binary.LittleEndian.Uint32(data[24:28]))
+		if list64 < 28 || list64 > int64(len(data)) || entry64 <= 16 || 28+header64 > list64 ||
+			(entry64 > list64 && 28+header64 < list64) { // a list may be empty, whatever its entries' size
 			return entries, errors.New("signature list sizes do not fit")
 		}
+		listSize, headerSize, entrySize := int(list64), int(header64), int(entry64)
 		list := data[28+headerSize : listSize]
 		data = data[listSize:]
 		for len(list) >= entrySize {

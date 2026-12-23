@@ -7,6 +7,10 @@ package signingkeys
 // imported ones (read by asking rpm, in hostscan, as the database is not
 // a file to read), and those the enabled repositories name, which will
 // be imported when needed.
+//
+// "gpgcheck=0" turns the check of a repository's packages off, in its own
+// settings or for all in dnf.conf. ("repo_gpgcheck=1" still has its list of
+// packages checked, which holds each package's hash.)
 
 import (
 	"path/filepath"
@@ -19,14 +23,21 @@ import (
 
 // RPMKeyrings lists the key files the enabled rpm repositories name
 // (/etc/yum.repos.d, /etc/zypp/repos.d), with the repositories using
-// each. Keys named by web address are not fetched, and are left out.
-func RPMKeyrings(root string) []Keyring {
+// each, and the enabled repositories whose packages are not checked, whose
+// keys are not listed. Keys named by web address are not fetched, and are
+// left out.
+func RPMKeyrings(root string) (keyrings []Keyring, unsigned []string) {
+	defaults := dnfChecks(root)
 	variables := dnfVariables(root)
 	byPath := map[string][]string{}
 	for _, folder := range []string{"etc/yum.repos.d", "etc/zypp/repos.d"} {
 		files, _ := filepath.Glob(filepath.Join(root, folder, "*.repo"))
 		for _, file := range files {
-			for _, repository := range readRepoFile(file) {
+			for _, repository := range readRepoFile(file, defaults) {
+				if !repository.packages && !repository.list {
+					unsigned = appendNew(unsigned, repository.name)
+					continue
+				}
 				for _, path := range repository.keys {
 					path = expand(path, variables)
 					if !exists(filepath.Join(root, path)) {
@@ -42,24 +53,47 @@ func RPMKeyrings(root string) []Keyring {
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
-	keyrings := []Keyring{}
 	for _, path := range paths {
 		keyrings = append(keyrings, Keyring{Manager: "rpm", Path: path, Repositories: byPath[path]})
 	}
-	return keyrings
+	return keyrings, unsigned
+}
+
+// repoChecks says what is checked against a repository's keys: its packages
+// (gpgcheck) and its list of them (repo_gpgcheck).
+type repoChecks struct {
+	packages, list bool
+}
+
+// dnfChecks reads what dnf's main settings say, for the repositories that do
+// not say it themselves. With no setting at all the packages are taken to be
+// checked: the distributions and zypper set it so, and to report otherwise
+// would be a guess.
+func dnfChecks(root string) repoChecks {
+	checks := repoChecks{packages: true}
+	for _, path := range []string{"etc/yum.conf", "etc/dnf/dnf.conf"} {
+		for _, section := range readRepoFile(filepath.Join(root, path), checks) {
+			if section.name == "main" {
+				checks = section.repoChecks
+			}
+		}
+	}
+	return checks
 }
 
 // repoSettings is one repository from a .repo file.
 type repoSettings struct {
 	name string
 	keys []string // the gpgkey files, as file paths
+	repoChecks
 }
 
 // readRepoFile reads an INI-style .repo file: a "[name]" line starts each
 // repository, followed by "key=value" lines; gpgkey can list several
-// keys, separated by spaces or commas or on following indented lines.
-// Disabled repositories (enabled=0) are left out.
-func readRepoFile(file string) []repoSettings {
+// keys, separated by spaces or commas or on following indented lines, and the
+// last gpgkey line counts. Disabled repositories (enabled=0) are left out.
+// defaults are the checks made where a repository does not say.
+func readRepoFile(file string, defaults repoChecks) []repoSettings {
 	data, err := regularfile.Read(file)
 	if err != nil {
 		return nil
@@ -80,7 +114,7 @@ func readRepoFile(file string) []repoSettings {
 			inKeys = false
 		case strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]"):
 			finish()
-			current = &repoSettings{name: strings.Trim(trimmed, "[]")}
+			current = &repoSettings{name: strings.Trim(trimmed, "[]"), repoChecks: defaults}
 		case current == nil:
 		case inKeys && (line[0] == ' ' || line[0] == '\t'):
 			current.keys = append(current.keys, keyFiles(trimmed)...)
@@ -90,9 +124,13 @@ func readRepoFile(file string) []repoSettings {
 			inKeys = name == "gpgkey"
 			switch name {
 			case "gpgkey":
-				current.keys = append(current.keys, keyFiles(value)...)
+				current.keys = keyFiles(value)
 			case "enabled":
-				enabled = value != "0" && !strings.EqualFold(value, "false") && !strings.EqualFold(value, "no")
+				enabled = repoSwitch(value)
+			case "gpgcheck", "pkg_gpgcheck": // the second is dnf 5's and zypper's name
+				current.packages = repoSwitch(value)
+			case "repo_gpgcheck":
+				current.list = repoSwitch(value)
 			}
 		}
 	}
@@ -100,12 +138,26 @@ func readRepoFile(file string) []repoSettings {
 	return repositories
 }
 
-// keyFiles keeps the local files ("file:///etc/pki/rpm-gpg/KEY") from a
-// gpgkey value.
+// repoSwitch reads a yes-or-no value: on, unless it is a word for off.
+func repoSwitch(value string) bool {
+	switch strings.ToLower(value) {
+	case "0", "no", "false", "off":
+		return false
+	}
+	return true
+}
+
+// keyFiles keeps the local files from a gpgkey value, which can be written
+// "file:///etc/pki/rpm-gpg/KEY", "file:/etc/..." or as a plain path, and be
+// in quotes.
 func keyFiles(value string) []string {
 	files := []string{}
-	for _, part := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' }) {
-		if path, found := strings.CutPrefix(part, "file://"); found {
+	for _, part := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+		path := strings.TrimPrefix(strings.Trim(part, `"'`), "file:")
+		if strings.HasPrefix(path, "///") {
+			path = path[2:]
+		}
+		if strings.HasPrefix(path, "/") {
 			files = append(files, path)
 		}
 	}

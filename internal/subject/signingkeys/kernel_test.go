@@ -69,3 +69,27 @@ func TestKernelSettings(t *testing.T) {
 		t.Errorf("lockdown: %q", got)
 	}
 }
+
+func TestKernelAlgorithms(t *testing.T) {
+	for name, want := range map[string]string{
+		"rsa": "RSA ", "ecdsa-nist-p192": "ECDSA P-192", "ecdsa-nist-p256": "ECDSA P-256", "ecdsa-nist-p521": "ECDSA P-521",
+		"ecdsa-new": "ECDSA ", "mldsa44": "ML-DSA-44 ", "ml-dsa-87": "ML-DSA-87 ", "ecrdsa": "EC-RDSA ", "sm2": "SM2 ", "other": "other ",
+	} {
+		if algorithm, curve := kernelAlgorithm(name); algorithm+" "+curve != want {
+			t.Errorf("%s: %s %s, want %s", name, algorithm, curve, want)
+		}
+	}
+	// A name may hold ": " itself, and a description may be no key's.
+	if k := describeKernelKey(".ima", "Maker: Unit 1: ab12: X509.rsa ab12 []"); k.Name != "Maker: Unit 1" || k.KeyID != "ab12" || k.Algorithm != "RSA" {
+		t.Errorf("a name with a colon: %+v", k)
+	}
+	if k := describeKernelKey(".ima", "something: else"); k.Name != "something: else" || k.Algorithm != "" || k.KeyID != "" {
+		t.Errorf("no key's description: %+v", k)
+	}
+	if keys := parseProcKeys("too short\nnothex I 1 perm 1 0 0 keyring .x: 1\n0000000a I 1 perm 1 0 0 keyring .y: 1\n"); len(keys) != 1 || keys[10].description != ".y: 1" {
+		t.Errorf("lines that are not keys: %+v", keys)
+	}
+	if got := lockdownMode("none"); got != "" {
+		t.Errorf("no mode marked: %q", got)
+	}
+}

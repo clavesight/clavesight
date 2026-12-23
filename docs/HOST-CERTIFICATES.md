@@ -249,8 +249,16 @@ reason that only the publisher can replace the key. The findings count them in
 one line for each package manager, and the table lists each key.
 
 FreeBSD's own repositories keep only a fingerprint of their key, so its kind
-cannot be told. A repository that checks no signature at all is named under
-the table.
+cannot be told.
+
+Repositories whose packages are **not checked at all** are named above the
+table:
+
+| Package manager | Setting that turns the check off |
+| --- | --- |
+| apt | `trusted=yes` (`Trusted: yes` in a `.sources` file) |
+| rpm | `gpgcheck=0`, unless `repo_gpgcheck=1` has the list of packages checked |
+| pkg (FreeBSD) | no `signature_type`, or `none` |
 
 ### Secure Boot
 
