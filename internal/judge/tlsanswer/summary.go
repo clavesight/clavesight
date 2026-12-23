@@ -8,6 +8,7 @@ package tlsanswer
 // made from the same facts and must never disagree, so they are together.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
@@ -96,7 +97,12 @@ func orderOf(groups *subject.Tally, kex tlsreport.KeyExchangeReport) subject.Fal
 // never disagree.
 func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsreport.Report) judgement.Line {
 	if groups.Any() {
-		return subject.KeyExchangeLine(groups, order)
+		line := subject.KeyExchangeLine(groups, order)
+		// "Only" needs a refusal of TLS 1.2, not silence.
+		if line.State == judgement.PQOnly && hasProblem(report, tlsreport.UnansweredTLS12) {
+			return judgement.Line{State: judgement.Unknown, Reason: "accepts " + groups.List() + ", but did not say whether it accepts TLS 1.2"}
+		}
+		return line
 	}
 	for _, problem := range report.Problems {
 		if strings.Contains(problem, "SCAN STOPPED EARLY") {
@@ -117,6 +123,11 @@ func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsrepor
 		}
 	}
 	return judgement.Line{State: judgement.NoPQ, Reason: groups.Without("no post-quantum key exchange")}
+}
+
+// hasProblem says whether the scan reported a problem that starts so.
+func hasProblem(report *tlsreport.Report, start string) bool {
+	return slices.ContainsFunc(report.Problems, func(problem string) bool { return strings.HasPrefix(problem, start) })
 }
 
 const certificateLabel = "Certificate"

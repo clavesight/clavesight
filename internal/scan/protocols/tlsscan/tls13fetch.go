@@ -11,8 +11,8 @@ package tlsscan
 // In TLS 1.3 the Certificate message is encrypted, so the handshake has to be
 // followed far enough to decrypt it (RFC 8446):
 //
-//  1. Send a ClientHello with a key share (X25519, and X25519MLKEM768 for
-//     servers that insist on a post-quantum group).
+//  1. Send a ClientHello with a key share for a group the server accepts (see
+//     groupsForFetch).
 //  2. Read the ServerHello: it gives the cipher suite and the server's share.
 //  3. Work out the shared secret, and from it the server's "handshake traffic
 //     key" (the key schedule, RFC 8446 section 7.1).
@@ -32,10 +32,7 @@ package tlsscan
 import (
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/ecdh"
 	"crypto/hkdf"
-	"crypto/mlkem"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
@@ -44,6 +41,7 @@ import (
 	"fmt"
 	"hash"
 	"net"
+	"slices"
 
 	"golang.org/x/crypto/chacha20poly1305"
 
@@ -55,9 +53,6 @@ const (
 	suiteAES128GCM uint16 = 0x1301
 	suiteAES256GCM uint16 = 0x1302
 	suiteChaCha    uint16 = 0x1303
-
-	// The hybrid post-quantum group (the others are in registry.go).
-	groupX25519MLKEM768 uint16 = 0x11EC
 
 	handshakeEncryptedExtensions byte = 8
 	handshakeCertificate13       byte = 11
@@ -71,40 +66,65 @@ const (
 )
 
 // fetchCertificatesWithOwnTLS13 reads a server's certificates with the
-// handshake described above. serverName is sent as the SNI.
-func (s *Scanner) fetchCertificatesWithOwnTLS13() ([]*x509.Certificate, error) {
+// handshake described above. accepted are the groups the scan found.
+func (s *Scanner) fetchCertificatesWithOwnTLS13(accepted []tlsreport.GroupReport) ([]*x509.Certificate, error) {
 	conn, err := s.connect()
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
-	return readCertificatesTLS13(conn, s.ServerName, []uint16{suiteAES128GCM, suiteAES256GCM, suiteChaCha})
+	return readCertificatesTLS13(conn, s.ServerName, s.alpn, groupsForFetch(accepted), []uint16{suiteAES128GCM, suiteAES256GCM, suiteChaCha})
 }
 
-// readCertificatesTLS13 does the handshake on a connection. suites is the
-// list of cipher suites offered, in order (the tests vary it).
-func readCertificatesTLS13(conn net.Conn, serverName string, suites []uint16) ([]*x509.Certificate, error) {
-	// Our keys: X25519, and the two halves of X25519MLKEM768.
-	x25519Key, err := ecdh.X25519().GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, err
+// groupsForFetch chooses the groups to send keys for: X25519, by itself and with
+// ML-KEM, which nearly every server takes. For one that takes neither, it is the
+// first group the scan found accepted that we can make a key for: a server set
+// up for ML-KEM-1024 only, for example.
+func groupsForFetch(accepted []tlsreport.GroupReport) []uint16 {
+	usual := []uint16{groupX25519MLKEM768, tlsreport.GroupX25519}
+	usable := []uint16{}
+	for _, report := range accepted {
+		for _, group := range tlsreport.TLS13Groups {
+			if tlsreport.HexID(group.ID) != report.ID {
+				continue
+			}
+			if slices.Contains(usual, group.ID) {
+				return usual
+			}
+			if _, err := newGroupKey(group.ID); err == nil {
+				usable = append(usable, group.ID)
+			}
+		}
 	}
-	mlkemKey, err := mlkem.GenerateKey768()
-	if err != nil {
-		return nil, err
+	if len(usable) == 0 {
+		return usual
 	}
-	hybridShare := append(mlkemKey.EncapsulationKey().Bytes(), x25519Key.PublicKey().Bytes()...)
+	return usable[:1]
+}
+
+// readCertificatesTLS13 does the handshake on a connection. alpn names the
+// application protocols, for a server that insists (see alpn.go); a key is sent
+// for each of groups; suites are the cipher suites offered, in order.
+func readCertificatesTLS13(conn net.Conn, serverName string, alpn []string, groups, suites []uint16) ([]*x509.Certificate, error) {
+	keys := map[uint16]*groupKey{}
+	shares := []keyShare{}
+	for _, group := range groups {
+		key, err := newGroupKey(group)
+		if err != nil {
+			return nil, err
+		}
+		keys[group] = key
+		shares = append(shares, key.share)
+	}
 
 	hello := buildClientHello(clientHelloOptions{
-		Version:      tlsreport.VersionTLS13,
-		CipherSuites: suites,
-		Groups:       []uint16{groupX25519MLKEM768, tlsreport.GroupX25519, tlsreport.GroupSecp256r1, tlsreport.GroupSecp384r1},
-		KeyShares: []keyShare{
-			{Group: groupX25519MLKEM768, PublicKey: hybridShare},
-			{Group: tlsreport.GroupX25519, PublicKey: x25519Key.PublicKey().Bytes()},
-		},
+		Version:          tlsreport.VersionTLS13,
+		CipherSuites:     suites,
+		Groups:           groups,
+		KeyShares:        shares,
 		SignatureSchemes: tlsreport.SignatureSchemeIDs(),
 		ServerName:       serverName,
+		ALPN:             alpn,
 	})
 	if _, err := conn.Write(hello); err != nil {
 		return nil, err
@@ -138,25 +158,11 @@ func readCertificatesTLS13(conn net.Conn, serverName string, suites []uint16) ([
 	}
 
 	// The shared secret.
-	var secret []byte
-	switch group {
-	case tlsreport.GroupX25519:
-		secret, err = x25519Secret(x25519Key, share)
-	case groupX25519MLKEM768:
-		if len(share) != mlkem.CiphertextSize768+32 {
-			return nil, errors.New("the server's X25519MLKEM768 share has the wrong length")
-		}
-		var fromMLKEM, fromX25519 []byte
-		if fromMLKEM, err = mlkemKey.Decapsulate(share[:mlkem.CiphertextSize768]); err != nil {
-			return nil, err
-		}
-		if fromX25519, err = x25519Secret(x25519Key, share[mlkem.CiphertextSize768:]); err != nil {
-			return nil, err
-		}
-		secret = append(fromMLKEM, fromX25519...)
-	default:
+	key, offered := keys[group]
+	if !offered {
 		return nil, fmt.Errorf("the server chose group 0x%04X, which was not offered a key", group)
 	}
+	secret, err := key.secret(share)
 	if err != nil {
 		return nil, err
 	}
@@ -258,16 +264,6 @@ func readRecordKeepingHeader(conn net.Conn, header []byte) (byte, []byte, error)
 	return recordType, payload, nil
 }
 
-// x25519Secret works out the shared secret from our key and the server's
-// public key.
-func x25519Secret(own *ecdh.PrivateKey, peer []byte) ([]byte, error) {
-	public, err := ecdh.X25519().NewPublicKey(peer)
-	if err != nil {
-		return nil, errors.New("the server's X25519 key is not valid")
-	}
-	return own.ECDH(public)
-}
-
 // parseServerHelloShare reads from a ServerHello (without its 4-byte
 // handshake header) the cipher suite and the server's key share, and says
 // whether it is really a HelloRetryRequest.
@@ -363,7 +359,8 @@ func expandLabel(newHash func() hash.Hash, secret []byte, label string, context 
 
 // parseCertificates13 reads a TLS 1.3 Certificate message: a "request
 // context" (empty from a server), then a list of certificates each followed
-// by its extensions.
+// by its extensions. If one cannot be read, the chain ends there: the first is
+// the server's own, and must be readable.
 func parseCertificates13(message []byte) ([]*x509.Certificate, error) {
 	reader := &byteReader{data: message}
 	reader.bytes(reader.uint8()) // request context
@@ -377,6 +374,9 @@ func parseCertificates13(message []byte) ([]*x509.Certificate, error) {
 			break
 		}
 		certificate, err := x509.ParseCertificate(der)
+		if err != nil && len(chain) > 0 {
+			return chain, nil
+		}
 		if err != nil {
 			return nil, fmt.Errorf("could not read a certificate: %w", err)
 		}
@@ -384,6 +384,9 @@ func parseCertificates13(message []byte) ([]*x509.Certificate, error) {
 	}
 	if reader.failed || list.failed {
 		return nil, errors.New("could not read the server's Certificate message")
+	}
+	if len(chain) == 0 {
+		return nil, errors.New("the server's Certificate message has no certificate in it")
 	}
 	return chain, nil
 }

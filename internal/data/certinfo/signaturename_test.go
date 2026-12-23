@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -78,5 +79,27 @@ func TestSLHDSA(t *testing.T) {
 	}
 	if len(SLHDSAByOID) != 12 {
 		t.Errorf("%d parameter sets", len(SLHDSAByOID))
+	}
+}
+
+// TestEd448 checks that Ed448, which Go cannot read either, is named, in a
+// certificate that signs itself (made with OpenSSL 3.5).
+func TestEd448(t *testing.T) {
+	data, err := os.ReadFile("testdata/ed448.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode(data)
+	certificate, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := DescribePublicKey(certificate)
+	if key.Algorithm != "Ed448" || key.Text() != "Ed448" {
+		t.Errorf("key: %+v (%q)", key, key.Text())
+	}
+	name := SignatureAlgorithmName(certificate)
+	if name != "Ed448" || !slices.Equal(CertificateSignaturePrimitives(name), []string{"Ed448"}) {
+		t.Errorf("signature: %q, %q", name, CertificateSignaturePrimitives(name))
 	}
 }

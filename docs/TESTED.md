@@ -50,6 +50,8 @@ TLS 1.3 server with an ML-DSA-65 certificate (nginx, OpenSSL 3.5.10, Debian 13).
 TLS 1.3 servers that accept none of the usual elliptic curve groups (`openssl s_server`, OpenSSL 3.5, 2026-12-22).
 
 - X25519MLKEM768 alone, with an ML-DSA-65 certificate: reported as *PQ only*. Before, Clavesight found no TLS at all.
+- ML-DSA-87 certificate with only MLKEM1024, SecP384r1MLKEM1024, SecP256r1MLKEM768, MLKEM768 or P-384 (OpenSSL 3.5.10, 2026-12-23): the certificate is read with each. Before, it was missing from all five reports.
+- Ed448 certificate with only P-256 (the same OpenSSL and day): the certificate is read, and its key and signature are named.
 - brainpoolP256r1 alone: reported as *No PQ*. Its signature schemes cannot be tested.
 
 ### TLS 1.2 curves with an ECDSA certificate

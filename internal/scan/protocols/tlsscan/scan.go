@@ -19,9 +19,7 @@ package tlsscan
 
 import (
 	"bytes"
-	"crypto/ecdh"
 	"crypto/ecdsa"
-	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -114,6 +112,10 @@ type Scanner struct {
 	// unanswered lists the offers that were still not answered after a second
 	// try, though the server had answered others (see probeConfirmed).
 	unanswered []string
+
+	// unansweredVersions are the TLS 1.2 and older versions whose offer got no
+	// answer, though the server had answered others (see askVersionsAgain).
+	unansweredVersions []uint16
 
 	// incomplete says why the scan did not finish (package coverage).
 	incomplete []string
@@ -309,6 +311,12 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
 			" got no answer, though the server answered other offers; its result may be incomplete)")
 	}
+	for _, version := range s.unansweredVersions {
+		// (For TLS 1.2 the text starts with tlsreport.UnansweredTLS12.)
+		s.addProblem("no answer to the " + tlsreport.VersionName(version) + " offer, though the server answered others: " +
+			"it may accept that version all the same (unless this server refuses an offer by saying nothing)")
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
+	}
 	if len(s.cutShort) > 0 {
 		s.addProblem("the server stopped answering part of the way through " + strings.Join(s.cutShort, ", ") +
 			", so more may be accepted than is listed (unless this server refuses an offer by saying nothing)")
@@ -393,10 +401,10 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 	} else if supported[tlsreport.VersionTLS13] && s.blocked == nil {
 		// Go's TLS client cannot get the certificate of a server that
 		// signs only with ML-DSA (see tls13fetch.go): try our own.
-		if own, ownErr := s.fetchCertificatesWithOwnTLS13(); ownErr == nil {
+		if own, ownErr := s.fetchCertificatesWithOwnTLS13(report.KeyExchange.TLS13Groups); ownErr == nil {
 			certificates.add(own, "TLS 1.3 handshake read by Clavesight")
 			report.Notes = append(report.Notes, "The certificate was read with Clavesight's own TLS 1.3 handshake, because "+
-				"Go's TLS client could not complete one with this server (its certificate chain may be signed with ML-DSA, "+
+				"Go's TLS client could not complete one with this server (its certificate chain may be signed with ML-DSA or Ed448, "+
 				"which Go does not offer). The handshake stops after the Certificate message: the server's signature was not checked.")
 			err = nil
 		}
@@ -422,7 +430,8 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 // ---------------------------------------------------------------------------
 
 // scanVersions tries each TLS version. It returns the versions accepted, and
-// the server's answer for each.
+// the server's answer for each. An older version whose offer got no answer is
+// tried again at the end (see askVersionsAgain).
 func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 	supported := map[uint16]bool{}
 	answers := map[uint16]*serverResponse{}
@@ -435,22 +444,54 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
 	slowChecked := false
+	unsure := []uint16{}
 	for _, version := range order {
-		ok, answer := s.supportsVersion(version)
+		ok, answer, err := s.supportsVersion(version)
 		if !ok && !s.Datagram && s.sawSilence && !slowChecked && s.slowNote == "" {
 			// The first silence: is the server only slow? (See trySlow.)
 			slowChecked = true
 			if s.trySlow() {
-				ok, answer = s.supportsVersion(version)
+				ok, answer, err = s.supportsVersion(version)
 			} else if s.plainText {
 				break
 			}
 		}
 		if ok {
 			supported[version], answers[version] = true, answer
+		} else if version != tlsreport.VersionTLS13 && inconclusive(err) {
+			unsure = append(unsure, version) // (TLS 1.3 has probeConfirmed)
 		}
 	}
+	s.askVersionsAgain(unsure, supported, answers)
 	return supported, answers
+}
+
+// askVersionsAgain offers once more the TLS 1.2 and older versions that got no
+// answer, if the server turned out to answer others. A lost packet or a busy
+// moment would otherwise read as "not accepted", and a server that has
+// post-quantum key exchange in TLS 1.3 as one that accepts nothing else.
+//
+// The newest goes first. If that gets no answer either, silence is probably how
+// this server refuses, so the others are not waited for again. What is still
+// not known is noted for the report. Over UDP silence is the usual refusal, and
+// each offer has been made twice (see probe).
+func (s *Scanner) askVersionsAgain(unsure []uint16, supported map[uint16]bool, answers map[uint16]*serverResponse) {
+	if !s.answered || s.Datagram {
+		return
+	}
+	s.unansweredVersions = nil // (the versions may be scanned more than once)
+	for _, version := range slices.Backward(unsure) {
+		if len(s.unansweredVersions) == 0 && s.blocked == nil {
+			ok, answer, err := s.supportsVersion(version)
+			if ok {
+				supported[version], answers[version] = true, answer
+			}
+			if !inconclusive(err) {
+				continue
+			}
+		}
+		s.unansweredVersions = append(s.unansweredVersions, version)
+	}
 }
 
 // plainOrHTTPSOnly asks (see speaksPlainHTTP) unless a text answer has told
@@ -504,8 +545,9 @@ func (s *Scanner) trySlow() bool {
 
 // supportsVersion offers the server everything we know, but only the given
 // version, and checks whether it agrees. If it does, the server's answer is
-// returned too, so the cipher suite scan can reuse it.
-func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
+// returned too, so the cipher suite scan can reuse it. If there was no answer,
+// the error says why.
+func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse, error) {
 	var options clientHelloOptions
 	if version == tlsreport.VersionTLS13 {
 		options = s.tls13Options()
@@ -534,14 +576,14 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 			s.sawAlert = true
 			s.unrecognizedName = s.unrecognizedName || alert.description == alertUnrecognizedName
 		}
-		return false, nil
+		return false, nil, err
 	}
 	// The server may answer with an older version than we asked for.
 	// That means it does not support the one we asked for.
 	if response.Hello.Version != version {
-		return false, nil
+		return false, nil, nil
 	}
-	return true, response
+	return true, response, nil
 }
 
 // newestLegacyVersion returns the newest supported version below TLS 1.3,
@@ -1169,21 +1211,10 @@ func (s *Scanner) tls13Options() clientHelloOptions {
 // P-521. We never use the private halves: we hang up long before they would
 // be needed.
 func standardKeyShares() []keyShare {
-	curves := []struct {
-		group uint16
-		curve ecdh.Curve
-	}{
-		{tlsreport.GroupX25519, ecdh.X25519()},
-		{tlsreport.GroupSecp256r1, ecdh.P256()},
-		{tlsreport.GroupSecp384r1, ecdh.P384()},
-		{tlsreport.GroupSecp521r1, ecdh.P521()},
-	}
-
 	shares := []keyShare{}
-	for _, c := range curves {
-		key, err := c.curve.GenerateKey(rand.Reader)
-		if err == nil {
-			shares = append(shares, keyShare{Group: c.group, PublicKey: key.PublicKey().Bytes()})
+	for _, group := range []uint16{tlsreport.GroupX25519, tlsreport.GroupSecp256r1, tlsreport.GroupSecp384r1, tlsreport.GroupSecp521r1} {
+		if key, err := newGroupKey(group); err == nil {
+			shares = append(shares, key.share)
 		}
 	}
 	return shares

@@ -94,7 +94,7 @@ func fetchFrom(t *testing.T, first []byte, then func(*encrypter) []byte) (int, e
 		}
 		_, _ = server.Write(append(record(recordHandshake, hello), then(&encrypter{aead: aead, iv: iv})...))
 	}()
-	chain, err := readCertificatesTLS13(client, "fetch.test", []uint16{suiteAES128GCM})
+	chain, err := readCertificatesTLS13(client, "fetch.test", nil, []uint16{groupX25519MLKEM768, tlsreport.GroupX25519}, []uint16{suiteAES128GCM})
 	return len(chain), err
 }
 
@@ -130,7 +130,7 @@ func TestCertificateFetchAnswers(t *testing.T) {
 		"extensions cut":      {first: record(recordHandshake, cutShort), want: "could not read the server's ServerHello"},
 		"group not offered":   {first: record(recordHandshake, helloWithShare(suiteAES128GCM, 0x0017, make([]byte, 65))), want: "group 0x0017"},
 		"suite not offered":   {first: record(recordHandshake, helloWithShare(0x1399, tlsreport.GroupX25519, bytes.Repeat([]byte{9}, 32))), want: "cipher suite 0x1399"},
-		"key of wrong length": {first: record(recordHandshake, helloWithShare(suiteAES128GCM, tlsreport.GroupX25519, make([]byte, 31))), want: "X25519 key is not valid"},
+		"key of wrong length": {first: record(recordHandshake, helloWithShare(suiteAES128GCM, tlsreport.GroupX25519, make([]byte, 31))), want: "has the wrong length"},
 		"hybrid cut short":    {first: record(recordHandshake, helloWithShare(suiteAES128GCM, groupX25519MLKEM768, make([]byte, 31))), want: "wrong length"},
 
 		"certificate": {then: func(e *encrypter) []byte { return e.seal(append(slices.Clone(good), recordHandshake)) }},
