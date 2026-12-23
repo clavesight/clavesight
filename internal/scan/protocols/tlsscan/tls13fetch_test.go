@@ -11,6 +11,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // TestOwnTLS13ReadsCertificate starts a normal Go TLS 1.3 server and checks
@@ -62,7 +64,7 @@ func TestOwnTLS13ReadsCertificate(t *testing.T) {
 			t.Fatal(err)
 		}
 		conn.SetDeadline(time.Now().Add(5 * time.Second))
-		chain, err := readCertificatesTLS13(conn, "own-tls13.test", []uint16{suite})
+		chain, err := readCertificatesTLS13(conn, "own-tls13.test", nil, []uint16{groupX25519MLKEM768, tlsreport.GroupX25519}, []uint16{suite})
 		conn.Close()
 		if err != nil {
 			t.Fatalf("suite %#x: %v", suite, err)

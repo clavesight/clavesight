@@ -1,6 +1,8 @@
 package tlsscan
 
-// Two things needed for old equipment, such as printers and network devices.
+// What Go's TLS client does not offer unless told to: cipher suites needed for
+// old equipment, such as printers and network devices, and the newest group.
+// Also how to recognise plain HTTP.
 
 import (
 	"crypto/tls"
@@ -25,6 +27,15 @@ func EveryGoCipherSuite() []uint16 {
 		ids = append(ids, suite.ID)
 	}
 	return ids
+}
+
+// everyGoGroup lists every key exchange group Go's TLS library can use. By
+// default it leaves out ML-KEM-1024 by itself, which is the only one accepted
+// by a server set up for the American government's CNSA 2.0 rules. (Go ignores
+// the order of this list and has its own.)
+var everyGoGroup = []tls.CurveID{
+	tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.MLKEM1024,
+	tls.CurveP384, tls.CurveP521, tls.X25519, tls.CurveP256,
 }
 
 // speaksPlainHTTP asks for a web page without any encryption, and says

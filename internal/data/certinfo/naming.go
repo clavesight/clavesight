@@ -46,7 +46,8 @@ func KeyPrimitives(algorithm string, bits int, curve string) []string {
 		before, _, _ := strings.Cut(algorithm, "+")
 		return []string{before}
 	case "Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024":
-		// Found as private key files on disk (the host scan's inventory);
+		// Found as private key files on disk (the host scan's inventory), and
+		// Ed448 in certificates;
 		// also the key exchange and signature scheme primitives.
 		return []string{algorithm}
 	}
@@ -61,8 +62,8 @@ func KeyPrimitives(algorithm string, bits int, curve string) []string {
 // "ECDSA-SHA384", "SHA256-RSAPSS" or "Ed25519".
 func CertificateSignaturePrimitives(name string) []string {
 	switch name {
-	case "Ed25519":
-		return []string{"Ed25519"}
+	case "Ed25519", "Ed448":
+		return []string{name}
 	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 		// Post-quantum; checked before the "DSA" test below, which
 		// would otherwise take it for classic DSA.

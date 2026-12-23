@@ -49,10 +49,13 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 	if certificate.PublicKeyAlgorithm == x509.UnknownPublicKeyAlgorithm {
 		// Go knows nothing about it: name the type by its number (OID)
 		// rather than writing Go's "0". Post-quantum SLH-DSA, which Go
-		// does not read, is named from its OID.
+		// does not read, is named from its OID, and so is Ed448.
 		if oid, ok := publicKeyOID(certificate.RawSubjectPublicKeyInfo); ok {
 			if name, isSLHDSA := SLHDSAByOID[oid.String()]; isSLHDSA {
 				return PublicKeyReport{Algorithm: name}
+			}
+			if oid.Equal(oidEd448) {
+				return PublicKeyReport{Algorithm: "Ed448", Bits: 448}
 			}
 			return PublicKeyReport{Algorithm: "unknown key type " + oid.String()}
 		}
@@ -68,7 +71,7 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 // as VeriSign's 1996 Class 3 root in Java's list), and calls it, like any
 // other algorithm it does not know, "0". So the algorithm's number (OID)
 // is read from the certificate: MD2 with RSA becomes "MD2-RSA", which the
-// policy knows, and anything else "unknown signature algorithm" with its
+// policy knows, Ed448 and SLH-DSA get their names, and anything else "unknown signature algorithm" with its
 // OID, never "0".
 func SignatureAlgorithmName(certificate *x509.Certificate) string {
 	if certificate.SignatureAlgorithm != x509.UnknownSignatureAlgorithm {
@@ -86,6 +89,9 @@ func SignatureAlgorithmName(certificate *x509.Certificate) string {
 	}
 	if parts.Algorithm.Algorithm.Equal(oidMD2WithRSA) {
 		return "MD2-RSA"
+	}
+	if parts.Algorithm.Algorithm.Equal(oidEd448) {
+		return "Ed448"
 	}
 	if name, isSLHDSA := SLHDSAByOID[parts.Algorithm.Algorithm.String()]; isSLHDSA {
 		return name
@@ -113,6 +119,9 @@ var SLHDSAByOID = map[string]string{
 	"2.16.840.1.101.3.4.3.30": "SLH-DSA-SHAKE-256s",
 	"2.16.840.1.101.3.4.3.31": "SLH-DSA-SHAKE-256f",
 }
+
+// oidEd448 is Ed448, for a key and a signature alike (RFC 8410).
+var oidEd448 = asn1.ObjectIdentifier{1, 3, 101, 113}
 
 // oidMD2WithRSA is md2WithRSAEncryption (RFC 3279).
 var oidMD2WithRSA = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 2}

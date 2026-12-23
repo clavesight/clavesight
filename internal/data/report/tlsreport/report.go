@@ -240,3 +240,9 @@ const (
 // though the server answered others. The readiness report looks for it, to
 // say "unknown" not "no".
 const UnansweredPostQuantum = "no answer to some post-quantum offers"
+
+// UnansweredTLS12 starts the problem the TLS scan reports when the server said
+// nothing to the TLS 1.2 offer, though it answered others. It may accept TLS
+// 1.2 all the same, so nobody can say that it accepts only post-quantum key
+// exchange.
+const UnansweredTLS12 = "no answer to the TLS 1.2 offer"

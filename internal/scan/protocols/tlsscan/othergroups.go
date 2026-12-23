@@ -10,9 +10,6 @@ package tlsscan
 // nothing.
 
 import (
-	"crypto/ecdh"
-	"crypto/mlkem"
-	"crypto/rand"
 	"errors"
 	"slices"
 
@@ -56,49 +53,12 @@ func (s *Scanner) tryOtherGroups(refusal error) *serverResponse {
 // postQuantumKeyShare makes a fresh public key for a post-quantum group, for
 // the scans that need the server to go on with the handshake. As with
 // standardKeyShares, the private half is never used. It returns none for a
-// group we cannot make a key for (Go has no ML-KEM-512, or Brainpool curves):
-// the server then asks for one, which is still an answer to all but the
-// signature scheme scan.
-//
-// The two halves of a hybrid are in the order of its name, except that
-// X25519MLKEM768 has ML-KEM first (draft-ietf-tls-ecdhe-mlkem).
+// group we cannot make a key for (see newGroupKey): the server then asks for
+// one, which is still an answer to all but the signature scheme scan.
 func postQuantumKeyShare(group uint16) []keyShare {
-	curve := func(c ecdh.Curve) []byte {
-		key, err := c.GenerateKey(rand.Reader)
-		if err != nil {
-			return nil
-		}
-		return key.PublicKey().Bytes()
-	}
-	kem768 := func() []byte {
-		key, err := mlkem.GenerateKey768()
-		if err != nil {
-			return nil
-		}
-		return key.EncapsulationKey().Bytes()
-	}
-	kem1024 := func() []byte {
-		key, err := mlkem.GenerateKey1024()
-		if err != nil {
-			return nil
-		}
-		return key.EncapsulationKey().Bytes()
-	}
-
-	var public []byte
-	switch group {
-	case groupX25519MLKEM768:
-		public = slices.Concat(kem768(), curve(ecdh.X25519()))
-	case 0x11EB: // SecP256r1MLKEM768
-		public = slices.Concat(curve(ecdh.P256()), kem768())
-	case 0x11ED: // SecP384r1MLKEM1024
-		public = slices.Concat(curve(ecdh.P384()), kem1024())
-	case 0x0201: // MLKEM768
-		public = kem768()
-	case 0x0202: // MLKEM1024
-		public = kem1024()
-	default:
+	key, err := newGroupKey(group)
+	if err != nil {
 		return []keyShare{}
 	}
-	return []keyShare{{Group: group, PublicKey: public}}
+	return []keyShare{key.share}
 }

@@ -91,10 +91,11 @@ func (s *Scanner) keepPace() {
 }
 
 // addAnsweredGroup adds the group of the version check's answer to those
-// found, if the scan was stopped before it got that far: without it the list
-// could look as if the server accepted only post-quantum groups.
+// found, if it is not there: the scan was stopped before it got that far, or the
+// server stopped answering. Without it the list could look as if the server
+// accepted only post-quantum groups.
 func (s *Scanner) addAnsweredGroup(groups []tlsreport.GroupReport, answer *serverResponse) []tlsreport.GroupReport {
-	if s.blocked == nil || answer == nil {
+	if answer == nil {
 		return groups
 	}
 	group, known := DescribeTLS13Group(answer.Hello.KeyShareGroup)

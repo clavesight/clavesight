@@ -49,12 +49,14 @@ func newCertificateCollection() *certificateCollection {
 }
 
 // addRaw adds a chain of raw (DER) certificates, leaf first. "when" is a
-// short description of where it came from, for the report.
+// short description of where it came from, for the report. If one cannot be
+// read, those before it are still added: the first is the server's own.
 func (c *certificateCollection) addRaw(rawChain [][]byte, when string) error {
 	chain := []*x509.Certificate{}
 	for _, raw := range rawChain {
 		certificate, err := x509.ParseCertificate(raw)
 		if err != nil {
+			c.add(chain, when)
 			return err
 		}
 		chain = append(chain, certificate)
@@ -275,6 +277,7 @@ func (s *Scanner) fetchCertificatesWithStandardTLS() (tls.ConnectionState, error
 		MinVersion:         tls.VersionTLS10,
 		NextProtos:         s.alpn,
 		CipherSuites:       EveryGoCipherSuite(), // see oldservers.go
+		CurvePreferences:   everyGoGroup,
 	}
 
 	conn, err := s.connect()
