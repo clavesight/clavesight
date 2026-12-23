@@ -56,7 +56,10 @@ func (Subject) Needs() []string { return []string{truststore.Name, machinecerts.
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
 func (Subject) Shown() subject.Shown {
-	return subject.Shown{Starts: []string{"Certificate file ", "Certificate in Windows store ", "Private key file "}}
+	return subject.Shown{
+		Starts:   []string{"Certificate file ", "Certificate in Windows store ", "Private key file "},
+		Contains: []string{" root CA certificates in "}, // the ones that count them (noteQuantumRoots)
+	}
 }
 
 // ReadinessAnswer is empty: the inventory gives no readiness answer.
@@ -411,7 +414,7 @@ func addCertificateFiles(files []certreport.CertificateFile, b subject.CBOM) {
 				key = *c.PublicKey
 			}
 			ref := b.AddCertificate(subject.CertificateComponent{
-				Name:               certificateName(c.Subject, c.SHA256Fingerprint),
+				Name:               certinfo.CertificateName(c.Subject, nil, c.SHA256Fingerprint),
 				Subject:            c.Subject,
 				Issuer:             c.Issuer,
 				NotBefore:          c.NotBefore,
@@ -438,18 +441,6 @@ func addCertificateFiles(files []certreport.CertificateFile, b subject.CBOM) {
 		}
 		b.AddMachineProperty(subject.Property{Name: name, Value: text})
 	}
-}
-
-// certificateName names a certificate by its subject, or, when that is
-// empty, by the start of its fingerprint.
-func certificateName(name, fingerprint string) string {
-	switch {
-	case name != "":
-		return name
-	case len(fingerprint) > 16:
-		return "SHA-256 " + fingerprint[:16] + "..."
-	}
-	return "(no name)"
 }
 
 // Section says where in the host report the part is drawn (see subject.Sectioned).

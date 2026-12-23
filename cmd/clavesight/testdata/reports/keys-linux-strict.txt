@@ -1,0 +1,917 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight strict policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS, SSH or VPN software found)
+Certificates:  Classical
+Overall:       Unknown
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+CERTIFICATES AND KEYS
+---------------------
+  The certificates, keys and signing keys on this machine, and the trust stores that decide which
+  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
+  host keys are under SSH.
+
+  TRUST STORES
+    Trusted root certificate authorities.
+    STORE             KIND             ROOTS                NOT IN SYSTEM STORE  IGNORED  DEFAULT FOR
+    /etc/ssl/ca.pem   system (note 1)  6 (1 added locally)
+    /opt/jdk/cacerts  java (note 1)    2
+    Note 1: Read in full.
+
+    Non-compliant root certificates (a weak key, or one a policy rule refuses):
+      2 root certificates from the distribution have quantum-vulnerable keys, which only their CAs can
+      replace. They are counted in the findings, not listed.
+      ROOT                                                KEY            UNTIL       COMPLIANCE
+      CN=Added Too                                        RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   /etc/ssl/ca.pem, /opt/jdk/cacerts
+      CN=Weak Root                                        RSA 1024 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key; RSA key too small)
+          In stores:   /etc/ssl/ca.pem
+      SHA-256 a600000000000000... (not a CA certificate:  ECDSA P-256    2040-01-02  non-compliant
+      trusted only as itself) (trusted for servers,
+      mail) (until 2027)
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   /etc/ssl/ca.pem
+
+    Locally added root certificates:
+      ROOT                                                KEY            UNTIL       COMPLIANCE
+      SHA-256 a600000000000000... (not a CA certificate:  ECDSA P-256    2040-01-02  non-compliant
+      trusted only as itself) (trusted for servers,
+      mail) (until 2027)
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          From:        /anchors/unnamed.pem
+          In stores:   /etc/ssl/ca.pem
+      CN=Added Too                                        RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          From:        /anchors/too.pem
+          In stores:   /opt/jdk/cacerts
+
+  MACHINE CERTIFICATES
+    The certificates that identify this machine, such as those of its web, mail or remote desktop
+    servers.
+
+    hostonly.example
+      Store:         /etc/ssl/b7.pem (machine)
+      Issuer:        CN=Issuing
+      Valid:         2020-01-02 to 2040-01-02
+      Key:           ECDSA P-256 [non-compliant (ECDSA, P-256: quantum-vulnerable)]
+      Signature:     RSA with SHA-1 [non-compliant (RSA: quantum-vulnerable; SHA-1: deprecated)]
+      Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA: quantum-vulnerable;
+                     RSA-1024: RSA key too small)], signature RSA with SHA-1 [non-compliant (RSA:
+                     quantum-vulnerable; SHA-1: deprecated)])
+      Chain:         incomplete: the next issuer is not in this machine's stores
+      Private key:   /etc/ssl/b7.key
+      Post-quantum:  not ready (key ECDSA P-256 classical; signature RSA with SHA-1 classical; issuer
+                     Issuing key RSA 1024 bits classical; issuer Issuing signature RSA with SHA-1
+                     classical; the issuer is not in the machine's stores, so the chain above is not
+                     known)
+
+    CN=web.example
+      Store:         /etc/ssl/b1.pem (machine)
+      Issuer:        CN=Issuing
+      Valid:         2020-01-02 to 2040-01-02
+      Key:           ECDSA P-256 [non-compliant (ECDSA, P-256: quantum-vulnerable)]
+      Signature:     RSA with SHA-1 [non-compliant (RSA: quantum-vulnerable; SHA-1: deprecated)]
+      Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA: quantum-vulnerable;
+                     RSA-1024: RSA key too small)], signature RSA with SHA-1 [non-compliant (RSA:
+                     quantum-vulnerable; SHA-1: deprecated)])
+      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [non-compliant (ECDSA,
+                     P-256: quantum-vulnerable)], signature RSA with SHA-256 [non-compliant (RSA:
+                     quantum-vulnerable)])
+      Issuer above:  CN=Root One (root, key RSA 4096 bits, signature RSA with SHA-256)
+      Private key:   /etc/ssl/b1.key
+      Post-quantum:  not ready (key ECDSA P-256 classical; signature RSA with SHA-1 classical; issuer
+                     Issuing key RSA 1024 bits classical; issuer Issuing signature RSA with SHA-1
+                     classical; issuer SHA-256 b300000000000000... key ECDSA P-256 classical; issuer
+                     SHA-256 b300000000000000... signature RSA with SHA-256 classical; issuer Root One
+                     key RSA 4096 bits classical)
+
+    CN=old.example
+      Store:         /etc/ssl/b4.pem (machine)
+      Issuer:        CN=Issuing
+      Valid:         2020-01-02 to 2021-01-02 (expired: not judged)
+      Key:           RSA 1024 bits
+      Signature:     RSA with SHA-1
+      Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits, signature RSA with SHA-1)
+      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256, signature RSA with
+                     SHA-256)
+      Issuer above:  CN=Root One (root, key RSA 4096 bits, signature RSA with SHA-256)
+      Private key:   /etc/ssl/b4.key
+      Post-quantum:  not ready (key RSA 1024 bits classical; signature RSA with SHA-1 classical; issuer
+                     Issuing key RSA 1024 bits classical; issuer Issuing signature RSA with SHA-1
+                     classical; issuer SHA-256 b300000000000000... key ECDSA P-256 classical; issuer
+                     SHA-256 b300000000000000... signature RSA with SHA-256 classical; issuer Root One
+                     key RSA 4096 bits classical)
+
+    SHA-256 b500000000000000...
+      Store:         /etc/ssl/b5.pem (machine)
+      Issuer:        CN=Issuing
+      Valid:         2020-01-02 to 2040-01-02
+      Key:           ML-DSA-65 [compliant]
+      Signature:     RSA with SHA-1 [non-compliant (RSA: quantum-vulnerable; SHA-1: deprecated)]
+      Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA: quantum-vulnerable;
+                     RSA-1024: RSA key too small)], signature RSA with SHA-1 [non-compliant (RSA:
+                     quantum-vulnerable; SHA-1: deprecated)])
+      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [non-compliant (ECDSA,
+                     P-256: quantum-vulnerable)], signature RSA with SHA-256 [non-compliant (RSA:
+                     quantum-vulnerable)])
+      Chain:         incomplete: the next issuer is not in this machine's stores
+      Private key:   /etc/ssl/b5.key
+      Post-quantum:  partly (key ML-DSA-65 post-quantum; signature RSA with SHA-1 classical; issuer
+                     Issuing key RSA 1024 bits classical; issuer Issuing signature RSA with SHA-1
+                     classical; issuer SHA-256 b300000000000000... key ECDSA P-256 classical; issuer
+                     SHA-256 b300000000000000... signature RSA with SHA-256 classical; the issuer is not
+                     in the machine's stores, so the chain above is not known)
+
+    CN=self.example
+      Store:         /etc/ssl/b6.pem (machine)
+      Issuer:        CN=self.example
+      Valid:         2020-01-02 to 2040-01-02
+      Key:           ECDSA P-256 [non-compliant (ECDSA, P-256: quantum-vulnerable)]
+      Signature:     self-signed
+      Private key:   /etc/ssl/b6.key
+      Post-quantum:  not ready (key ECDSA P-256 classical)
+
+  CERTIFICATE FILES
+    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
+    certificates the machine presents. They do not change the Certificates answer.
+    PATH              OWNER    KEY            SIGNATURE         VALID TO              PRIVATE KEY
+    /srv/one.crt      machine  RSA 4096 bits  self-signed       2040-01-02
+        Subject:     File Root One (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+    /srv/copy.crt     machine  RSA 4096 bits  self-signed       2040-01-02
+        Subject:     File Root One (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+    /srv/two.crt      machine  ECDSA P-256    self-signed       2040-01-02
+        Subject:     File Root Two (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+    /srv/weak.crt     machine  RSA 1024 bits  self-signed       2040-01-02
+        Subject:     File Weak Root (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key; RSA key too
+                     small)
+    /srv/issuing.crt  machine  RSA 4096 bits  RSA with SHA-1    2040-01-02
+        Subject: Issuing (CA)   Compliance: non-compliant (quantum-vulnerable; deprecated)
+    /srv/leaf.crt     machine  ECDSA P-256    RSA with SHA-256  2040-01-02
+        Subject: (no subject)   Compliance: non-compliant (quantum-vulnerable)
+    /srv/expired.crt  machine  RSA 1024 bits  RSA with MD5      2021-01-02 (expired)
+        Subject: Expired   Compliance: not assessed (expired)
+    /srv/self.crt     machine  RSA 1024 bits  self-signed       2040-01-02
+        Subject: Self   Compliance: non-compliant (quantum-vulnerable; RSA key too small)
+    /srv/nokey.crt    machine                 RSA with SHA-256  2040-01-02
+        Subject:     No key read
+    /srv/pq.crt       machine  ML-DSA-65      ML-DSA-65         2040-01-02
+        Subject: PQ   Compliance: compliant
+
+  PRIVATE KEY FILES
+    Private keys found in files by the disk search, described from their public part only: the secret
+    part is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE
+    FILES); SSH servers' host keys are shown with the server.
+    PATH                   OWNER     KEY            FORMAT   PASSWORD  COMPLIANCE
+    /srv/leaf.key          machine   ECDSA P-256    PEM      no        non-compliant (quantum-vulnerable)
+    /home/ann/.ssh/id_rsa  user ann  RSA 4096 bits  OpenSSH  yes       non-compliant (quantum-vulnerable)
+
+  PACKAGE-SIGNING KEYS
+    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    software of their choosing installed, and they last for years. Only the publisher (the distribution
+    or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
+    judged.
+    MANAGER  NAME           KEY ID             EXPIRES  COMPLIANCE
+    rpm      Example Linux  FEDCBA9876543210   never    non-compliant
+        Key:         RSA 4096 bits
+        Found in:    /keys/base (base)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      Example Linux  FEDCBA9876543210   never    non-compliant
+        Key:         RSA 4096 bits
+        Found in:    /keys/copy (global: extra, updates)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      Version 6      ABCDEF0123456789   never    non-compliant
+        Key:         ECDSA P-256
+        Found in:    /keys/all (global; no repository uses it)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      Weak           FEDCBA9876543210   never    non-compliant
+        Key:         RSA 1024 bits
+        Found in:    /keys/one
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+    apt      The only one   FEDCBA9876543210   never    non-compliant
+        Key:         RSA 4096 bits
+        Found in:    /keys/one
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    dpkg                                       never    non-compliant
+        Key:         RSA 1024 bits
+        Found in:    /keys/one
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+    dpkg     Partly read    ABCD               never    non-compliant
+        Key:         RSA 4096 bits (one subkey is damaged)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    pkg                     fedcba9876543210…
+        Key: not known: pkg keeps only its fingerprint   Found in: /keys/one
+
+DISK AND BOOT
+-------------
+  How this machine protects its disks and its start-up.
+
+  SECURE BOOT
+    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
+    Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
+    still work, and are judged.
+    Secure Boot: on
+    2 certificates refused (dbx).
+    LIST  OWNER  KEY            VALID TO    COMPLIANCE
+    KEK          RSA 2048 bits              non-compliant
+        Subject:     a bare RSA key, no certificate
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    db           RSA 4096 bits  2040-01-02  non-compliant
+        Subject: O=Maker   Compliance: (quantum-vulnerable, and only the publisher can replace the key)
+    db
+        Subject:     No key
+
+  KERNEL MODULE SIGNING
+    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
+    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
+    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
+    kernel does not show the size of its RSA keys.
+    Module signatures: not required; signed with SHA-1: non-compliant (deprecated) (kernel 6.1.0)
+    KEYRING                NAME            COMPLIANCE
+    .builtin_trusted_keys  Size not shown  non-compliant
+        Key:         RSA (size not shown by the kernel)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    .machine               Small           non-compliant
+        Key:         RSA 1024 bits
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+
+OTHER NON-COMPLIANT FINDINGS
+----------------------------
+  Non-compliant items not shown in the sections above.
+  * 2 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts (quantum-vulnerable,
+    and only the CA can replace the key)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "signing_key",
+      "item": "rpm 0123456789ABCDEF01234567FEDCBA9876543210 (RSA 4096 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "rpm ABCDEF012345678900000000000000000000000000000000000000000000000F (ECDSA P-256)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "rpm 1123456789ABCDEF01234567FEDCBA9876543210 (RSA 1024 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "apt 2123456789ABCDEF01234567FEDCBA9876543210 (RSA 4096 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "dpkg /keys/one (RSA 1024 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "dpkg ABCD (RSA 4096 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "secure_boot_key",
+      "item": "KEK: e100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "secure_boot_key",
+      "item": "db: e200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "kernel_module_hash",
+      "item": "SHA-1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "kernel_key",
+      "item": ".builtin_trusted_keys: Size not shown (RSA)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "kernel_key",
+      "item": ".machine: Small (RSA 1024 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a400000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a500000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a600000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b700000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_signature",
+      "item": "b700000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_key",
+      "item": "b200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_signature",
+      "item": "b200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_signature",
+      "item": "b100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_key",
+      "item": "b300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_signature",
+      "item": "b300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_root_key",
+      "item": "a100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b500000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "machine_certificate_signature",
+      "item": "b500000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b600000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c500000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "c500000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c600000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "c600000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c800000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "ca00000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "ca00000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "key_file",
+      "item": "/srv/leaf.key: ECDSA P-256",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "key_file",
+      "item": "/home/ann/.ssh/id_rsa: RSA 4096 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Package signing key (rpm) FEDCBA9876543210 (Weak): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
+    "Package signing key (dpkg) /keys/one: key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
+    "2 package-signing keys (rpm) (quantum-vulnerable, and only the publisher can replace the key)",
+    "Package signing key (apt) FEDCBA9876543210 (The only one): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Package signing key (dpkg) ABCD (Partly read): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot KEK key (RSA-2048 key e100000000000000): key RSA 2048 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot db key (O=Maker): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Kernel module signatures: hash SHA-1 (SHA-1: deprecated)",
+    "Kernel key in .builtin_trusted_keys (Size not shown): key RSA (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Kernel key in .machine (Small): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
+    "Trusted root CA CN=Added Too (RSA 4096 bits key) in /etc/ssl/ca.pem, /opt/jdk/cacerts (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "Trusted root CA CN=Weak Root (RSA 1024 bits key) in /etc/ssl/ca.pem (RSA: quantum-vulnerable, and only the CA can replace the key; RSA-1024: RSA key too small)",
+    "Trusted root CA SHA-256 a600000000000000000000000000000000000000000000000000000000000000 (ECDSA P-256 key) in /etc/ssl/ca.pem (ECDSA, P-256: quantum-vulnerable, and only the CA can replace the key)",
+    "2 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts (quantum-vulnerable, and only the CA can replace the key)",
+    "Machine certificate hostonly.example (/etc/ssl/b7.pem): key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
+    "Machine certificate hostonly.example (/etc/ssl/b7.pem): signature RSA with SHA-1 by RSA 1024 bits (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate hostonly.example (/etc/ssl/b7.pem): intermediate CA certificate CN=Issuing key RSA 1024 bits (RSA: quantum-vulnerable; RSA-1024: RSA key too small)",
+    "Machine certificate hostonly.example (/etc/ssl/b7.pem): intermediate CA certificate CN=Issuing signature RSA with SHA-1 (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): signature RSA with SHA-1 by RSA 1024 bits (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): intermediate CA certificate CN=Issuing key RSA 1024 bits (RSA: quantum-vulnerable; RSA-1024: RSA key too small)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): intermediate CA certificate CN=Issuing signature RSA with SHA-1 (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): intermediate CA certificate SHA-256 b300000000000000... key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
+    "Machine certificate CN=web.example (/etc/ssl/b1.pem): intermediate CA certificate SHA-256 b300000000000000... signature RSA with SHA-256 (RSA: quantum-vulnerable)",
+    "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): signature RSA with SHA-1 by RSA 1024 bits (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): intermediate CA certificate CN=Issuing key RSA 1024 bits (RSA: quantum-vulnerable; RSA-1024: RSA key too small)",
+    "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): intermediate CA certificate CN=Issuing signature RSA with SHA-1 (RSA: quantum-vulnerable; SHA-1: deprecated)",
+    "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): intermediate CA certificate SHA-256 b300000000000000... key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
+    "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): intermediate CA certificate SHA-256 b300000000000000... signature RSA with SHA-256 (RSA: quantum-vulnerable)",
+    "Machine certificate CN=self.example (/etc/ssl/b6.pem): key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
+    "Certificate file /srv/weak.crt (File Weak Root): key RSA 1024 bits (RSA: quantum-vulnerable, and only the CA can replace the key; RSA-1024: RSA key too small)",
+    "Certificate file /srv/issuing.crt (Issuing): signature RSA with SHA-1 (RSA: quantum-vulnerable; SHA-1: deprecated); key RSA 4096 bits (quantum-vulnerable)",
+    "Certificate file /srv/self.crt (Self): key RSA 1024 bits (RSA: quantum-vulnerable; RSA-1024: RSA key too small)",
+    "2 root CA certificates in files (quantum-vulnerable, and only the CA can replace the key)",
+    "Certificate file /srv/leaf.crt (SHA-256 c600000000000000...): key ECDSA P-256, signature RSA with SHA-256 (quantum-vulnerable)",
+    "Private key file /srv/leaf.key: key ECDSA P-256 (quantum-vulnerable)",
+    "Private key file /home/ann/.ssh/id_rsa: key RSA 4096 bits (quantum-vulnerable)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": [
+    "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+  ]
+}

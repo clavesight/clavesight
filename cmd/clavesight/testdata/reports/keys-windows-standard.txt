@@ -1,0 +1,813 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS, SSH or VPN software found)
+Certificates:  None found
+Overall:       Unknown
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+CERTIFICATES AND KEYS
+---------------------
+  The certificates, keys and signing keys on this machine, and the trust stores that decide which
+  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
+  host keys are under SSH.
+
+  TRUST STORES
+    Trusted root certificate authorities.
+    The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store
+    (LocalMachine\Root) does not trust. A program using this store trusts them anyway; often it is an old
+    copy that still holds roots the system has since removed, and it will not receive post-quantum roots
+    when the system does. The JSON report names them.
+    STORE              KIND    ROOTS                NOT IN SYSTEM STORE  IGNORED  DEFAULT FOR
+    LocalMachine\Root  system  3 (2 added locally)
+    C:\jdk\cacerts     java    1                    1
+
+    Root certificates added locally, by group policy or by Active Directory:
+      The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its
+      own store (`cacerts`): a Java from the distribution uses one rebuilt from the system's root
+      certificates, so it has the root, but a Java installed by hand or bundled with a program has its
+      own copy, which nothing updates. Java programs using these stores will not trust the root: import
+      it into them with `keytool`, or have the program use a store that has it (such as Windows' own,
+      with -Djavax.net.ssl.trustStoreType=Windows-ROOT).
+      ROOT            KEY            UNTIL       COMPLIANCE  FROM              IN STORES
+      CN=Policy Root  RSA 4096 bits  2040-01-02  compliant   group policy      LocalMachine\Root
+          Compliance: (not preferred)   Not in Java stores: C:\jdk\cacerts
+      CN=Domain Root  ECDSA P-256    2040-01-02  compliant   Active Directory  LocalMachine\Root
+          Compliance:          (not preferred)
+
+  CERTIFICATE FILES
+    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
+    certificates the machine presents. They do not change the Certificates answer.
+    PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  COMPLIANCE
+    C:\one.crt   machine  RSA 4096 bits  self-signed  2040-01-02               compliant
+        Subject:     File Root One (root CA)
+        Compliance:  (post-quantum certificates and keys are not yet widely available)
+    C:\copy.crt  machine  RSA 4096 bits  self-signed  2040-01-02               compliant
+        Subject:     File Root One (root CA)
+        Compliance:  (post-quantum certificates and keys are not yet widely available)
+
+  WINDOWS CERTIFICATE STORES
+    Certificates in the machine's other certificate stores (users' stores are not read): an inventory,
+    like CERTIFICATE FILES. They do not change the Certificates answer.
+    STORE                  KEY            SIGNATURE       VALID TO              PRIVATE KEY
+    LocalMachine\AuthRoot  RSA 4096 bits  self-signed     2040-01-02
+        Subject:     Store Root One (root CA)
+        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+    LocalMachine\AuthRoot  ECDSA P-256    self-signed     2040-01-02
+        Subject:     Store Root Two (root CA)
+        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+    LocalMachine\CA        RSA 1024 bits  RSA with SHA-1  2021-01-02 (expired)  in the store
+        Subject: Expired   Compliance: not assessed (expired)
+
+  PACKAGE-SIGNING KEYS
+    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    software of their choosing installed, and they last for years. Only the publisher (the distribution
+    or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
+    judged.
+    Repositories whose packages are not checked at all (no `signature_type`): example.
+    (none found)
+
+DISK AND BOOT
+-------------
+  How this machine protects its disks and its start-up.
+
+  SECURE BOOT
+    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
+    Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
+    still work, and are judged.
+    Secure Boot: off
+    7 boot programs refused by their hash (dbx).
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "trusted_root_key",
+      "item": "a100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": null
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "0001-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "box.example",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "windows"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": ""
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:secure-boot",
+          "value": "off; refused (dbx): 7 hashes, 0 certificates"
+        },
+        {
+          "name": "clavesight:trust-store",
+          "value": "LocalMachine\\Root (system): 3 roots, 2 added locally, 0 expired and 0 not self-signed left out"
+        },
+        {
+          "name": "clavesight:trusted-root",
+          "value": "certificate:a200000000000000000000000000000000000000000000000000000000000000 in LocalMachine\\Root; from group policy"
+        },
+        {
+          "name": "clavesight:trusted-root",
+          "value": "certificate:a300000000000000000000000000000000000000000000000000000000000000 in LocalMachine\\Root; from Active Directory"
+        },
+        {
+          "name": "clavesight:trust-store",
+          "value": "C:\\jdk\\cacerts (java): 1 roots, 0 added locally, 0 expired and 0 not self-signed left out"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c100000000000000000000000000000000000000000000000000000000000000 in C:\\one.crt (machine, PEM)"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c100000000000000000000000000000000000000000000000000000000000000 in C:\\copy.crt (machine, PEM)"
+        },
+        {
+          "name": "clavesight:store-certificate",
+          "value": "certificate:c200000000000000000000000000000000000000000000000000000000000000 in Windows store LocalMachine\\AuthRoot (cd34)"
+        },
+        {
+          "name": "clavesight:store-certificate",
+          "value": "certificate:c300000000000000000000000000000000000000000000000000000000000000 in Windows store LocalMachine\\AuthRoot (ef56)"
+        },
+        {
+          "name": "clavesight:store-certificate",
+          "value": "certificate:c500000000000000000000000000000000000000000000000000000000000000 in Windows store LocalMachine\\CA (ab12); expired; private key: in the store"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-4096",
+      "name": "RSA-4096",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-4096"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a100000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Only Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA by RSA 4096 bits",
+      "name": "SHA256-RSA by RSA 4096 bits",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256, RSA-4096"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a100000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Only Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a100000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Only Root",
+          "issuerName": "CN=Only Root",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a100000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA by RSA 4096 bits"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a200000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Policy Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a200000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Policy Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a200000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Policy Root",
+          "issuerName": "CN=Policy Root",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a200000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA by RSA 4096 bits"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ECDSA-P-256",
+      "name": "ECDSA-P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ECDSA",
+          "ellipticCurve": "nist/P-256",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ECDSA, P-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a300000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Domain Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.10045.2.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ECDSA-P-256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA by ECDSA P-256",
+      "name": "SHA256-RSA by ECDSA P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.4.3.2",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "ellipticCurve": "nist/P-256",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256, ECDSA, P-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a300000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Domain Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a300000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Domain Root",
+          "issuerName": "CN=Domain Root",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a300000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA by ECDSA P-256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c100000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=File Root One",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA",
+      "name": "SHA256-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c100000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=File Root One",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c100000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=File Root One",
+          "issuerName": "CN=File Root One",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c100000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c200000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Store Root One",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c200000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Store Root One",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c200000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Store Root One",
+          "issuerName": "CN=Store Root One",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c200000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c300000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Store Root Two",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.10045.2.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "expirationDate": "2040-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ECDSA-P-256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c300000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Store Root Two",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c300000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Store Root Two",
+          "issuerName": "CN=Store Root Two",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2040-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c300000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-1024",
+      "name": "RSA-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-1024"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c500000000000000000000000000000000000000000000000000000000000000",
+      "name": "public key of certificate CN=Expired",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2021-01-02T00:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA1-RSA",
+      "name": "SHA1-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c500000000000000000000000000000000000000000000000000000000000000",
+      "name": "CN=Expired",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c500000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Expired",
+          "issuerName": "CN=Issuer",
+          "notValidBefore": "2020-01-02T00:00:00Z",
+          "notValidAfter": "2021-01-02T00:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c500000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

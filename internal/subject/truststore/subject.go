@@ -112,7 +112,6 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	stores := map[string][]string{}
 	verdicts := map[string]judgement.Verdict{}
 	names := map[string]string{}
-	counted := map[string]bool{} // fingerprints of the roots to be counted
 	countedStores := []string{}
 	for i := range report.TrustStores {
 		store := &report.TrustStores[i]
@@ -129,22 +128,18 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 				order = append(order, fingerprint)
 				verdicts[fingerprint] = verdict
 				names[fingerprint] = trustreport.RootName(*root) + " (" + key.Text() + " key)"
-				if root.Source == trustreport.SourceDistribution && verdict.FailsOnlyFor(judgement.RootKeyReason) {
-					counted[fingerprint] = true
-				}
-			}
-			if counted[fingerprint] && !slices.Contains(countedStores, store.Path) {
-				countedStores = append(countedStores, store.Path)
 			}
 			stores[fingerprint] = append(stores[fingerprint], store.Path)
 		}
 	}
-	// A single root is named, as there is nothing to count.
-	if len(counted) == 1 {
-		counted = nil
-	}
+	counted := countedRoots(report.TrustStores, func(fingerprint string) judgement.Verdict { return verdicts[fingerprint] })
 	for _, fingerprint := range order {
 		if counted[fingerprint] {
+			for _, path := range stores[fingerprint] {
+				if !slices.Contains(countedStores, path) {
+					countedStores = append(countedStores, path)
+				}
+			}
 			continue
 		}
 		f.NoteItem("Trusted root CA "+names[fingerprint]+" in "+strings.Join(stores[fingerprint], ", "), verdicts[fingerprint])
@@ -153,6 +148,34 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
 			judgement.Because(judgement.NonCompliant, judgement.RootKeyReason))
 	}
+}
+
+// countedRoots gives the fingerprints of the roots that are counted rather
+// than listed (see Judge): the distribution's own in every store that has them,
+// whose verdict is only that the key is quantum-vulnerable. One that someone
+// also added is theirs to act on, so it is listed. A single root is named too,
+// as there is nothing to count. The findings and the drawn section both ask
+// here, so that they agree.
+func countedRoots(stores []trustreport.Store, verdictOf func(fingerprint string) judgement.Verdict) map[string]bool {
+	counted := map[string]bool{}
+	listed := map[string]bool{}
+	for _, store := range stores {
+		for _, root := range store.Roots {
+			fingerprint := root.SHA256Fingerprint
+			if root.Source == trustreport.SourceDistribution && verdictOf(fingerprint).FailsOnlyFor(judgement.RootKeyReason) {
+				counted[fingerprint] = true
+			} else {
+				listed[fingerprint] = true
+			}
+		}
+	}
+	for fingerprint := range listed {
+		delete(counted, fingerprint)
+	}
+	if len(counted) == 1 {
+		return nil
+	}
+	return counted
 }
 
 // Draw shows the trust stores in three tables rather than a
@@ -250,7 +273,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 					row.stores = append(row.stores, store.Path)
 					continue
 				}
-				name := certinfo.FriendlyNames(root.Subject)
+				name := certinfo.CertificateName(root.Subject, nil, root.SHA256Fingerprint)
 				if root.NotACA {
 					name += " (not a CA certificate: trusted only as itself)"
 				}
@@ -310,16 +333,15 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	// counted below the table, as in the findings (Judge), not listed. A
 	// root is judged by its key only: its own signature is not relied on.
 	// Only written when there are some.
-	publicQuantum := func(root trustreport.Root) bool {
-		return root.Source == trustreport.SourceDistribution &&
-			v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint).FailsOnlyFor(judgement.RootKeyReason)
-	}
+	counted := countedRoots(stores, func(fingerprint string) judgement.Verdict {
+		return v.Of(trustreport.PartTrustedRoot, fingerprint)
+	})
 	weak := collect(func(root trustreport.Root) (bool, string) {
 		c := v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
-		return (c == judgement.NonCompliant || c == judgement.NotCovered) && !publicQuantum(root), ""
+		return (c == judgement.NonCompliant || c == judgement.NotCovered) && !counted[root.SHA256Fingerprint], ""
 	})
 	countedNote := ""
-	if counted := collect(func(root trustreport.Root) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {
+	if len(counted) > 0 {
 		countedNote = fmt.Sprintf("%d root certificates from the distribution have quantum-vulnerable keys, which only their CAs can replace. They are counted in the findings, not listed.", len(counted))
 	}
 	switch {
