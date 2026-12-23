@@ -55,6 +55,22 @@ var (
 		Files:   []File{{Glob: "/etc/squid/squid.conf"}, {Glob: "/usr/local/etc/squid/squid.conf"}, {Glob: "/etc/squid3/squid.conf"}},
 		Include: []string{"include"},
 	}
+	Lighttpd = Layout{
+		Name: "lighttpd", Programs: []string{"lighttpd"},
+		Files:   []File{{Glob: "/etc/lighttpd/lighttpd.conf"}, {Glob: "/usr/local/etc/lighttpd/lighttpd.conf"}},
+		Include: []string{"include"}, Lighttpd: true,
+	}
+	Redis = Layout{
+		Name: "Redis", Programs: []string{"redis-server"},
+		Files:   []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"}},
+		Include: []string{"include"},
+	}
+	// Valkey is the open fork of Redis, with the same settings and more.
+	Valkey = Layout{
+		Name: "Valkey", Programs: []string{"valkey-server"},
+		Files:   []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"}},
+		Include: []string{"include"},
+	}
 	// Coturn is the TURN server of Jitsi Meet and of many other WebRTC and
 	// VoIP setups.
 	Coturn = Layout{

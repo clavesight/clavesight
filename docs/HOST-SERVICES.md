@@ -200,6 +200,10 @@ These are read on Linux and FreeBSD, whether or not the service is running:
 | vsftpd | `ssl_ciphers`, `ssl_ciphersuites` and the version switches |
 | OpenLDAP | `TLSECName`, `TLSProtocolMin`, `TLSCipherSuite` |
 | OpenVPN, servers and clients | `tls-groups`, `tls-version-min`, `tls-version-max`, `tls-cipher`, `tls-ciphersuites` |
+| lighttpd | `ssl.openssl.ssl-conf-cmd`, `ssl.cipher-list` |
+| Squid | `options`, `tls-dh`, `tls-min-version` and `cipher` on `https_port` lines, and on `http_port` lines with `ssl-bump` |
+| Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
+| coturn | `ec-curve-name`, `cipher-list` |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -227,6 +231,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Postfix before 3.10 | upgrade to 3.10 or later |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
+| coturn | remove `ec-curve-name`: whatever it says, coturn then uses classical key exchange only |
 | stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards may also work with
