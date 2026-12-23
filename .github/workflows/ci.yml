@@ -1,11 +1,11 @@
 # Builds and tests clavesight on GitHub.
 #
 # - Every push to main and every pull request: check the formatting, run
-#   "go vet" and the tests (on Linux and on Windows, as parts of the program
-#   and of the tests differ between them), run each fuzz test briefly, then
-#   build the program for each
-#   system and keep the builds as downloadable files on the run's page (only
-#   for pull requests and tags, and kept for 3 days).
+#   "go vet" and the tests (on Linux, Windows and macOS, as parts of the
+#   program and of the tests differ between them), run each fuzz test briefly,
+#   then build the program for each system and keep the builds as downloadable
+#   files on the run's page (only for pull requests and tags, and kept for 3
+#   days).
 # - Every tag that starts with "v" (for example v0.1.0): the same, and then
 #   a GitHub release is made with those builds and a list of their checksums,
 #   each with a signed record of where it was built (an "attestation").
@@ -32,10 +32,12 @@ permissions:
 jobs:
   test:
     strategy:
-      # Let both systems finish, to see whether a failure is on one or both.
+      # Let every system finish, to see whether a failure is on one or all.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # GitHub's macos-latest is a Mac with Apple silicon (arm64). It is the
+        # only place where the tests run on that processor.
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
