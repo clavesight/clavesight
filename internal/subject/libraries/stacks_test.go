@@ -111,7 +111,12 @@ func TestStacks(t *testing.T) {
 		{"libssh, no list of its own", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: allows}, yes, "has mlkem768x25519", ""},
 
 		{"an SSH client of its own", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.78", Path: "/opt/putty"}, libfiles.InsideSSHClient), hostreport.Report{}, no, "no post-quantum key exchange", ""},
-		{"a newer one", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.83", Path: "/opt/putty", Capabilities: []string{catalogue.MLKEM}}, libfiles.InsideSSHClient), hostreport.Report{}, yes, "has ML-KEM", ""},
+		{"rustls", softwarereport.Library{Name: catalogue.Rustls, UpstreamVersion: "0.23.40", Path: "/opt/tool", Description: libfiles.InsideRust + ", with aws-lc-rs 1.17.1", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM, through aws-lc-rs 1.17.1", ""},
+		{"rustls, no word of what with", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM", ""},
+		{"rustls, without", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Primitives: []string{"X25519"}}, hostreport.Report{}, no, "no ML-KEM", ""},
+		{"rustls, nothing read", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Description: libfiles.InsideRust + ", with both"}, hostreport.Report{}, unknown, "cannot tell: built both", ""},
+		{"libssh, a list not its own that forbids", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: &cryptopolicyreport.Policy{Name: "SSH", SSHServerKeyExchange: classical, TLSGroups: pq}}, no, "SSH allows no post-quantum SSH key exchange", ""},
+		{"a newer one", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.83", Path: "/opt/putty", Capabilities: []string{catalogue.MLKEM}}, libfiles.InsideSSHClient), hostreport.Report{}, yes, "has ML-KEM", "ML-KEM-768"},
 	} {
 		report := c.report
 		report.Libraries = append([]softwarereport.Library{c.library}, report.Libraries...)
@@ -135,6 +140,32 @@ func TestStacks(t *testing.T) {
 		}
 		if part.Bundled != (c.library.FoundBy == "disk search") {
 			t.Errorf("%s: bundled = %v", c.name, part.Bundled)
+		}
+	}
+}
+
+// TestListAllows: each post-quantum algorithm a policy's list rests on is
+// named once, and the classical half of a hybrid is not one of them.
+func TestListAllows(t *testing.T) {
+	list := []settingreport.Algorithm{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}, {Name: "SecP256r1MLKEM768", Primitives: []string{"P-256", "ML-KEM-768"}}, {Name: "x25519", Primitives: []string{"X25519"}}}
+	got := listAllows(&cryptopolicyreport.Policy{Name: "P"}, "", list, "TLS group")
+	if !got.allowed || !slices.Equal(got.restsOn, []string{"ML-KEM-768"}) || got.why != "the crypto policy P allows X25519MLKEM768, SecP256r1MLKEM768" {
+		t.Errorf("%+v", got)
+	}
+}
+
+// TestBuiltInName: the program's file says what it is, unless it is a Node.js
+// or an Electron called something else.
+func TestBuiltInName(t *testing.T) {
+	for _, c := range []struct{ path, description, want string }{
+		{"/usr/bin/node", libfiles.InsideNode, "OpenSSL 3.5.1 in node"},
+		{"/c/node.exe", libfiles.InsideNode, "OpenSSL 3.5.1 in node.exe"},
+		{"/opt/code-tunnel", libfiles.InsideNode, "OpenSSL 3.5.1 in code-tunnel (Node.js)"},
+		{"/opt/app", libfiles.InsideElectron + " 45.6.1", "OpenSSL 3.5.1 in app (Electron 45.6.1)"},
+		{"/opt/app", libfiles.InsideProgram, "OpenSSL 3.5.1 in app"},
+	} {
+		if got := builtInName(softwarereport.Library{Name: "OpenSSL", UpstreamVersion: "3.5.1", Path: c.path, Description: c.description}); got != c.want {
+			t.Errorf("%s: %q, want %q", c.path, got, c.want)
 		}
 	}
 }

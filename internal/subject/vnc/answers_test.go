@@ -36,7 +36,11 @@ func TestAnswers(t *testing.T) {
 	}{
 		{"nothing read", nil, nil, judgement.Unknown, hostreport.ReadyUnknown, "could not be listed"},
 		{"a password only", []vncreport.TypeReport{vncreport.DescribeType(2)}, nil, judgement.NoPQ, hostreport.ReadyNo, ""},
-		{"anonymous TLS only", []vncreport.TypeReport{veNCrypt, vncreport.DescribeSubtype(258)}, nil, judgement.NoPQ, hostreport.ReadyUnknown, "anonymous TLS"},
+		{"anonymous TLS only", []vncreport.TypeReport{veNCrypt, vncreport.DescribeSubtype(258)}, nil, judgement.NoPQ, hostreport.ReadyNo, ""},
+		{"TLS whose handshake failed", []vncreport.TypeReport{veNCrypt, x509}, nil, judgement.Unknown, hostreport.ReadyUnknown, "handshake failed"},
+		{"the same, the first and last kinds", []vncreport.TypeReport{vncreport.DescribeSubtype(260), vncreport.DescribeSubtype(262)}, nil, judgement.Unknown, hostreport.ReadyUnknown, "handshake failed"},
+		{"the same, beside a password", []vncreport.TypeReport{vncreport.DescribeType(2), x509}, nil, judgement.Unknown, hostreport.ReadyUnknown, "handshake failed"},
+		{"a kind of VeNCrypt not known", []vncreport.TypeReport{vncreport.DescribeSubtype(263)}, nil, judgement.NoPQ, hostreport.ReadyNo, ""},
 		{"TLS with a certificate only", []vncreport.TypeReport{veNCrypt, x509}, tls("X25519MLKEM768"), judgement.PQOnly, hostreport.ReadyYes, ""},
 		{"and classical groups", []vncreport.TypeReport{veNCrypt, x509}, tls("X25519MLKEM768", "x25519"), judgement.PQWithFallback, hostreport.ReadyYes, ""},
 		{"and UltraVNC's markers", []vncreport.TypeReport{veNCrypt, x509, vncreport.DescribeType(116), vncreport.DescribeType(117)}, tls("X25519MLKEM768"), judgement.PQOnly, hostreport.ReadyYes, ""},
@@ -52,5 +56,20 @@ func TestAnswers(t *testing.T) {
 		if got := (Subject{}).Readiness(report); got.Answer != c.answer || !strings.Contains(got.Why, c.says) {
 			t.Errorf("%s: answer %q (%s), want %q with %q", c.name, got.Answer, got.Why, c.answer, c.says)
 		}
+	}
+}
+
+// TestTypesNotListed: VeNCrypt was offered, but not what is inside it.
+func TestTypesNotListed(t *testing.T) {
+	report := &netreport.Server{VNC: &vncreport.Report{SecurityTypes: []vncreport.TypeReport{vncreport.DescribeType(2)}, Problems: []string{"another", subtypesProblem + ": EOF"}}}
+	if got := (Subject{}).Summary(report).KeyExchange.State; got != judgement.Unknown {
+		t.Errorf("summary %q", got)
+	}
+	if got := (Subject{}).Readiness(report); got.Answer != hostreport.ReadyUnknown || !strings.Contains(got.Why, "could not be listed") {
+		t.Errorf("answer %+v", got)
+	}
+	report.VNC.Problems = []string{"another"}
+	if got := (Subject{}).Readiness(report); got.Answer != hostreport.ReadyNo {
+		t.Errorf("with another problem: %+v", got)
 	}
 }

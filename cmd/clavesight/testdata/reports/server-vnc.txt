@@ -11,8 +11,8 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 VNC protocol version:  RFB 3.8
 
-Key exchange:  No PQ (no post-quantum key exchange)
-Overall:       Key exchange not ready
+Key exchange:  Unknown (it offers TLS, but the TLS handshake failed)
+Overall:       Unknown
 
 COMPLIANT FINDINGS
 ------------------
@@ -36,7 +36,7 @@ SECURITY TYPES
                                VNC-no-encryption: the VNC session is not encrypted)
   VNC password                 non-compliant (VNC-no-encryption: the VNC session is not encrypted)
   RSA-AES                      non-compliant (RSA-key-transport: no forward secrecy; SHA-1: deprecated)
-  VeNCrypt                     see the TLS sections below
+  VeNCrypt                     not assessed (its TLS was not read)
   VeNCrypt X509None            non-compliant (VNC-no-password: anyone can connect without a password)
 
 NOTES

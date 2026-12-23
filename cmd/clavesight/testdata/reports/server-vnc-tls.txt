@@ -1,0 +1,304 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+VNC protocol version:  RFB 3.8
+
+Key exchange:  No PQ (no post-quantum key exchange)
+Certificate:   Unknown
+Overall:       Key exchange not ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Security type: Apple Diffie-Hellman (FFDH-1024: Diffie-Hellman group too small; VNC-no-encryption:
+    the VNC session is not encrypted)
+  * Security type: VeNCrypt TLSVnc (anonymous: no server authentication)
+
+NOT COVERED BY POLICY
+---------------------
+  Items the policy has no rule for, so they are neither compliant nor non-compliant.
+  * Protocol version: TLS 1.0 (not covered by the policy: TLS 1.0)
+
+SECURITY TYPES
+--------------
+  The ways the server offers to log in and protect the session.
+  NAME                       KEY SIZE   COMPLIANCE
+  Apple Diffie-Hellman       1024 bits  non-compliant (FFDH-1024: Diffie-Hellman group too small;
+                                        VNC-no-encryption: the VNC session is not encrypted)
+  VeNCrypt TLSVnc                       non-compliant (anonymous: no server authentication)
+  VeNCrypt X509Vnc                      see the TLS sections below
+  UltraVNC SecureVNC plugin             not assessed
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  VERSION  OFFERED  COMPLIANCE
+  TLS 1.0  yes      not covered (TLS 1.0)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  TLS 1.3 groups
+    (none found)
+  TLS 1.2 and older: ECDHE curves
+    (none found)
+  TLS 1.2 and older: DHE prime sizes
+    (none found)
+  TLS 1.2 and older: other
+    RSA key transport (no forward secrecy):  no
+
+CIPHER SUITES
+-------------
+  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
+  exchange; in TLS 1.3 only the encryption.
+  (none found)
+
+SIGNATURE SCHEMES
+-----------------
+  The algorithms for proving a server's identity. A server can only use one that matches the key in its
+  certificate.
+  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
+  on the key exchange.
+  TLS 1.3
+    (none found)
+  TLS 1.2
+    (none found)
+
+CERTIFICATES
+------------
+  The certificates the server sent, and the certificate authorities above each one.
+  (none found)
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A VNC note.
+  * A TLS note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A VNC problem.
+  * A TLS problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "tls": {
+      "items": [
+        {
+          "part": "protocol_version",
+          "item": "TLS 1.0",
+          "classification": "not-covered",
+          "reasons": [
+            {
+              "primitives": [],
+              "text": "not covered by the policy: TLS 1.0"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [],
+      "not_covered": [
+        "Protocol version: TLS 1.0 (not covered by the policy: TLS 1.0)"
+      ],
+      "not_judged": [],
+      "notes": null
+    },
+    "vnc": {
+      "items": [
+        {
+          "part": "security_type",
+          "item": "Apple Diffie-Hellman",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "FFDH-1024"
+              ],
+              "text": "Diffie-Hellman group too small"
+            },
+            {
+              "primitives": [
+                "VNC-no-encryption"
+              ],
+              "text": "the VNC session is not encrypted"
+            }
+          ]
+        },
+        {
+          "part": "security_type",
+          "item": "VeNCrypt TLSVnc",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "anonymous"
+              ],
+              "text": "no server authentication"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [
+        "Security type: Apple Diffie-Hellman (FFDH-1024: Diffie-Hellman group too small; VNC-no-encryption: the VNC session is not encrypted)",
+        "Security type: VeNCrypt TLSVnc (anonymous: no server authentication)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A VNC note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A VNC problem."
+      },
+      {
+        "name": "clavesight:note",
+        "value": "A TLS note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A TLS problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:vnc:Diffie-Hellman 1024 bits (VNC)",
+      "name": "Diffie-Hellman 1024 bits (VNC)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "FFDH",
+          "parameterSetIdentifier": "1024",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "FFDH-1024, VNC-no-encryption"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:VNC",
+      "name": "VNC (RFB 3.8)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:vnc:Diffie-Hellman 1024 bits (VNC)"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "Apple Diffie-Hellman"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "VeNCrypt TLSVnc"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "VeNCrypt X509Vnc"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "UltraVNC SecureVNC plugin"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:TLS 1.0",
+      "name": "TLS 1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0"
+        }
+      }
+    }
+  ]
+}

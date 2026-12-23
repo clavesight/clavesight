@@ -199,7 +199,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 			subtypes, err = veNCryptSubtypes(conn)
 		}
 		if err != nil {
-			problem("could not list the VeNCrypt subtypes: " + err.Error())
+			problem(subtypesProblem + ": " + err.Error())
 		}
 		for _, subtype := range subtypes {
 			// The list may repeat ordinary types, which have small numbers.
@@ -222,7 +222,9 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 	}
 	conn.Close()
 
-	rsaBits := 0 // all the RSA-AES types use the same key: ask once
+	// All the RSA-AES types use the same key: ask once, even if that fails, as
+	// servers block an address that keeps connecting.
+	rsaBits, askedRSA := 0, false
 	for _, number := range types {
 		if number == vncreport.TypeVeNCrypt {
 			continue
@@ -231,7 +233,8 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 		switch number {
 		case vncreport.TypeRSAAES, vncreport.TypeRSAAESne, vncreport.TypeRSAAES256, vncreport.TypeRSAAES256ne:
 			// The server sends its key: the size in bits, then the key.
-			if rsaBits == 0 {
+			if !askedRSA {
+				askedRSA = true
 				bits, err := s.readNumber(number, readUint32)
 				if err != nil {
 					problem("could not read the " + entry.Name + " key: " + err.Error())

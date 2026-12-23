@@ -100,3 +100,13 @@ func TestScanRefused(t *testing.T) {
 		t.Errorf("report = %+v", report)
 	}
 }
+
+// TestScanAsksForTheKeyOnce: the RSA-AES types share one key. If the server
+// does not send it, the scan does not ask again for each type, as servers
+// block an address that keeps connecting.
+func TestScanAsksForTheKeyOnce(t *testing.T) {
+	report, _ := (&Scanner{Address: startServer(t, []byte{6, 129, 130}), Timeout: 200 * time.Millisecond}).Scan()
+	if len(report.Problems) != 1 || len(report.SecurityTypes) != 3 {
+		t.Errorf("problems %q, types %+v", report.Problems, report.SecurityTypes)
+	}
+}
