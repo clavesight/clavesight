@@ -324,7 +324,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		return
 	}
 	d.Heading("LISTENING SERVICES")
-	d.Explain("What each service on this machine accepted when connected to from the machine itself.")
+	d.Explain("This table shows what each service on this machine accepted when connected to from the machine itself.")
 	rows := [][]string{{"PORT", "PROGRAM", "SERVICE", "TLS VERSIONS", "TLS 1.3 KEY EXCHANGE", "POST-QUANTUM"}}
 	reasons, skipped := []string{}, map[string][]string{}
 	for _, s := range entries(check) {

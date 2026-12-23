@@ -17,54 +17,56 @@ Overall:       Unknown
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   (none)
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   (none found)
 
 ENCRYPTION
 ----------
-  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
-  from preferring 256-bit keys.
+  This section lists the ciphers that can encrypt the messages. They do not need to change for
+  post-quantum readiness, apart from preferring 256-bit keys.
   (none found)
 
 INTEGRITY (MAC)
 ---------------
-  How each message is checked for tampering, when the cipher does not do it itself.
+  This section lists the algorithms that check each message for tampering, when the cipher does not do it
+  itself.
   (none found)
 
 COMPRESSION
 -----------
-  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  Data can be compressed before it is encrypted. Compression is not cryptography, so it is not rated.
   (none found)
 
 HOST KEY ALGORITHMS
 -------------------
-  The kinds of host key that can prove the server's identity.
+  This section lists the kinds of host key that can prove the server's identity.
   (none found)
 
 PROTOCOL FEATURES SIGNALLED
 ---------------------------
-  Names in the key exchange list that announce extensions rather than algorithms.
+  This section lists names in the key exchange list that announce extensions rather than algorithms.
   (none found)
 
 HOST KEYS
 ---------
-  The server's own keys, which prove its identity to clients.
+  Host keys are the server's own keys, which prove its identity to clients.
   (none found)
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

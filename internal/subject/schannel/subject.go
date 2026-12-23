@@ -188,7 +188,7 @@ func judgeEntry(c subject.Classifier, f subject.HostFindings, fallback subject.F
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	s := report.SChannel
 	d.Heading("SCHANNEL")
-	d.Explain("Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.")
+	d.Explain("SChannel is Windows' own TLS, used by Windows itself and by most Windows programs. This section shows what its settings allow.")
 	d.Table(2, [][]string{
 		{"Defaults for:", fmt.Sprintf("Windows build %d", s.WindowsBuild)},
 		{"Read from:", strings.Join(s.RegistryKeys, ", ")},

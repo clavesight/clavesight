@@ -217,7 +217,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	// PRF and integrity.
 	if len(ike.Proposals) > 0 {
 		d.Section("PROPOSALS", "")
-		d.Note("In the client's order of preference.")
+		d.Note("These are in the client's order of preference.")
 	}
 	for _, proposal := range ike.Proposals {
 		d.Subheading(fmt.Sprintf("Proposal %d", proposal.Number))
@@ -251,7 +251,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	// IKEv1: one line per transform.
 	if len(ike.IKEv1Transforms) > 0 {
 		d.Section("IKEv1 TRANSFORMS", "")
-		d.Note("In the client's order of preference: encryption, hash, authentication, group.")
+		d.Note("These are in the client's order of preference. Each gives the encryption, hash, authentication and group.")
 		for _, transform := range ike.IKEv1Transforms {
 			d.Line(2, transform)
 		}

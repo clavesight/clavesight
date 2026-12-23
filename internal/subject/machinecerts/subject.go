@@ -145,7 +145,7 @@ func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
 // where its private key is and whether it is post-quantum.
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	d.Heading("MACHINE CERTIFICATES")
-	d.Explain("The certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
+	d.Explain("This section lists the certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
 	for _, c := range report.Certificates {
 		title := certinfo.CertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint) // saved by an earlier version, it may hold a long number
 		if c.FriendlyName != "" {

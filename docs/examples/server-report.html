@@ -67,6 +67,14 @@ div.warning { text-align: center; margin: 0.6rem 0; padding: 0.5rem 1rem; backgr
 div.warning .icon { font-size: 1.2em; }
 div.box .says { font-weight: 600; font-size: 1.05rem; }
 p.meta { color: #57606a; margin: 0 0 0.6rem; }
+p.policy { margin: 0 0 0.6rem; }
+details.guide { max-width: 52rem; }
+details.guide[open] { padding-bottom: 0.4rem; }
+details.guide p { margin: 0.2rem 0 0.4rem; }
+details.guide p.label { margin-top: 1rem; }
+details.guide p.whose { margin: 0.8rem 0 0.2rem; color: #57606a; font-style: italic; }
+details.guide table { width: 100%; margin: 0.3rem 0 0.6rem; }
+details.guide th { white-space: nowrap; width: 13rem; }
 p.not-trusted { margin: 0 0 0.8rem; padding-left: 0.7rem; border-left: 4px solid #d4a72c; }
 details.facts { margin: 0 0 0.8rem; font-size: 0.9rem; }
 details.facts > summary { cursor: pointer; color: #57606a; }
@@ -97,8 +105,10 @@ div.card > div.band a { font-size: 0.85rem; color: inherit; white-space: nowrap;
 .overview .total b { display: block; margin-bottom: 4px; }
 .overview .total span { margin-right: 12px; white-space: nowrap; }
 .overview .scroll { overflow-x: auto; }
-/* A fixed layout, so that opening a list does not change the columns. */
-.overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
+/* A fixed layout, so that opening a list does not change the columns. The answer
+   columns (overview.html) are wide enough at this least width for "exchange",
+   "preferred" and "Certificate" in bold: a long name may be split, not a word. */
+.overview table { border-collapse: collapse; width: 100%; min-width: 1060px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
 .overview td, .overview th { overflow-wrap: anywhere; }
 .overview .ref { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .overview table.inner { min-width: 0; margin-top: 6px; }
@@ -116,6 +126,8 @@ div.card > div.band a { font-size: 0.85rem; color: inherit; white-space: nowrap;
 .overview summary { cursor: pointer; }
 .overview .date { white-space: nowrap; }
 .overview td a { color: inherit; }
+/* Paper is narrower than most windows: the same small type as the other tables. */
+@media print { .overview table { font-size: 8.5pt; min-width: 0; } }
 
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
@@ -129,7 +141,7 @@ nav.contents a { color: inherit; }
   p.meta, details.facts > summary, div.toolbar .count { color: #8b949e; }
   div.warning { background: #3a2f0b; border-color: #8a6d1b; }
   div.box .what { color: #8b949e; }
-  p.note { color: #8b949e; }
+  p.note, details.guide p.whose { color: #8b949e; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }
   .bad { color: #f85149; }
@@ -161,7 +173,8 @@ nav.contents a { color: inherit; }
 <body>
 <div class="warning" data-random="yes"><span class="icon" aria-hidden="true">⚠</span> <span class="words"><strong>Share with care.</strong> This report describes weaknesses in the systems it covers, so think before sharing or saving.</span></div>
 <h1>Clavesight report</h1>
-<p class="meta">127.0.0.1 port 14443 (IP address 127.0.0.1) · TLS · scanned 2026-12-19 19:32:06 UTC, took 0.1 seconds · policy: Clavesight standard policy, version 2026-12-22 (built-in)</p>
+<p class="meta">127.0.0.1 port 14443 (IP address 127.0.0.1) · TLS · scanned 2026-12-19 19:32:06 UTC, took 0.1 seconds</p>
+<p class="policy"><strong>Policy:</strong> Clavesight standard policy, version 2026-12-22 (built-in)</p>
 <details class="facts"><summary>Scan details</summary>
 <table class="details">
 <tr><th scope="row">Detection:</th><td>chosen by user</td></tr>
@@ -172,8 +185,40 @@ nav.contents a { color: inherit; }
 </table>
 
 </details>
-<details class="facts"><summary>How to read this report</summary>
-<p class="note">&#34;Key exchange&#34; is how two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later (&#34;harvest now, decrypt later&#34;). &#34;PQ with fallback&#34; means that a client that prefers PQ gets it, and only others get classical encryption. &#34;Classical preferred&#34; means that PQ is supported, but classical is chosen first, and &#34;Encryption optional&#34; that connections with no encryption are accepted too. The certificate or host key proves who the other end is. A classical one could be forged once there is a quantum computer, but does not put traffic recorded today at risk. &#34;Overall&#34; is the two together, under the policy named above. Green means nothing more to do, amber and red that something needs changing, and grey that the scan could not tell. The search box and the Show menu find rows, and the contents list jumps to a section.</p>
+<details class="facts guide"><summary>How to read this report</summary>
+<p class="label"><strong>Key exchange</strong></p>
+<p>Key exchange is how two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later (&#34;harvest now, decrypt later&#34;).</p>
+<table>
+<tr><th scope="row"><span class="good">PQ only</span></th><td>nothing but post-quantum key exchange is accepted</td></tr>
+<tr><th scope="row"><span class="good">PQ with fallback</span></th><td>a client that prefers post-quantum gets it. Others get classical encryption</td></tr>
+<tr><th scope="row"><span class="fair">Classical preferred</span></th><td>post-quantum is supported, but classical is chosen first</td></tr>
+<tr><th scope="row"><span class="bad">Encryption optional</span></th><td>connections with no encryption are accepted too, which anyone can read today</td></tr>
+<tr><th scope="row"><span class="bad">No PQ</span></th><td>there is no post-quantum key exchange</td></tr>
+<tr><th scope="row"><span class="unknown">Unknown</span></th><td>the scan could not tell</td></tr>
+</table>
+<p class="label"><strong>Certificate or host key</strong></p>
+<p>A certificate or host key proves who the other end is. A classical one could be forged once there is a quantum computer, but does not put traffic recorded today at risk.</p>
+<table>
+<tr><th scope="row"><span class="good">PQ</span></th><td>post-quantum: a quantum computer could not forge it</td></tr>
+<tr><th scope="row"><span class="good">PQ with fallback</span></th><td>both kinds, post-quantum and classical</td></tr>
+<tr><th scope="row"><span class="fair">Classical</span></th><td>RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough</td></tr>
+<tr><th scope="row"><span class="unknown">Not checked</span></th><td>the scan cannot see it, as with an IPsec VPN</td></tr>
+<tr><th scope="row"><span class="unknown">Unknown</span></th><td>the scan could not tell</td></tr>
+</table>
+<p class="label"><strong>Overall</strong></p>
+<p>Overall puts the two together, judged by the policy named at the top of the report.</p>
+<table>
+<tr><th scope="row"><span class="good">Ready</span></th><td>there is nothing to do under that policy</td></tr>
+<tr><th scope="row"><span class="fair">Certificate not ready</span></th><td>the key exchange is ready, but the policy asks for a post-quantum certificate</td></tr>
+<tr><th scope="row"><span class="bad">Key exchange not ready</span></th><td>the key exchange has to change first</td></tr>
+<tr><th scope="row"><span class="unknown">Unknown</span></th><td>one of the two is not known, and the answer depends on it</td></tr>
+</table>
+<p class="label"><strong>Policy</strong></p>
+<p>A policy is the set of rules that decides what is good enough. Clavesight&#39;s standard policy accepts classical certificates, as post-quantum ones are not yet widely available. Its strict policy does not. An organisation can also write its own.</p>
+<p class="label"><strong>Colours</strong></p>
+<p>Colours show how good an answer is. Green means that there is nothing more to do. Amber means that it could be better, though the policy may accept it for now. Red means that it needs changing. Grey means that the scan could not tell, or found nothing to judge.</p>
+<p class="label"><strong>Search</strong></p>
+<p>Search shows only the rows that hold the words you type. The menus beside it choose rows by their answers, and the contents list jumps to a section.</p>
 </details>
 <div class="boxes">
 <div class="box"><div class="what">Key exchange</div><div class="says"><span class="good">PQ with fallback</span> (X25519MLKEM768; also accepts classical key exchange)</div></div>
@@ -205,7 +250,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1" open>
 <summary><h2>1. COMPLIANT FINDINGS</h2></summary>
 <div class="section-body" id="section-1">
-<p class="note">Everything that follows the policy. Where something else would be better, the reason says why.</p>
+<p class="note">This section lists everything that follows the policy. Where something else would be better, the reason says why.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">compliant</span>)</td></tr>
@@ -231,7 +276,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>
 <div class="section-body" id="section-2">
-<p class="note">Everything the policy classifies as non-compliant, with the reason.</p>
+<p class="note">This section lists everything that does not follow the policy, with the reason.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref mark-bad">2.1</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
@@ -245,7 +290,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>3. PROTOCOL VERSIONS</h2></summary>
 <div class="section-body" id="section-3">
-<p class="note">The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
+<p class="note">This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
@@ -260,7 +305,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>4. KEY EXCHANGE</h2></summary>
 <div class="section-body" id="section-4">
-<p class="note">How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.</p>
+<p class="note">Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum to protect traffic recorded today.</p>
 <h3>TLS 1.3 groups</h3>
 <p class="note">The server enforces its own order: this is its preference.</p>
 <table>
@@ -304,7 +349,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>5. CIPHER SUITES</h2></summary>
 <div class="section-body" id="section-5">
-<p class="note">The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.</p>
+<p class="note">A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it includes the key exchange; in TLS 1.3 only the encryption.</p>
 <h3>TLS 1.3</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
@@ -347,8 +392,8 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>6. SIGNATURE SCHEMES</h2></summary>
 <div class="section-body" id="section-6">
-<p class="note">The algorithms for proving a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
-<p class="note">No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
+<p class="note">Signature schemes are the algorithms that prove a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
+<p class="note">No post-quantum certificate was presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
 <h3>TLS 1.3</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
@@ -376,7 +421,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>7. CERTIFICATES</h2></summary>
 <div class="section-body" id="section-7">
-<p class="note">The certificates the server sent, and the certificate authorities above each one.</p>
+<p class="note">This section lists the certificates the server sent, and the certificate authorities above each one.</p>
 <h3>Certificate 1</h3>
 <table class="details">
 <tr><th scope="row">Subject:</th><td>CN=server.example.com</td></tr>
@@ -396,7 +441,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>8. NOTES</h2></summary>
 <div class="section-body" id="section-8">
-<p class="note">Other things the scan found, which may be worth knowing.</p>
+<p class="note">This section lists other things the scan found, which may be worth knowing.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref">8.1</td><td>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</td></tr>
@@ -410,14 +455,14 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>9. PROBLEMS</h2></summary>
 <div class="section-body" id="section-9">
-<p class="note">What the scan could not do, so the report may be incomplete there.</p>
+<p class="note">This section lists what the scan could not do. The report may be incomplete there.</p>
 <p class="note">(none)</p>
 </div>
 </details>
 <details class="section" name="sections-1">
 <summary><h2>10. HTTPS REQUEST</h2></summary>
 <div class="section-body" id="section-10">
-<p class="note">Whether the web server sends visitors to another address, which may need scanning too.</p>
+<p class="note">A web server can send visitors to another address, which may need scanning too.</p>
 <table class="details">
 <tr><th scope="row">Not made:</th><td>no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it</td></tr>
 </table>

@@ -82,7 +82,7 @@ func TestReadinessNotTrusted(t *testing.T) {
 	text := written(t, func(out *strings.Builder) error { return WriteReadinessText(list.All(), out, report) })
 	wantInOrder(t, text, "Policy:", "Not trusted:   lattice (", "), by the policy file: weakened in January\n")
 	page := written(t, func(out *strings.Builder) error { return WriteReadinessHTML(out, report) })
-	wantInOrder(t, page, `<p class="meta">results.jsonl · made 2026-12-12 08:30:00 UTC · policy: (none)</p>`, `<p class="not-trusted"><strong>Not trusted:</strong> lattice (`)
+	wantInOrder(t, page, `<p class="meta">results.jsonl · made 2026-12-12 08:30:00 UTC</p>`, `<p class="policy"><strong>Policy:</strong> (none)</p>`, `<p class="not-trusted"><strong>Not trusted:</strong> lattice (`)
 }
 
 func readCSV(t *testing.T, report *estate.Report) []map[string]string {

@@ -143,7 +143,7 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"# Clavesight report\n",
 		"- **Target:** example.test port 443 (IP address 192.0.2.1)\n",
 		"- **Policy:** Test policy, version 1 (built-in)\n",
-		"## Non-compliant findings\n\nEverything the policy classifies as non-compliant, with the reason.\n\n- ❌ Certificate key: ECDSA P-256 (moving away from P-256)\n",
+		"## Non-compliant findings\n\nThis section lists everything that does not follow the policy, with the reason.\n\n- ❌ Certificate key: ECDSA P-256 (moving away from P-256)\n",
 		"## Protocol versions\n",
 		"| TLS 1.0 | no |  |\n",
 		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ compliant |\n",
@@ -342,7 +342,7 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"| TLS 1.2 | ⚠️ compliant (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"Not set by the policy.\n",
 		"## Other non-compliant findings\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
-		"## Notes\n\nOther things the scan found, which may be worth knowing.\n\n- a note\n",
+		"## Notes\n\nThis section lists other things the scan found, which may be worth knowing.\n\n- a note\n",
 	} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("the Markdown is missing %q\n--- output ---\n%s", want, markdown)

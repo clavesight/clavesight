@@ -52,10 +52,10 @@ func TestHTMLListsEnd(t *testing.T) {
 		"a table":   {func(d *document) { table(d, 2, nil) }, "<p class=\"note\">"},
 		"a heading": {func(d *document) { htmlHeading(d, 3, "x") }, "<h3>x</h3>\n"},
 		"a banner":  {func(d *document) { banner(d, "X", "x") }, "<h1>x</h1>\n"},
-		"boxes":     {func(d *document) { summaryBoxes(d, [][]string{{"Overall:", "x"}}) }, "<details class=\"facts\">"},
+		"boxes":     {func(d *document) { summaryBoxes(d, [][]string{{"Overall:", "x"}}) }, "<details class=\"facts guide\">"},
 		"a header": {func(d *document) { writeHeader(d, [][]string{{"A:", "x"}}, []headline{{"A:", "a "}}, "") },
 			"<p class=\"meta\">a x</p>\n"},
-		"how to read": {func(d *document) { writeHowToRead(d, "x") }, "<details class=\"facts\">"},
+		"how to read": {func(d *document) { writeHowToRead(d, guideFor{servers: true}) }, "<details class=\"facts guide\">"},
 	} {
 		got := drawn(document{html: true}, func(d *document) { bullet(d, "a"); bullet(d, "b"); c.next(d) })
 		if !strings.HasPrefix(got, list+c.want) {

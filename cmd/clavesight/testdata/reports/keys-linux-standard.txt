@@ -19,11 +19,11 @@ Overall:       Unknown
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -33,12 +33,13 @@ PLATFORMS
 
 CERTIFICATES AND KEYS
 ---------------------
-  The certificates, keys and signing keys on this machine, and the trust stores that decide which
-  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
-  host keys are under SSH.
+  This section covers the certificates, keys and signing keys on this machine, and the trust stores that
+  decide which certificates it believes. A key that only one program uses is shown with that program: an
+  SSH server's host keys are under SSH.
 
   TRUST STORES
-    Trusted root certificate authorities.
+    This section lists the trust stores on this machine: the root certificate authorities that its
+    software trusts.
     STORE             KIND             ROOTS                NOT IN SYSTEM STORE  IGNORED  DEFAULT FOR
     /etc/ssl/ca.pem   system (note 1)  6 (1 added locally)
     /opt/jdk/cacerts  java (note 1)    2
@@ -58,8 +59,8 @@ CERTIFICATES AND KEYS
           Compliance: (not preferred)   From: /anchors/too.pem   In stores: /opt/jdk/cacerts
 
   MACHINE CERTIFICATES
-    The certificates that identify this machine, such as those of its web, mail or remote desktop
-    servers.
+    This section lists the certificates that identify this machine, such as those of its web, mail or
+    remote desktop servers.
 
     hostonly.example
       Store:         /etc/ssl/b7.pem (machine)
@@ -146,8 +147,8 @@ CERTIFICATES AND KEYS
       Post-quantum:  not ready (key ECDSA P-256 classical)
 
   CERTIFICATE FILES
-    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
-    certificates the machine presents. They do not change the Certificates answer.
+    The disk search found these certificates in files. They are an inventory of what is on disk, beyond
+    the certificates the machine presents. They do not change the Certificates answer.
     PATH              OWNER    KEY            SIGNATURE         VALID TO              PRIVATE KEY
     /srv/one.crt      machine  RSA 4096 bits  self-signed       2040-01-02
         Subject:     File Root One (root CA)
@@ -178,9 +179,9 @@ CERTIFICATES AND KEYS
         Subject: PQ   Compliance: compliant
 
   PRIVATE KEY FILES
-    Private keys found in files by the disk search, described from their public part only: the secret
-    part is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE
-    FILES); SSH servers' host keys are shown with the server.
+    The disk search found these private keys in files. They are described from their public part only:
+    the secret part is never read. A key with its certificate beside it is shown with the certificate
+    (CERTIFICATE FILES); SSH servers' host keys are shown with the server.
     PATH                   OWNER     KEY            FORMAT   PASSWORD  COMPLIANCE
     /srv/leaf.key          machine   ECDSA P-256    PEM      no        compliant (post-quantum
                                                                        certificates and keys are not yet
@@ -190,7 +191,7 @@ CERTIFICATES AND KEYS
                                                                        widely available)
 
   PACKAGE-SIGNING KEYS
-    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    The package manager trusts these keys to sign the packages it installs. Whoever holds one can have
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
@@ -227,10 +228,10 @@ CERTIFICATES AND KEYS
 
 DISK AND BOOT
 -------------
-  How this machine protects its disks and its start-up.
+  This section covers how this machine protects its disks and its start-up.
 
   SECURE BOOT
-    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK
     (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
     Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
     still work, and are judged.
@@ -246,10 +247,10 @@ DISK AND BOOT
         Subject:     No key
 
   KERNEL MODULE SIGNING
-    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
-    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
-    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
-    kernel does not show the size of its RSA keys.
+    This section shows how the Linux kernel checks the modules (drivers) it loads, and the keys in its
+    keyrings: built into the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's
+    (`.platform`) and those for file signatures (`.ima`). A key that signs modules can put code into the
+    running kernel. The kernel does not show the size of its RSA keys.
     Module signatures: not required; signed with SHA-1: non-compliant (deprecated) (kernel 6.1.0)
     KEYRING                NAME            COMPLIANCE
     .builtin_trusted_keys  Size not shown  non-compliant
@@ -261,7 +262,7 @@ DISK AND BOOT
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

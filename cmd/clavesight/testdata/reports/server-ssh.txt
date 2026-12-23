@@ -17,7 +17,8 @@ Overall:       Ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * Key exchange: mlkem768x25519-sha256 (compliant)
   * Encryption: aes256-gcm@openssh.com (compliant)
   * Integrity: hmac-sha2-256 (compliant)
@@ -28,7 +29,7 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Key exchange: diffie-hellman-group14-sha1 (SHA-1: deprecated)
   * Host key algorithm: ssh-rsa (SHA-1: deprecated)
   * Encryption: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)
@@ -37,8 +38,8 @@ NON-COMPLIANT FINDINGS
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   NAME                         ALGORITHM  COMPLIANCE
   mlkem768x25519-sha256                   compliant
       Type:        hybrid post-quantum (post-quantum + elliptic curve)
@@ -47,8 +48,8 @@ KEY EXCHANGE
 
 ENCRYPTION
 ----------
-  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
-  from preferring 256-bit keys.
+  This section lists the ciphers that can encrypt the messages. They do not need to change for
+  post-quantum readiness, apart from preferring 256-bit keys.
   NAME                    ALGORITHM                                 COMPLIANCE
   aes256-gcm@openssh.com  AES-256 in GCM mode                       compliant
   3des-cbc                3DES in CBC mode (server to client only)  non-compliant (3DES: 64-bit block
@@ -57,20 +58,21 @@ ENCRYPTION
 
 INTEGRITY (MAC)
 ---------------
-  How each message is checked for tampering, when the cipher does not do it itself.
+  This section lists the algorithms that check each message for tampering, when the cipher does not do it
+  itself.
   NAME           ALGORITHM     COMPLIANCE
   hmac-sha2-256  HMAC-SHA-256  compliant
   hmac-md5       HMAC-MD5      non-compliant (HMAC-MD5: broken)
 
 COMPRESSION
 -----------
-  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  Data can be compressed before it is encrypted. Compression is not cryptography, so it is not rated.
   NAME  MEANING
   none  no compression
 
 HOST KEY ALGORITHMS
 -------------------
-  The kinds of host key that can prove the server's identity.
+  This section lists the kinds of host key that can prove the server's identity.
   NAME         ALGORITHM  COMPLIANCE
   ssh-ed25519             compliant (Ed25519: post-quantum certificates and keys are not yet widely
                           available)
@@ -78,13 +80,13 @@ HOST KEY ALGORITHMS
 
 PROTOCOL FEATURES SIGNALLED
 ---------------------------
-  Names in the key exchange list that announce extensions rather than algorithms.
+  This section lists names in the key exchange list that announce extensions rather than algorithms.
   NAME                          MEANING
   kex-strict-s-v00@openssh.com  strict key exchange
 
 HOST KEYS
 ---------
-  The server's own keys, which prove its identity to clients.
+  Host keys are the server's own keys, which prove its identity to clients.
   Host key 1
     Type:                ssh-rsa
     Key:                 RSA 1024 bits [non-compliant (RSA-1024: RSA key too small)]
@@ -99,12 +101,12 @@ HOST KEYS
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.
 
 === VERDICTS ===

@@ -19,7 +19,8 @@ Overall:                Ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * Protocol version: TLS 1.3 (compliant)
   * Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
   * Key exchange group: X25519MLKEM768 (compliant)
@@ -30,44 +31,44 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Protocol version: TLS 1.0 (deprecated by RFC 8996)
   * Signature scheme: rsa_pkcs1_sha1 (SHA-1: deprecated)
 
 PROTOCOL VERSIONS
 -----------------
-  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
-  post-quantum key exchange.
+  This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
+  carry a post-quantum key exchange.
   VERSION  COMPLIANCE
   TLS 1.3  compliant
   TLS 1.0  non-compliant (deprecated by RFC 8996)
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   Groups
-  In the client's order of preference.
+  These are in the client's order of preference.
     NAME            TYPE  ID      COMPLIANCE
     X25519MLKEM768        0x11EC  compliant
     x25519                0x001D  compliant (X25519: fallback for clients without post-quantum)
   Key shares sent
-  TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.
+  The client sent these TLS 1.3 public keys up front, for the groups it expects the server to choose.
     (none found)
 
 CIPHER SUITES
 -------------
-  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
-  exchange; in TLS 1.3 only the encryption.
-  In the client's order of preference.
+  A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
+  includes the key exchange; in TLS 1.3 only the encryption.
+  These are in the client's order of preference.
   NAME                    KEY EXCHANGE  AUTHENTICATION  ID      COMPLIANCE
   TLS_AES_256_GCM_SHA384                                0x1302  compliant
 
 SIGNATURE SCHEMES
 -----------------
-  The algorithms for proving a server's identity. A server can only use one that matches the key in its
-  certificate.
-  Post-quantum certificates accepted; classical ones too.
+  Signature schemes are the algorithms that prove a server's identity. A server can only use one that
+  matches the key in its certificate.
+  Post-quantum certificates are accepted, and classical ones too.
   For the server's handshake signature
     NAME            ID      COMPLIANCE
     mldsa65         0x0905  compliant
@@ -79,22 +80,22 @@ SIGNATURE SCHEMES
 
 OTHER SIGNALS
 -------------
-  Other things the client's first message shows about it.
+  This section lists other things the client's first message shows about it.
   * TLS_FALLBACK_SCSV
 
 EXTENSIONS SENT
 ---------------
-  The TLS extensions in the client's first message, in the order sent.
+  This section lists the TLS extensions in the client's first message, in the order sent.
   server_name
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.
 
 === VERDICTS ===

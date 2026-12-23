@@ -243,11 +243,11 @@ func signatureNote(tls13 []tlsreport.SchemeReport) string {
 	kinds := subject.SignatureKinds(judgement.Trust{}, tls13) // what is there, whether or not it is trusted
 	switch {
 	case kinds.Any() && kinds.Classical:
-		return "Post-quantum certificate presented; classical signatures are also accepted."
+		return "A post-quantum certificate was presented. Classical signatures are also accepted."
 	case kinds.Any():
-		return "Post-quantum certificate presented."
+		return "A post-quantum certificate was presented."
 	}
-	return "No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange."
+	return "No post-quantum certificate was presented. This does not put traffic recorded today at risk, which depends on the key exchange."
 }
 
 // schemeRows makes the rows of a table of signature schemes, with their

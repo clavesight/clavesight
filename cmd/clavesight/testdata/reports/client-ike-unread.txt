@@ -18,22 +18,23 @@ Overall:       Unknown
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   (none found, but the scan had problems: see PROBLEMS below)
 
 FEATURES ANNOUNCED
 ------------------
-  Optional IKE features announced in the exchange.
+  This section lists the optional IKE features announced in the exchange.
   (none found)
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * the message is too short to be an IKE message
 
 === VERDICTS ===

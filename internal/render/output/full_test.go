@@ -96,7 +96,7 @@ func TestNestedHeadingsInText(t *testing.T) {
 		heading(d, "BOOT")
 		note(d, "n3")
 	})
-	want := "\nDISK AND BOOT\n-------------\n  How this machine protects its disks and its start-up.\n\n  DISKS\n    n1\n\n    /dev/sda\n      n2\n\n  BOOT\n    n3\n"
+	want := "\nDISK AND BOOT\n-------------\n  This section covers how this machine protects its disks and its start-up.\n\n  DISKS\n    n1\n\n    /dev/sda\n      n2\n\n  BOOT\n    n3\n"
 	wantText(t, "a topic", got, want)
 	wantText(t, "a banner", drawn(document{}, func(d *document) { banner(d, "X", "") }), "\n#####\n# X #\n#####\n")
 }

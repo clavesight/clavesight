@@ -19,28 +19,30 @@ Overall:       Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * IKE version: IKEv1 (aggressive) (IKEv1: deprecated by RFC 9395)
 
 IKEv1 TRANSFORMS
 ----------------
-  The sets of algorithms the client offered for IKEv1.
-  In the client's order of preference: encryption, hash, authentication, group.
+  A transform is a set of algorithms that the client offered for IKEv1.
+  These are in the client's order of preference. Each gives the encryption, hash, authentication and
+  group.
   3DES, SHA-1, MODP-1024
 
 FEATURES ANNOUNCED
 ------------------
-  Optional IKE features announced in the exchange.
+  This section lists the optional IKE features announced in the exchange.
   (none found)
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

@@ -1,6 +1,6 @@
 # Supported protocols
 
-What Clavesight can scan, and how far you can rely on each. If your product is not listed, do try it: a report of how it went is always welcome. To see exactly which
+This page lists what Clavesight can scan, and how far you can rely on each. If your product is not listed, do try it: a report of how it went is always welcome. To see exactly which
 products were tried, and what each test showed, read
 [What has been tested](TESTED.md).
 
@@ -15,7 +15,7 @@ products were tried, and what each test showed, read
 
 ## Scanned and tested
 
-Tried against at least one real product. `--protocol NAME` picks one yourself;
+Each of these has been tried against at least one real product. `--protocol NAME` picks one yourself;
 see [when you need to](SERVERS.md#protocols).
 
 | Protocol | NAME | Tried with |

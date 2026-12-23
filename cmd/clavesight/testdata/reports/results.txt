@@ -7,14 +7,6 @@ Results file:  v0.7.1.jsonl
 Made:          (now)
 Policy:        Clavesight standard policy, version (date) (built-in)
 
-"Key exchange" is how two computers agree their encryption keys. PQ means post-quantum: safe from a
-future quantum computer. Traffic protected only by classical key exchange can be recorded today and
-decrypted later ("harvest now, decrypt later"). "PQ with fallback" means that a client that prefers PQ
-gets it, and only others get classical encryption. "Classical preferred" means that PQ is supported, but
-classical is chosen first, and "Encryption optional" that connections with no encryption are accepted
-too. The certificate or host key proves who the other end is. A classical one could be forged once there
-is a quantum computer, but does not put traffic recorded today at risk. "Overall" is the two together,
-under the policy. Each answer is the one in that result's own summary.
 
 KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
 Servers       0      0                    0                    1        2                 0        3
@@ -31,7 +23,7 @@ Clients   0                       0        0                      1      1
 
 SERVERS
 -------
-  Every server in the results file, with the answers of its own summary.
+  This section lists every server in the results file, with the answers of its own summary.
   SERVER                            SERVICE        KEY EXCHANGE      CERTIFICATE OR HOST KEY  OVERALL
   172.28.135.60:443 over QUIC on    HTTP/3 (QUIC)  Unknown           Unknown                  Unknown
   localhost.localdomain
@@ -47,7 +39,7 @@ SERVERS
 
 MACHINES
 --------
-  Every machine scanned with "clavesight host", with the answers of its own summary.
+  This section lists every machine scanned with "clavesight host", with the answers of its own summary.
   localhost.localdomain (AlmaLinux 10.0 (Purple Lion))
     Key exchange:  PQ in some software
     Certificates:  Classical
@@ -110,13 +102,13 @@ MACHINES
 
 CONTAINER IMAGES
 ----------------
-  The container images found on the machines, each judged on its own software.
+  This section lists the container images found on the machines. Each is judged on its own software.
   IMAGE                                        MACHINE                KEY EXCHANGE  REASON
   Podman image docker.io/library/nginx:alpine  localhost.localdomain  Unknown
 
 CLIENTS
 -------
-  The clients recorded in listening mode, with the answers of their own summaries.
+  This section lists the clients recorded in listening mode, with the answers of their own summaries.
   CLIENT                                     PROTOCOL  KEY EXCHANGE      CERTIFICATES ACCEPTED  OVERALL
   client 127.0.0.1 of localhost.localdomain  TLS       PQ with fallback  PQ with fallback       Ready
       Reason:   SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024; also accepts classical key
@@ -125,9 +117,64 @@ CLIENTS
 
 NOT SCANNED
 -----------
-  The targets whose latest scan failed, so they have no answer.
+  This section lists the targets whose latest scan failed, so they have no answer.
   * 127.0.0.1 port 9 on localhost.localdomain: cannot connect to 127.0.0.1:9: dial tcp 127.0.0.1:9:
     connect: connection refused (at 2026-12-20T13:10:10Z)
+
+HOW TO READ THIS REPORT
+-----------------------
+  Key exchange
+    Key exchange is how two computers agree their encryption keys. PQ means post-quantum: safe from a
+    future quantum computer. Traffic protected only by classical key exchange can be recorded today and
+    decrypted later ("harvest now, decrypt later").
+
+    A server or client:
+      PQ only:              nothing but post-quantum key exchange is accepted
+      PQ with fallback:     a client that prefers post-quantum gets it. Others get classical encryption
+      Classical preferred:  post-quantum is supported, but classical is chosen first
+      Encryption optional:  connections with no encryption are accepted too, which anyone can read today
+      No PQ:                there is no post-quantum key exchange
+      Unknown:              the scan could not tell
+
+    A machine or container image, which has many programs:
+      PQ in all software:   all its TLS and SSH software can use post-quantum key exchange, and every VPN
+                            connection asks for it first
+      PQ in some software:  some of its software can
+      No PQ:                none of its software can
+      Unknown:              the scan could not tell
+
+  Certificate or host key
+    A certificate or host key proves who the other end is. A classical one could be forged once there is
+    a quantum computer, but does not put traffic recorded today at risk.
+
+    A server or client:
+      PQ:                post-quantum: a quantum computer could not forge it
+      PQ with fallback:  both kinds, post-quantum and classical
+      Classical:         RSA or elliptic curve, as nearly all are today. The policy decides whether that
+                         is good enough
+      Not checked:       the scan cannot see it, as with an IPsec VPN
+      Unknown:           the scan could not tell
+
+    A machine, which can have many certificates:
+      PQ:          all its own certificates are post-quantum
+      PQ in some:  some of them are
+      Classical:   none of them are. The policy decides whether that is good enough
+      None found:  it has no certificates of its own
+      Unknown:     the scan could not tell
+
+  Overall
+    Overall puts the two together, judged by the policy named at the top of the report.
+
+      Ready:                   there is nothing to do under that policy
+      Certificate not ready:   the key exchange is ready, but the policy asks for a post-quantum
+                               certificate
+      Key exchange not ready:  the key exchange has to change first
+      Unknown:                 one of the two is not known, and the answer depends on it
+
+  Policy
+    A policy is the set of rules that decides what is good enough. Clavesight's standard policy accepts
+    classical certificates, as post-quantum ones are not yet widely available. Its strict policy does
+    not. An organisation can also write its own.
 
 CLAVESIGHT REPORT
 =================
@@ -146,7 +193,8 @@ HTTP/3:        Unknown (a service of its own: see the QUIC report below)
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * Protocol version: TLS 1.3 (compliant)
   * 3 TLS 1.3 key exchange groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 (compliant)
   * TLS 1.3 cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
@@ -178,7 +226,7 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * TLS 1.2 signature scheme: rsa_pkcs1_sha1 (legacy) (SHA-1: deprecated)
   * 4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256,
     TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward
@@ -190,8 +238,8 @@ NON-COMPLIANT FINDINGS
 
 PROTOCOL VERSIONS
 -----------------
-  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
-  post-quantum key exchange.
+  This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
+  carry a post-quantum key exchange.
   VERSION  OFFERED  COMPLIANCE
   TLS 1.3  yes      compliant
   TLS 1.2  yes      compliant (fallback for clients without post-quantum)
@@ -200,8 +248,8 @@ PROTOCOL VERSIONS
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   TLS 1.3 groups
   The server enforces its own order: this is its preference.
     NAME                ID      COMPLIANCE
@@ -230,8 +278,8 @@ KEY EXCHANGE
 
 CIPHER SUITES
 -------------
-  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
-  exchange; in TLS 1.3 only the encryption.
+  A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
+  includes the key exchange; in TLS 1.3 only the encryption.
   TLS 1.3
   The server enforces its own order: this is its preference.
     NAME                    KEY EXCHANGE        ID      COMPLIANCE
@@ -276,10 +324,10 @@ CIPHER SUITES
 
 SIGNATURE SCHEMES
 -----------------
-  The algorithms for proving a server's identity. A server can only use one that matches the key in its
-  certificate.
-  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
-  on the key exchange.
+  Signature schemes are the algorithms that prove a server's identity. A server can only use one that
+  matches the key in its certificate.
+  No post-quantum certificate was presented. This does not put traffic recorded today at risk, which
+  depends on the key exchange.
   TLS 1.3
     NAME                 ID      COMPLIANCE
     rsa_pss_rsae_sha256  0x0804  compliant (RSA: post-quantum certificates and keys are not yet widely
@@ -309,7 +357,7 @@ SIGNATURE SCHEMES
 
 CERTIFICATES
 ------------
-  The certificates the server sent, and the certificate authorities above each one.
+  This section lists the certificates the server sent, and the certificate authorities above each one.
   Certificate 1
     Subject:          CN=server2028.pqc.test
     Issuer:           CN=server2028.pqc.test
@@ -326,7 +374,7 @@ CERTIFICATES
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The
     signature itself is encrypted in TLS 1.3, so it was not verified directly.
   * The line under each cipher suite list says whether the order is the server's own preference or only
@@ -337,12 +385,12 @@ NOTES
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 HTTPS REQUEST
 -------------
-  Whether the web server sends visitors to another address, which may need scanning too.
+  A web server can send visitors to another address, which may need scanning too.
   Requested:  https://172.28.135.60/
   Answer:     200 OK
   HTTP/3:     advertised (h3=":443"; ma=86400): scanned: see the QUIC report
@@ -364,25 +412,26 @@ Overall:       Unknown
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   (none found, but the scan had problems: see PROBLEMS below)
 
 PROTOCOL VERSIONS
 -----------------
-  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
-  post-quantum key exchange.
+  This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
+  carry a post-quantum key exchange.
   VERSION  OFFERED  COMPLIANCE
   TLS 1.3  no
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   TLS 1.3 groups
     (none found)
   TLS 1.2 and older: ECDHE curves
@@ -394,16 +443,16 @@ KEY EXCHANGE
 
 CIPHER SUITES
 -------------
-  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
-  exchange; in TLS 1.3 only the encryption.
+  A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
+  includes the key exchange; in TLS 1.3 only the encryption.
   (none found)
 
 SIGNATURE SCHEMES
 -----------------
-  The algorithms for proving a server's identity. A server can only use one that matches the key in its
-  certificate.
-  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
-  on the key exchange.
+  Signature schemes are the algorithms that prove a server's identity. A server can only use one that
+  matches the key in its certificate.
+  No post-quantum certificate was presented. This does not put traffic recorded today at risk, which
+  depends on the key exchange.
   TLS 1.3
     (none found)
   TLS 1.2
@@ -411,12 +460,12 @@ SIGNATURE SCHEMES
 
 CERTIFICATES
 ------------
-  The certificates the server sent, and the certificate authorities above each one.
+  This section lists the certificates the server sent, and the certificate authorities above each one.
   (none found)
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * the server answered but the QUIC handshake failed: peer closed connection: CONNECTION_REFUSED: "".
     Many servers need a host name: give it with -sni NAME
 
@@ -437,7 +486,8 @@ Overall:       Ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * 2 key exchanges: mlkem768nistp256-sha256, mlkem1024nistp384-sha384 (compliant)
   * 2 encryption algorithms: aes256-gcm@openssh.com, aes256-ctr (compliant)
   * 4 integrity algorithms: hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512,
@@ -456,13 +506,13 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   (none)
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   NAME                                  COMPLIANCE
   mlkem768nistp256-sha256               compliant
       Type:        hybrid post-quantum (post-quantum + elliptic curve)
@@ -489,8 +539,8 @@ KEY EXCHANGE
 
 ENCRYPTION
 ----------
-  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
-  from preferring 256-bit keys.
+  This section lists the ciphers that can encrypt the messages. They do not need to change for
+  post-quantum readiness, apart from preferring 256-bit keys.
   NAME                    COMPLIANCE
   aes256-gcm@openssh.com  compliant
       Algorithm:   AES-256 in GCM mode (authenticated: no separate MAC)
@@ -505,7 +555,8 @@ ENCRYPTION
 
 INTEGRITY (MAC)
 ---------------
-  How each message is checked for tampering, when the cipher does not do it itself.
+  This section lists the algorithms that check each message for tampering, when the cipher does not do it
+  itself.
   NAME                           ALGORITHM                       COMPLIANCE
   hmac-sha2-256-etm@openssh.com  HMAC-SHA-256, encrypt-then-MAC  compliant
   hmac-sha2-512-etm@openssh.com  HMAC-SHA-512, encrypt-then-MAC  compliant
@@ -514,14 +565,14 @@ INTEGRITY (MAC)
 
 COMPRESSION
 -----------
-  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  Data can be compressed before it is encrypted. Compression is not cryptography, so it is not rated.
   NAME              MEANING
   none              no compression
   zlib@openssh.com  zlib compression, started only after the user has logged in
 
 HOST KEY ALGORITHMS
 -------------------
-  The kinds of host key that can prove the server's identity.
+  This section lists the kinds of host key that can prove the server's identity.
   NAME                 ALGORITHM              COMPLIANCE
   rsa-sha2-512         RSA with SHA-512       compliant (RSA: post-quantum certificates and keys are not
                                               yet widely available; PKCS1-v1.5: older RSA signature
@@ -534,7 +585,7 @@ HOST KEY ALGORITHMS
 
 PROTOCOL FEATURES SIGNALLED
 ---------------------------
-  Names in the key exchange list that announce extensions rather than algorithms.
+  This section lists names in the key exchange list that announce extensions rather than algorithms.
   NAME                          MEANING
   ext-info-s                    server supports extension negotiation (RFC 8308)
   kex-strict-s-v00@openssh.com  server supports strict key exchange (protection against the Terrapin
@@ -542,7 +593,7 @@ PROTOCOL FEATURES SIGNALLED
 
 HOST KEYS
 ---------
-  The server's own keys, which prove its identity to clients.
+  Host keys are the server's own keys, which prove its identity to clients.
   Host key 1
     Type:         ssh-rsa
     Key:          RSA 3072 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
@@ -558,7 +609,7 @@ HOST KEYS
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * Algorithms are listed in the order the server gives them. In SSH the client's own order decides which
     one is used.
   * For diffie-hellman-group-exchange methods the server picks the group size during the connection;
@@ -566,7 +617,7 @@ NOTES
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 CLAVESIGHT HOST REPORT
@@ -589,19 +640,19 @@ Overall:       Key exchange not ready
 
 WHAT WAS SEARCHED
 -----------------
-  Where the scan looked for cryptography on this machine's disks.
+  This section shows where the scan looked for cryptography on this machine's disks.
   Searched:      /etc (364 folders, 1045 files, in 0.0 seconds)
   Ignored:       (none)
   Not readable:  0 folders, 0 archives
 
 TLS
 ---
-  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
-  settings, and the crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up TLS (the encryption behind HTTPS):
+  the software, its settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
-    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers all 58 processes that were running during the scan. Software that
           nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
           towards the overall answer at the top of the report. The exception is software that programs on
@@ -631,8 +682,8 @@ TLS
           Path:        /usr/lib/jvm/java-25-openjdk
 
     Settings (5 holding back post-quantum key exchange, 3 with no effect seen)
-      Every setting read from the configuration of an installed service. A setting that is not listed is
-      left to the TLS library, unless a row says the service has its own default.
+      These settings were read from the configuration of each installed service. A setting that is not
+      listed is left to the TLS library, unless a row says the service has its own default.
       NAME                                           FOR  POST-QUANTUM
       nginx setting `ssl_ecdh_curve`                 TLS  not ready
           Reason:  Line 12 (`ssl_ecdh_curve prime256v1`) allows no ML-KEM group.
@@ -676,7 +727,8 @@ TLS
           Path:    /etc/proftpd/mod_tls.conf
 
   CRYPTO POLICY
-    The system-wide setting that decides which TLS algorithms the system's own libraries allow.
+    A crypto policy is the system-wide setting that decides which TLS algorithms the system's own
+    libraries allow.
     Policy:     FIPS (set with `update-crypto-policies`)
     Read from:  /etc/crypto-policies/back-ends/opensslcnf.config,
                 /etc/crypto-policies/back-ends/opensshserver.config,
@@ -762,7 +814,7 @@ TLS
       secp384r1 (P-384)   compliant (P-384: fallback for clients without post-quantum)
 
   OPENSSL CONFIGURATION
-    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.
+    OpenSSL reads this settings file, which can change what programs using OpenSSL offer.
 
     /usr/local/ssl/openssl.cnf
       Used by:                 /opt/vendorapp/lib/libcrypto.so.4, /usr/local/lib64/libcrypto.so.4
@@ -782,12 +834,12 @@ TLS
 
 SSH
 ---
-  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
-  crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up SSH connections: the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Host keys, which
-    prove who the server is, are under SERVER SETTINGS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Host keys, which prove who the server is, are under SERVER SETTINGS.
 
     Libraries (1 of 1 ready)
       NAME           FOR  POST-QUANTUM  COMPLIANCE  IN USE BY
@@ -799,7 +851,8 @@ SSH
       OpenSSH client 9.9  SSH  ready         compliant              /etc/ssh/ssh_config
 
   CRYPTO POLICY
-    The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.
+    A crypto policy is the system-wide setting that decides which SSH algorithms OpenSSH and libssh
+    allow.
     Policy:     FIPS (set with `update-crypto-policies`)
     Read from:  /etc/crypto-policies/back-ends/opensslcnf.config,
                 /etc/crypto-policies/back-ends/opensshserver.config,
@@ -884,8 +937,8 @@ SSH
                                                 padding; RSA-PSS is preferred)
 
   SERVER SETTINGS
-    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
-    its identity.
+    This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
+    keys that prove its identity.
 
     /etc/ssh/sshd_config
       Program:            /usr/sbin/sshd (OpenSSH 9.9)
@@ -937,7 +990,8 @@ SSH
                                 widely available)
 
   CLIENT SETTINGS
-    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+    This section shows how this machine's SSH client is set up: the key exchanges it offers when it
+    connects to a server.
 
     /etc/ssh/ssh_config
       Program:        /usr/bin/ssh (OpenSSH 9.9)
@@ -964,11 +1018,12 @@ SSH
 
 VPN
 ---
-  The VPN software on this machine and the connections and tunnels it is set up with.
+  This section covers the VPN software on this machine, and the connections and tunnels it is set up
+  with.
 
   CONNECTIONS
-    The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would
-    keep recorded traffic secret from a quantum computer.
+    These VPN connections are set up on this machine (strongSwan, Libreswan, WireGuard). The table shows
+    whether each would keep recorded traffic secret from a quantum computer.
     Post-quantum (VPN):  partly
 
     strongSwan connection cstest
@@ -1049,11 +1104,11 @@ VPN
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -1086,12 +1141,13 @@ PLATFORMS
 
 CERTIFICATES AND KEYS
 ---------------------
-  The certificates, keys and signing keys on this machine, and the trust stores that decide which
-  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
-  host keys are under SSH.
+  This section covers the certificates, keys and signing keys on this machine, and the trust stores that
+  decide which certificates it believes. A key that only one program uses is shown with that program: an
+  SSH server's host keys are under SSH.
 
   TRUST STORES
-    Trusted root certificate authorities.
+    This section lists the trust stores on this machine: the root certificate authorities that its
+    software trusts.
     STORE                                              KIND             ROOTS  NOT IN SYSTEM STORE
     /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem  system (note 1)  146
         Ignored:           2 expired
@@ -1108,8 +1164,8 @@ CERTIFICATES AND KEYS
       (none found)
 
   MACHINE CERTIFICATES
-    The certificates that identify this machine, such as those of its web, mail or remote desktop
-    servers.
+    This section lists the certificates that identify this machine, such as those of its web, mail or
+    remote desktop servers.
 
     CN=exim.alma.test
       Store:         /etc/pki/tls/certs/exim.pem (machine)
@@ -1269,8 +1325,8 @@ CERTIFICATES AND KEYS
       Post-quantum:  not ready (key ECDSA P-256 classical)
 
   CERTIFICATE FILES
-    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
-    certificates the machine presents. They do not change the Certificates answer.
+    The disk search found these certificates in files. They are an inventory of what is on disk, beyond
+    the certificates the machine presents. They do not change the Certificates answer.
     Certificate and key files left out: 2 CA lists, read with the trust stores; 2 CA bundles (more than
     20 certificates); 148 copies of certificates in the trust stores; 10 the machine's own certificates,
     listed with them.
@@ -1291,7 +1347,7 @@ CERTIFICATES AND KEYS
         Compliance:   compliant (post-quantum certificates and keys are not yet widely available)
 
   PACKAGE-SIGNING KEYS
-    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    The package manager trusts these keys to sign the packages it installs. Whoever holds one can have
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
@@ -1311,25 +1367,26 @@ CERTIFICATES AND KEYS
 
 DISK AND BOOT
 -------------
-  How this machine protects its disks and its start-up.
+  This section covers how this machine protects its disks and its start-up.
 
   DISK ENCRYPTION
-    Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.
+    This section lists the encrypted disks, and says whether the way each is unlocked would stand up to a
+    quantum computer.
     Post-quantum (disk unlock):  none found
     Encrypted disks:             none found
 
   SECURE BOOT
-    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK
     (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
     Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
     still work, and are judged.
     Secure Boot: not UEFI (the machine starts with BIOS, the older way, which has no Secure Boot)
 
   KERNEL MODULE SIGNING
-    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
-    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
-    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
-    kernel does not show the size of its RSA keys.
+    This section shows how the Linux kernel checks the modules (drivers) it loads, and the keys in its
+    keyrings: built into the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's
+    (`.platform`) and those for file signatures (`.ima`). A key that signs modules can put code into the
+    running kernel. The kernel does not show the size of its RSA keys.
     Module signatures: checked, not required; signed with SHA-512: compliant (kernel
                        6.12.0-264.24.1.el10_3.x86_64)
     KEYRING                COMPLIANCE
@@ -1354,7 +1411,7 @@ DISK AND BOOT
 
 OTHER CRYPTOGRAPHY LIBRARIES
 ----------------------------
-  Not used for TLS or SSH, therefore not part of the "Key exchange" answer.
+  These are not used for TLS or SSH, and are therefore not part of the "Key exchange" answer.
   NAME                            COMPLIANCE
   Libgcrypt 1.11.0                compliant
       What it is: can do: ML-KEM   Path: /usr/lib64/libgcrypt.so.20.5.0
@@ -1371,7 +1428,7 @@ OTHER CRYPTOGRAPHY LIBRARIES
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * OpenSSL at /opt/vendorapp/lib/libcrypto.so.4 does not follow the system's FIPS mode, and its
     /usr/local/ssl/openssl.cnf does not switch on a fips provider, so programs using it are not limited
     to FIPS-approved algorithms.
@@ -1386,7 +1443,7 @@ NOTES
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * ProFTPD (/etc/proftpd/mod_tls.conf) names the certificate file /etc/pki/tls/certs/proftpd-chain.pem,
     which could not be read: it does not exist
   * ProFTPD (/etc/proftpd/mod_tls.conf) names the certificate file /etc/pki/tls/certs/proftpd-cert.pem,
@@ -1411,7 +1468,8 @@ Overall:                Ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * Protocol version: TLS 1.3 (compliant)
   * Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
   * 3 key exchange groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 (compliant)
@@ -1444,24 +1502,24 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * 2 signature schemes: rsa_pkcs1_sha224 (legacy), ecdsa_sha224 (legacy) (SHA-224: legacy hash; not
     allowed in TLS 1.3)
 
 PROTOCOL VERSIONS
 -----------------
-  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
-  post-quantum key exchange.
+  This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
+  carry a post-quantum key exchange.
   VERSION  COMPLIANCE
   TLS 1.3  compliant
   TLS 1.2  compliant (fallback for clients without post-quantum)
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   Groups
-  In the client's order of preference.
+  These are in the client's order of preference.
     NAME                ID      COMPLIANCE
     SecP256r1MLKEM768   0x11EB  compliant
         Type:        hybrid post-quantum (ML-KEM + elliptic curve)
@@ -1486,16 +1544,16 @@ KEY EXCHANGE
     ffdhe8192           0x0104  compliant (FFDH-8192: fallback for clients without post-quantum)
         Type:        finite-field Diffie-Hellman
   Key shares sent
-  TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.
+  The client sent these TLS 1.3 public keys up front, for the groups it expects the server to choose.
     NAME               ID      KEY SIZE
     SecP256r1MLKEM768  0x11EB  1249 bytes
     secp256r1 (P-256)  0x0017  65 bytes
 
 CIPHER SUITES
 -------------
-  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
-  exchange; in TLS 1.3 only the encryption.
-  In the client's order of preference.
+  A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
+  includes the key exchange; in TLS 1.3 only the encryption.
+  These are in the client's order of preference.
   NAME                                     KEY EXCHANGE        ID      COMPLIANCE
   TLS_AES_256_GCM_SHA384                   see TLS 1.3 groups  0x1302  compliant
       Authentication:  see TLS 1.3 signature schemes
@@ -1545,9 +1603,9 @@ CIPHER SUITES
 
 SIGNATURE SCHEMES
 -----------------
-  The algorithms for proving a server's identity. A server can only use one that matches the key in its
-  certificate.
-  Post-quantum certificates accepted; classical ones too.
+  Signature schemes are the algorithms that prove a server's identity. A server can only use one that
+  matches the key in its certificate.
+  Post-quantum certificates are accepted, and classical ones too.
   For the server's handshake signature
     NAME                       ID      COMPLIANCE
     mldsa44                    0x0904  compliant (ML-DSA-44: lowest ML-DSA security level)
@@ -1585,13 +1643,13 @@ SIGNATURE SCHEMES
 
 OTHER SIGNALS
 -------------
-  Other things the client's first message shows about it.
+  This section lists other things the client's first message shows about it.
   * renegotiation_info extension: supports secure renegotiation
   * extended_master_secret: protects against the triple handshake attack
 
 EXTENSIONS SENT
 ---------------
-  The TLS extensions in the client's first message, in the order sent.
+  This section lists the TLS extensions in the client's first message, in the order sent.
   renegotiation_info (65281), ec_point_formats (11), supported_groups (10),
   application_layer_protocol_negotiation (16), encrypt_then_mac (22), extended_master_secret (23),
   post_handshake_auth (49), signature_algorithms (13), supported_versions (43), psk_key_exchange_modes
@@ -1599,7 +1657,7 @@ EXTENSIONS SENT
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * Everything is listed in the client's order of preference.
   * This is what the client offered in one connection. It may offer something different to other servers,
     or try again with older settings if a connection fails.
@@ -1610,5 +1668,5 @@ NOTES
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)

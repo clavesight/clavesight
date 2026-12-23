@@ -89,7 +89,7 @@ func offReason(d *dotnetreport.Framework) string {
 func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	f := report.DotNet
 	d.Heading(".NET FRAMEWORK")
-	d.Explain("The settings that decide which TLS versions .NET Framework programs use.")
+	d.Explain("These settings decide which TLS versions .NET Framework programs use.")
 	versions := []string{}
 	if f.Version != "" {
 		versions = append(versions, f.Version)

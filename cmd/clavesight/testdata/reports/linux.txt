@@ -20,12 +20,12 @@ Overall:       Key exchange not ready
 
 TLS
 ---
-  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
-  settings, and the crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up TLS (the encryption behind HTTPS):
+  the software, its settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
-    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers all 40 processes that were running during the scan. Software that
           nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
           towards the overall answer at the top of the report. The exception is software that programs on
@@ -73,8 +73,8 @@ TLS
           In use by:   java; listening on 8443
 
     Settings (4 holding back post-quantum key exchange, 3 with no effect seen)
-      Every setting read from the configuration of an installed service. A setting that is not listed is
-      left to the TLS library, unless a row says the service has its own default.
+      These settings were read from the configuration of each installed service. A setting that is not
+      listed is left to the TLS library, unless a row says the service has its own default.
       NAME                                              FOR  POST-QUANTUM
       nginx setting `ssl_protocols`                     TLS  not ready
           Reason:  Line 3 (`ssl_protocols TLSv1 TLSv1.2`) switches TLS 1.3 off, which post-quantum key
@@ -113,7 +113,8 @@ TLS
       /usr/lib64/libssl.so.3.4  older-daemon
 
   CRYPTO POLICY
-    The system-wide setting that decides which TLS algorithms the system's own libraries allow.
+    A crypto policy is the system-wide setting that decides which TLS algorithms the system's own
+    libraries allow.
     Policy:     DEFAULT (set with `update-crypto-policies`)
     Read from:  /etc/crypto-policies/state/current
 
@@ -138,7 +139,8 @@ TLS
       secp384r1  non-compliant (P-384: quantum-vulnerable)
 
   LISTENING SERVICES
-    What each service on this machine accepted when connected to from the machine itself.
+    This table shows what each service on this machine accepted when connected to from the machine
+    itself.
     Not tried as site names on port 443: *.example.
     Not checked: 3306 (mysqld), 3307 (mysqld): the server is MySQL.
     Not checked: 500 (charon): UDP.
@@ -154,7 +156,7 @@ TLS
         exchange)
 
   OPENSSL CONFIGURATION
-    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.
+    OpenSSL reads this settings file, which can change what programs using OpenSSL offer.
 
     /etc/ssl/openssl.cnf
       Used by:                 /usr/lib64/libssl.so.3
@@ -174,12 +176,12 @@ TLS
 
 SSH
 ---
-  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
-  crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up SSH connections: the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Host keys, which
-    prove who the server is, are under SERVER SETTINGS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Host keys, which prove who the server is, are under SERVER SETTINGS.
 
     Programs (2 of 2 ready)
       NAME                 FOR  POST-QUANTUM  COMPLIANCE  IN USE BY  PATH
@@ -187,7 +189,8 @@ SSH
       OpenSSH client 9.2   SSH  ready         compliant              /etc/ssh/ssh_config
 
   CRYPTO POLICY
-    The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.
+    A crypto policy is the system-wide setting that decides which SSH algorithms OpenSSH and libssh
+    allow.
     Policy:     DEFAULT (set with `update-crypto-policies`)
     Read from:  /etc/crypto-policies/state/current
 
@@ -205,8 +208,8 @@ SSH
       ssh-ed25519  compliant (Ed25519: post-quantum certificates and keys are not yet widely available)
 
   SERVER SETTINGS
-    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
-    its identity.
+    This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
+    keys that prove its identity.
 
     /etc/ssh/sshd_config
       Program:            /usr/sbin/sshd (OpenSSH 10.2)
@@ -284,7 +287,8 @@ SSH
       MACs:               not set: sshd's default list applies
 
   CLIENT SETTINGS
-    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+    This section shows how this machine's SSH client is set up: the key exchanges it offers when it
+    connects to a server.
 
     /etc/ssh/ssh_config
       Program:        /usr/bin/ssh (OpenSSH 9.2)
@@ -311,11 +315,12 @@ SSH
 
 VPN
 ---
-  The VPN software on this machine and the connections and tunnels it is set up with.
+  This section covers the VPN software on this machine, and the connections and tunnels it is set up
+  with.
 
   CONNECTIONS
-    The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would
-    keep recorded traffic secret from a quantum computer.
+    These VPN connections are set up on this machine (strongSwan, Libreswan, WireGuard). The table shows
+    whether each would keep recorded traffic secret from a quantum computer.
     Post-quantum (VPN):  partly
 
     strongSwan connection office
@@ -352,11 +357,11 @@ VPN
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -366,12 +371,13 @@ PLATFORMS
 
 CERTIFICATES AND KEYS
 ---------------------
-  The certificates, keys and signing keys on this machine, and the trust stores that decide which
-  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
-  host keys are under SSH.
+  This section covers the certificates, keys and signing keys on this machine, and the trust stores that
+  decide which certificates it believes. A key that only one program uses is shown with that program: an
+  SSH server's host keys are under SSH.
 
   TRUST STORES
-    Trusted root certificate authorities.
+    This section lists the trust stores on this machine: the root certificate authorities that its
+    software trusts.
     The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store
     (/etc/ssl/certs/ca-certificates.crt) does not trust. A program using this store trusts them anyway;
     often it is an old copy that still holds roots the system has since removed, and it will not receive
@@ -412,8 +418,8 @@ CERTIFICATES AND KEYS
       /etc/other:                          0 (could not be read)
 
   MACHINE CERTIFICATES
-    The certificates that identify this machine, such as those of its web, mail or remote desktop
-    servers.
+    This section lists the certificates that identify this machine, such as those of its web, mail or
+    remote desktop servers.
 
     CN=web.example (Web)
       Store:         /etc/ssl/web.pem (machine)
@@ -458,8 +464,8 @@ CERTIFICATES AND KEYS
                      issuer is not in the machine's stores, so the chain above is not known)
 
   CERTIFICATE FILES
-    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
-    certificates the machine presents. They do not change the Certificates answer.
+    The disk search found these certificates in files. They are an inventory of what is on disk, beyond
+    the certificates the machine presents. They do not change the Certificates answer.
     Certificate and key files left out: 140 in a trust store; 1 in containers.
     PATH              OWNER     KEY            SIGNATURE       VALID TO              PRIVATE KEY
     /srv/root.crt     machine   RSA 4096 bits  self-signed     2029-06-01
@@ -477,9 +483,9 @@ CERTIFICATES AND KEYS
         Subject:     not read: it needs a password
 
   PRIVATE KEY FILES
-    Private keys found in files by the disk search, described from their public part only: the secret
-    part is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE
-    FILES); SSH servers' host keys are shown with the server.
+    The disk search found these private keys in files. They are described from their public part only:
+    the secret part is never read. A key with its certificate beside it is shown with the certificate
+    (CERTIFICATE FILES); SSH servers' host keys are shown with the server.
     PATH                       OWNER     PASSWORD   COMPLIANCE
     /srv/leaf.key              machine   no         non-compliant (RSA key too small)
         Key: RSA 1024 bits   Format: PKCS #8
@@ -493,7 +499,7 @@ CERTIFICATES AND KEYS
         Key: not known (encrypted)   Format: PEM
 
   PACKAGE-SIGNING KEYS
-    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    The package manager trusts these keys to sign the packages it installs. Whoever holds one can have
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
@@ -521,10 +527,11 @@ CERTIFICATES AND KEYS
 
 DISK AND BOOT
 -------------
-  How this machine protects its disks and its start-up.
+  This section covers how this machine protects its disks and its start-up.
 
   DISK ENCRYPTION
-    Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.
+    This section lists the encrypted disks, and says whether the way each is unlocked would stand up to a
+    quantum computer.
     Post-quantum (disk unlock):  not ready
     Encrypted disks:             2, but 2 disks could not be read (run as root to look at them)
 
@@ -540,7 +547,7 @@ DISK AND BOOT
       Not read:  its header is damaged
 
   SECURE BOOT
-    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK
     (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
     Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
     still work, and are judged.
@@ -558,10 +565,10 @@ DISK AND BOOT
     db           not read: damaged
 
   KERNEL MODULE SIGNING
-    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
-    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
-    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
-    kernel does not show the size of its RSA keys.
+    This section shows how the Linux kernel checks the modules (drivers) it loads, and the keys in its
+    keyrings: built into the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's
+    (`.platform`) and those for file signatures (`.ima`). A key that signs modules can put code into the
+    running kernel. The kernel does not show the size of its RSA keys.
     Module signatures: required (by Secure Boot); signed with SHA-512: compliant (kernel 6.12.0)
     3 keys or hashes refused (.blacklist); one keyring needs root.
     KEYRING                NAME            KEY            COMPLIANCE
@@ -571,10 +578,10 @@ DISK AND BOOT
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.

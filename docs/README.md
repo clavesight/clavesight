@@ -165,7 +165,7 @@ Before you rely on something being absent:
   missing post-quantum group;
 - scan again after a few minutes.
 
-Two more limits: TLS 1.3 signature schemes are inferred, as the signature is
+There are two more limits: TLS 1.3 signature schemes are inferred, as the signature is
 encrypted, and certificates are checked against **this** machine's trusted
 authorities, so another machine may see a different result. A server of a kind
 [not yet tried](TESTED.md) may behave in a new way; reports of such servers are

@@ -57,7 +57,7 @@ quantum computer could break all of it, and a bigger key does not help.
 | AES-128 | compliant; AES-256 is preferred | the same |
 | Deprecated or weak: SHA-1, 3DES, TLS 1.0, RSA key transport, RSA 1024 bits | **non-compliant** | **non-compliant** |
 
-The reasons behind these:
+These are the reasons:
 
 - **Key exchange comes first** because traffic recorded today can be decrypted
   once there is a quantum computer ("harvest now, decrypt later"). A classical

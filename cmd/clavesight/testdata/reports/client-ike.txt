@@ -19,7 +19,8 @@ Overall:       Ready (certificate not checked)
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   * Encryption: AES-GCM, 256-bit key (compliant)
   * PRF: HMAC-SHA-256 (compliant)
   * Additional key exchange: ML-KEM-768 (compliant)
@@ -27,7 +28,7 @@ COMPLIANT FINDINGS
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Encryption: 3DES (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)
   * PRF: HMAC-MD5 (HMAC-MD5: broken)
   * Key exchange: MODP-1024 (FFDH-1024: Diffie-Hellman group too small)
@@ -36,8 +37,8 @@ NON-COMPLIANT FINDINGS
 
 PROPOSALS
 ---------
-  The sets of algorithms the client offered; the server picks one.
-  In the client's order of preference.
+  A proposal is a set of algorithms that the client offered. The server picks one.
+  These are in the client's order of preference.
   Proposal 1
     PART                                  ALGORITHM             COMPLIANCE
     Additional key exchange 1 (optional)  ML-KEM-768            compliant
@@ -57,29 +58,29 @@ PROPOSALS
 
 AUTHENTICATION
 --------------
-  How the two sides prove who they are.
+  Authentication is how the two sides prove who they are.
   Signature hash algorithms
     NAME   COMPLIANCE
     SHA-1  non-compliant (SHA-1: deprecated)
 
 FEATURES ANNOUNCED
 ------------------
-  Optional IKE features announced in the exchange.
+  This section lists the optional IKE features announced in the exchange.
   * MOBIKE
 
 VENDOR IDS
 ----------
-  The vendor IDs the client sent: they name its software or the features it supports.
+  This section lists the vendor IDs the client sent. They name its software or the features it supports.
   * strongSwan
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.
 
 === VERDICTS ===

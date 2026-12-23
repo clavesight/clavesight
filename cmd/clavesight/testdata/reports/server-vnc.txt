@@ -16,12 +16,13 @@ Overall:       Unknown
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Security type: None (VNC-no-password: anyone can connect without a password; VNC-no-encryption: the
     VNC session is not encrypted)
   * Security type: VNC password (VNC-no-encryption: the VNC session is not encrypted)
@@ -30,7 +31,7 @@ NON-COMPLIANT FINDINGS
 
 SECURITY TYPES
 --------------
-  The ways the server offers to log in and protect the session.
+  This section lists the ways the server offers to log in and protect the session.
   NAME               KEY SIZE  COMPLIANCE
   None                         non-compliant (VNC-no-password: anyone can connect without a password;
                                VNC-no-encryption: the VNC session is not encrypted)
@@ -41,12 +42,12 @@ SECURITY TYPES
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.
 
 === VERDICTS ===

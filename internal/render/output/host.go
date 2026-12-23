@@ -84,13 +84,14 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	// Scanned and Policy end the details table, as in every report.
 	rows = append(rows,
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
+		[]string{policyLabel, policyText(orNotJudged(report.Verdicts).Policy)},
 		[]string{notTrustedLabel, notTrustedText(report.Trust)},
 	)
-	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Machine details")
+	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}}, "Machine details")
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
+	text.machine = true
 	summaryLines(text, summariseHost(text.subjects, report))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.
@@ -112,7 +113,7 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	writeOtherFindings(text, report, found.findings)
 	writeOtherLibraries(text, found.others)
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
-	writeList(text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
+	writeList(text, "PROBLEMS", "This section lists what the scan could not do. The report may be incomplete there.", report.Problems)
 }
 
 // drawHosts draws what the subjects, and the finders that draw, have for one
@@ -161,7 +162,7 @@ func writeOtherFindings(text *document, report *hostreport.Report, tabled []stri
 	verdicts := orNotJudged(report.Verdicts)
 	writeList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(verdicts.NonCompliant))
 	writeList(text, "COULD NOT BE JUDGED", "Items whose verdict depends on something the scan could not find out.", other(verdicts.NotJudged))
-	writeList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(verdicts.NotCovered))
+	writeList(text, "NOT COVERED BY POLICY", "This section lists the items that the policy has no rule for, so they are neither compliant nor non-compliant.", other(verdicts.NotCovered))
 }
 
 // shownInItsSection says whether a finding is shown, with its verdict, in
@@ -204,7 +205,7 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 		return
 	}
 	heading(text, "WHAT WAS SEARCHED")
-	explain(text, "Where the scan looked for cryptography on this machine's disks.")
+	explain(text, "This section shows where the scan looked for cryptography on this machine's disks.")
 	notRead := fmt.Sprintf("%d folders, %d archives", d.FoldersNotRead, d.ArchivesNotRead)
 	if len(d.NotReadExamples) > 0 {
 		notRead += " (the JSON report names the first " + strconv.Itoa(len(d.NotReadExamples)) + " folders)"

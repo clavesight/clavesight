@@ -54,7 +54,7 @@ var (
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true, "report": true, "boxes": true, "box": true, "what": true, "says": true,
-		"meta": true, "facts": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
+		"meta": true, "facts": true, "facts guide": true, "whose": true, "policy": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
 		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
@@ -177,7 +177,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<p class="meta">example.test port 443 (IP address 192.0.2.1) · `,
-		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
+		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">This section lists everything that does not follow the policy, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
 		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">compliant</span> (not preferred)</td></tr>`,
 		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>`,
 		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
@@ -585,13 +585,13 @@ func TestPortsBesideTheirPrograms(t *testing.T) {
 // libraries) has none, and the popover shows a setting as code while the
 // tooltip does not.
 func TestCryptoPolicySentenceHelp(t *testing.T) {
-	tls := htmlText("The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	tls := htmlText("A crypto policy is the system-wide setting that decides which TLS algorithms the system's own libraries allow.")
 	for _, want := range []string{`class="help"`, "the system&#39;s own libraries<button", "<code>ssl_protocols</code>", "nginx&#39;s ssl_protocols,"} {
 		if !strings.Contains(tls, want) {
 			t.Errorf("the TLS sentence lacks %q: %s", want, tls)
 		}
 	}
-	ssh := htmlText("The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.")
+	ssh := htmlText("A crypto policy is the system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.")
 	if strings.Contains(ssh, "help") {
 		t.Errorf("the SSH sentence has a help button: %s", ssh)
 	}
@@ -618,7 +618,7 @@ func TestPathColumnMessagesAreNotMonospace(t *testing.T) {
 // does not allow inside a <p> and would end the paragraph at.
 func TestHelpInASentenceDoesNotBreakIt(t *testing.T) {
 	text := &document{html: true}
-	explain(text, "The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	explain(text, "A crypto policy is the system-wide setting that decides which TLS algorithms the system's own libraries allow.")
 	document, err := html.Parse(strings.NewReader(text.String()))
 	if err != nil {
 		t.Fatal(err)
@@ -645,7 +645,7 @@ func TestHelpInASentenceDoesNotBreakIt(t *testing.T) {
 		}
 	}
 	walk(document)
-	want := "The system-wide setting that decides which TLS algorithms the system's own libraries allow."
+	want := "A crypto policy is the system-wide setting that decides which TLS algorithms the system's own libraries allow."
 	if len(paragraphs) != 1 || paragraphs[0] != want {
 		t.Errorf("the sentence should be one paragraph, got %q", paragraphs)
 	}

@@ -43,7 +43,7 @@ and print results:
   sections and lists** to open every section, show every cut cell in full and
   write every list out in place.
 - Every report starts the same way: its title, one line that says what it is
-  of, when it was made and under which policy, and the other facts folded
+  of and when it was made, the policy that judged it, and the other facts folded
   away under **Machine details**, **Scan details** or **Client details**. The
   answers (key exchange; the certificate or host key; overall)
   are boxes side by side, in the style of the totals at the top of the
@@ -53,7 +53,7 @@ and print results:
   In the wrong hands, a way in. Share with care."). `--warning fixed` keeps
   the usual words, `--warning off` leaves it out, and your own words
   (`--warning "Internal use only."`) are shown as plain text. Text and
-  Markdown reports have it too, always in the usual or your own words. A folded **How to read this report** explains the answers in the boxes.
+  Markdown reports have it too, always in the usual or your own words. A folded **How to read this report** lists the answers in the boxes and what each means.
 - Below the boxes is a toolbar that stays at the top of the window as you
   scroll. Its search box hides every row, heading and section that does not
   hold the words you type, and opens the sections that do. A heading that

@@ -105,7 +105,7 @@ func writeCombined(text *document, parts []Part) {
 	// One policy judges every report, so the first that has one names it.
 	for _, part := range parts {
 		if info := partPolicy(part); info != nil {
-			table(text, 0, [][]string{{"Policy:", policyText(info)}})
+			table(text, 0, [][]string{{policyLabel, policyText(info)}})
 			break
 		}
 	}

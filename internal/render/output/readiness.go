@@ -39,10 +39,6 @@ func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Re
 	return writeOut(w, &text)
 }
 
-// howToRead explains the answers of the readiness report.
-const howToRead = howToReadKeyExchange + " " + howToReadCertificate + " \"Overall\" is the two together, under the policy. " +
-	"Each answer is the one in that result's own summary."
-
 // writeReadiness writes every section of the readiness report as text or
 // Markdown. On the web page of "report --full" the sections are drawn by
 // the page of the readiness report itself (readiness_html.go), so that both
@@ -52,25 +48,24 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
 	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
 	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
-		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}, {notTrustedLabel, notTrustedText(report.Trust)}},
-			[]headline{{"Results file:", ""}, {"Made:", "made "}, {"Policy:", "policy: "}}, "")
-		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
+		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {policyLabel, policyText(report.Policy)}, {notTrustedLabel, notTrustedText(report.Trust)}},
+			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
+		writeHowToRead(text, guideFor{servers: true, machines: true})
 		closeList(text)
 		fmt.Fprintln(text, overview)
 		return
 	}
-	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}}
+	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}, {policyLabel, policyText(report.Policy)}}
 	if not := notTrustedText(report.Trust); not != "" {
 		rows = append(rows, []string{notTrustedLabel, not})
 	}
 	table(text, 0, rows)
 	fmt.Fprintln(text)
-	noteAt(text, 0, howToRead)
 
 	writeReadinessCounts(text, report)
 
 	heading(text, "SERVERS")
-	explain(text, "Every server in the results file, with the answers of its own summary.")
+	explain(text, "This section lists every server in the results file, with the answers of its own summary.")
 	rows = [][]string{{"SERVER", "SERVICE", "KEY EXCHANGE", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
 	for _, item := range report.Servers {
 		keyExchange, proof, overall := itemAnswers(item)
@@ -79,7 +74,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	readinessTable(text, rows, "No server scans in the results file.")
 
 	heading(text, "MACHINES")
-	explain(text, "Every machine scanned with \"clavesight host\", with the answers of its own summary.")
+	explain(text, "This section lists every machine scanned with \"clavesight host\", with the answers of its own summary.")
 	if len(report.Machines) == 0 {
 		note(text, "(none found)")
 		note(text, "Run \"clavesight host\" on each machine to see why its servers are not ready.")
@@ -90,7 +85,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 
 	if len(report.Images) > 0 {
 		heading(text, "CONTAINER IMAGES")
-		explain(text, "The container images found on the machines, each judged on its own software.")
+		explain(text, "This section lists the container images found on the machines. Each is judged on its own software.")
 		rows = [][]string{{"IMAGE", "MACHINE", "KEY EXCHANGE", "REASON"}}
 		for _, item := range report.Images {
 			keyExchange, _, _ := itemAnswers(item)
@@ -101,7 +96,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 
 	if len(report.Clients) > 0 {
 		heading(text, "CLIENTS")
-		explain(text, "The clients recorded in listening mode, with the answers of their own summaries.")
+		explain(text, "This section lists the clients recorded in listening mode, with the answers of their own summaries.")
 		rows = [][]string{{"CLIENT", "PROTOCOL", "KEY EXCHANGE", "CERTIFICATES ACCEPTED", "OVERALL", "REASON", "MACHINE"}}
 		for _, item := range report.Clients {
 			keyExchange, proof, overall := itemAnswers(item)
@@ -110,7 +105,8 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 		readinessTable(text, rows, "")
 	}
 
-	writeList(text, "NOT SCANNED", "The targets whose latest scan failed, so they have no answer.", report.NotScanned)
+	writeList(text, "NOT SCANNED", "This section lists the targets whose latest scan failed, so they have no answer.", report.NotScanned)
+	writePlainHowToRead(text, guideFor{servers: true, machines: true})
 }
 
 // writeReadinessCounts writes how many servers, machines, clients and images

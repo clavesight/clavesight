@@ -244,7 +244,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 		return
 	}
 	d.Heading("PACKAGE-SIGNING KEYS")
-	d.Explain("The keys the package manager trusts to sign the packages it installs. Whoever holds one can have " +
+	d.Explain("The package manager trusts these keys to sign the packages it installs. Whoever holds one can have " +
 		"software of their choosing installed, and they last for years. Only the publisher (the distribution or " +
 		"vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not judged.")
 	rows := [][]string{}
@@ -292,7 +292,7 @@ func drawSecureBoot(s *signingreport.SecureBoot, v *judgement.Report, d subject.
 		return
 	}
 	d.Heading("SECURE BOOT")
-	d.Explain("The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK " +
+	d.Explain("The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK " +
 		"(may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's Machine Owner Keys " +
 		"(`MokListRT`). The firmware does not check end dates, so certificates past theirs still work, and are judged.")
 	state := "Secure Boot: " + s.State
@@ -347,7 +347,7 @@ func drawKernelKeys(k *signingreport.KernelKeys, v *judgement.Report, d subject.
 		return
 	}
 	d.Heading("KERNEL MODULE SIGNING")
-	d.Explain("How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into " +
+	d.Explain("This section shows how the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into " +
 		"the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those for file " +
 		"signatures (`.ima`). A key that signs modules can put code into the running kernel. The kernel does not show " +
 		"the size of its RSA keys.")
