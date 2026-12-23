@@ -54,7 +54,9 @@ thorough scan.
   they are found by offering one family at a time. These results are
   inferred, and the report marks them as such.
 - **Older TLS curves** are tested in groups rather than one at a time,
-  because some servers would then also change the certificate they send.
+  because some servers would then also change the certificate they send. A
+  server that keeps choosing its certificate's own curve is asked once
+  without it. If it refuses, a note says that other curves may be missing.
 - **Preference:** each list is offered a second time in reverse order. If
   the server still picks the same first item, it enforces its own order,
   and the report shows that order. A server that ranks a classical group
@@ -93,7 +95,8 @@ not. No real keys are made and the server keeps no state. ML-KEM is
 tested the same way, as the first exchange and as an additional one. If it is accepted, one more
 offer of the groups without it shows whether it is required: only an
 explicit refusal counts, so a lost reply never makes a server look
-better than it is.
+better than it is. In the same way, a server that never answers an offer of
+ML-KEM is "unknown", not without it.
 
 If ML-KEM is accepted but not required, Clavesight also makes an offer with two
 proposals: one with ML-KEM, then one without it. The answer says which the server

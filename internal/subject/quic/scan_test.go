@@ -19,6 +19,12 @@ import (
 // startServer starts a local QUIC server accepting the given groups.
 func startServer(t *testing.T, accepted []tls.CurveID) string {
 	t.Helper()
+	return startServerWith(t, accepted, func(*tls.Config) {})
+}
+
+// startServerWith does the same, with the TLS settings changed.
+func startServerWith(t *testing.T, accepted []tls.CurveID, change func(*tls.Config)) string {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -29,12 +35,14 @@ func startServer(t *testing.T, accepted []tls.CurveID) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, err := quic.Listen("udp", "127.0.0.1:0", &quic.Config{TLSConfig: &tls.Config{
+	config := &tls.Config{
 		Certificates:     []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
 		NextProtos:       []string{"h3"},
 		MinVersion:       tls.VersionTLS13,
 		CurvePreferences: accepted,
-	}})
+	}
+	change(config)
+	endpoint, err := quic.Listen("udp", "127.0.0.1:0", &quic.Config{TLSConfig: config})
 	if err != nil {
 		t.Fatal(err)
 	}

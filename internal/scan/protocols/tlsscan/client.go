@@ -278,7 +278,7 @@ func parseClientHello(body []byte, report *tlsreport.ClientReport) error {
 				report.SessionFeatures.OCSPStapling = true
 			}
 		}
-		if extensions.failed {
+		if reader.failed || extensions.failed { // (reader: the list as a whole is cut short)
 			return errors.New("could not read the extensions in the client's ClientHello")
 		}
 	}

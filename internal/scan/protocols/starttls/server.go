@@ -359,13 +359,13 @@ func hidePassword(line string) string {
 	for i, word := range words {
 		switch strings.ToUpper(word) {
 		case "PASS", "LOGIN", "AUTH", "AUTHENTICATE", "APOP":
-			next := ""
-			if i+1 < len(words) {
-				next = strings.ToUpper(words[i+1])
-			}
-			// "AUTH TLS" (FTP) is the request for TLS, not a login.
-			if next == "TLS" || next == "TLS-C" || next == "SSL" {
-				return line
+			// "AUTH TLS" (FTP) is the request for TLS, not a login. Only
+			// that: "a1 LOGIN tls secret" is a user named "tls".
+			if strings.EqualFold(word, "AUTH") && i+2 == len(words) {
+				switch strings.ToUpper(words[i+1]) {
+				case "TLS", "TLS-C", "SSL":
+					return line
+				}
 			}
 			return strings.Join(words[:i+1], " ") + " (hidden)"
 		}

@@ -162,7 +162,7 @@ func acceptRDP(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
 const (
 	postgresSSLRequestCode    = 80877103
 	postgresGSSENCRequestCode = 80877104 // encryption with Kerberos instead of TLS
-	postgresProtocol3         = 196608   // an ordinary login (StartupMessage)
+	postgresProtocol3         = 196608   // an ordinary login (StartupMessage), 3.0; PostgreSQL 18 added 3.2
 )
 
 // acceptPostgres reads the client's SSLRequest and answers "S". A client
@@ -190,7 +190,7 @@ func acceptPostgres(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
 				return err
 			}
 			a.server("N (no Kerberos encryption here)")
-		case code == postgresProtocol3:
+		case code>>16 == postgresProtocol3>>16:
 			a.client("PostgreSQL login (StartupMessage) without asking for TLS")
 			return errors.New("the client tried to log in without asking for TLS (sslmode=disable?)")
 		default:

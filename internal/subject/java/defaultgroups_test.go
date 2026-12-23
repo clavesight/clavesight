@@ -63,8 +63,8 @@ func modulesFile(order binary.AppendByteOrder, folder, name string, class []byte
 
 	table := len(offsets) / 4
 	file := []byte{}
-	for _, n := range []int{modulesMagic, 1<<16 | 1, 0, table, table, len(locations), len(names)} {
-		file = order.AppendUint32(file, uint32(n))
+	for _, n := range []uint32{modulesMagic, 1<<16 | 1, 0, uint32(table), uint32(table), uint32(len(locations)), uint32(len(names))} {
+		file = order.AppendUint32(file, n)
 	}
 	file = append(file, make([]byte, 4*table)...) // the redirects, which are not used
 	file = append(append(append(file, offsets...), locations...), names...)

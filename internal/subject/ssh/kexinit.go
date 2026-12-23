@@ -166,7 +166,7 @@ func parseKexInit(payload []byte) (*kexInit, error) {
 			return nil, errors.New("the KEXINIT message is too short")
 		}
 		length := int(rest[0])<<24 | int(rest[1])<<16 | int(rest[2])<<8 | int(rest[3])
-		if len(rest) < 4+length {
+		if length < 0 || length > len(rest)-4 { // (negative: a huge one, on a 32-bit computer)
 			return nil, errors.New("the KEXINIT message is too short")
 		}
 		lists = append(lists, splitNameList(string(rest[4:4+length])))

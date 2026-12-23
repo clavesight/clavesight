@@ -231,7 +231,11 @@ func (c *Conn) receive() (packet, error) {
 			if err != nil {
 				continue // not from the server we are talking to
 			}
-			return parse(plain)
+			p, err := parse(plain)
+			if err != nil {
+				continue // nor is this: anyone can send a UDP packet
+			}
+			return p, nil
 		}
 		if !errors.Is(err, os.ErrDeadlineExceeded) || (!end.IsZero() && !time.Now().Before(end)) {
 			return packet{}, err

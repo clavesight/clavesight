@@ -132,6 +132,10 @@ type Scanner struct {
 	pace                                      time.Duration
 	lastConnection                            time.Time
 
+	// curvesHidden is set when the server would not name any curve besides its
+	// certificate's (see scanLegacyCurves).
+	curvesHidden bool
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -282,6 +286,9 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		report.SessionFeatures = s.scanSessionFeatures(newestLegacy, versionAnswers[newestLegacy], report.CipherSuites, standard, standardWorked)
 	}
 
+	if s.curvesHidden {
+		report.Notes = append(report.Notes, curvesHiddenNote)
+	}
 	if s.turnedAway {
 		report.Notes = append(report.Notes, turnedAwayNote)
 	}
@@ -821,6 +828,11 @@ func listGroups(known []tlsreport.GroupInfo, supported map[uint16]bool, picked [
 	return accepted
 }
 
+// curvesHiddenNote is for a server that prefers its certificate's curve and
+// refuses an offer without it, as OpenSSL's do.
+const curvesHiddenNote = "The server always chose the curve of its own certificate for ECDHE, and refused offers without it, " +
+	"so it may accept other curves that are not listed."
+
 // scanLegacyCurves finds every elliptic curve the server supports for ECDHE
 // in TLS 1.2 or older: offer them all (with only ECDHE suites), note the one
 // used, remove it, repeat until the server refuses. The server's
@@ -845,14 +857,16 @@ func (s *Scanner) scanLegacyCurves(version uint16) ([]tlsreport.GroupReport, str
 	// leaves out the curve of their own ECDSA certificate: the client could
 	// not check it. So once that curve is known (from the first answer), it
 	// stays in every offer, last, even after it has been found. A server
-	// that prefers it will pick it again; that ends the scan, because the
-	// curves it ranks lower cannot be reached.
+	// that prefers it will pick it again. Then the rest are offered without
+	// it: a server that does not have that rule goes on to its other curves,
+	// and with one that does, those cannot be reached.
 	var needed uint16 // the certificate's curve, or 0
+	keepNeeded := true
 
 	for len(remaining) > 0 {
 		options := s.legacyOptions(version, ecdheSuites)
 		options.Groups = remaining
-		if needed != 0 && !containsID(remaining, needed) {
+		if needed != 0 && keepNeeded && !containsID(remaining, needed) {
 			options.Groups = append(append([]uint16{}, remaining...), needed)
 		}
 
@@ -872,16 +886,22 @@ func (s *Scanner) scanLegacyCurves(version uint16) ([]tlsreport.GroupReport, str
 			s.addProblem(err.Error())
 			break
 		}
+		if details.Curve == needed && keepNeeded && !containsID(remaining, needed) {
+			keepNeeded = false
+			continue
+		}
 		if !containsID(remaining, details.Curve) {
 			// Some servers fall back to a curve that was not
-			// offered rather than refusing; others pick the
-			// certificate's curve again. Either way, we are done.
+			// offered rather than refusing: we are done.
 			break
 		}
 		supported[details.Curve] = true
 		picked = append(picked, details.Curve)
 		remaining = removeID(remaining, details.Curve)
 	}
+
+	// The last curve found is the certificate's own: were there others?
+	s.curvesHidden = !keepNeeded && picked[len(picked)-1] == needed && len(remaining) > 0
 
 	preference := ""
 	if len(picked) >= 2 {
