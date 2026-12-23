@@ -61,6 +61,7 @@ func TestFiles(t *testing.T) {
 	}{
 		"utf16": {encode(binary.LittleEndian, "text"), true, "text"},
 		"mark":  {[]byte("\ufefftext"), false, "text"},
+		"big":   {encode(binary.BigEndian, "text"), true, "text"},
 		"plain": {[]byte("text"), false, "text"},
 		"empty": {nil, false, ""},
 		"short": {[]byte("t"), false, "t"},
@@ -82,6 +83,9 @@ func TestFiles(t *testing.T) {
 	}
 	if _, err := IsUTF16(missing); !os.IsNotExist(err) {
 		t.Errorf("a missing file: %v", err)
+	}
+	if _, err := IsUTF16(folder); err == nil {
+		t.Error("a folder was looked into as text")
 	}
 }
 

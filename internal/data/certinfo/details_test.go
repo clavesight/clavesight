@@ -11,10 +11,12 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"math/big"
 	"net"
 	"net/url"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -168,5 +170,83 @@ func TestParseSCTListDamaged(t *testing.T) {
 	cut, _ := asn1.Marshal(list[:len(list)-10])
 	if got := parseSCTList(cut); len(got) != 0 {
 		t.Errorf("cut short: got %v, want nothing", got)
+	}
+}
+
+// TestImpossibleTimestamp: the time in a Certificate Transparency timestamp is
+// 64 bits that a server's certificate can set to anything. JSON has no way to
+// write a year after 9999, so one such time would stop the whole report from
+// being saved.
+func TestImpossibleTimestamp(t *testing.T) {
+	entry := func(milliseconds uint64) []byte {
+		sct := make([]byte, 41)
+		binary.BigEndian.PutUint64(sct[33:], milliseconds)
+		return append([]byte{0, byte(len(sct))}, sct...)
+	}
+	list := slices.Concat(entry(1<<60), entry(1<<63+5), entry(1_700_000_000_000))
+	value, err := asn1.Marshal(append([]byte{0, byte(len(list))}, list...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := parseSCTList(value)
+	if len(got) != 1 || got[0].Timestamp.Year() != 2023 {
+		t.Errorf("read %+v, want only the one from 2023", got)
+	}
+	if _, err := json.Marshal(got); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestRarerDetails: key purposes without a common name, and certificates that
+// say nothing, or something other than usual, about being an authority.
+func TestRarerDetails(t *testing.T) {
+	got := DescribeDetails(&x509.Certificate{
+		ExtKeyUsage:        []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, 99},
+		UnknownExtKeyUsage: []asn1.ObjectIdentifier{{1, 3, 6, 1, 5, 5, 7, 3, 99}},
+	})
+	if want := []string{"serverAuth", "unknown (99)", "1.3.6.1.5.5.7.3.99"}; !slices.Equal(got.ExtendedKeyUsage, want) {
+		t.Errorf("purposes %q, want %q", got.ExtendedKeyUsage, want)
+	}
+	if got.BasicConstraints != nil {
+		t.Errorf("a certificate that says nothing about it: %+v", got.BasicConstraints)
+	}
+	three := 3
+	for _, c := range []struct {
+		name        string
+		certificate x509.Certificate
+		want        BasicConstraints
+	}{
+		{"an authority without a limit", x509.Certificate{IsCA: true, MaxPathLen: -1}, BasicConstraints{CA: true}},
+		{"an authority with one", x509.Certificate{IsCA: true, MaxPathLen: 3}, BasicConstraints{CA: true, MaxPathLength: &three}},
+		{"not an authority", x509.Certificate{MaxPathLen: 3, MaxPathLenZero: true}, BasicConstraints{}},
+	} {
+		c.certificate.BasicConstraintsValid = true
+		if got := DescribeDetails(&c.certificate).BasicConstraints; !reflect.DeepEqual(got, &c.want) {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestSCTListOddities: entries this reader does not know are passed over, and
+// what follows the list is not part of it.
+func TestSCTListOddities(t *testing.T) {
+	entry := func(version byte, length int) []byte {
+		sct := make([]byte, length)
+		sct[0] = version
+		return append([]byte{0, byte(length)}, sct...)
+	}
+	list := slices.Concat(entry(1, 41), entry(0, 40), entry(0, 41)) // a later version, one too short, a good one
+	inside := append([]byte{0, byte(len(list))}, list...)
+	value, err := asn1.Marshal(slices.Concat(inside, entry(0, 41)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parseSCTList(value); len(got) != 1 {
+		t.Errorf("%d timestamps, want 1: %+v", len(got), got)
+	}
+	for _, text := range [][]byte{nil, {4, 0}, {4, 1, 0}, []byte("not ASN.1")} {
+		if got := parseSCTList(text); len(got) != 0 {
+			t.Errorf("%x: %+v", text, got)
+		}
 	}
 }

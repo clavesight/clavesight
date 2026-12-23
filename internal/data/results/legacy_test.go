@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -148,5 +149,69 @@ func TestEarlierIdentityIsRead(t *testing.T) {
 	client := readLine(t, `{"record":"client","client_report":{"listening_on":":22","client":{"ip_address":"192.0.2.9","port":5},"protocol":"ssh","ssh":{"client_banner":"SSH-2.0-PuTTY"}}}`)
 	if key := ClientKey(client); !strings.HasPrefix(key, "192.0.2.9>:22:ssh:SSH-2.0-PuTTY|") {
 		t.Errorf("client key %q", key)
+	}
+}
+
+// TestEarlierSoftwareDetails: the rarer cases of TestEarlierSoftwareIsRead.
+func TestEarlierSoftwareDetails(t *testing.T) {
+	host := readLine(t, strings.ReplaceAll(`{"record":"host","format":3,"host_report":{
+		"libraries":[
+			{"name":"rustls","upstream_version":"0.23.42","description":"built into a Rust program, with both ring and aws-lc-rs","capabilities":["ML-KEM"]},
+			{"name":"rustls","upstream_version":"0.23.10","description":"built into a Rust program, with something new","capabilities":[]},
+			{"name":"OpenSSH","upstream_version":"9.5","capabilities":[]},
+			{"name":"OpenSSH","upstream_version":"8.1","capabilities":[]},
+			{"name":"OpenSSH","upstream_version":"9.9","capabilities":["ML-KEM"]},
+			{"name":"GnuTLS","upstream_version":"3.8.9","capabilities":[],"primitives":[]},
+			{"name":"GnuTLS","upstream_version":"3.8.9","capabilities":[],"primitives":["GnuTLS-without-ML-KEM"]}],
+		"running":{"replaced":[{"name":"GnuTLS","version":"3.8.9","capabilities":["ML-KEM"],"primitives":["GnuTLS-with-ML-KEM"]}]},
+		"java":[
+			{"path":"/a","version":"21.0.5","capabilities":["TLS 1.3"],"primitives":["Java-TLS-ML-KEM-disabled"]},
+			{"path":"/b","version":"21.0.5","capabilities":["TLS 1.3","ML-KEM in TLS"],"primitives":[]},
+			{"path":"/c","version":"27","capabilities":["TLS 1.3"],"primitives":["Java-TLS-ML-KEM-disabled"]},
+			{"path":"/d","version":"27","capabilities":["TLS 1.3"],"primitives":["Java-TLS-ML-KEM-disabled"],"tls_disabled_algorithms":["x25519mlkem768"]},
+			{"path":"/e","version":"27","capabilities":["TLS 1.3"],"primitives":[],"capabilities_note":"X25519MLKEM768 is not in this Java's TLS code"},
+			{"path":"/f","version":"27","capabilities":["TLS 1.3","ML-KEM in TLS"],"primitives":["Java-27-or-later"]}],
+		"java_libraries":[{"name":"Bouncy Castle","capabilities":["X25519MLKEM768 in TLS (offered after the classical groups)"]}],
+		"go_programs":[{"path":"/g","go_version":"go1.22.1","capabilities":["BoringCrypto (FIPS)"]},{"path":"/h","go_version":"go1.25.1","capabilities":["TLS 1.3"]}]}}`, "\n", "")).Host
+
+	none := []string{}
+	for i, want := range []softwarereport.LibraryEvidence{
+		{LookedFor: none, FoundInFile: none, BuiltWith: []string{"aws-lc-rs", "ring"}},
+		{LookedFor: none, FoundInFile: none, BuiltWith: none},
+		{LookedFor: none, FoundInFile: none, BuiltWith: []string{catalogue.OpenSSHForWindows}},
+		{LookedFor: none, FoundInFile: none, BuiltWith: none}, // too old to have had ML-KEM anywhere
+		{LookedFor: none, FoundInFile: none, BuiltWith: none},
+		{LookedFor: none, FoundInFile: none, BuiltWith: none}, // it was never asked
+		{LookedFor: []string{"ML-KEM"}, FoundInFile: none, BuiltWith: none},
+	} {
+		if l := host.Libraries[i]; !reflect.DeepEqual(l.LibraryEvidence, want) {
+			t.Errorf("%s %s: got %+v, want %+v", l.Name, l.UpstreamVersion, l.LibraryEvidence, want)
+		}
+	}
+	if old := host.Running.Replaced[0]; !reflect.DeepEqual(old.FoundInFile, []string{"ML-KEM"}) {
+		t.Errorf("the replaced library: %+v", old)
+	}
+	for i, want := range []scalar.Tri{scalar.Yes, scalar.Yes, scalar.No, scalar.Unknown, scalar.No, scalar.Unknown} {
+		if j := host.Java[i]; j.HybridGroupInFiles != want {
+			t.Errorf("Java %s: the group in its files is %s, want %s", j.Path, j.HybridGroupInFiles.YesNo(), want.YesNo())
+		}
+	}
+	if got := host.JavaLibraries[0].FoundInFile; !reflect.DeepEqual(got, []string{"X25519MLKEM768"}) {
+		t.Errorf("Bouncy Castle: %v", got)
+	}
+	if g := host.GoPrograms; !g[0].BoringCrypto || g[0].FIPSModule != "" || g[1].BoringCrypto || g[1].FIPSModule != "" {
+		t.Errorf("Go: %+v", g)
+	}
+}
+
+// TestEarlierAnswerNoneFound: v0.1.0 and v0.2.0 wrote "none found". A part used
+// by nothing has no programs, rather than one with no name.
+func TestEarlierAnswerNoneFound(t *testing.T) {
+	r := readLine(t, `{"record":"host","host_report":{"pq_readiness":{"vpn":"none found","parts":[{"protocol":"TLS","what":"OpenSSL"}]}}}`).Host.PQReadiness
+	if got := r.Answer(hostreport.AnswerVPN); got != hostreport.ReadyNone {
+		t.Errorf("VPN: %q", got)
+	}
+	if got := r.Parts[0].Programs; len(got) != 0 {
+		t.Errorf("programs: %q", got)
 	}
 }

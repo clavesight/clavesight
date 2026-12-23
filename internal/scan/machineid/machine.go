@@ -49,13 +49,25 @@ func ThisMachine(chosen string) results.Origin {
 	}
 
 	name, _ := os.Hostname()
+	id := systemMachineID()
+	mac := ""
+	if id == "" {
+		mac = lowestMAC()
+	}
+	return originOf(name, id, mac)
+}
+
+// originOf picks the best identity there is: the system's machine ID, a network
+// card's address or the host name, each "" if it could not be read.
+func originOf(name, id, mac string) results.Origin {
 	origin := results.Origin{Name: name}
-	if id := systemMachineID(); id != "" {
+	switch {
+	case id != "":
 		origin.ID, origin.IDSource = hashID(id), results.IDFromSystem
-	} else if mac := lowestMAC(); mac != "" {
+	case mac != "":
 		origin.ID, origin.IDSource = hashID(mac), results.IDFromMAC
-	} else if name != "" {
-		origin.ID, origin.IDSource = hashID(strings.ToLower(name)), results.IDFromHostName
+	case name != "":
+		origin.ID, origin.IDSource = hashID(name), results.IDFromHostName
 	}
 	return origin
 }
@@ -76,6 +88,11 @@ func lowestMAC() string {
 	if err != nil {
 		return ""
 	}
+	return lowestOf(interfaces)
+}
+
+// lowestOf is lowestMAC for the network cards given.
+func lowestOf(interfaces []net.Interface) string {
 	addresses := []string{}
 	for _, i := range interfaces {
 		mac := i.HardwareAddr

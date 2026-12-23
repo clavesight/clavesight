@@ -103,3 +103,58 @@ func TestEd448(t *testing.T) {
 		t.Errorf("signature: %q, %q", name, CertificateSignaturePrimitives(name))
 	}
 }
+
+// TestSignatureWords: each of Go's names for a signature gives the primitives
+// the policy judges and the words a report uses.
+func TestSignatureWords(t *testing.T) {
+	for _, c := range []struct {
+		name, words string
+		primitives  []string
+	}{
+		{"MD2-RSA", "RSA with MD2", []string{"RSA", "PKCS1-v1.5", "MD2"}},
+		{"MD5-RSA", "RSA with MD5", []string{"RSA", "PKCS1-v1.5", "MD5"}},
+		{"SHA1-RSA", "RSA with SHA-1", []string{"RSA", "PKCS1-v1.5", "SHA-1"}},
+		{"SHA256-RSA", "RSA with SHA-256", []string{"RSA", "PKCS1-v1.5", "SHA-256"}},
+		{"SHA384-RSAPSS", "RSA-PSS with SHA-384", []string{"RSA", "RSA-PSS", "SHA-384"}},
+		{"DSA-SHA256", "DSA with SHA-256", []string{"DSA", "SHA-256"}},
+		{"ECDSA-SHA384", "ECDSA with SHA-384", []string{"ECDSA", "SHA-384"}},
+		{"ECDSA-SHA512", "ECDSA with SHA-512", []string{"ECDSA", "SHA-512"}},
+		{"Ed25519", "Ed25519", []string{"Ed25519"}},
+		{"ML-DSA-65", "ML-DSA-65", []string{"ML-DSA-65"}},
+		{"DSA", "DSA", nil}, // no hash
+		{"SHA3-256", "SHA3-256", nil},
+		{"unknown signature algorithm 1.2.3", "unknown signature algorithm 1.2.3", nil},
+	} {
+		if got := CertificateSignaturePrimitives(c.name); !slices.Equal(got, c.primitives) {
+			t.Errorf("%s: primitives %q, want %q", c.name, got, c.primitives)
+		}
+		if got := SignatureName(c.name); got != c.words {
+			t.Errorf("%s: words %q, want %q", c.name, got, c.words)
+		}
+	}
+	for _, c := range []struct {
+		signature string
+		issuer    *PublicKeyReport
+		want      string
+	}{
+		{"SHA256-RSA", nil, "RSA with SHA-256"},
+		{"SHA256-RSA", &PublicKeyReport{Algorithm: "RSA", Bits: 4096}, "RSA with SHA-256 by RSA 4096 bits"},
+		{"ML-DSA-65", &PublicKeyReport{Algorithm: "ML-DSA-65"}, "ML-DSA-65"}, // the key says no more
+	} {
+		if got := SignatureText(c.signature, c.issuer); got != c.want {
+			t.Errorf("%s: %q, want %q", c.signature, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		algorithm string
+		bits      int
+		curve     string
+		want      string
+	}{
+		{"RSA", 2048, "", "RSA-2048"}, {"ECDSA", 256, "P-256", "ECDSA-P-256"}, {"ECDSA", 0, "", "ECDSA"}, {"Ed25519", 256, "", "Ed25519"},
+	} {
+		if got := KeyAlgorithmName(c.algorithm, c.bits, c.curve); got != c.want {
+			t.Errorf("%s: %q, want %q", c.algorithm, got, c.want)
+		}
+	}
+}

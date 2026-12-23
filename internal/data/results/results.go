@@ -249,6 +249,12 @@ func newRecord(kind string, from Origin, site string) Record {
 // it is missing, so that a mistake in the path is found before a scan that
 // may take minutes, not after. It adds nothing to the file.
 func CheckWritable(path string) error {
+	// A pipe ("--save /dev/stdout" in a pipeline) cannot be checked without
+	// harm: opening it waits for a program at the other end, and closing it
+	// again tells that program that all has been sent.
+	if info, err := os.Stat(path); err == nil && info.Mode()&os.ModeNamedPipe != 0 {
+		return nil
+	}
 	file, err := openForAppend(path)
 	if err != nil {
 		return err
@@ -274,6 +280,10 @@ var errUTF16 = errors.New("the file is UTF-16 text, as Windows PowerShell saves 
 // clavesight runs adding to the same local file at once do not mix their
 // lines up. (On a network share that is not guaranteed; a mixed-up line is
 // skipped when the file is read.)
+//
+// If an earlier write was cut short, the file's last line has no end. The
+// record is then written with a line break before it: added to the damaged line,
+// it would be skipped with it.
 func Append(path string, record Record) error {
 	line, err := encodeLine(record)
 	if err != nil {
@@ -284,11 +294,35 @@ func Append(path string, record Record) error {
 	if err != nil {
 		return err
 	}
+	if endsMidLine(file, path) {
+		line = append([]byte{'\n'}, line...)
+	}
 	if _, err := file.Write(line); err != nil {
 		file.Close()
 		return err
 	}
 	return file.Close()
+}
+
+// endsMidLine says whether the last line of the results file has no line break
+// at its end. file is open for adding to only, so the file is opened again to
+// read its last byte. If that cannot be done (a file that may be added to but
+// not read), the answer is no, as for a file that is whole.
+func endsMidLine(file *os.File, path string) bool {
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+		return false
+	}
+	reader, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer reader.Close()
+	last := make([]byte, 1)
+	if _, err := reader.ReadAt(last, info.Size()-1); err != nil {
+		return false
+	}
+	return last[0] != '\n'
 }
 
 // WriteLine writes one record, as one line of JSON, to w (standard output,
@@ -475,8 +509,9 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 	newestServer := map[string]Record{}
 	newestClient := map[string]Record{}
 	newestHost := map[string]Record{}
+	// Both by targetKey. A failure is kept only while no success is newer.
 	newestFailure := map[string]Record{}
-	lastSuccess := map[string]time.Time{} // by targetKey, to compare with failures
+	lastSuccess := map[string]time.Time{}
 
 	// Records are in the order they were written, so when two have the
 	// same time, the later one wins ("not before" rather than "after").
@@ -488,8 +523,11 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 				newestServer[key] = record
 			}
 			target := targetKey(record.Server.Target.Host, record.Server.Target.Port.String(), record)
-			if record.SavedAt.After(lastSuccess[target]) {
+			if !record.SavedAt.Before(lastSuccess[target]) {
 				lastSuccess[target] = record.SavedAt
+			}
+			if !record.SavedAt.Before(newestFailure[target].SavedAt) {
+				delete(newestFailure, target)
 			}
 		case KindClient:
 			key := ClientKey(record)
@@ -503,7 +541,7 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 			}
 		case KindError:
 			key := targetKey(record.Target.Host, record.Target.Port.String(), record)
-			if !record.SavedAt.Before(newestFailure[key].SavedAt) {
+			if !record.SavedAt.Before(newestFailure[key].SavedAt) && !record.SavedAt.Before(lastSuccess[key]) {
 				newestFailure[key] = record
 			}
 		}
@@ -518,11 +556,9 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 	for _, record := range newestHost {
 		hosts = append(hosts, record)
 	}
-	for key, record := range newestFailure {
-		if !record.SavedAt.Before(lastSuccess[key]) {
-			failed = append(failed, fmt.Sprintf("%s port %s%s: %s (at %s)",
-				record.Target.Host, record.Target.Port.String(), where(record.Target.Host, record), record.Error, record.SavedAt.Format(time.RFC3339)))
-		}
+	for _, record := range newestFailure {
+		failed = append(failed, fmt.Sprintf("%s port %s%s: %s (at %s)",
+			record.Target.Host, record.Target.Port.String(), where(record.Target.Host, record), record.Error, record.SavedAt.Format(time.RFC3339)))
 	}
 
 	// Sort, so the CBOM comes out the same each time.
@@ -554,9 +590,11 @@ func BySite(records []Record, site string) []Record {
 //	localhost:443|machine=3f2a9c0d41b7e865 a local target, which depends on the machine
 func ServerKey(record Record) string {
 	report := record.Server
-	key := strings.ToLower(report.Target.Host) + ":" + report.Target.Port.String()
-	if report.Target.Name != "" {
-		key += ":" + strings.ToLower(report.Target.Name)
+	host, name := hostKey(report.Target.Host), hostKey(report.Target.Name)
+	key := host + ":" + report.Target.Port.String()
+	// Records of earlier versions can name the host again, without its last dot.
+	if name != "" && name != host {
+		key += ":" + name
 	}
 	// What answers over UDP is another service than what answers over TCP
 	// on a port of the same number.
@@ -564,6 +602,16 @@ func ServerKey(record Record) string {
 		key += "/udp/" + report.Protocol
 	}
 	return key + placeKey(needsMachine(report.Target.Host, record), record)
+}
+
+// hostKey is a host as keys hold it, the same however it was typed: a name in
+// small letters, without the dot that may end a full DNS name, and an address in
+// its usual form ("2001:db8::1" for "2001:0DB8:0:0::1").
+func hostKey(host string) string {
+	if address, err := netip.ParseAddr(host); err == nil {
+		return address.String()
+	}
+	return strings.TrimSuffix(strings.ToLower(host), ".")
 }
 
 // ClientKey identifies a client: its IP address, the address it connected
@@ -604,10 +652,10 @@ func HostLabel(record Record) string {
 }
 
 // targetKey identifies a target for matching failures with successes. It
-// uses the host as given, so a server scanned and a failure of the same
-// host and port (at the same site and machine, see needsMachine) match.
+// uses the host that was asked for, so a server scanned and a failure of the
+// same host and port (at the same site and machine, see needsMachine) match.
 func targetKey(host, port string, record Record) string {
-	return strings.ToLower(host) + " " + port + placeKey(needsMachine(host, record), record)
+	return hostKey(host) + " " + port + placeKey(needsMachine(host, record), record)
 }
 
 // placeKey is the part of a key that says where: the site, if one was

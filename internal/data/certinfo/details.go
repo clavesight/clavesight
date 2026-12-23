@@ -222,13 +222,18 @@ func DescribeDetails(certificate *x509.Certificate) CertificateDetails {
 	return details
 }
 
+// lastTimestamp is the end of the year 9999, in milliseconds since 1970.
+var lastTimestamp = uint64(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC).UnixMilli())
+
 // parseSCTList reads the Certificate Transparency timestamps embedded in a
 // certificate (RFC 6962, section 3.3). The extension holds an octet
 // string, inside which is a list: two bytes giving the list's length, then
 // each timestamp as two bytes of length followed by the timestamp itself:
 // a version byte, the log's 32-byte ID and 8 bytes of time in
 // milliseconds. The rest (extensions, signature) is not needed. A list
-// that does not read cleanly gives what was read before the problem.
+// that does not read cleanly gives what was read before the problem. A
+// timestamp with an impossible time is left out: a certificate can hold any 64
+// bits there, and a year after 9999 cannot be written as JSON.
 func parseSCTList(value []byte) []SCTReport {
 	var list []byte
 	if _, err := asn1.Unmarshal(value, &list); err != nil || len(list) < 2 {
@@ -251,10 +256,13 @@ func parseSCTList(value []byte) []SCTReport {
 		if len(sct) < 1+32+8 || sct[0] != 0 { // only version 1 (number 0) is defined
 			continue
 		}
-		milliseconds := int64(binary.BigEndian.Uint64(sct[33:41]))
+		milliseconds := binary.BigEndian.Uint64(sct[33:41])
+		if milliseconds > lastTimestamp {
+			continue
+		}
 		reports = append(reports, SCTReport{
 			LogID:     base64.StdEncoding.EncodeToString(sct[1:33]),
-			Timestamp: time.UnixMilli(milliseconds).UTC(),
+			Timestamp: time.UnixMilli(int64(milliseconds)).UTC(),
 		})
 	}
 	return reports

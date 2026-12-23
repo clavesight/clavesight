@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -132,5 +134,100 @@ func TestWalkLeavesOutCaches(t *testing.T) {
 	Walk(root, []string{"/home"}, nil, true, func(path string, entry fs.DirEntry) { visited = append(visited, path) })
 	if len(visited) != 4 {
 		t.Errorf("with --include-caches: %v", visited)
+	}
+}
+
+// TestWalkSummary: what was covered is counted, and what was left out or could
+// not be read is named once each, the first few unreadable folders only.
+func TestWalkSummary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the sample layout is a Unix one")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"srv/app/file", "srv/zebra/file", "srv/.cache/file", "srv/apple/file"} {
+		full := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, []byte("x"), 0o644)
+	}
+	// Root can read every folder, so there is none to be closed to it.
+	closed := maxExamples + 2
+	if os.Geteuid() == 0 {
+		closed = 0
+	}
+	for i := range closed {
+		folder := filepath.Join(root, "srv", "closed"+strconv.Itoa(10+i))
+		if err := os.Mkdir(folder, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(folder, 0o700) }) // so that it can be removed
+	}
+
+	// Starting twice in one tree must not name what is left out twice.
+	summary := Walk(root, []string{"/srv", "/srv/app", "/srv/zebra"}, []string{"/srv/zebra", "/srv/apple/file"}, false, func(string, fs.DirEntry) {})
+	if got := strings.Join(summary.Started, " "); got != "/srv /srv/app /srv/zebra" {
+		t.Errorf("started in %s", got)
+	}
+	// /srv, app, apple and the closed ones; app again.
+	if want := 3 + closed + 1; summary.Folders != want {
+		t.Errorf("%d folders, want %d", summary.Folders, want)
+	}
+	if summary.Files != 2 {
+		t.Errorf("%d files, want 2", summary.Files)
+	}
+	if summary.NotRead != closed || len(summary.Examples) != min(closed, maxExamples) || closed > 0 && summary.Examples[0] != "/srv/closed10" {
+		t.Errorf("%d not read, for example %q", summary.NotRead, summary.Examples)
+	}
+	want := "/srv/.cache (a cache: --include-caches searches it); /srv/apple/file (left out with --skip-path); /srv/zebra (left out with --skip-path)"
+	if got := strings.Join(summary.Skipped, "; "); got != want {
+		t.Errorf("left out %s\nwant %s", got, want)
+	}
+	if summary.Seconds <= 0 {
+		t.Error("the time was not measured")
+	}
+
+	// A cache is searched when it is asked for by name.
+	files := 0
+	summary = Walk(root, []string{"/srv/.cache", "/srv/app"}, []string{"/srv/app"}, false, func(string, fs.DirEntry) { files++ })
+	if files != 1 || len(summary.Skipped) != 1 {
+		t.Errorf("%d files found in the cache asked for, left out %q", files, summary.Skipped)
+	}
+	// What is inside a folder left out is said to be so.
+	summary = Walk(root, []string{"/srv/app"}, []string{"/srv"}, false, func(string, fs.DirEntry) {})
+	if len(summary.Skipped) != 1 || summary.Skipped[0] != "/srv/app (inside /srv, left out with --skip-path)" || len(summary.Started) != 0 {
+		t.Errorf("inside a folder left out: %+v", summary)
+	}
+}
+
+// TestWalkUnreadableStart: a folder to search that is not there is counted as
+// one that could not be read, and the first few such are named. (It needs no
+// closed folder, so it also tests this when run as root.)
+func TestWalkUnreadableStart(t *testing.T) {
+	starts := []string{}
+	for i := range maxExamples + 2 {
+		starts = append(starts, filepath.Join(t.TempDir(), "missing"+strconv.Itoa(i)))
+	}
+	summary := Walk("/", starts, nil, false, func(string, fs.DirEntry) {})
+	if summary.NotRead != len(starts) || summary.Folders != 0 || !slices.Equal(summary.Examples, starts[:maxExamples]) {
+		t.Errorf("%d not read, for example %q", summary.NotRead, summary.Examples)
+	}
+}
+
+// TestSystemPath: a path in a folder of samples, as the system would name it.
+func TestSystemPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the sample layout is a Unix one")
+	}
+	for _, c := range []struct{ root, full, want string }{
+		{"/samples", "/samples/etc/hosts", "/etc/hosts"},
+		{"/samples", "/elsewhere/file", "/elsewhere/file"}, // outside it
+		{"/", "/etc/hosts", "/etc/hosts"},
+		{"", "/etc/hosts", "/etc/hosts"},
+	} {
+		if got := systemPath(c.root, c.full); got != c.want {
+			t.Errorf("%q in %q is %q, want %q", c.full, c.root, got, c.want)
+		}
 	}
 }
