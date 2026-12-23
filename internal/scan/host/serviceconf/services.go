@@ -64,7 +64,16 @@ var (
 	}
 	OpenVPN = Layout{
 		Name: "OpenVPN", Programs: []string{"openvpn"},
-		Files: []File{{Glob: "/etc/openvpn/*.conf"}, {Glob: "/etc/openvpn/server/*.conf"}, {Glob: "/usr/local/etc/openvpn/*.conf"}},
+		Files: []File{{Glob: "/etc/openvpn/*.conf"}, {Glob: "/etc/openvpn/server/*.conf"}, {Glob: "/etc/openvpn/client/*.conf"},
+			{Glob: "/usr/local/etc/openvpn/*.conf"}},
+		Include: []string{"config"},
+	}
+	// Stunnel: Debian names the program stunnel4, and starts one for every
+	// file in the folder.
+	Stunnel = Layout{
+		Name: "stunnel", Programs: []string{"stunnel", "stunnel4"},
+		Files:   []File{{Glob: "/etc/stunnel/*.conf"}, {Glob: "/usr/local/etc/stunnel/*.conf"}},
+		Include: []string{"include"}, Blocks: BlocksSections,
 	}
 	PostgreSQL = Layout{
 		Name: "PostgreSQL", Programs: []string{"postgres", "postmaster"},

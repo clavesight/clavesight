@@ -34,7 +34,7 @@ type service struct {
 }
 
 // services are the programs whose settings are read, in the report's order.
-var services = []service{nginx, apache, postgreSQL, mySQL, postfix, dovecot, haproxy, exim, proFTPD, vsftpd, openLDAP}
+var services = []service{nginx, apache, postgreSQL, mySQL, postfix, dovecot, haproxy, exim, proFTPD, vsftpd, openLDAP, openVPN, stunnel}
 
 // serviceOf is the program a setting is from; nil if it is not one of ours.
 func serviceOf(s servicereport.Setting) *service {

@@ -87,6 +87,9 @@ const (
 	// BlocksTags: "<VirtualHost *:443>" opens one and "</VirtualHost>"
 	// closes it (Apache).
 	BlocksTags
+	// BlocksSections: "[name]" opens one, which lasts to the next "[name]"
+	// (stunnel). Lines before the first are in none.
+	BlocksSections
 )
 
 // File is a main configuration file of a service.
@@ -303,6 +306,14 @@ func (c *Config) settings(text string, lines []string) []setting {
 // block just closed for a closing line, so that the line is inside it; an
 // opening line stays outside what it opens.
 func (c *Config) trackBlocks(line *Line, block *Block) *Block {
+	if c.layout.Blocks == BlocksSections {
+		if name, opens := strings.CutPrefix(line.Word, "["); opens {
+			// A section is never inside another.
+			c.blocksID++
+			return &Block{ID: c.blocksID, Name: strings.TrimSuffix(name, "]")}
+		}
+		return block
+	}
 	opens, name, args, closes := blockMark(c.layout.Blocks, line.Word, line.Values)
 	switch {
 	case closes:
