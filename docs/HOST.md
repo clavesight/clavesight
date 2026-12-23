@@ -157,6 +157,9 @@ Docker, Podman, containerd (used by Kubernetes) and Incus files are searched
 and labelled with their image or container. Each image also gets its own
 answer. "None found" means that no TLS or SSH software was recognised.
 
+An image is judged by the files a container made from it would see. A copy that
+a later step of the image's build deleted or replaced does not count.
+
 As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
 their [services](HOST-SERVICES.md).

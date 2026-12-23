@@ -17,6 +17,7 @@ package containers
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -34,25 +35,29 @@ type Running struct {
 
 // FindRunning lists the running containers. It needs to be run as root to
 // see other users' processes; the others are not seen.
-func FindRunning() []Running {
-	entries, err := os.ReadDir("/proc")
+func FindRunning() []Running { return findRunning("/proc", "/", os.Getpid()) }
+
+// findRunning is FindRunning for the processes in proc, seen by the process
+// self, whose own files are under own.
+func findRunning(proc, own string, self int) []Running {
+	entries, err := os.ReadDir(proc)
 	if err != nil {
 		return nil
 	}
 	pids := []int{}
 	for _, entry := range entries {
-		if pid, err := strconv.Atoi(entry.Name()); err == nil && pid != os.Getpid() {
+		if pid, err := strconv.Atoi(entry.Name()); err == nil && pid != self {
 			pids = append(pids, pid)
 		}
 	}
 	sort.Ints(pids) // the oldest first, as far as numbers tell
 
-	ownMount, _ := os.Readlink("/proc/self/ns/mnt")
-	ownRoot, rootErr := os.Stat("/")
+	ownMount, _ := os.Readlink(proc + "/self/ns/mnt")
+	ownRoot, rootErr := os.Stat(own)
 	seen := map[string]bool{ownMount: true}
 	found := []Running{}
 	for _, pid := range pids {
-		folder := "/proc/" + strconv.Itoa(pid)
+		folder := proc + "/" + strconv.Itoa(pid)
 		mount, err := os.Readlink(folder + "/ns/mnt")
 		if err != nil || seen[mount] {
 			continue
@@ -62,7 +67,7 @@ func FindRunning() []Running {
 		if err != nil || rootErr != nil || os.SameFile(ownRoot, root) {
 			continue // the same root as ours: not a container
 		}
-		found = append(found, Running{Name: runningName(folder, pid), Pid: pid, Root: folder + "/root"})
+		found = append(found, Running{Name: runningName(folder, own, pid), Pid: pid, Root: folder + "/root"})
 	}
 	return found
 }
@@ -72,26 +77,34 @@ var (
 	dockerGroup = regexp.MustCompile(`docker[-/]([0-9a-f]{64})`)
 	podmanGroup = regexp.MustCompile(`libpod-([0-9a-f]{64})`)
 	incusGroup  = regexp.MustCompile(`(?:lxc|incus)\.payload\.([^/.]+)`)
-	otherGroup  = regexp.MustCompile(`(?:crio|cri-containerd)-([0-9a-f]{64})`)
+	otherGroup  = regexp.MustCompile(`(?:crio|cri-containerd|nerdctl)-([0-9a-f]{64})`)
+
+	// Kubernetes with its "cgroupfs" driver: ".../kubepods/burstable/pod<number>/<container>".
+	kubernetesGroup = regexp.MustCompile(`/kubepods/(?:[^/\n]+/)*([0-9a-f]{64})`)
 )
 
-// runningName says what a container is, from its control group.
-func runningName(folder string, pid int) string {
+// runningName says what a container is, from its control group. root is "/"
+// except in tests.
+func runningName(folder, root string, pid int) string {
 	data, _ := os.ReadFile(folder + "/cgroup")
 	group := string(data)
 	if match := dockerGroup.FindStringSubmatch(group); match != nil {
-		if name := dockerContainerName(match[1]); name != "" {
+		if name := dockerContainerName(root, match[1]); name != "" {
 			return "Docker container " + name
 		}
 		return "Docker container " + short(match[1])
 	}
 	if match := podmanGroup.FindStringSubmatch(group); match != nil {
-		return "Podman container " + short(match[1])
+		return "Podman container " + podmanContainerName(root, match[1])
 	}
 	if match := incusGroup.FindStringSubmatch(group); match != nil {
 		return "Incus container " + match[1]
 	}
-	if match := otherGroup.FindStringSubmatch(group); match != nil {
+	match := otherGroup.FindStringSubmatch(group)
+	if match == nil {
+		match = kubernetesGroup.FindStringSubmatch(group)
+	}
+	if match != nil {
 		if pod := kubernetesPod(folder + "/root"); pod != "" && strings.Contains(group, "kubepods") {
 			return "Kubernetes pod " + pod + " (container " + short(match[1]) + ")"
 		}
@@ -133,12 +146,25 @@ func readFromRunning(root, path string) []byte {
 }
 
 // dockerContainerName reads a Docker container's name, "" if it is not known.
-func dockerContainerName(id string) string {
+func dockerContainerName(root, id string) string {
 	var config struct {
 		Name string `json:"Name"`
 	}
-	if !readJSON("/var/lib/docker/containers/"+id+"/config.v2.json", &config) {
+	if !readJSON(filepath.Join(root, "var/lib/docker/containers", id, "config.v2.json"), &config) {
 		return ""
 	}
 	return strings.TrimPrefix(config.Name, "/")
+}
+
+// podmanContainerName reads a Podman container's name, or gives the start of
+// its number if it is not in a list.
+func podmanContainerName(root, id string) string {
+	for _, base := range storageBases(root) {
+		for _, container := range storageList(root, base, "overlay-containers", "containers.json") {
+			if container.ID == id {
+				return container.label()
+			}
+		}
+	}
+	return short(id)
 }

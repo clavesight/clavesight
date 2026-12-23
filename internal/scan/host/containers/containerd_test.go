@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -292,5 +293,124 @@ func TestBoltBucketsInsideThemselves(t *testing.T) {
 	}
 	if visited < 40 || visited > stepsAtLeast+len(nestedInline(t)) {
 		t.Errorf("visited %d buckets", visited)
+	}
+}
+
+// The other things containerd's databases hold: sandboxes, containers without
+// Kubernetes, images pulled by digest, and files that are missing or damaged.
+func TestContainerdOther(t *testing.T) {
+	root := t.TempDir()
+	const base = "/var/lib/containerd"
+	put := func(path string, data []byte) {
+		full := filepath.Join(root, base, path)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, data, 0o644)
+	}
+	digest := func(text string) string {
+		s := sha256.Sum256([]byte(text))
+		return "sha256:" + hex.EncodeToString(s[:])
+	}
+	blob := func(text string) string {
+		put("io.containerd.content.v1.content/blobs/sha256/"+strings.TrimPrefix(digest(text), "sha256:"), []byte(text))
+		return digest(text)
+	}
+	image := func(layer string) map[string]any { // with one layer
+		config := blob(`{"rootfs":{"diff_ids":["` + digest(layer) + `"]}}`)
+		return map[string]any{"target": map[string]any{"digest": blob(`{"config":{"digest":"` + config + `"}}`)}}
+	}
+	missing := map[string]any{"target": map[string]any{"digest": digest("not there")}}
+	container := func(kind, key string) map[string]any {
+		return map[string]any{"snapshotKey": key, "image": "img:1", "labels": map[string]any{"io.cri-containerd.kind": kind, "io.kubernetes.pod.name": "p", "io.kubernetes.pod.namespace": "ns", "io.kubernetes.container.name": "c"}}
+	}
+	put("io.containerd.metadata.v1.bolt/meta.db", boltFile(t, map[string]any{"v1": map[string]any{
+		"k8s.io": map[string]any{
+			"containers": map[string]any{"box": container("sandbox", "box"), "app": container("container", "app")},
+			"images": map[string]any{
+				"zot.io/a@sha256:1": image("a"), "sha256:a": image("a"), "sha256:only": image("b"), "sha256:only2": image("b"),
+				"c:1": image("c"), "c:2": image("c"), "d:1": image("c"), "e:1": image("c"), "f@sha256:2": image("c"), "gone:1": missing, "unpacked:1": image("not unpacked"),
+				"odd:1": map[string]any{"target": map[string]any{"digest": "md5:12"}}, "odd:2": map[string]any{"target": map[string]any{"digest": "sha256:../../x"}}, "odd:3": map[string]any{"x": "y"},
+				"loop:1": map[string]any{"target": map[string]any{"digest": blob("not JSON")}},
+			},
+		},
+		"moby": map[string]any{"containers": map[string]any{"0123456789abcdef": map[string]any{"snapshotKey": "plain"}, "bare": map[string]any{"snapshotKey": "withimage", "image": "img:2"}}, "images": map[string]any{"a@sha256:1": image("a")}},
+	}}))
+	varint := func(n uint64) string { return string(binary.AppendUvarint(nil, n)) }
+	id := func(n uint64) map[string]any { return map[string]any{"id": varint(n)} }
+	put("io.containerd.snapshotter.v1.overlayfs/metadata.db", boltFile(t, map[string]any{"v1": map[string]any{"snapshots": map[string]any{
+		"k8s.io/1/" + digest("a"): id(1), "k8s.io/2/" + digest("b"): id(2), "k8s.io/3/" + digest("c"): id(300), "k8s.io/4/box": id(4), "k8s.io/5/app": id(5),
+		"moby/6/plain": id(6), "moby/7/withimage": id(7), "k8s.io/8/app": map[string]any{"other": "x"}, "moby/9/app": map[string]any{"id": ""}, "short": id(10),
+	}}}))
+	put("io.containerd.snapshotter.v1.damaged/metadata.db", []byte("no database"))
+	put("io.containerd.snapshotter.v1.empty/metadata.db", boltFile(t, map[string]any{"v2": map[string]any{}}))
+
+	names := Read(root)
+	snapshots := base + "/io.containerd.snapshotter.v1.overlayfs/snapshots/"
+	for number, want := range map[string]string{
+		"1": "a layer of image zot.io/a@sha256:1", "2": "a layer of image sha256:only", "300": "a layer of images c:1, c:2, d:1 and others",
+		"4": "the sandbox of Kubernetes pod ns/p", "5": "Kubernetes container c in pod ns/p (image img:1)", "6": "container 0123456789ab", "7": "container bare (image img:2)",
+	} {
+		if _, is := names.Of(snapshots + number + "/fs/x"); is != want && !(number == "1" && is == "a layer of image sha256:a") {
+			t.Errorf("%s: %q, want %q", number, is, want)
+		}
+	}
+	got := []string{}
+	for _, image := range names.Images {
+		got = append(got, strings.TrimPrefix(image.Name, "containerd image ")+" "+strings.ReplaceAll(strings.Join(image.Layers, " "), snapshots, ""))
+	}
+	if want := "c:1 300/fs,c:2 300/fs,d:1 300/fs,e:1 300/fs,sha256:only 2/fs,zot.io/a@sha256:1 1/fs"; strings.Join(got, ",") != want {
+		t.Errorf("images %s\nwant   %s", strings.Join(got, ","), want)
+	}
+	// No database, or one of something else.
+	put("io.containerd.metadata.v1.bolt/meta.db", boltFile(t, map[string]any{"v9": map[string]any{}}))
+	if names := Read(root); len(names.Images) != 0 {
+		t.Errorf("images of another version's database: %+v", names.Images)
+	}
+}
+
+// The newer of the two meta pages counts, and one that is damaged does not.
+func TestBoltMetaPages(t *testing.T) {
+	data := boltFile(t, map[string]any{"new": "1"})
+	leaf := binary.LittleEndian.Uint64(data[16+16:])
+	empty := append(slices.Clone(data), make([]byte, 4096)...) // one more page: an empty leaf
+	binary.LittleEndian.PutUint16(empty[len(data)+8:], boltLeaf)
+	keys := func(edit func(data []byte)) string {
+		changed := slices.Clone(empty)
+		edit(changed)
+		db, err := parseBolt(changed)
+		if err != nil {
+			return err.Error()
+		}
+		found := ""
+		if err := db.root.each(func(key, value []byte, isBucket bool) { found += string(key) }); err != nil {
+			return err.Error()
+		}
+		return found
+	}
+	meta0, meta1 := 16, 4096+16
+	page := func(meta int, id uint64) func([]byte) {
+		return func(d []byte) { binary.LittleEndian.PutUint64(d[meta+16:], id) }
+	}
+	last := uint64(len(data) / 4096)
+	for name, test := range map[string]struct {
+		edit func([]byte)
+		want string
+	}{
+		"as made":           {func([]byte) {}, "new"},
+		"the older differs": {page(meta0, last), "new"},
+		"the newer differs": {page(meta1, last), ""},
+		"the first is newer": {func(d []byte) {
+			page(meta1, last)(d)
+			binary.LittleEndian.PutUint64(d[meta0+48:], 9)
+		}, "new"},
+		"the newer is damaged":      {func(d []byte) { page(meta1, last)(d); d[meta1] = 0 }, "new"},
+		"another version":           {func(d []byte) { d[meta0+4], d[meta1+4] = 1, 1 }, errBolt.Error()},
+		"an odd page size":          {func(d []byte) { d[meta0+8], d[meta1+8] = 1, 1 }, errBolt.Error()},
+		"a page past the end":       {func(d []byte) { page(meta0, 99)(d); page(meta1, 99)(d) }, errBolt.Error()},
+		"a page of another kind":    {func(d []byte) { d[int(leaf)*4096+8] = 16 }, errBolt.Error()},
+		"a key past the page's end": {func(d []byte) { d[int(leaf)*4096+16+9] = 0xff }, errBolt.Error()},
+	} {
+		if got := keys(test.edit); got != test.want {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
 	}
 }

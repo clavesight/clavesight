@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -130,7 +131,7 @@ func (n *Names) containerd(root, base string) {
 		// Each image as a list of folders, for judging it on its own.
 		for _, key := range names {
 			namespace, name, _ := strings.Cut(key, "\x00")
-			if isDigestName(name) {
+			if hasBetterName(key, imageLayers) {
 				continue
 			}
 			layers := []string{}
@@ -218,6 +219,37 @@ func readBlob(root, base, digest string, into any) bool {
 // digest.
 func isDigestName(name string) bool {
 	return strings.Contains(name, "@") || strings.HasPrefix(name, "sha256:")
+}
+
+// hasBetterName says whether the image under a key of imageLayers (namespace,
+// zero byte, name) is there under a name that says more, so that it is listed
+// once. Kubernetes stores an image under its tag, as "name@sha256:..." and as
+// "sha256:..."; one that was pulled by digest has no tag.
+func hasBetterName(key string, imageLayers map[string][]string) bool {
+	rank := func(name string) int {
+		switch {
+		case strings.HasPrefix(name, "sha256:"):
+			return 2
+		case isDigestName(name):
+			return 1
+		}
+		return 0
+	}
+	namespace, name, _ := strings.Cut(key, "\x00")
+	own := rank(name)
+	if own == 0 {
+		return false // every tag is listed
+	}
+	for other, layers := range imageLayers {
+		otherNamespace, otherName, _ := strings.Cut(other, "\x00")
+		if other == key || otherNamespace != namespace || !slices.Equal(layers, imageLayers[key]) {
+			continue
+		}
+		if theirs := rank(otherName); theirs < own || (theirs == own && otherName < name) {
+			return true
+		}
+	}
+	return false
 }
 
 func appendOnce(list []string, text string) []string {

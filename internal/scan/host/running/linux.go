@@ -33,23 +33,31 @@ const deleted = " (deleted)"
 
 // Read lists the running programs.
 func Read(settings []StartSetting) (Result, error) {
+	return readAll("/proc", "/", os.Getpid(), settings)
+}
+
+// readAll is Read for the processes in proc, seen by the process self, whose
+// own files are under own.
+func readAll(proc, own string, self int, settings []StartSetting) (Result, error) {
 	result := Result{}
-	entries, err := os.ReadDir("/proc")
+	entries, err := os.ReadDir(proc)
 	if err != nil {
 		return result, err
 	}
-	listening := listeningSockets("/proc/net/tcp", "/proc/net/tcp6")
-	receiving := receivingSockets("/proc/net/udp", "/proc/net/udp6")
-	ownUsr, ownErr := os.Stat("/usr")
+	listening := listeningSockets(proc+"/net/tcp", proc+"/net/tcp6")
+	receiving := receivingSockets(proc+"/net/udp", proc+"/net/udp6")
+	ownUsr, err := os.Stat(filepath.Join(own, "usr"))
+	if err != nil {
+		ownUsr = nil
+	}
 
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
-		if err != nil || pid == os.Getpid() {
+		if err != nil || pid == self {
 			continue
 		}
-		folder := "/proc/" + entry.Name()
-		// A process in a container sees a different /usr.
-		if theirUsr, err := os.Stat(folder + "/root/usr"); err == nil && ownErr == nil && !os.SameFile(ownUsr, theirUsr) {
+		folder := proc + "/" + entry.Name()
+		if inContainer(folder, ownUsr) {
 			if _, err := os.Readlink(folder + "/exe"); err == nil {
 				result.Containers++
 			}
@@ -59,6 +67,32 @@ func Read(settings []StartSetting) (Result, error) {
 	}
 	result.Unread = unclaimed(listening, receiving, result.Processes)
 	return result, nil
+}
+
+// inContainer says whether the process in a /proc folder has a file system of
+// its own. Such a process sees a different /usr from ours, ownUsr.
+//
+// An image made "from scratch" has no /usr, and often only its program. Nor has
+// the empty folder that a service of this machine can shut itself in (Dovecot's
+// anvil), but such a service's program is not in that folder, and a
+// container's is.
+func inContainer(folder string, ownUsr os.FileInfo) bool {
+	if ownUsr == nil {
+		return false
+	}
+	theirs, err := os.Stat(folder + "/root/usr")
+	if err == nil {
+		return !os.SameFile(ownUsr, theirs)
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	program, err := os.Readlink(folder + "/exe")
+	if err != nil {
+		return false
+	}
+	_, err = os.Lstat(folder + "/root" + strings.TrimSuffix(program, deleted))
+	return err == nil
 }
 
 // unclaimed gathers the listening TCP ports, and the UDP ports received on,
@@ -102,24 +136,28 @@ func unclaimed(listening, receiving map[string]socket, processes []Process) []Pr
 // share the mount namespace (the file system) of the container's first
 // process, init. Their program paths are the container's own, and the ports
 // are those of the container's network, which can be this machine's.
-func ReadContainer(init int) (Result, error) {
+func ReadContainer(init int) (Result, error) { return readContainer("/proc", init, os.Getpid()) }
+
+// readContainer is ReadContainer for the processes in proc, seen by the
+// process self.
+func readContainer(proc string, init, self int) (Result, error) {
 	result := Result{}
-	entries, err := os.ReadDir("/proc")
+	entries, err := os.ReadDir(proc)
 	if err != nil {
 		return result, err
 	}
 	same := func(folder string) bool {
-		return sameNamespace(folder+"/ns/mnt", "/proc/"+strconv.Itoa(init)+"/ns/mnt")
+		return sameNamespace(folder+"/ns/mnt", proc+"/"+strconv.Itoa(init)+"/ns/mnt")
 	}
-	network := "/proc/" + strconv.Itoa(init) + "/net/"
+	network := proc + "/" + strconv.Itoa(init) + "/net/"
 	listening := listeningSockets(network+"tcp", network+"tcp6")
 	receiving := receivingSockets(network+"udp", network+"udp6")
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
-		if err != nil || pid == os.Getpid() {
+		if err != nil || pid == self {
 			continue
 		}
-		if folder := "/proc/" + entry.Name(); same(folder) {
+		if folder := proc + "/" + entry.Name(); same(folder) {
 			readProcess(folder, listening, receiving, nil, &result)
 		}
 	}

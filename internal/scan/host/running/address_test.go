@@ -28,3 +28,6 @@ func FuzzSockets(f *testing.F) {
 		parseFreeBSD("7 1 0 /usr/sbin/nginx", "", "", sockets, sockets, 0)
 	})
 }
+
+// procParse is net.ParseIP, under a name that says the address may be wrong.
+func procParse(text string) net.IP { return net.ParseIP(text) }

@@ -73,7 +73,7 @@ func JavaOptions(arguments []string) []string {
 	for i := 1; i < len(arguments); i++ {
 		argument := arguments[i]
 		switch {
-		case argument == "-jar" || argument == "-m" || argument == "--module":
+		case argument == "-jar" || argument == "-m" || argument == "--module" || strings.HasPrefix(argument, "--module="):
 			return options
 		case valueOptions[argument]: // javaname.go
 			i++

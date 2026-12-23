@@ -4,7 +4,6 @@ package hostscan
 // (host/containers).
 
 import (
-	"os"
 	"reflect"
 	"runtime"
 	"slices"
@@ -171,13 +170,9 @@ func recordImages(report *hostreport.Report, names *containers.Names, root strin
 				if !found {
 					continue
 				}
-				// Hidden if a later layer has anything at the same place: a
-				// newer copy, or the marker that it was deleted.
-				hidden := slices.ContainsFunc(image.Layers[level+1:], func(above string) bool {
-					_, err := os.Lstat(inRoot(root, above+"/"+inside))
-					return err == nil
-				})
-				if hidden && !slices.Contains(recorded.Hidden, path) {
+				// Hidden if a later layer has a newer copy, or deleted it or a
+				// folder it is in.
+				if containers.Hidden(inRoot(root, "/"), folder, image.Layers[level+1:], inside) && !slices.Contains(recorded.Hidden, path) {
 					recorded.Hidden = append(recorded.Hidden, path)
 				}
 			}

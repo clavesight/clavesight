@@ -47,21 +47,8 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	check := &servicereport.Check{Services: []servicereport.Service{}}
 	roots := []string{}
 	targets := []subject.ProbeTarget{}
-	// shared is set for a container on this machine's network: its ports
-	// are the machine's too, and one already in the list is not done twice.
-	// (In a network of its own, the same address and port is another
-	// service.)
 	add := func(found []subject.ProbeTarget, container, folder string, shared bool) {
-		for _, service := range found {
-			if shared && slices.ContainsFunc(targets, func(other subject.ProbeTarget) bool {
-				return other.Via == nil && other.Address == service.Address && other.Port == service.Port
-			}) {
-				continue
-			}
-			service.Container = container
-			targets = append(targets, service)
-			roots = append(roots, folder)
-		}
+		targets, roots = addTargets(targets, roots, found, container, folder, shared)
 	}
 	add(targetsOf(*processes), "", root, false)
 	inContainers, leave := containerTargets(root, report)
@@ -104,6 +91,33 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		check.Services = append(check.Services, target.ReportService)
 	}
 	report.ServiceCheck = check
+}
+
+// addTargets adds the services found in a container (or on the machine itself,
+// container "") to those to connect to. roots has, for each, the folder its
+// configuration is read from.
+//
+// shared is set for a container on this machine's network: its ports are the
+// machine's too, and one already in the list is not done twice. If the list
+// does not say whose it is, it is the container's. (In a network of its own,
+// the same address and port is another service.)
+func addTargets(targets []subject.ProbeTarget, roots []string, found []subject.ProbeTarget, container, folder string, shared bool) ([]subject.ProbeTarget, []string) {
+	for _, service := range found {
+		service.Container = container
+		same := -1
+		if shared {
+			same = slices.IndexFunc(targets, func(other subject.ProbeTarget) bool {
+				return other.Via == nil && other.Address == service.Address && other.Port == service.Port && other.Transport == service.Transport
+			})
+		}
+		switch {
+		case same < 0:
+			targets, roots = append(targets, service), append(roots, folder)
+		case slices.Equal(targets[same].Programs, []string{processreport.UnknownProgram}):
+			targets[same], roots[same] = service, folder
+		}
+	}
+	return targets, roots
 }
 
 // javaHomes lists the folders the servers of one kind ("Tomcat", "Jetty")
