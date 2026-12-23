@@ -215,6 +215,14 @@ func TestLastCertificateWins(t *testing.T) {
 	if len(uses) != 1 || uses[0].Certificate != "/srv/tls/own.pem" || uses[0].Key != "/srv/tls/default.key" {
 		t.Errorf("want only own.pem with the key named earlier, got %+v", uses)
 	}
+
+	// What follows the include line wins over the file it names.
+	write(t, root, "/etc/postgresql/17/main/postgresql.conf", []byte(
+		"include_dir = 'conf.d'\nssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\n"))
+	uses = ReadServices(root)
+	if len(uses) != 1 || uses[0].Certificate != "/srv/tls/default.pem" || uses[0].Key != "/srv/tls/default.key" {
+		t.Errorf("want only default.pem, got %+v", uses)
+	}
 }
 
 // TestPostgreSQLDefaultCertificate: with "ssl = on" and no certificate named,

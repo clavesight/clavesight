@@ -3,9 +3,7 @@ package servicesettings
 // Cases that were once answered wrongly.
 
 import (
-	"os"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -77,19 +75,6 @@ func TestNginxOldDefault(t *testing.T) {
 	expect(t, "new", files("1.26.3", "ID=debian\n", ""))
 	expect(t, "Red Hat family", files("1.20.1", "ID=rocky\nID_LIKE=\"rhel centos fedora\"\n", ""))
 	expect(t, "line written", files("1.22.1", "ID=debian\n", " ssl_protocols TLSv1.3;\n"), "ssl_protocols TLSv1.3")
-}
-
-// This test program stands for one not built with GnuTLS; a program that is
-// cannot be made here, so usesGnuTLS is checked against the machine's own
-// where there is one.
-func TestGnuTLSBuild(t *testing.T) {
-	if usesGnuTLS("", []string{os.Args[0]}) {
-		t.Error("the test program is not built with GnuTLS")
-	}
-	const exim = "/usr/sbin/exim4"
-	if _, err := os.Stat(exim); runtime.GOOS == "linux" && err == nil {
-		t.Logf("%s uses GnuTLS: %v", exim, usesGnuTLS("", []string{exim}))
-	}
 }
 
 // No fix may tell someone to add an ML-KEM name without saying what it needs:

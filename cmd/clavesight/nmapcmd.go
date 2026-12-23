@@ -26,6 +26,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -187,15 +188,10 @@ func usableName(name string) bool {
 	return true
 }
 
-// usablePort is true for one to five digits.
+// usablePort is true for a number from 1 to 65535: nmap can find port 0 open,
+// which cannot be connected to, and one such line would have the whole list
+// refused.
 func usablePort(port string) bool {
-	if port == "" || len(port) > 5 {
-		return false
-	}
-	for _, r := range port {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
+	number, err := strconv.ParseUint(port, 10, 16) // takes no sign
+	return err == nil && number > 0
 }

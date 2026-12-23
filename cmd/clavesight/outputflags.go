@@ -167,10 +167,16 @@ func command() string {
 	return quoted(name)
 }
 
-// quoted puts quotation marks around a word of a command that has a space in
-// it.
+// quoted puts quotation marks around a word of a command that a shell would
+// otherwise read as more than a word: one with a space or another character
+// that means something to it ("R&D", or "[::1]:443" to zsh). Double ones suit
+// every shell, but some characters keep their meaning inside them, and Unix
+// shells and PowerShell take single ones for those.
 func quoted(word string) string {
-	if strings.ContainsAny(word, " \t") {
+	switch {
+	case strings.ContainsAny(word, "$`\"") && !strings.Contains(word, "'"):
+		return "'" + word + "'"
+	case word == "" || strings.ContainsAny(word, " \t&|;<>()[]{}*?!#',"):
 		return `"` + word + `"`
 	}
 	return word

@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,6 +77,9 @@ func (o *scanOptions) run(command *cobra.Command, args []string) error {
 	// every connection time out at once.
 	if o.timeout <= 0 {
 		return fmt.Errorf("--timeout needs a length of time above zero, such as 10s or 1m30s, not %v", o.timeout)
+	}
+	if !slices.Contains(scanner.AllProtocols(), o.protocol) {
+		return fmt.Errorf("--protocol must be one of: %s", strings.Join(scanner.AllProtocols(), ", "))
 	}
 	switch o.redirectCheck {
 	case scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectOff:

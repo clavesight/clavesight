@@ -33,6 +33,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -167,11 +168,18 @@ func hostAndPort(args []string) (string, string, error) {
 	default:
 		return "", "", fmt.Errorf("please give a host and a port")
 	}
+	// An IPv6 address keeps its brackets when its port is a word of its own.
+	if inside, found := strings.CutPrefix(host, "["); found && strings.HasSuffix(inside, "]") {
+		host = strings.TrimSuffix(inside, "]")
+	}
 	if host == "" {
 		return "", "", fmt.Errorf("the host is empty")
 	}
-	if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 {
+	number, err := strconv.Atoi(port)
+	if err != nil || number < 1 || number > 65535 {
 		return "", "", fmt.Errorf("%q is not a port: use a number from 1 to 65535", port)
 	}
-	return host, port, nil
+	// Written the one way ("0443" is 443), so that a failed scan and a later
+	// one that works are saved as the same server.
+	return host, strconv.Itoa(number), nil
 }

@@ -33,6 +33,10 @@ var postgreSQL = service{
 			if major > 0 && major < 18 {
 				return "is one classical curve, and PostgreSQL before 18 can be given no more", "upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and " + set18
 			}
+			// A classical curve rules it out whatever the version.
+			if major == 0 && !sysconfig.AllowsMLKEM(s.Value) {
+				return noMLKEM, "with PostgreSQL 18 and OpenSSL 3.5, or later, " + set18 + only35
+			}
 		case "ssl_groups":
 			if !sysconfig.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35

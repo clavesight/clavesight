@@ -16,6 +16,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -93,6 +94,18 @@ func (o *hostOptions) run(command *cobra.Command) error {
 		return errors.New("--debug-privilege is for Windows only")
 	}
 	searchPaths := pathList(o.searchPath)
+	// Named but empty, as an unset variable in a script leaves it, is not a
+	// request to search the whole machine.
+	if command.Flags().Changed("search-path") && len(searchPaths) == 0 {
+		return errors.New("--search-path needs a folder")
+	}
+	// A mistyped folder would be a search of nothing, and an answer that looks
+	// like one about the machine's software.
+	for _, folder := range searchPaths {
+		if _, err := os.Stat(folder); errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("--search-path: there is no %s", folder)
+		}
+	}
 	skipPaths := pathList(o.skipPath)
 	if err := o.printOptions.check("clavesight host", scanFormats); err != nil {
 		return err

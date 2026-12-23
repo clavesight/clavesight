@@ -43,25 +43,22 @@ func readDovecot(root string) []servicereport.Setting {
 	}
 	for _, config := range layout.Open(root) {
 		general, inBlocks, onInBlock := effective{}, []servicereport.Setting{}, false
-		config.Read(func(file string, lines []serviceconf.Line) {
-			depth := 0
-			for _, line := range lines {
-				value := lineValue(line)
-				setting := servicereport.Setting{File: file, Line: line.Number, Name: line.Word, Value: value}
-				switch {
-				case line.Word == "}":
-					depth--
-				case line.Word == "{" || strings.HasSuffix(value, "{"):
-					depth++
-				case depth <= 0:
-					general[line.Word] = setting
-				case line.Word == "ssl":
-					onInBlock = onInBlock || !strings.EqualFold(value, "no")
-				case slices.Contains(dovecotSettings, line.Word):
-					inBlocks = append(inBlocks, setting)
-				}
+		depth := 0 // of blocks; a file included in one is part of it
+		for _, line := range config.InOrder() {
+			setting := settingOf(line)
+			switch {
+			case line.Word == "}":
+				depth = max(depth-1, 0)
+			case line.Word == "{" || strings.HasSuffix(setting.Value, "{"):
+				depth++
+			case depth == 0:
+				general[line.Word] = setting
+			case line.Word == "ssl":
+				onInBlock = onInBlock || !strings.EqualFold(setting.Value, "no")
+			case slices.Contains(dovecotSettings, line.Word):
+				inBlocks = append(inBlocks, setting)
 			}
-		})
+		}
 		if strings.EqualFold(general["ssl"].Value, "no") && !onInBlock {
 			continue
 		}

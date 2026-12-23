@@ -74,6 +74,28 @@ func TestRefusedCommandLines(t *testing.T) {
 		{"nmap-to-list", "give the nmap XML file"},
 		{"example.com nonsense-port", "not a port"},
 		{"example.com 99999", "not a port"},
+		{"example.com 0", "not a port"},
+		{"[] 443", "the host is empty"},
+		{"example.com 443 --protocol nonsense", "--protocol must be one of: auto, tls"},
+		{"example.com 443 --openvpn-key missing.key", "--openvpn-key: "},
+		{"scan --targets missing.txt", "missing.txt"},
+		{"example.com 443 --policy missing.json", "missing.json"},
+		{"listen 8443", "such as :8443"},
+		{"listen :0 --timeout 0s", "--timeout needs"},
+		{"listen :0 --format csv", "cannot be used for listening"},
+		{"listen :0 --policy missing.json", "missing.json"},
+		{"listen :0 --save x --no-save", "cannot both be given"},
+		{"report --format nonsense", "choose --format text, json"},
+		{"report --policy missing.json", "missing.json"},
+		{"policy write mine", "standard or strict"},
+		{"policy write standard strict", "standard or strict"},
+		{"policy check missing.json results.jsonl", "missing.json"},
+		{"host --format csv", "cannot be used for clavesight host"},
+		{"host --policy missing.json", "missing.json"},
+		// Folders that would make the scan one of nothing, or of everything.
+		{"host --search-path=", "--search-path needs a folder"},
+		{"host --search-path ,", "--search-path needs a folder"},
+		{"host --search-path nosuch", "there is no "},
 	} {
 		var code int
 		message := errorOutput(t, func() { code = run(strings.Fields(c.line)) })
@@ -97,6 +119,10 @@ func TestFailures(t *testing.T) {
 		{"nmap-to-list missing.xml", "missing.xml"},
 		{"report --name web01 x.json", "x.json"},
 		{"127.0.0.1 1", "127.0.0.1"},
+		{"policy check strict missing.jsonl", "missing.jsonl"},
+		{"nmap-to-list clavesight.jsonl", "not nmap's output"},
+		{"listen 192.0.2.1:0", "192.0.2.1"},
+		{"listen 192.0.2.1:0 --protocol ike", "192.0.2.1"},
 	} {
 		line, want := c.line, c.want
 		var code int
