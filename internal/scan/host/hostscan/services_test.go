@@ -326,7 +326,7 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
 		Certificates: []certreport.MachineCertificate{{
-			DNSNames: []string{"a.example.com", "b.example.com"},
+			DNSNames: []string{"gone.example.com", "a.example.com", "b.example.com"},
 			UsedBy:   []certreport.Service{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
 		}},
 	}
@@ -337,6 +337,10 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 	}
 	if len(service.Sites) != 1 || service.Sites[0].Name != "b.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
+	}
+	// The name tried before one was answered is said, not dropped.
+	if len(service.NamesSkipped) != 1 || !strings.HasPrefix(service.NamesSkipped[0], "no answer for gone.example.com: ") {
+		t.Errorf("skipped: %q", service.NamesSkipped)
 	}
 
 	// With no names to try, the refusal is what is reported.

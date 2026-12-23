@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,6 +74,16 @@ func TestScanThisMachine(t *testing.T) {
 		if strings.HasPrefix(address, "127.") || address == "::1" || strings.HasPrefix(address, "fe80:") {
 			t.Errorf("loopback or link-local address listed: %s", address)
 		}
+	}
+	// Each step of a scan of a real machine left its result.
+	if report.Coverage == nil || report.ReadinessFacts == nil || report.ScanDurationSeconds <= 0 || report.DiskSearch == nil || report.DiskSearch.WholeDisk {
+		t.Errorf("coverage %+v, facts %+v, %v seconds, disk search %+v", report.Coverage, report.ReadinessFacts, report.ScanDurationSeconds, report.DiskSearch)
+	}
+	if report.Running == nil && !strings.Contains(strings.Join(report.Notes, " "), "Running programs were not checked") {
+		t.Error("the running programs were neither read nor said to be missing")
+	}
+	if own := slices.ContainsFunc(report.Notes, func(note string) bool { return strings.HasPrefix(note, "Not run as administrator") }); own != m.Administrator.IsNo() {
+		t.Errorf("administrator %v, notes %q", m.Administrator, report.Notes)
 	}
 	if report.Verdicts.Policy == nil || report.Verdicts.Policy.Name == "" {
 		t.Error("no policy recorded")

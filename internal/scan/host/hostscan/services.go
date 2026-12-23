@@ -305,6 +305,7 @@ func probeSites(service *subject.ProbeTarget, names []string, already string, re
 		return
 	}
 	original := service.NotChecked
+	unanswered := []string{} // said, not dropped: such a site is not one that answers like the default
 	for _, name := range names {
 		if name == already { // the default was asked with this name
 			continue
@@ -312,6 +313,9 @@ func probeSites(service *subject.ProbeTarget, names []string, already string, re
 		if service.TLS == nil {
 			service.NotChecked = ""
 			probeNamed(service, name)
+			if service.TLS == nil {
+				unanswered = append(unanswered, "no answer for "+name+": "+service.NotChecked)
+			}
 			continue
 		}
 		other := *service
@@ -319,16 +323,16 @@ func probeSites(service *subject.ProbeTarget, names []string, already string, re
 		probeNamed(&other, name)
 		switch {
 		case other.TLS == nil:
-			// Said, not dropped: a site that could not be tried is not a
-			// site that answers like the default.
-			service.NamesSkipped = append(service.NamesSkipped, "no answer for "+name+": "+other.NotChecked)
+			unanswered = append(unanswered, "no answer for "+name+": "+other.NotChecked)
 		case !sameAnswer(service.TLS, other.TLS):
 			service.Sites = append(service.Sites, servicereport.SiteResult{Name: name, TLS: other.TLS})
 		}
 	}
 	if service.TLS == nil { // no name got an answer either: the first reason stands
 		service.NotChecked = original
+		return
 	}
+	service.NamesSkipped = append(service.NamesSkipped, unanswered...)
 }
 
 // sameAnswer says whether two scans of one port found the same thing. The

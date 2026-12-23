@@ -217,8 +217,14 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 // c's authority key identifier. One whose signature checks is preferred;
 // the check can fail for a reason that does not make the match wrong (Go
 // refuses SHA-1 signatures), so a match by name and identifier will do.
+//
+// A CA can have two certificates for one key: its root, and one signed by an
+// older CA (cross-signed), which servers send for the sake of clients that do
+// not know the root yet. The root is preferred, as programs that check a chain
+// do: the older CA may be gone from the machine, and the chain would look
+// incomplete.
 func findIssuer(c *x509.Certificate, pool []*x509.Certificate) *x509.Certificate {
-	var byName *x509.Certificate
+	var signed, byName *x509.Certificate
 	for _, candidate := range pool {
 		if !bytes.Equal(candidate.RawSubject, c.RawIssuer) || candidate.Equal(c) {
 			continue
@@ -227,11 +233,19 @@ func findIssuer(c *x509.Certificate, pool []*x509.Certificate) *x509.Certificate
 			continue
 		}
 		if c.CheckSignatureFrom(candidate) == nil {
-			return candidate
+			if IsSelfSigned(candidate) {
+				return candidate
+			}
+			if signed == nil {
+				signed = candidate
+			}
 		}
-		if byName == nil {
+		if byName == nil || IsSelfSigned(candidate) && !IsSelfSigned(byName) {
 			byName = candidate
 		}
+	}
+	if signed != nil {
+		return signed
 	}
 	return byName
 }
@@ -245,27 +259,50 @@ func IsSelfSigned(c *x509.Certificate) bool {
 	return len(c.AuthorityKeyId) == 0 || bytes.Equal(c.AuthorityKeyId, c.SubjectKeyId)
 }
 
-// certificateUses names a certificate's extended key usages.
+// useNames are the extended key usages Go knows, in words.
+var useNames = map[x509.ExtKeyUsage]string{
+	x509.ExtKeyUsageAny:                            "any use",
+	x509.ExtKeyUsageServerAuth:                     "server authentication",
+	x509.ExtKeyUsageClientAuth:                     "client authentication",
+	x509.ExtKeyUsageCodeSigning:                    "code signing",
+	x509.ExtKeyUsageEmailProtection:                "email protection",
+	x509.ExtKeyUsageIPSECEndSystem:                 "IPsec end system",
+	x509.ExtKeyUsageIPSECTunnel:                    "IPsec tunnel",
+	x509.ExtKeyUsageIPSECUser:                      "IPsec user",
+	x509.ExtKeyUsageTimeStamping:                   "time stamping",
+	x509.ExtKeyUsageOCSPSigning:                    "OCSP signing",
+	x509.ExtKeyUsageMicrosoftServerGatedCrypto:     "Microsoft server gated cryptography",
+	x509.ExtKeyUsageNetscapeServerGatedCrypto:      "Netscape server gated cryptography",
+	x509.ExtKeyUsageMicrosoftCommercialCodeSigning: "Microsoft commercial code signing",
+	x509.ExtKeyUsageMicrosoftKernelCodeSigning:     "Microsoft kernel code signing",
+}
+
+// useNamesByOID are others that machines' own certificates have, which Go
+// gives only as numbers.
+var useNamesByOID = map[string]string{
+	"1.3.6.1.4.1.311.67.1.1": "BitLocker drive encryption",
+	"1.3.6.1.4.1.311.67.1.2": "BitLocker data recovery agent",
+	"1.3.6.1.4.1.311.54.1.2": "remote desktop",
+	"1.3.6.1.4.1.311.20.2.2": "smart card logon",
+	"1.3.6.1.5.2.3.4":        "Kerberos client authentication",
+	"1.3.6.1.5.2.3.5":        "Kerberos domain controller",
+	"1.3.6.1.5.5.7.3.17":     "IPsec IKE",
+}
+
+// certificateUses names a certificate's extended key usages. One without a
+// name keeps its number.
 func certificateUses(c *x509.Certificate) []string {
-	names := map[x509.ExtKeyUsage]string{
-		x509.ExtKeyUsageAny: "any use", x509.ExtKeyUsageServerAuth: "server authentication",
-		x509.ExtKeyUsageClientAuth: "client authentication", x509.ExtKeyUsageCodeSigning: "code signing",
-		x509.ExtKeyUsageEmailProtection: "email protection", x509.ExtKeyUsageTimeStamping: "time stamping",
-		x509.ExtKeyUsageOCSPSigning: "OCSP signing",
-	}
 	uses := []string{}
 	for _, usage := range c.ExtKeyUsage {
-		if name, known := names[usage]; known {
+		if name, known := useNames[usage]; known {
 			uses = append(uses, name)
 		} else {
 			uses = append(uses, fmt.Sprintf("usage %d", usage))
 		}
 	}
 	for _, oid := range c.UnknownExtKeyUsage {
-		if oid.String() == "1.3.6.1.4.1.311.67.1.1" {
-			uses = append(uses, "BitLocker drive encryption")
-		} else if oid.String() == "1.3.6.1.4.1.311.67.1.2" {
-			uses = append(uses, "BitLocker data recovery agent")
+		if name, known := useNamesByOID[oid.String()]; known {
+			uses = append(uses, name)
 		} else {
 			uses = append(uses, oid.String())
 		}
