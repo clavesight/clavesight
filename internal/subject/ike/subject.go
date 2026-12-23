@@ -170,10 +170,16 @@ func noAnswerReason(ike *ikereport.Report) string {
 	return "no IKE answer"
 }
 
+// unansweredReason is for a server that answers IKEv2, but not the offers of
+// ML-KEM: messages were lost, or it drops what it does not know.
+const unansweredReason = "IKEv2 gave no answer to some post-quantum offers"
+
 // keyExchangeLine words the first summary line.
 func keyExchangeLine(ike *ikereport.Report, keys *subject.Tally) judgement.Line {
 	accepted := keys.List()
 	switch {
+	case !keys.Any() && ike.IKEv2Supported && ike.PostQuantumUnanswered():
+		return judgement.Line{State: judgement.Unknown, Reason: unansweredReason}
 	case !keys.Any() && ike.IKEv2Supported:
 		return judgement.Line{State: judgement.NoPQ, Reason: keys.Without("IKEv2 accepts no post-quantum key exchange")}
 	case !keys.Any() && ike.IKEv1Detected:
@@ -208,6 +214,8 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	switch {
 	case keys.Any():
 		return subject.Answer{Answer: hostreport.ReadyYes, Why: "IKEv2 accepts " + keys.List()}
+	case ike.IKEv2Supported && ike.PostQuantumUnanswered():
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: unansweredReason}
 	case ike.IKEv2Supported:
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: keys.Without("IKEv2 accepts no ML-KEM key exchange")}
 	case ike.IKEv1Detected:

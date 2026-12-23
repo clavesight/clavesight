@@ -42,6 +42,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,7 +74,20 @@ type Scanner struct {
 
 	// incomplete says why the scan did not finish (package coverage).
 	incomplete []string
+
+	// lost is set by acceptsAsGiven when an offer got no answer.
+	lost bool
+
+	// addedLost counts the offers tried again with ML-KEM added that got no
+	// answer, and addedAnswered is set once one did (see accepts).
+	addedLost     int
+	addedAnswered bool
 }
+
+// addedLostLimit is how many of those offers may be lost before no more are
+// made. Each costs the whole timeout, and there is one for every algorithm
+// refused, so a server that drops them would take minutes to scan.
+const addedLostLimit = 2
 
 // errNoAnswer means the server did not answer at all.
 var errNoAnswer = errors.New("no answer")
@@ -131,10 +145,14 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 
 	// Step 2: key exchange groups, one at a time.
 	supportedGroups := []uint16{}
+	unanswered := []string{} // the ML-KEM exchanges whose offer got no answer
 	for _, group := range ikereport.FirstExchanges() {
+		s.lost = false
 		if s.accepts(allProposals([]uint16{group.ID}, nil), []uint16{group.ID}) {
 			report.KeyExchange = append(report.KeyExchange, ikereport.Describe(group))
 			supportedGroups = append(supportedGroups, group.ID)
+		} else if s.lost && catalogue.HasKEM(group.Primitives) {
+			unanswered = append(unanswered, group.Name)
 		}
 	}
 	if len(supportedGroups) == 0 {
@@ -187,9 +205,16 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 4: post-quantum additional key exchanges, one at a time.
 	for _, pq := range ikereport.PostQuantumKeyExchanges {
 		extra := []transform{{Type: transformAdditional1, ID: pq.ID}}
+		s.lost = false
 		if s.accepts(proposalsWith(supportedGroups, ikereport.PRFAlgorithms, ikereport.IntegrityAlgorithms, extra), supportedGroups) {
 			report.PostQuantumKeyExchange = append(report.PostQuantumKeyExchange, ikereport.Describe(pq))
+		} else if s.lost && !slices.Contains(unanswered, pq.Name) {
+			unanswered = append(unanswered, pq.Name)
 		}
+	}
+	if len(unanswered) > 0 {
+		// Without this, silence would look like "no" (see Readiness).
+		s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(unanswered, ", ") + "), so they may or may not be supported")
 	}
 	// Some servers (Windows is one) ignore the post-quantum part of an
 	// offer and accept it whatever it says. So offer an exchange that does
@@ -201,7 +226,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 			report.Notes = append(report.Notes, "The server ignores the post-quantum part of an offer (it also accepted a key exchange that does not exist), so no post-quantum support is counted.")
 		}
 	}
-	if !acceptsMLKEM(report) {
+	if !acceptsMLKEM(report) && len(unanswered) == 0 {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
 	}
 
@@ -562,7 +587,20 @@ func (s *Scanner) accepts(proposals []proposal, offeredGroups []uint16) bool {
 	if hasPostQuantum(proposals) {
 		return false
 	}
-	return s.acceptsAsGiven(withPostQuantum(proposals), offeredGroups)
+	if !s.addedAnswered && s.addedLost >= addedLostLimit {
+		s.lost = true
+		return false
+	}
+	lostBefore := s.lost
+	s.lost = false
+	accepted := s.acceptsAsGiven(withPostQuantum(proposals), offeredGroups)
+	if s.lost {
+		s.addedLost++
+	} else {
+		s.addedAnswered = true
+	}
+	s.lost = s.lost || lostBefore
+	return accepted
 }
 
 // hasPostQuantum reports whether the proposals already offer a post-quantum
@@ -594,6 +632,7 @@ func withPostQuantum(proposals []proposal) []proposal {
 func (s *Scanner) acceptsAsGiven(proposals []proposal, offeredGroups []uint16) bool {
 	response, err := s.send(proposals, groupForKey(offeredGroups))
 	if err != nil {
+		s.lost = true
 		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 		s.addProblem("some IKEv2 offers got no answer, so results may be incomplete")
 		return false

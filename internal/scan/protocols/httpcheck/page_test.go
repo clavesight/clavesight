@@ -56,3 +56,20 @@ func TestPageRedirectMadeAbsolute(t *testing.T) {
 		t.Errorf("got %+v, want location %s from JavaScript", report, want)
 	}
 }
+
+// TestAddressesInPages: what is a real address, and how it is made whole.
+func TestAddressesInPages(t *testing.T) {
+	for target, want := range map[string]bool{
+		"/portal": true, " /portal ": true, "": false, "  ": false, "#top": false, " JavaScript:void(0)": false, "about:blank": false,
+	} {
+		if got := usable(target); got != want {
+			t.Errorf("usable(%q) = %v", target, got)
+		}
+	}
+	if got := absolute("https://a.test/", " /portal "); got != "https://a.test/portal" {
+		t.Errorf("spaces round an address: %q", got)
+	}
+	if target, _ := findPageRedirect(`<meta http-equiv="refresh" content="0; url=#"><script>location.href="/next"</script>`); target != "/next" {
+		t.Errorf("a placeholder hid the real address: %q", target)
+	}
+}

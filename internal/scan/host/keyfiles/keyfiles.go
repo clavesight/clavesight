@@ -649,7 +649,7 @@ func sshString(s source, limit int) ([]byte, error) {
 		return nil, err
 	}
 	length := int(size[0])<<24 | int(size[1])<<16 | int(size[2])<<8 | int(size[3])
-	if length > limit {
+	if length < 0 || length > limit { // (negative: a huge one, on a 32-bit computer)
 		return nil, ErrNotKey
 	}
 	return readN(s, length)

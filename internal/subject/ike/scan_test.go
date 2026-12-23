@@ -48,6 +48,10 @@ type serverPolicy struct {
 	// exchange, as if every such message or reply were lost.
 	loseClassical bool
 
+	// loseAdditional gives no answer to an offer with one, as a device that
+	// drops messages it does not understand would.
+	loseAdditional bool
+
 	// ignoreAdditional accepts offers whatever post-quantum exchange they
 	// name, as Windows does.
 	ignoreAdditional bool
@@ -196,6 +200,9 @@ func (p serverPolicy) answer(request []byte) []byte {
 					continue
 				}
 				present = true
+				if transformType == transformAdditional1 && p.loseAdditional {
+					return nil
+				}
 				// The encryption is chosen first, so its limit on groups
 				// can be applied when the group is chosen.
 				allowed, limited := p.groupsFor[chosen[transformEncryption].ID]

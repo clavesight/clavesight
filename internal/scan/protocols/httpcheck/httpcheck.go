@@ -141,7 +141,7 @@ func absolute(base string, target string) string {
 	if err != nil {
 		return target
 	}
-	targetURL, err := url.Parse(target)
+	targetURL, err := url.Parse(strings.TrimSpace(target)) // as a browser does
 	if err != nil {
 		return target
 	}

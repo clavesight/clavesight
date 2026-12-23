@@ -67,6 +67,7 @@ which one it chooses:
 | chooses ML-KEM when it is offered first, or requires it but still allows IKEv1 | PQ with fallback |
 | chooses classical although ML-KEM is offered first | Classical preferred |
 | accepts ML-KEM, but its choice could not be seen | Unknown |
+| answers other offers, but not those with ML-KEM | Unknown |
 
 Some servers go by their own order and others by the client's. With the second
 kind, check your clients too: `clavesight listen` shows what they

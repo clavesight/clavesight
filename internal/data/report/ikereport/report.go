@@ -1,6 +1,11 @@
 package ikereport
 
-import "github.com/clavesight/clavesight/internal/data/report/scalar"
+import (
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+)
 
 // This file defines the shape of the IKE scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its
@@ -71,6 +76,16 @@ type Report struct {
 // refuses an exchange without ML-KEM. Not knowing is not requiring.
 func (r *Report) RequiresPostQuantum() bool {
 	return r.PostQuantumRequired != nil && *r.PostQuantumRequired
+}
+
+// UnansweredPostQuantum starts the problem the scan reports when the server
+// gave no answer to offers of ML-KEM, though it answered others.
+const UnansweredPostQuantum = "no answer to some post-quantum offers"
+
+// PostQuantumUnanswered says whether that happened. Whether the server
+// supports ML-KEM is then not known, unless another offer was accepted.
+func (r *Report) PostQuantumUnanswered() bool {
+	return slices.ContainsFunc(r.Problems, func(problem string) bool { return strings.HasPrefix(problem, UnansweredPostQuantum) })
 }
 
 // AlgorithmReport describes one accepted algorithm.
