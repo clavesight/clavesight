@@ -21,13 +21,13 @@ import (
 	"cmp"
 	"debug/pe"
 	"encoding/binary"
-	"encoding/xml"
 	"os"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/subject/dotnet"
+	"github.com/clavesight/clavesight/internal/util/xmltext"
 )
 
 // Primitives for the policy.
@@ -165,7 +165,7 @@ type configFile struct {
 // machine's settings. Each says "don't", so true means off.
 func configSwitches(config []byte) (systemDefault, strongCrypto string) {
 	var parsed configFile
-	if xml.Unmarshal(config, &parsed) != nil {
+	if xmltext.NewDecoder(bytes.NewReader(config)).Decode(&parsed) != nil {
 		return "", ""
 	}
 	for _, pair := range strings.Split(parsed.Runtime.Overrides.Value, ";") {

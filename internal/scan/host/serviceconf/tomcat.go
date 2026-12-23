@@ -33,6 +33,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
+	"github.com/clavesight/clavesight/internal/util/xmltext"
 )
 
 // maxServerXML is the most of server.xml that is read.
@@ -55,7 +56,7 @@ func TomcatPorts(root, home string) []WebPort {
 // tomcatPorts reads the text of a server.xml; the keystores it names are
 // opened from root, a relative name being under home.
 func tomcatPorts(root, home string, data []byte) []WebPort {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := xmltext.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = false // server.xml may use entities of its own
 	decoder.Entity = xml.HTMLEntity
 	result := []WebPort{}

@@ -38,6 +38,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
+	"github.com/clavesight/clavesight/internal/util/xmltext"
 )
 
 // maxStandalone is the most of standalone.xml that is read.
@@ -83,7 +84,7 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 		offset    int
 		store     string // the key store or realm being read
 	)
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := xmltext.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = false
 	decoder.Entity = xml.HTMLEntity
 	for {

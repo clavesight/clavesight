@@ -8,7 +8,7 @@ import (
 
 func TestTomcatPorts(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, "/srv/tomcat/conf/server.xml", `<?xml version="1.0"?>
+	write(t, root, "/srv/tomcat/conf/server.xml", `<?xml version="1.0" encoding="ISO-8859-1"?>
 <!-- a comment -->
 <Server port="8005" shutdown="SHUTDOWN">
   <Service name="Catalina">

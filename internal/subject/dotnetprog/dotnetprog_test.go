@@ -37,6 +37,10 @@ func TestConfigSwitches(t *testing.T) {
 			t.Errorf("%q: %s/%s, want %s", value, a, b, want)
 		}
 	}
+	// .NET reads any encoding, whatever Go's own reader makes of it.
+	if a, _ := configSwitches([]byte(`<?xml version="1.0" encoding="windows-1252"?><configuration><runtime><AppContextSwitchOverrides value="` + system + `=true"/></runtime></configuration>`)); a != "0" {
+		t.Errorf("another encoding: %q", a)
+	}
 	if a, b := configSwitches([]byte("<configuration>")); a+b != "" {
 		t.Errorf("damaged: %q %q", a, b)
 	}

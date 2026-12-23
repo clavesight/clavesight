@@ -33,6 +33,12 @@ func collectPackages(report *hostreport.Report) {
 		report.Notes = append(report.Notes, packages.SupportedNote())
 		return
 	}
+	recordPackages(report, manager, installed)
+}
+
+// recordPackages asks the manager who owns what was found, and adds the
+// other cryptography packages among those installed.
+func recordPackages(report *hostreport.Report, manager packages.Manager, installed []packages.Package) {
 	report.PackageManager = manager.Name()
 
 	owners := map[string]bool{} // package names that own something found
