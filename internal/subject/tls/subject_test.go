@@ -1,11 +1,13 @@
 package tls
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
@@ -56,6 +58,54 @@ func TestClientSummary(t *testing.T) {
 		}
 		if got := (ClientSubject{}).Readiness(report); got.Answer != c.answer {
 			t.Errorf("%s: answer %q (%s), want %q", c.name, got.Answer, got.Why, c.answer)
+		}
+	}
+}
+
+// TestClientWithoutTLS13: an ML-KEM group is of no use to a client that does
+// not offer TLS 1.3, so it is not ready. If its versions were not read, the group counts.
+func TestClientWithoutTLS13(t *testing.T) {
+	groups := []tlsreport.GroupReport{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}, {Name: "x25519", Primitives: []string{"X25519"}}}
+	for _, c := range []struct {
+		versions     []string
+		word, answer string
+	}{
+		{[]string{"TLS 1.2", "TLS 1.3"}, judgement.PQWithFallback, hostreport.ReadyYes},
+		{[]string{"DTLS 1.3"}, judgement.PQWithFallback, hostreport.ReadyYes},
+		{[]string{"TLS 1.2"}, judgement.NoPQ, hostreport.ReadyNo},
+		{nil, judgement.PQWithFallback, hostreport.ReadyYes},
+	} {
+		client := &tlsreport.ClientReport{Groups: groups}
+		for _, version := range c.versions {
+			client.ProtocolVersions = append(client.ProtocolVersions, tlsreport.VersionReport{Version: version, Supported: true, Primitives: []string{strings.Replace(version, " ", "-", 1)}})
+		}
+		report := &netreport.Client{TLS: client}
+		if got := (ClientSubject{}).Summary(report).KeyExchange; got.State != c.word || (c.word == judgement.NoPQ && !strings.Contains(got.Reason, "does not offer TLS 1.3")) {
+			t.Errorf("%v: summary %q", c.versions, got)
+		}
+		if got := (ClientSubject{}).Readiness(report); got.Answer != c.answer {
+			t.Errorf("%v: answer %+v", c.versions, got)
+		}
+	}
+}
+
+// TestClientTrust: a policy that does not trust ML-KEM is obeyed, and is the
+// reason given.
+func TestClientTrust(t *testing.T) {
+	report := &netreport.Client{Trust: judgement.NewTrust([]policyinfo.Untrusted{{Name: "ML-KEM", Reason: "weak"}}), TLS: &tlsreport.ClientReport{ServerNameRequested: "www.example",
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+		Groups:           []tlsreport.GroupReport{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}}}}
+	got := ClientSubject{}.Readiness(report)
+	if got.Answer != hostreport.ReadyNo || !strings.Contains(got.Why, "trust") || !strings.HasSuffix(got.Why, " (asked for www.example)") {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestSignatureNote(t *testing.T) {
+	pq, classical := tlsreport.SchemeReport{Name: "mldsa65", Primitives: []string{"ML-DSA-65"}}, tlsreport.SchemeReport{Name: "ed25519", Primitives: []string{"Ed25519"}}
+	for want, schemes := range map[string][]tlsreport.SchemeReport{"Post-quantum": {pq, classical}, "Only post-quantum": {pq}, "Only classical": {classical}} {
+		if got := signatureNote(schemes); !strings.HasPrefix(got, want+" certificates") {
+			t.Errorf("%q, want %q", got, want)
 		}
 	}
 }

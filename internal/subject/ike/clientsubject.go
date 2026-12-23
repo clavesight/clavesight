@@ -153,12 +153,19 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	return report.Trust.Summarise(clientKeyExchangeLine(report.Trust, report.IKE), "Certificate", judgement.Line{State: judgement.ProofNotChecked})
 }
 
+// nothingRead says whether an IKEv2 client's proposals are not known: its
+// message was damaged, or was not IKE at all. The summary and the readiness
+// answer both ask here, so they cannot disagree.
+func nothingRead(ike *ikereport.ClientReport) bool {
+	return ike.Version == "" || len(ike.Proposals) == 0
+}
+
 // clientKeyExchangeLine words the first summary line.
 func clientKeyExchangeLine(trust judgement.Trust, ike *ikereport.ClientReport) judgement.Line {
 	if ike.Version == "IKEv1" {
 		return judgement.Line{State: judgement.NoPQ, Reason: "IKEv1 has no post-quantum key exchange"}
 	}
-	if ike.Version == "" || len(ike.Proposals) == 0 {
+	if nothingRead(ike) {
 		return judgement.Line{State: judgement.Unknown, Reason: "no proposals were read"}
 	}
 	keys := offered(trust, ike.Proposals)
@@ -182,6 +189,8 @@ func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 		return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + keys.Names[0]}
 	case report.IKE.Version == "IKEv1":
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "IKEv1, which has no post-quantum key exchange"}
+	case nothingRead(report.IKE):
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its proposals could not be read"}
 	}
 	return subject.Answer{Answer: hostreport.ReadyNo, Why: keys.Without("offers no ML-KEM key exchange")}
 }
@@ -272,6 +281,11 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 // the offers, as text.
 func (ClientSubject) AddToCBOM(report *netreport.Client, b subject.CBOM) {
 	ike := report.IKE
+	if ike.Version == "" { // not an IKE message: there is no protocol to describe
+		b.DescribeClient("IKE (IPsec VPN) client, version not known", nil)
+		b.AddNotes(ike.Notes, ike.Problems)
+		return
+	}
 	b.DescribeClient("IKE (IPsec VPN) client, "+ike.Version, nil)
 
 	properties := []subject.Property{{Name: "clavesight:role", Value: "client"}}

@@ -112,6 +112,18 @@ func TestSSHFallback(t *testing.T) {
 	}
 }
 
+// TestClientFallbackNeedsTLS13: an ML-KEM group is of no use to a client that
+// does not offer TLS 1.3, so its classical group is then no fallback.
+func TestClientFallbackNeedsTLS13(t *testing.T) {
+	for version, want := range map[string]string{"TLS 1.3": NotPreferred, "TLS 1.2": NonCompliant} {
+		client := &netreport.Client{TLS: &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybridGroup, classicalGroup},
+			ProtocolVersions: []tlsreport.VersionReport{{Version: version, Supported: true, Primitives: []string{strings.Replace(version, " ", "-", 1)}}}}}
+		if got := judgeClient(Default(list.All()), client, "tls").Of(tlsreport.PartGroup, "x25519").Classification; got != want {
+			t.Errorf("%s: x25519 is %s, want %s", version, got, want)
+		}
+	}
+}
+
 // TestFileOverrulesFallback: a policy file can refuse fallback for one
 // primitive, by a rule for the use or by a more general one, which the
 // built-in rule for the use must not undo.

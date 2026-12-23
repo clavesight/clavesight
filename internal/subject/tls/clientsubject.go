@@ -6,8 +6,10 @@ package tls
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -42,7 +44,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	}
 	// A client lists its groups in its order of preference, so what is
 	// classical is a fallback if a post-quantum group comes first.
-	fallback := subject.FallbackInOrder(c, Name, exchanges(tls.Groups))
+	fallback := subject.FallbackInOrder(c, Name, exchanges(usableGroups(tls)))
 	classical := func(use, category, name string, primitives []string) judgement.Verdict {
 		verdict := fallback.Classify(c, Name, use, name, primitives)
 		if category == "Protocol version" {
@@ -74,10 +76,32 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	}
 }
 
+// usableGroups are the groups the client could agree on: post-quantum ones,
+// drafts too, exist only in TLS 1.3, so they are left out if the client offers
+// older versions alone. If its versions were not read, all of them stay. This
+// is a fact about TLS, not an answer: whether a group that stays counts is for
+// the policy's Trust to say.
+func usableGroups(tls *tlsreport.ClientReport) []tlsreport.GroupReport {
+	is13 := func(v tlsreport.VersionReport) bool { return strings.HasSuffix(v.Version, " 1.3") }
+	if len(tls.ProtocolVersions) == 0 || slices.ContainsFunc(tls.ProtocolVersions, is13) {
+		return tls.Groups
+	}
+	return slices.DeleteFunc(slices.Clone(tls.Groups), func(g tlsreport.GroupReport) bool { return slices.ContainsFunc(g.Primitives, catalogue.IsKEMOrDraft) })
+}
+
+// whyNone is why the client has no post-quantum key exchange: the usual words,
+// or that it lists a group which it cannot use.
+func whyNone(tls *tlsreport.ClientReport, usual string) string {
+	if len(usableGroups(tls)) < len(tls.Groups) {
+		return "lists a post-quantum group, but does not offer TLS 1.3, which it needs"
+	}
+	return usual
+}
+
 // Summary works out the summary lines for a TLS client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	tls := report.TLS
-	groups := tlsanswer.CountGroups(report.Trust, tls.Groups)
+	groups := tlsanswer.CountGroups(report.Trust, usableGroups(tls))
 	const label = "Certificates accepted"
 	certificates := subject.Proof(subject.SignatureKinds(report.Trust, tls.SignatureSchemes))
 	for _, version := range tls.ProtocolVersions {
@@ -95,7 +119,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	case len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0:
 		line = judgement.Line{State: judgement.Unknown, Reason: "no key exchange list was read"}
 	default:
-		line = judgement.Line{State: judgement.NoPQ, Reason: groups.Without("no post-quantum key exchange offered")}
+		line = judgement.Line{State: judgement.NoPQ, Reason: groups.Without(whyNone(tls, "no post-quantum key exchange offered"))}
 	}
 	return report.Trust.Summarise(line, label, certificates)
 }
@@ -104,14 +128,14 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 	tls := report.TLS
 	var answer subject.Answer
-	groups := tlsanswer.CountGroups(report.Trust, tls.Groups)
+	groups := tlsanswer.CountGroups(report.Trust, usableGroups(tls))
 	switch {
 	case groups.Any():
 		answer = subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + groups.List()}
 	case len(tls.ProtocolVersions) == 0:
 		answer = subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its offer could not be read"}
 	default:
-		answer = subject.Answer{Answer: hostreport.ReadyNo, Why: groups.Without("offers no ML-KEM group")}
+		answer = subject.Answer{Answer: hostreport.ReadyNo, Why: groups.Without(whyNone(tls, "offers no ML-KEM group"))}
 	}
 	if name := tls.ServerNameRequested; name != "" {
 		answer.Why += " (asked for " + name + ")"

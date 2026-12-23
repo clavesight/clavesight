@@ -88,6 +88,29 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 
+// subtypesProblem starts the problem recorded when a server has VeNCrypt but
+// its subtypes could not be listed. tlsNotRead looks for it.
+const subtypesProblem = "could not list the VeNCrypt subtypes"
+
+// tlsNotRead is why nothing is known of the TLS a server offers, or "" if the
+// scan read it or there is none to read. That TLS may have post-quantum key
+// exchange, so the answer is then "unknown", not "no". The summary and the
+// readiness answer both ask here, so they cannot disagree.
+//
+// Anonymous TLS is not examined either, but its answer is known: TLS 1.3,
+// which ML-KEM needs, has no anonymous form.
+func tlsNotRead(report *netreport.Server) string {
+	switch {
+	case report.TLS != nil:
+		return ""
+	case slices.ContainsFunc(report.VNC.SecurityTypes, func(t vncreport.TypeReport) bool { return t.Subtype && usesScannedTLS(t) }):
+		return "it offers TLS, but the TLS handshake failed"
+	case slices.ContainsFunc(report.VNC.Problems, func(problem string) bool { return strings.HasPrefix(problem, subtypesProblem) }):
+		return "it offers VeNCrypt, but its types could not be listed"
+	}
+	return ""
+}
+
 // Summary works out the summary lines. Only the security types that
 // use TLS with a certificate (VeNCrypt's X509 types) go through the TLS the
 // scan examined. Every other type is another way in: a classical one (RSA-AES,
@@ -96,6 +119,9 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
 		return judgement.UnknownSummary("no security types were read")
+	}
+	if why := tlsNotRead(report); why != "" {
+		return judgement.UnknownSummary(why)
 	}
 	if report.TLS == nil {
 		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
@@ -128,12 +154,10 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	if len(types) == 0 {
 		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its security types could not be listed"}
 	}
+	if why := tlsNotRead(report); why != "" {
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: why}
+	}
 	if report.TLS == nil {
-		for _, t := range types {
-			if t.Subtype && slices.Contains(t.Primitives, "anonymous") {
-				return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its anonymous TLS types were not examined"}
-			}
-		}
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "no VNC security type offered has post-quantum key exchange"}
 	}
 	answered := tlsanswer.Answer(report.Trust, report.TLS)
@@ -181,7 +205,9 @@ func (s Subject) Draw(report *netreport.Server, v *judgement.Report, all subject
 		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
 		// the TLS scan; anything else without a verdict is not assessed.
 		verdict := d.NotAssessed("")
-		if usesScannedTLS(t) {
+		if usesScannedTLS(t) && tlsReport == nil {
+			verdict = d.NotAssessed("its TLS was not read")
+		} else if usesScannedTLS(t) {
 			verdict = "see the TLS sections below"
 		}
 		if judged := v.Of(vncreport.PartSecurityType, t.Name); judged.Classification != "" {

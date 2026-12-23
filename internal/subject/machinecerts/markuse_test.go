@@ -101,3 +101,15 @@ func TestMarkUseOther(t *testing.T) {
 	// Nothing was collected: nothing to mark.
 	Subject{}.MarkUse(report, subject.NewWorkspace(), host)
 }
+
+// TestMarkUseOthersPort: a service with a program of its own is told by that
+// program. Another program on its port is not it.
+func TestMarkUseOthersPort(t *testing.T) {
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Certificates: []certreport.MachineCertificate{{UsedBy: []certreport.Service{{Service: "nginx"}}}}}
+	work := subject.NewWorkspace()
+	stateSlot.Keep(work, &state{signs: [][]serviceSigns{{{programs: []string{"nginx"}, port: 443}}}})
+	Subject{}.MarkUse(report, work, &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/httpd", Ports: []int{443}}}, KernelPorts: []int{443}})
+	if got := report.Certificates[0].UsedBy[0]; got.Use != hostreport.UseNotSeen || len(got.Ports) != 0 {
+		t.Errorf("%+v", got)
+	}
+}

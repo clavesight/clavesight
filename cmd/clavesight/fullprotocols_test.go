@@ -82,6 +82,14 @@ func protocolServers() map[string]func(r *netreport.Server) {
 			r.VNC = &vncreport.Report{ProtocolVersion: "3.8", Offered: "list", SecurityTypes: []vncreport.TypeReport{vncreport.DescribeType(1), vncreport.DescribeType(2), vncreport.DescribeType(5), vncreport.DescribeType(19), vncreport.DescribeSubtype(260)},
 				Notes: []string{"A note."}, Problems: []string{"A problem."}}
 		},
+		"vnc-tls": func(r *netreport.Server) {
+			apple := vncreport.DescribeType(30)
+			apple.KeyBits, apple.Primitives = 1024, append([]string{"FFDH-1024"}, apple.Primitives...)
+			r.VNC = &vncreport.Report{ProtocolVersion: "3.8", Offered: "list", SecurityTypes: []vncreport.TypeReport{apple, vncreport.DescribeSubtype(258), vncreport.DescribeSubtype(261), vncreport.DescribeType(114)},
+				Notes: []string{"A VNC note."}, Problems: []string{"A VNC problem."}}
+			r.TLS = oldTLS()
+			r.TLS.Notes, r.TLS.Problems = []string{"A TLS note."}, []string{"A TLS problem."}
+		},
 		"sqlserver": func(r *netreport.Server) {
 			r.Protocol, r.StartTLS = "tls", netreport.StartTLSMSSQL
 			r.TLS, r.MSSQLStrict = oldTLS(), oldTLS()
@@ -113,6 +121,9 @@ func protocolClients() map[string]func(r *netreport.Client) {
 					AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1, Algorithms: []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(36)}, Optional: true}}},
 					{Number: 2, Encryption: []ikereport.AlgorithmReport{ike("3DES", 3, "3DES", "CBC")}, PRF: []ikereport.AlgorithmReport{ike("HMAC-MD5", 1, "HMAC-MD5")}, Integrity: []ikereport.AlgorithmReport{ike("HMAC-MD5", 1, "HMAC-MD5")}, KeyExchange: []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(2)}}},
 				Features: []string{"MOBIKE"}, VendorIDs: []string{"strongSwan"}, Notes: []string{"A note."}, Problems: []string{"A problem."}}
+		},
+		"ike-unread": func(r *netreport.Client) {
+			r.IKE = &ikereport.ClientReport{Problems: []string{"the message is too short to be an IKE message"}}
 		},
 		"ike-old": func(r *netreport.Client) {
 			r.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Transforms: []string{"3DES, SHA-1, MODP-1024"}, IKEv1Mode: "aggressive"}

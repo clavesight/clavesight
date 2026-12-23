@@ -238,7 +238,7 @@ network that loses many packets, it can miss results.
 
 - **VNC:** each security type is reported, and no password is sent. TLS gets one
   handshake only, as VNC servers block addresses that keep connecting without
-  logging in (TigerVNC after 5 times). Anonymous TLS types are not examined.
+  logging in (TigerVNC after 5 times). Anonymous TLS counts as classical.
 - **IKEv1** is non-compliant only if the server accepts an IKEv1 offer. Its
   algorithms are not listed.
 - **SQL Server** is scanned in both TLS modes (the usual one and TDS 8.0), each
