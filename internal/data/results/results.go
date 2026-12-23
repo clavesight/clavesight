@@ -636,15 +636,21 @@ func machineKey(record Record) string {
 	return "unknown"
 }
 
+// HostAndPort is a target's host and port as people write them, with an IPv6
+// address in square brackets: "web.example:443", "[2001:db8::1]:443".
+func HostAndPort(target netreport.Target) string {
+	if strings.Contains(target.Host, ":") {
+		return "[" + target.Host + "]:" + target.Port.String()
+	}
+	return target.Host + ":" + target.Port.String()
+}
+
 // ServerLabel names a server for people to read, for example
 // "www.example.com:443", "10.0.0.5:443 at london" or
 // "localhost:443 on server1".
 func ServerLabel(record Record) string {
 	report := record.Server
-	label := report.Target.Host + ":" + report.Target.Port.String()
-	if strings.Contains(report.Target.Host, ":") {
-		label = "[" + report.Target.Host + "]:" + report.Target.Port.String()
-	}
+	label := HostAndPort(report.Target)
 	if report.Target.Name != "" {
 		label += " (" + report.Target.Name + ")"
 	}

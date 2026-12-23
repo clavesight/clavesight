@@ -817,13 +817,7 @@ PROBLEMS
   "non_compliant": [
     "Package signing key (rpm) FEDCBA9876543210 (Weak): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
     "Package signing key (dpkg) /keys/one: key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
-    "2 package-signing keys (rpm) (quantum-vulnerable, and only the publisher can replace the key)",
-    "Package signing key (apt) FEDCBA9876543210 (The only one): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
-    "Package signing key (dpkg) ABCD (Partly read): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
-    "Secure Boot KEK key (RSA-2048 key e100000000000000): key RSA 2048 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
-    "Secure Boot db key (O=Maker): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Kernel module signatures: hash SHA-1 (SHA-1: deprecated)",
-    "Kernel key in .builtin_trusted_keys (Size not shown): key RSA (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Kernel key in .machine (Small): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
     "Trusted root CA CN=Weak Root (RSA 1024 bits key) in /etc/ssl/ca.pem (RSA-1024: RSA key too small)",
     "Machine certificate hostonly.example (/etc/ssl/b7.pem): signature RSA with SHA-1 by RSA 1024 bits (SHA-1: deprecated)",
@@ -837,7 +831,13 @@ PROBLEMS
     "Machine certificate SHA-256 b500000000000000... (/etc/ssl/b5.pem): intermediate CA certificate CN=Issuing signature RSA with SHA-1 (SHA-1: deprecated)",
     "Certificate file /srv/weak.crt (File Weak Root): key RSA 1024 bits (RSA-1024: RSA key too small)",
     "Certificate file /srv/issuing.crt (Issuing): signature RSA with SHA-1 (SHA-1: deprecated)",
-    "Certificate file /srv/self.crt (Self): key RSA 1024 bits (RSA-1024: RSA key too small)"
+    "Certificate file /srv/self.crt (Self): key RSA 1024 bits (RSA-1024: RSA key too small)",
+    "2 package-signing keys (rpm) (quantum-vulnerable, and only the publisher can replace the key)",
+    "Package signing key (apt) FEDCBA9876543210 (The only one): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Package signing key (dpkg) ABCD (Partly read): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot KEK key (RSA-2048 key e100000000000000): key RSA 2048 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot db key (O=Maker): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Kernel key in .builtin_trusted_keys (Size not shown): key RSA (RSA: quantum-vulnerable, and only the publisher can replace the key)"
   ],
   "not_covered": [],
   "not_judged": [],

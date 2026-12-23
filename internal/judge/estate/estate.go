@@ -310,7 +310,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 				}
 			}
 			if next := server.RedirectScan; next != nil {
-				name = next.Target.Host + ":" + next.Target.Port.String() + " (redirected from " + results.ServerLabel(record) + ")"
+				name = results.HostAndPort(next.Target) + " (redirected from " + results.ServerLabel(record) + ")"
 			}
 		}
 	}

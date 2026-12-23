@@ -1,8 +1,10 @@
 package subject
 
 import (
+	"slices"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -428,4 +430,19 @@ func RootCertificate(root trustreport.Root) CertificateComponent {
 		SubjectKeyID:       root.SubjectKeyID,
 		Details:            root.Details,
 	}
+}
+
+// TLSAssets are the key exchange groups and signature schemes that a TLS
+// version can use, of those a setting allows for TLS as a whole. The
+// post-quantum ones exist only in TLS 1.3, so a component for an older version
+// must not point at them: whoever searches the CBOM for ML-KEM would count it.
+func TLSAssets(version string, allowed []Algorithm) []Asset {
+	assets := []Asset{}
+	for _, algorithm := range allowed {
+		postQuantum := slices.ContainsFunc(algorithm.Primitives, catalogue.IsPostQuantum)
+		if version == "TLS 1.3" || !postQuantum {
+			assets = append(assets, algorithm)
+		}
+	}
+	return assets
 }

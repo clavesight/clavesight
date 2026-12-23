@@ -28,6 +28,19 @@
     },
     {
       "part": "schannel_protocol",
+      "item": "TLS 1.1 (client)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.1"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "schannel_protocol",
       "item": "TLS 1.2 (server)",
       "classification": "compliant-not-preferred",
       "reasons": [
@@ -55,6 +68,12 @@
     {
       "part": "schannel_protocol",
       "item": "TLS 1.3 (server)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "schannel_protocol",
+      "item": "TLS 1.3 (client)",
       "classification": "compliant",
       "reasons": null
     },
@@ -155,7 +174,7 @@
   ],
   "compliant": null,
   "non_compliant": [
-    "SChannel: allows TLS 1.0 (server) (only if an application asks for it) (TLS-1.0: deprecated by RFC 8996); accepts keys down to 1024 bits for Diffie-Hellman, as a client (Windows default (build 26100)) (FFDH-1024: Diffie-Hellman group too small)"
+    "SChannel: allows TLS 1.0 (server) (only if an application asks for it) (TLS-1.0: deprecated by RFC 8996); allows TLS 1.1 (client) (Windows default (build 26100)) (TLS-1.1: deprecated by RFC 8996); accepts keys down to 1024 bits for Diffie-Hellman, as a client (Windows default (build 26100)) (FFDH-1024: Diffie-Hellman group too small)"
   ],
   "not_covered": [
     "SChannel: allows signature scheme rsa_pss_rsae_sha256 (Windows default (build 26100)) (not covered by the policy: PSS)"

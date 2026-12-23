@@ -5,7 +5,6 @@ package policy
 // policy's algorithms ("tls", "ssh"), so they are judged exactly alike.
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -44,6 +43,7 @@ type findingItem struct {
 	name     string
 	reason   string // the item's own verdict (for example its version)
 	problems []findingProblem
+	weak     bool // something about it is weak today (not futureOnly)
 }
 
 type findingProblem struct {
@@ -88,6 +88,7 @@ func (list *itemList) add(item, problem string, verdict Verdict) {
 		list.at[item] = entry
 		list.items = append(list.items, entry)
 	}
+	entry.weak = entry.weak || !futureOnly(verdict)
 	if problem == "" {
 		entry.reason = verdict.Reason()
 		return
@@ -138,10 +139,10 @@ func (list *itemList) lines() []string {
 func (list *itemList) weakFirst() []*findingItem {
 	weak, future := []*findingItem{}, []*findingItem{}
 	for _, entry := range list.items {
-		if len(entry.problems) > 0 && !slices.ContainsFunc(entry.problems, func(p findingProblem) bool { return !futureOnly(p.verdict) }) {
-			future = append(future, entry)
-		} else {
+		if entry.weak {
 			weak = append(weak, entry)
+		} else {
+			future = append(future, entry)
 		}
 	}
 	return append(weak, future...)

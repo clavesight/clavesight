@@ -49,6 +49,8 @@ func TestStacks(t *testing.T) {
 	uses := []opensslreport.Config{{Path: "/etc/ssl/openssl.cnf", Libraries: []string{openssl.Path}, UsesCryptoPolicy: true}}
 	noPQ := &cryptopolicyreport.Policy{Name: "OLD", TLSGroups: classical, SSHServerKeyExchange: classical}
 	allows := &cryptopolicyreport.Policy{Name: "NEW", TLSGroups: pq, SSHServerKeyExchange: sshPQ}
+	no13 := &cryptopolicyreport.Policy{Name: "NO13", TLSVersions: []settingreport.Algorithm{{Name: "TLS 1.2"}}, TLSGroups: pq, SSHServerKeyExchange: sshPQ, GnuTLSGroups: pq, GnuTLSSet: true}
+	with13 := &cryptopolicyreport.Policy{Name: "NEW", TLSVersions: []settingreport.Algorithm{{Name: "TLS 1.2"}, {Name: "TLS 1.3"}}, TLSGroups: pq}
 	own := &cryptopolicyreport.Policy{Name: "OWN", TLSGroups: classical, GnuTLSGroups: pq, GnuTLSSet: true, NSSGroups: classical, NSSSet: true, LibsshKeyExchange: sshPQ, LibsshSet: true}
 
 	yes, no, unknown := hostreport.ReadyYes, hostreport.ReadyNo, hostreport.ReadyUnknown
@@ -73,6 +75,16 @@ func TestStacks(t *testing.T) {
 		{"its configuration leaves it out", openssl, hostreport.Report{CryptoPolicy: noPQ, OpenSSLConfigs: []opensslreport.Config{{Libraries: []string{openssl.Path}}}}, yes, policyIgnoredPhrase, ""},
 		{"a bundled copy", bundled(openssl), hostreport.Report{CryptoPolicy: noPQ, OpenSSLConfigs: uses}, yes, policyIgnoredPhrase, ""},
 
+		{"policy without TLS 1.3", openssl, hostreport.Report{CryptoPolicy: no13, OpenSSLConfigs: uses}, no, "NO13 does not allow TLS 1.3", ""},
+		{"policy with TLS 1.3", openssl, hostreport.Report{CryptoPolicy: with13, OpenSSLConfigs: uses}, yes, policyAllowsPhrase, "ML-KEM-768"},
+		{"policy without TLS 1.3, not followed", openssl, hostreport.Report{CryptoPolicy: no13}, yes, policyIgnoredPhrase, ""},
+		{"policy without TLS 1.3, GnuTLS", system("GnuTLS", "3.8.14", catalogue.MLKEM), hostreport.Report{CryptoPolicy: no13}, no, "NO13 does not allow TLS 1.3", ""},
+		{"policy without TLS 1.3, libssh", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: no13}, yes, "", ""},
+
+		{"FIPS, provider elsewhere", redHat, hostreport.Report{FIPSMode: scalar.Yes, Libraries: []softwarereport.Library{{Name: "OpenSSL FIPS provider", UpstreamVersion: "3.5.1", Path: "/other/fips.so"}}}, no, "was not found", ""},
+		{"FIPS, another file there", redHat, hostreport.Report{FIPSMode: scalar.Yes, Libraries: []softwarereport.Library{{Name: "OpenSSL legacy provider", UpstreamVersion: "3.5.1", Path: "/usr/lib64/ossl-modules/legacy.so"}}}, no, "was not found", ""},
+		{"FIPS, switched on in its configuration", openssl, hostreport.Report{FIPSMode: scalar.Yes, OpenSSLConfigs: []opensslreport.Config{{Libraries: []string{openssl.Path}, Providers: []string{"fips"}}}}, no, "was not found", ""},
+		{"FIPS, switched on in another's", openssl, hostreport.Report{FIPSMode: scalar.Yes, OpenSSLConfigs: []opensslreport.Config{{Libraries: []string{"/other"}, Providers: []string{"fips"}}, {Libraries: []string{openssl.Path}, Providers: []string{"default"}}}}, yes, "supports ML-KEM", ""},
 		{"FIPS, new provider", redHat, hostreport.Report{FIPSMode: scalar.Yes, Libraries: []softwarereport.Library{provider("3.5.1")}}, yes, fipsProviderPhrase, ""},
 		{"FIPS, old provider", redHat, hostreport.Report{FIPSMode: scalar.Yes, Libraries: []softwarereport.Library{provider("3.0.7")}}, no, fipsProviderPhrase, ""},
 		{"FIPS, provider's version not known", redHat, hostreport.Report{FIPSMode: scalar.Yes, Libraries: []softwarereport.Library{provider("")}}, unknown, "version is not known", ""},
@@ -90,6 +102,7 @@ func TestStacks(t *testing.T) {
 		{"Botan 3.7", system("Botan", "3.7.0", catalogue.MLKEM), hostreport.Report{}, unknown, "classical key share first", ""},
 		{"wolfSSL", system("wolfSSL", "5.8.4", catalogue.MLKEM), hostreport.Report{}, unknown, "", ""},
 
+		{"libssh, no version", system("libssh", ""), hostreport.Report{}, unknown, "version not known", ""},
 		{"old libssh", system("libssh", "0.10.6"), hostreport.Report{}, no, "only from", ""},
 		{"libssh", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{}, yes, "has mlkem768x25519", ""},
 		{"libssh, its own list", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: own}, yes, "OWN allows libssh mlkem768x25519-sha256", "ML-KEM-768"},

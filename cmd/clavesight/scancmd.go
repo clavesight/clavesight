@@ -222,7 +222,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 			return
 		}
 		printed++
-		lastName = report.Target.Host + ":" + report.Target.Port.String()
+		lastName = results.HostAndPort(report.Target)
 		record := results.NewServerRecord(report, origin, targetSite)
 		record.RunTargets = &count
 		if err := dest.save(record); err != nil {

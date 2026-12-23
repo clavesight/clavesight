@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
@@ -187,7 +188,7 @@ func targetComponent(report *netreport.Server) *Component {
 	return &Component{
 		Type:        "application",
 		BOMRef:      "target",
-		Name:        report.Target.Host + ":" + report.Target.Port.String(),
+		Name:        results.HostAndPort(report.Target),
 		Description: report.Service,
 		Properties:  properties,
 	}

@@ -93,7 +93,24 @@ func part(s *windowsreport.SChannel) hostreport.PQPart {
 		part.BySettings = true
 		part.Why = "the ML-KEM groups are not switched on (" + g.Name + ": " + g.Status + ")"
 	}
+	if sides := withoutTLS13(s); ready && len(sides) > 0 {
+		part.NotReadyBySettings("the ML-KEM groups are switched on, but they need TLS 1.3, which is not (" + strings.Join(sides, ", ") + ")")
+	}
 	return part
+}
+
+// withoutTLS13 lists the sides ("server: disabled") for which TLS 1.3 is not
+// switched on. The groups are one list for both sides, so where either lacks
+// TLS 1.3 the machine is not ready: its services, or its programs, cannot use
+// the ML-KEM groups. A report that does not list TLS 1.3 says nothing of it.
+func withoutTLS13(s *windowsreport.SChannel) []string {
+	sides := []string{}
+	for _, p := range s.Protocols {
+		if p.Name == "TLS 1.3" && p.Status != windowsreport.StatusEnabled {
+			sides = append(sides, p.Side+": "+p.Status)
+		}
+	}
+	return sides
 }
 
 // Judge classifies every protocol version, suite, group and signature
@@ -112,6 +129,9 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		}
 	}
 	fallback := subject.FallbackInOrder(c, subject.ProtocolTLS, enabled)
+	if len(withoutTLS13(s)) > 0 {
+		fallback = subject.NotFallback // the post-quantum groups cannot be used
+	}
 	for i := range s.Protocols {
 		version := &s.Protocols[i]
 		judgeEntry(c, f, fallback, "", windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
@@ -261,15 +281,15 @@ func usable(e windowsreport.SChannelEntry) bool {
 // signature schemes either.)
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	s := report.SChannel
-	assets := []subject.Asset{}
+	allowed := []subject.Algorithm{}
 	for _, g := range s.Groups {
 		if usable(g) {
-			assets = append(assets, subject.Algorithm{Name: g.Name, Role: subject.KeyExchange, Primitives: g.Primitives})
+			allowed = append(allowed, subject.Algorithm{Name: g.Name, Role: subject.KeyExchange, Primitives: g.Primitives})
 		}
 	}
 	for _, scheme := range s.SignatureSchemes {
 		if usable(scheme) {
-			assets = append(assets, subject.Algorithm{Name: scheme.Name, Role: subject.Signature, Primitives: scheme.Primitives})
+			allowed = append(allowed, subject.Algorithm{Name: scheme.Name, Role: subject.Signature, Primitives: scheme.Primitives})
 		}
 	}
 
@@ -309,7 +329,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		b.AddProtocol(subject.ProtocolComponent{
 			Ref: "protocol:schannel:" + version, Name: version + " (allowed by SChannel)",
 			Kind: "tls", Version: strings.TrimPrefix(version, "TLS "),
-			CipherSuites: suites, Assets: assets, Properties: properties,
+			CipherSuites: suites, Assets: subject.TLSAssets(version, allowed), Properties: properties,
 		})
 	}
 }

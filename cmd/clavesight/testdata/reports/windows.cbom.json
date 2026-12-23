@@ -135,32 +135,6 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "algorithm:X25519MLKEM768",
-      "name": "X25519MLKEM768",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "kem",
-          "parameterSetIdentifier": "768",
-          "ellipticCurve": "other/Curve25519",
-          "cryptoFunctions": [
-            "keygen",
-            "encapsulate",
-            "decapsulate"
-          ],
-          "nistQuantumSecurityLevel": 3,
-          "classicalSecurityLevel": 192
-        }
-      },
-      "properties": [
-        {
-          "name": "clavesight:primitives",
-          "value": "X25519, ML-KEM-768"
-        }
-      ]
-    },
-    {
-      "type": "cryptographic-asset",
       "bom-ref": "algorithm:secp256r1 (P-256)",
       "name": "secp256r1 (P-256)",
       "cryptoProperties": {
@@ -219,10 +193,6 @@
           "relatedCryptographicAssets": [
             {
               "type": "algorithm",
-              "ref": "algorithm:X25519MLKEM768"
-            },
-            {
-              "type": "algorithm",
               "ref": "algorithm:secp256r1 (P-256)"
             },
             {
@@ -245,6 +215,38 @@
     },
     {
       "type": "cryptographic-asset",
+      "bom-ref": "protocol:schannel:TLS 1.1",
+      "name": "TLS 1.1 (allowed by SChannel)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.1",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1 (P-256)"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "SChannel settings in the registry (Windows build 26100)"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "client: enabled (Windows default (build 26100))"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
       "bom-ref": "protocol:schannel:TLS 1.2",
       "name": "TLS 1.2 (allowed by SChannel)",
       "cryptoProperties": {
@@ -253,10 +255,6 @@
           "type": "tls",
           "version": "1.2",
           "relatedCryptographicAssets": [
-            {
-              "type": "algorithm",
-              "ref": "algorithm:X25519MLKEM768"
-            },
             {
               "type": "algorithm",
               "ref": "algorithm:secp256r1 (P-256)"
@@ -280,6 +278,32 @@
         {
           "name": "clavesight:schannel-side",
           "value": "client: enabled (Windows default (build 26100))"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:X25519MLKEM768",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519, ML-KEM-768"
         }
       ]
     },
@@ -354,6 +378,10 @@
         {
           "name": "clavesight:schannel-side",
           "value": "server: enabled (Windows default (build 26100))"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "client: enabled (Windows default (build 26100))"
         }
       ]
     },

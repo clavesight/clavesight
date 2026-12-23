@@ -245,16 +245,20 @@ func windowsMachine() *hostreport.Report {
 	named.WindowsName = "NistP256"
 	key := rsaKey(2048)
 	aes, aesPrimitives := diskcrypt.CipherName("aes-xts-plain64", 256)
+	off := func(e windowsreport.SChannelEntry) windowsreport.SChannelEntry { // by the registry
+		e.Status, e.Setting = windowsreport.StatusDisabled, `Enabled=0 in SCHANNEL\`+e.Name
+		return e
+	}
 	return &hostreport.Report{Mode: "host", ScanStarted: scanned, PackageManager: "Windows installed programs", FIPSMode: scalar.Unknown,
 		Machine: hostreport.Machine{HostName: "windows.example", OS: "windows", OSName: "Windows Server 2025", Architecture: "amd64", Addresses: []string{"192.0.2.20"}},
 		Running: &hostreport.RunningPrograms{},
 		SChannel: &windowsreport.SChannel{WindowsBuild: 26100, DLL: `C:\Windows\System32\schannel.dll`,
-			Protocols: []windowsreport.SChannelEntry{entry("TLS 1.0", "server", windowsreport.StatusOnRequest, "TLS-1.0"), entry("TLS 1.0", "client", windowsreport.StatusDisabled, "TLS-1.0"),
-				entry("TLS 1.2", "server", windowsreport.StatusEnabled, "TLS-1.2"), entry("TLS 1.2", "client", windowsreport.StatusEnabled, "TLS-1.2"), entry("TLS 1.3", "server", windowsreport.StatusEnabled, "TLS-1.3"), entry("TLS 1.3", "client", windowsreport.StatusNotSupported, "TLS-1.3")},
-			CipherSuites:     []windowsreport.SChannelEntry{entry("TLS_AES_256_GCM_SHA384", "", windowsreport.StatusEnabled, "AES-256", "GCM"), entry("TLS_RSA_WITH_NULL_SHA256", "", windowsreport.StatusDisabled, "RSA-key-transport", "NULL-cipher")},
+			Protocols: []windowsreport.SChannelEntry{entry("SSL 2.0", "server", windowsreport.StatusNotSupported, "SSL-2.0"), entry("SSL 2.0", "client", windowsreport.StatusNotSupported, "SSL-2.0"), entry("TLS 1.0", "server", windowsreport.StatusOnRequest, "TLS-1.0"), entry("TLS 1.0", "client", windowsreport.StatusDisabled, "TLS-1.0"),
+				off(entry("TLS 1.1", "server", "", "TLS-1.1")), entry("TLS 1.1", "client", windowsreport.StatusEnabled, "TLS-1.1"), entry("TLS 1.2", "server", windowsreport.StatusEnabled, "TLS-1.2"), entry("TLS 1.2", "client", windowsreport.StatusEnabled, "TLS-1.2"), entry("TLS 1.3", "server", windowsreport.StatusEnabled, "TLS-1.3"), entry("TLS 1.3", "client", windowsreport.StatusEnabled, "TLS-1.3")},
+			CipherSuites:     []windowsreport.SChannelEntry{entry("TLS_AES_256_GCM_SHA384", "", windowsreport.StatusEnabled, "AES-256", "GCM"), entry("TLS_RSA_WITH_NULL_SHA256", "", windowsreport.StatusDisabled, "RSA-key-transport", "NULL-cipher"), off(entry("TLS_RSA_WITH_RC4_128_SHA", "", "", "RSA-key-transport", "RC4"))},
 			CipherSuitesFrom: "group policy", Groups: []windowsreport.SChannelEntry{entry("X25519MLKEM768", "", windowsreport.StatusEnabled, "X25519", "ML-KEM-768"), named}, GroupsFrom: "Windows default",
 			SignatureSchemes: []windowsreport.SChannelEntry{entry("rsa_pss_rsae_sha256", "", windowsreport.StatusEnabled, "RSA", "PSS", "SHA-256")}, SignatureSchemesFrom: "Windows default",
-			KeySizes:      []windowsreport.SChannelKeySize{{Name: "Diffie-Hellman, as a client", Bits: 1024, Setting: "Windows default (build 26100)", Primitives: []string{"FFDH-1024"}}},
+			KeySizes:      []windowsreport.SChannelKeySize{{Name: "Diffie-Hellman, as a client", Bits: 1024, Setting: "Windows default (build 26100)", Primitives: []string{"FFDH-1024"}}, {Name: "RSA key exchange, as a client", Bits: 1024, Setting: "Windows default (build 26100)"}},
 			OtherSettings: []string{"EventLogging = 1"}, RegistryKeys: []string{"SCHANNEL"}},
 		WindowsCrypto: &windowsreport.Crypto{SystemFiles: []windowsreport.File{{Name: "bcryptprimitives.dll", Path: `C:\Windows\System32\bcryptprimitives.dll`, Version: "10.0.26100.1", Description: "Primitives", Role: "CNG"}},
 			CNGAlgorithms: []windowsreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}}},

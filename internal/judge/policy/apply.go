@@ -339,8 +339,9 @@ func groupReason(verdict Verdict) string {
 // futureOnly says whether everything wrong with something is that a quantum
 // computer will break it: it is sound today.
 func futureOnly(verdict Verdict) bool {
+	future := []string{QuantumReason, NoPostQuantumReason, judgement.RootKeyReason, judgement.PublisherKeyReason}
 	return len(verdict.Reasons) > 0 && !slices.ContainsFunc(verdict.Reasons, func(reason judgement.Reason) bool {
-		return reason.Text != QuantumReason && reason.Text != NoPostQuantumReason
+		return !slices.Contains(future, reason.Text)
 	})
 }
 

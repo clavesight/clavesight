@@ -164,6 +164,8 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText("libssh", library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
 		switch {
+		case !vercmp.Readable(library.UpstreamVersion) && !slices.Contains(library.Capabilities, catalogue.MLKEM):
+			part.NotKnown("version not known")
 		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady("libssh has post-quantum key exchange only from " + catalogue.Since(library.Name, catalogue.MLKEM))
 		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH).allowed:
@@ -277,6 +279,10 @@ func libraryPolicyAllows(report *hostreport.Report, library string, fallback pol
 	policy := report.CryptoPolicy
 	if policy != nil {
 		switch {
+		case library != "libssh" && !policy.AllowsTLS13():
+			// The scan reads the versions from OpenSSL's file, but the policy
+			// writes every library's file from the same setting.
+			return noTLS13(policy)
 		case library == "GnuTLS" && policy.GnuTLSSet:
 			return listAllows(policy, "GnuTLS ", policy.GnuTLSGroups, "TLS group")
 		case library == "NSS" && policy.NSSSet:
@@ -286,6 +292,11 @@ func libraryPolicyAllows(report *hostreport.Report, library string, fallback pol
 		}
 	}
 	return fallback
+}
+
+// noTLS13 is the answer of a crypto policy that switches TLS 1.3 off.
+func noTLS13(policy *cryptopolicyreport.Policy) policyAnswer {
+	return policyAnswer{why: "the crypto policy " + policy.Name + " does not allow TLS 1.3, which post-quantum key exchange needs"}
 }
 
 // listAllows judges one list of the policy's algorithms. library is whose

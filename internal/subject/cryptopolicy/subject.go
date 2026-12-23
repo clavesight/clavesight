@@ -103,6 +103,8 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 func fallbackFor(l list, report *hostreport.Report, c subject.Classifier) subject.Fallback {
 	groups := l.algorithms
 	switch {
+	case l.protocol == subject.ProtocolTLS && !report.CryptoPolicy.AllowsTLS13():
+		return subject.NotFallback // the post-quantum groups cannot be used
 	case l.part == cryptopolicyreport.PartPolicyTLSVersion:
 		if groups = report.CryptoPolicy.TLSGroups; len(groups) == 0 {
 			return subject.MachineTLSFallback(report)
@@ -197,12 +199,12 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	allowedBy := " (allowed by crypto policy " + policy.Name + ")"
 	source := []subject.Property{{Name: "clavesight:source", Value: "crypto policy " + policy.Name + ": " + strings.Join(policy.Files, ", ")}}
 
-	tlsAssets := []subject.Asset{}
+	allowed := []subject.Algorithm{}
 	for _, g := range policy.TLSGroups {
-		tlsAssets = append(tlsAssets, subject.Algorithm{Name: g.Name, Role: subject.KeyExchange, Primitives: g.Primitives})
+		allowed = append(allowed, subject.Algorithm{Name: g.Name, Role: subject.KeyExchange, Primitives: g.Primitives})
 	}
 	for _, s := range policy.TLSSignatureSchemes {
-		tlsAssets = append(tlsAssets, subject.Algorithm{Name: s.Name, Role: subject.Signature, Primitives: s.Primitives})
+		allowed = append(allowed, subject.Algorithm{Name: s.Name, Role: subject.Signature, Primitives: s.Primitives})
 	}
 	for _, version := range policy.TLSVersions {
 		properties := append([]subject.Property{}, source...)
@@ -212,7 +214,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		b.AddProtocol(subject.ProtocolComponent{
 			Ref: "protocol:crypto-policy:" + version.Name, Name: version.Name + allowedBy,
 			Kind: "tls", Version: strings.TrimPrefix(version.Name, "TLS "),
-			Assets: tlsAssets, Properties: properties,
+			Assets: subject.TLSAssets(version.Name, allowed), Properties: properties,
 		})
 	}
 

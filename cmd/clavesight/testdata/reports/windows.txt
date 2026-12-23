@@ -58,17 +58,23 @@ PLATFORMS
 
     Protocol versions (server / client)
       VERSION  COMPLIANCE
+      SSL 2.0
+          Server: not supported by this Windows   Client: not supported by this Windows
       TLS 1.0  non-compliant (TLS-1.0: deprecated by RFC 8996)
           Server: only if an application asks for it   Client: disabled
+      TLS 1.1  non-compliant (TLS-1.1: deprecated by RFC 8996)
+          Server: disabled   Client: enabled
       TLS 1.2  compliant (TLS-1.2: fallback for clients without post-quantum)
           Server: enabled   Client: enabled
       TLS 1.3  compliant
-          Server: enabled   Client: not supported by this Windows
+          Server: enabled   Client: enabled
+      TLS 1.1 (server): Enabled=0 in SCHANNEL\TLS 1.1
 
     Cipher suites, in order (from group policy)
       NAME                      COMPLIANCE    STATUS
       TLS_AES_256_GCM_SHA384    compliant     
       TLS_RSA_WITH_NULL_SHA256  not assessed  disabled
+      TLS_RSA_WITH_RC4_128_SHA  not assessed  disabled: Enabled=0 in SCHANNEL\TLS_RSA_WITH_RC4_128_SHA
 
     Groups (key exchange), in order (from Windows default)
       NAME                          COMPLIANCE                                                    STATUS
@@ -80,8 +86,10 @@ PLATFORMS
       rsa_pss_rsae_sha256  not covered (PSS)  
 
     Smallest keys accepted
-      ALGORITHM                    SMALLEST   COMPLIANCE
-      Diffie-Hellman, as a client  1024 bits  non-compliant (FFDH-1024: Diffie-Hellman group too small)
+      ALGORITHM                      SMALLEST   COMPLIANCE
+      Diffie-Hellman, as a client    1024 bits  non-compliant (FFDH-1024: Diffie-Hellman group too small)
+          Setting:     Windows default (build 26100)
+      RSA key exchange, as a client  1024 bits  not assessed (no suites using it are on)
           Setting:     Windows default (build 26100)
 
     Other SChannel settings (shown, not applied above)

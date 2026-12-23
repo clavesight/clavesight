@@ -290,7 +290,7 @@ offers, scan it over the network.
 The report gives the versions of Windows' cryptography files and the
 algorithms Windows offers programs (through CNG). This shows whether it has
 ML-KEM and ML-DSA, as recent updates of Server 2025 and Windows 11 24H2 do.
-SChannel uses them only once its list of groups names them.
+SChannel uses them only if its groups name them and TLS 1.3 is on.
 
 ### .NET Framework
 
