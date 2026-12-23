@@ -46,6 +46,7 @@ type document struct {
 	bytes.Buffer
 	markdown bool // draw Markdown (markdown.go)
 	html     bool // draw a web page (html.go)
+	machine  bool // the report is of a machine, whose answers have words of their own (howtoread.go)
 
 	// The host report is drawn a topic at a time (topic.go): while a topic is
 	// open, the headings the subjects draw are sub-headings of it, and the
@@ -219,9 +220,9 @@ func writeSummary(text *document, report *netreport.Server) {
 		{"Service:", report.Service},
 		{"Detection:", report.ProtocolDetection},
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		{"Policy:", policyText(serverVerdicts(report).Policy)},
+		{policyLabel, policyText(serverVerdicts(report).Policy)},
 		{notTrustedLabel, notTrustedText(report.Trust)},
-	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Scan details")
+	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}}, "Scan details")
 }
 
 // ---------------------------------------------------------------------------
@@ -245,6 +246,9 @@ func policyText(info *policyinfo.Info) string {
 // its answers are stricter than Clavesight's own. It is left out (writeHeader)
 // when there are none.
 const notTrustedLabel = "Not trusted:"
+
+// policyLabel is the row that names the policy, near the top of every report.
+const policyLabel = "Policy:"
 
 // notTrustedText is that row: "lattice (ML-KEM, ML-DSA, sntrup761), by the
 // policy file: weakened in January". It is "" if there are none.

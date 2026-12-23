@@ -123,6 +123,13 @@ div.warning { text-align: center; margin: 0.6rem 0; padding: 0.5rem 1rem; backgr
 div.warning .icon { font-size: 1.2em; }
 div.box .says { font-weight: 600; font-size: 1.05rem; }
 p.meta { color: #57606a; margin: 0 0 0.6rem; }
+p.policy { margin: 0 0 0.6rem; }
+details.guide { max-width: 52rem; }
+details.guide[open] { padding-bottom: 0.4rem; }
+details.guide p { margin: 0.2rem 0 0.4rem; }
+details.guide p.label { margin-top: 1rem; }
+details.guide table { margin: 0.3rem 0 0.6rem; }
+details.guide th { white-space: nowrap; padding-right: 1.5rem; }
 p.not-trusted { margin: 0 0 0.8rem; padding-left: 0.7rem; border-left: 4px solid #d4a72c; }
 details.facts { margin: 0 0 0.8rem; font-size: 0.9rem; }
 details.facts > summary { cursor: pointer; color: #57606a; }

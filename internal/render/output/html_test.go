@@ -54,7 +54,7 @@ var (
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true, "report": true, "boxes": true, "box": true, "what": true, "says": true,
-		"meta": true, "facts": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
+		"meta": true, "facts": true, "facts guide": true, "policy": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
 		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths

@@ -84,13 +84,14 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	// Scanned and Policy end the details table, as in every report.
 	rows = append(rows,
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
+		[]string{policyLabel, policyText(orNotJudged(report.Verdicts).Policy)},
 		[]string{notTrustedLabel, notTrustedText(report.Trust)},
 	)
-	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Machine details")
+	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}}, "Machine details")
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
+	text.machine = true
 	summaryLines(text, summariseHost(text.subjects, report))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.

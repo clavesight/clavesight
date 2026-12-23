@@ -39,10 +39,6 @@ func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Re
 	return writeOut(w, &text)
 }
 
-// howToRead explains the answers of the readiness report.
-const howToRead = howToReadKeyExchange + " " + howToReadCertificate + " \"Overall\" is the two together, under the policy. " +
-	"Each answer is the one in that result's own summary."
-
 // writeReadiness writes every section of the readiness report as text or
 // Markdown. On the web page of "report --full" the sections are drawn by
 // the page of the readiness report itself (readiness_html.go), so that both
@@ -52,20 +48,19 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
 	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
 	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
-		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}, {notTrustedLabel, notTrustedText(report.Trust)}},
-			[]headline{{"Results file:", ""}, {"Made:", "made "}, {"Policy:", "policy: "}}, "")
-		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
+		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {policyLabel, policyText(report.Policy)}, {notTrustedLabel, notTrustedText(report.Trust)}},
+			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
+		writeHowToRead(text, guideFor{servers: true, machines: true})
 		closeList(text)
 		fmt.Fprintln(text, overview)
 		return
 	}
-	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}}
+	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}, {policyLabel, policyText(report.Policy)}}
 	if not := notTrustedText(report.Trust); not != "" {
 		rows = append(rows, []string{notTrustedLabel, not})
 	}
 	table(text, 0, rows)
 	fmt.Fprintln(text)
-	noteAt(text, 0, howToRead)
 
 	writeReadinessCounts(text, report)
 
@@ -111,6 +106,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	}
 
 	writeList(text, "NOT SCANNED", "The targets whose latest scan failed, so they have no answer.", report.NotScanned)
+	writePlainHowToRead(text, guideFor{servers: true, machines: true})
 }
 
 // writeReadinessCounts writes how many servers, machines, clients and images

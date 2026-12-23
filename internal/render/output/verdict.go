@@ -325,7 +325,7 @@ func summaryLines(text *document, sum subject.Summary) {
 // of, then the answer.
 func summaryBoxes(text *document, rows [][]string) {
 	closeFacts(text)
-	writeHowToRead(text, howToReadReport)
+	writeHowToRead(text, guideFor{servers: !text.machine, machines: text.machine})
 	closeList(text)
 	fmt.Fprintln(text, `<div class="boxes">`)
 	for _, row := range rows {

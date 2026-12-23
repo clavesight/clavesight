@@ -25,14 +25,18 @@ type headline struct{ label, prefix string }
 
 // writeHeader writes a report's facts. On a web page the facts named by line
 // go in one line, and the rest are folded away under what; in the other
-// formats all of them are a table. What the policy file does not trust has a
-// line of its own on a web page, in the colour of the text: it changes every
-// answer below it, and must not be missed.
+// formats all of them are a table. The policy, and what a policy file does not
+// trust, have lines of their own on a web page, in the colour of the text: they
+// decide every answer below, and must not be missed. In a card the policy stays
+// in the one line, as it is the same for every report on the page.
 func writeHeader(text *document, rows [][]string, line []headline, what string) {
 	rows = slices.DeleteFunc(rows, func(row []string) bool { return row[0] == notTrustedLabel && row[1] == "" })
 	if !text.html {
 		table(text, 0, rows)
 		return
+	}
+	if text.combined {
+		line = append(slices.Clone(line), headline{policyLabel, "policy: "})
 	}
 	var parts []string
 	used := map[string]bool{}
@@ -48,7 +52,9 @@ func writeHeader(text *document, rows [][]string, line []headline, what string) 
 	fmt.Fprintf(text, "<p class=\"meta\">%s</p>\n", strings.Join(parts, " · "))
 	var rest [][]string
 	for _, row := range rows {
-		if row[0] == notTrustedLabel {
+		if row[0] == policyLabel && !used[policyLabel] {
+			fmt.Fprintf(text, "<p class=\"policy\"><strong>%s</strong> %s</p>\n", policyLabel, htmlText(row[1]))
+		} else if row[0] == notTrustedLabel {
 			fmt.Fprintf(text, "<p class=\"not-trusted\"><strong>%s</strong> %s</p>\n", notTrustedLabel, htmlText(row[1]))
 		} else if !used[row[0]] {
 			rest = append(rest, row)
@@ -260,31 +266,4 @@ func writeWarning(text *document) {
 		words = htmlText(warningText)
 	}
 	fmt.Fprintf(text, "<div class=\"warning\"%s><span class=\"icon\" aria-hidden=\"true\">⚠</span> <span class=\"words\">%s</span></div>\n", random, words)
-}
-
-// howToReadReport explains the answers at the top of a host, server or
-// client report. The readiness report has its own words (readiness.go).
-const howToReadReport = howToReadKeyExchange + " " + howToReadCertificate + " \"Overall\" is the two together, under the " +
-	"policy named above. Green means nothing more to do, amber and red that something needs changing, and grey that the scan could not tell. " +
-	"The search box and the Show menu find rows, and the contents list jumps to a section."
-
-// The parts of "how to read this report" that every kind of report shares.
-const (
-	howToReadKeyExchange = "\"Key exchange\" is how two computers agree their encryption keys. PQ means post-quantum: safe from a " +
-		"future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later " +
-		"(\"harvest now, decrypt later\"). \"PQ with fallback\" means that a client that prefers PQ gets it, and only others get " +
-		"classical encryption. \"Classical preferred\" means that PQ is supported, but classical is chosen first, and \"Encryption " +
-		"optional\" that connections with no encryption are accepted too."
-	howToReadCertificate = "The certificate or host key proves who the other end is. A classical one could be forged once there is " +
-		"a quantum computer, but does not put traffic recorded today at risk."
-)
-
-// writeHowToRead writes the folded explanation of how to read a report,
-// under its details, if the report is not in a card.
-func writeHowToRead(text *document, words string) {
-	if text.combined {
-		return
-	}
-	closeList(text)
-	fmt.Fprintf(text, "<details class=\"facts\"><summary>How to read this report</summary>\n<p class=\"note\">%s</p>\n</details>\n", htmlText(words))
 }

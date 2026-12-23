@@ -7,14 +7,6 @@ Results file:  v0.7.1.jsonl
 Made:          (now)
 Policy:        Clavesight standard policy, version (date) (built-in)
 
-"Key exchange" is how two computers agree their encryption keys. PQ means post-quantum: safe from a
-future quantum computer. Traffic protected only by classical key exchange can be recorded today and
-decrypted later ("harvest now, decrypt later"). "PQ with fallback" means that a client that prefers PQ
-gets it, and only others get classical encryption. "Classical preferred" means that PQ is supported, but
-classical is chosen first, and "Encryption optional" that connections with no encryption are accepted
-too. The certificate or host key proves who the other end is. A classical one could be forged once there
-is a quantum computer, but does not put traffic recorded today at risk. "Overall" is the two together,
-under the policy. Each answer is the one in that result's own summary.
 
 KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
 Servers       0      0                    0                    1        2                 0        3
@@ -128,6 +120,40 @@ NOT SCANNED
   The targets whose latest scan failed, so they have no answer.
   * 127.0.0.1 port 9 on localhost.localdomain: cannot connect to 127.0.0.1:9: dial tcp 127.0.0.1:9:
     connect: connection refused (at 2026-12-20T13:10:10Z)
+
+HOW TO READ THIS REPORT
+-----------------------
+  Key exchange
+    How two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum
+    computer. Traffic protected only by classical key exchange can be recorded today and decrypted later
+    ("harvest now, decrypt later").
+
+      PQ only:              nothing but post-quantum key exchange is accepted
+      PQ with fallback:     a client that prefers post-quantum gets it. Others get classical encryption
+      Classical preferred:  post-quantum is supported, but classical is chosen first
+      Encryption optional:  connections with no encryption are accepted too, which anyone can read today
+      PQ in all software:   all the TLS and SSH software on the machine can use it, and every VPN
+                            connection asks for it first
+      PQ in some software:  some of the machine's software can use it
+      No PQ:                there is no post-quantum key exchange
+      Unknown:              the scan could not tell
+
+  Certificate or host key
+    What proves who the other end is. A classical one could be forged once there is a quantum computer,
+    but does not put traffic recorded today at risk.
+
+  Overall
+    The two together, judged by the policy named at the top of the report.
+
+      Ready:                   there is nothing to do under that policy
+      Certificate not ready:   the key exchange is ready, but the policy asks for a post-quantum
+                               certificate
+      Key exchange not ready:  the key exchange has to change first
+
+  Policy
+    The rules that decide what is good enough. Clavesight's standard policy accepts classical
+    certificates, as post-quantum ones are not yet widely available. Its strict policy does not. An
+    organisation can also write its own.
 
 CLAVESIGHT REPORT
 =================
