@@ -2028,7 +2028,13 @@ PROBLEMS
             }
           ]
         }
-      }
+      },
+      "properties": [
+        {
+          "name": "clavesight:issued-by",
+          "value": "certificate:b300000000000000000000000000000000000000000000000000000000000000 (found in this machine's certificate stores)"
+        }
+      ]
     },
     {
       "type": "cryptographic-asset",
@@ -2835,6 +2841,12 @@ PROBLEMS
       "ref": "certificate:b100000000000000000000000000000000000000000000000000000000000000",
       "dependsOn": [
         "certificate:b200000000000000000000000000000000000000000000000000000000000000"
+      ]
+    },
+    {
+      "ref": "certificate:b200000000000000000000000000000000000000000000000000000000000000",
+      "dependsOn": [
+        "certificate:b300000000000000000000000000000000000000000000000000000000000000"
       ]
     },
     {

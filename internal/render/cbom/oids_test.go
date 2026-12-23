@@ -72,6 +72,13 @@ func TestOIDs(t *testing.T) {
 		{roleSignature, "ECDSA 256 P-256", []string{"ECDSA", "P-256"}, "1.2.840.10045.2.1"},
 		{roleSignature, "MD2-RSA", []string{"RSA", "PKCS1-v1.5", "MD2"}, "1.2.840.113549.1.1.2"},
 
+		{roleSignature, "rsa_unknown", []string{"SHA-256"}, ""},
+		{roleSignature, "ecdsa by its curve", []string{"SHA-256", "P-256"}, ""},
+		{roleEncryption, "DES", []string{"DES"}, "1.3.14.3.2.7"}, // IKE: always CBC
+		{roleEncryption, "AES of no known mode", []string{"AES-128"}, ""},
+		{roleMAC, "HMAC-SHA1-96", []string{"HMAC-SHA-1"}, ""}, // IKE's spelling
+		{roleMAC, "HMAC-SHA2-384-192", []string{"HMAC-SHA-384"}, ""},
+		{roleMAC, "HMAC-SHA2-512-256", []string{"HMAC-SHA-512"}, ""},
 		// Keys.
 		{roleKey, "RSA-2048", []string{"RSA", "RSA-2048"}, "1.2.840.113549.1.1.1"},
 		{roleKey, "ECDSA-P-256", []string{"ECDSA", "P-256"}, "1.2.840.10045.2.1"},

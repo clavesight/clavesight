@@ -651,14 +651,6 @@ PROBLEMS
             {
               "type": "algorithm",
               "ref": "algorithm:Ed25519"
-            },
-            {
-              "type": "algorithm",
-              "ref": "algorithm:ECDSA-P-256"
-            },
-            {
-              "type": "algorithm",
-              "ref": "algorithm:Ed25519"
             }
           ]
         }

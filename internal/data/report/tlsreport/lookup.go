@@ -134,7 +134,7 @@ func CipherSuiteByName(name string) (canonical string, id uint16, primitives []s
 	}
 	for _, list := range [][]CipherSuiteInfo{LegacyCipherSuites, TLS13CipherSuites, PSKCipherSuites} {
 		for _, suite := range list {
-			if suite.Name == wanted {
+			if strings.EqualFold(suite.Name, wanted) { // some have small letters: "TLS_DH_anon_..."
 				return suite.Name, suite.ID, CipherSuitePrimitives(suite), true
 			}
 		}

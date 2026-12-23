@@ -47,6 +47,24 @@ func TestFamiliesAndLevels(t *testing.T) {
 		{roleKey, []string{"SLH-DSA-SHA2-128s"}, "SLH-DSA", 128},
 		{roleKey, []string{"RSA", "RSA-3072"}, "", 128},
 		{roleKey, []string{"ECDSA", "P-384"}, "ECDSA", 192},
+		{roleKey, []string{"Ed448"}, "EdDSA", 224},
+		{roleKey, []string{"DSA"}, "DSA", 0},
+		{roleKey, []string{"RSA", "RSA-below-1024"}, "", 0},
+		{roleKey, []string{"RSA", "RSA-512"}, "", 0}, // smaller than NIST's table
+		{roleKeyExchange, []string{"FFDH-2048-subgroup"}, "FFDH", 112},
+		{roleKeyExchange, []string{"FFDH-1024"}, "FFDH", 80},
+		{roleKeyExchange, []string{"FFDH-15360"}, "FFDH", 256},
+		{roleMAC, []string{"AES-CMAC"}, "CMAC", 0},
+		{roleMAC, []string{"SHA-384"}, "HMAC", 0},
+		{roleMAC, []string{"MD5"}, "HMAC", 0},
+		{roleMAC, []string{"RIPEMD-160"}, "", 0},
+		{roleHash, []string{"MD5"}, "MD5", 0},
+		{roleHash, []string{"RIPEMD-160"}, "", 0},
+		{roleKDF, []string{"SHA-256"}, "", 0},
+		{roleEncryption, []string{"CBC", "Unknown-x", "AES-128"}, "AES", 128}, // the cipher need not come first
+		{roleEncryption, []string{"Unknown-128"}, "", 0},
+		{roleSignature, []string{"RSA", "PKCS1-v1.5", "MD5", "RSA-2048"}, "RSASSA-PKCS1", 0},
+		{roleSignature, []string{"RSA", "PKCS1-v1.5", "MD2", "RSA-2048"}, "RSASSA-PKCS1", 0},
 	}
 	for _, c := range cases {
 		family := familyOf(c.role, c.primitives)

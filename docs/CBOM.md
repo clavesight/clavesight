@@ -63,7 +63,8 @@ stay in the file as history.
 | Failed scans | targets whose latest scan failed are listed, so you see the gaps |
 | Which machine a server runs on | a `clavesight:runs-on` property, [where it can be told](REPORTS.md#which-machine-a-server-runs-on) |
 | Counts | the file's metadata says how many servers were linked to a machine, such as `2 of 5` |
-| Machines' readiness | the metadata counts machines by answer, such as `3 hosts: 2 partly, 1 not ready` for TLS; each machine carries its own answer and reasons |
+| Software on several machines | listed once if it is the same everywhere. A copy that differs, such as OpenSSL built without ML-KEM, is a component of its own, named after its machine |
+| Private keys, Java settings and service settings | always each machine's own, even at the same path |
 
 To build the CBOM of one [site](REPORTS.md#machines-and-sites) (network) only:
 
@@ -120,7 +121,7 @@ is kept once, by its machine ID and site, so a new scan replaces the old one.
 | Windows TLS (SChannel) | protocol components for each version, with the usable cipher suites |
 | Windows cryptography files | `library`; the CNG algorithm list is a property of `bcryptprimitives.dll` |
 | Installed Windows program with its own cryptography | `application` |
-| Library that programs need | `clavesight:linked-by`, with the number and the first ten (JSON lists all) |
+| Library that programs need | `clavesight:linked-by`, with the number and the first ten (JSON lists all). In a CBOM of everything, one for each machine, starting with its name |
 
 The crypto policy and SChannel point at the same algorithm components as a
 network scan. You can compare what a machine allows with what its servers

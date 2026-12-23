@@ -402,6 +402,14 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	}
 }
 
+var _ subject.Referring = Subject{}
+
+// MachineRefs says that a machine depends on its private keys, which are its
+// own: the same path on another machine holds another key (subject.Referring).
+func (Subject) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "private-key:", PerMachine: true}}
+}
+
 // addCertificateFiles adds certificates found in files or Windows stores.
 func addCertificateFiles(files []certreport.CertificateFile, b subject.CBOM) {
 	for _, c := range files {
