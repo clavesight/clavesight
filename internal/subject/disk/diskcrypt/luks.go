@@ -205,6 +205,9 @@ func tokenMethods(t token) []Method {
 	return []Method{{Type: MethodOther, Detail: "token of type " + t.Type, Unknown: true}}
 }
 
+// shareNote marks a method that is one of several to be used together.
+const shareNote = `(one share of a combined "sss" unlock)`
+
 // clevisMethods reads Clevis's description, the first part of a "JWE": base64
 // text holding JSON that names the "pin" used. The pin "sss" combines
 // several others, each described by its own JWE.
@@ -237,21 +240,24 @@ func clevisMethods(protected string, depth int) []Method {
 		return []Method{{Type: MethodTPM, Detail: "through Clevis"}}
 	case "sss":
 		methods := []Method{}
+		breakable := 0 // the shares that can be got by breaking public keys
 		for _, part := range description.Clevis.SSS.JWE {
 			first, _, _ := strings.Cut(part, ".")
-			for _, method := range clevisMethods(first, depth+1) {
-				method.Detail = strings.TrimSpace(method.Detail + " (one share of a combined \"sss\" unlock)")
+			share := clevisMethods(first, depth+1)
+			// A share that is a combination itself has several methods, but
+			// is still one share.
+			if slices.ContainsFunc(share, func(m Method) bool { return m.PublicKey }) {
+				breakable++
+			}
+			for _, method := range share {
+				if !strings.Contains(method.Detail, shareNote) { // once is enough, however deep
+					method.Detail = strings.TrimSpace(method.Detail + " " + shareNote)
+				}
 				methods = append(methods, method)
 			}
 		}
 		// If more shares are needed than can be got by breaking public
 		// keys, breaking them does not open the volume.
-		breakable := 0
-		for _, method := range methods {
-			if method.PublicKey {
-				breakable++
-			}
-		}
 		if t := description.Clevis.SSS.Threshold; breakable < t {
 			for i := range methods {
 				if methods[i].PublicKey {

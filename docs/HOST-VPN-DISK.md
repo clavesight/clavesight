@@ -113,6 +113,11 @@ method that must be combined with another does not count. A BitLocker volume wit
 A TPM 1.2 never stores its public key on the disk, so it is at less risk than
 network unlock. It still relies on RSA.
 
+LUKS can keep a volume's header in a file or on another disk. Clavesight lists
+such a volume while it is open, and its answer is unknown: the header says how
+it can be unlocked, and the system does not say where the header is. A closed
+one looks like random data and is not found.
+
 Only the cipher and the kinds of unlock are recorded: no keys, passwords or
 server addresses.
 

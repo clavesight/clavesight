@@ -77,12 +77,17 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 	if !isGo {
 		return false
 	}
+	addProgram(report, program, path, found)
+	return false
+}
+
+// addProgram adds a Go program to the report under its path on the machine.
+func addProgram(report *hostreport.Report, program Program, path string, found subject.Found) {
 	program.Path = path
 	report.GoPrograms = append(report.GoPrograms, reportProgram(program))
 	if program.RootList && containers.Top(path) == "" {
 		found.Note(RootListTopic, path)
 	}
-	return false
 }
 
 // reportProgram turns a Go program into the report's form.

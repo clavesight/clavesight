@@ -20,7 +20,7 @@ func TestRunningName(t *testing.T) {
 	for cgroup, want := range tests {
 		dir := t.TempDir()
 		os.WriteFile(filepath.Join(dir, "cgroup"), []byte(cgroup), 0o600)
-		if got := runningName(dir, t.TempDir(), 77); got != want {
+		if got := (&runningNames{root: t.TempDir()}).of(dir, 77); got != want {
 			t.Errorf("%q: got %q, want %q", cgroup, got, want)
 		}
 	}
@@ -50,12 +50,36 @@ func TestKubernetesPodName(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "cgroup"), []byte("0::/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod1.slice/cri-containerd-"+id+".scope\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "root/etc/hostname"), []byte("web-7dbb96f679-67ccw\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "root/etc/resolv.conf"), []byte("search default.svc.cluster.local svc.cluster.local cluster.local\nnameserver 10.43.0.10\n"), 0o600)
-	if got, want := runningName(dir, t.TempDir(), 1), "Kubernetes pod default/web-7dbb96f679-67ccw (container 0123456789ab)"; got != want {
+	if got, want := (&runningNames{root: t.TempDir()}).of(dir, 1), "Kubernetes pod default/web-7dbb96f679-67ccw (container 0123456789ab)"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	// Not a pod (no search domain): the plain name.
 	os.WriteFile(filepath.Join(dir, "root/etc/resolv.conf"), []byte("nameserver 1.1.1.1\n"), 0o600)
-	if got, want := runningName(dir, t.TempDir(), 1), "container 0123456789ab"; got != want {
+	if got, want := (&runningNames{root: t.TempDir()}).of(dir, 1), "container 0123456789ab"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// containerd's records name a pod whose own files do not: one on the machine's
+// network has the machine's host name, and Kubernetes' DNS server has DNS
+// settings of its own (both seen with k3s 1.37).
+func TestPodNameFromContainerd(t *testing.T) {
+	const id, other = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	root, dir := t.TempDir(), t.TempDir()
+	database := filepath.Join(root, "var/lib/rancher/k3s/agent/containerd", metaDatabase)
+	os.MkdirAll(filepath.Dir(database), 0o755)
+	os.WriteFile(database, boltFile(t, map[string]any{"v1": map[string]any{
+		"empty": map[string]any{},
+		"k8s.io": map[string]any{"containers": map[string]any{
+			id:    map[string]any{"labels": map[string]any{"io.kubernetes.pod.name": "hostnet", "io.kubernetes.pod.namespace": "shop"}},
+			other: map[string]any{"image": "x"},
+		}},
+	}}), 0o644)
+	names := &runningNames{root: root}
+	for container, want := range map[string]string{id: "Kubernetes pod shop/hostnet (container 0123456789ab)", other: "container 1123456789ab"} {
+		os.WriteFile(filepath.Join(dir, "cgroup"), []byte("0::/kubepods.slice/kubepods-pod1.slice/cri-containerd-"+container+".scope\n"), 0o600)
+		if got := names.of(dir, 1); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }

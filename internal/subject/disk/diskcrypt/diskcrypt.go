@@ -99,12 +99,14 @@ func Read(root string) (Result, error) {
 				continue
 			}
 			volume = Volume{Format: mapped.format, Unread: "the disk cannot be read without root"}
-		case err != nil && !found:
-			continue // no medium in the drive, and the like
-		case err != nil:
+		case found && err != nil:
 			volume.Unread = err.Error()
+		case !found && isOpen:
+			// cryptsetup can keep the header in a file or on another disk
+			// (--header), and the kernel does not say where.
+			volume = Volume{Format: mapped.format, Unread: "its header is not on this disk (it is kept elsewhere, or damaged)"}
 		case !found:
-			continue
+			continue // not encrypted, or no medium in the drive
 		}
 		volume.Device, volume.MappedAs = device, mapped.name
 		result.Volumes = append(result.Volumes, volume)

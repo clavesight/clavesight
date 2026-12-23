@@ -75,13 +75,18 @@ func TestReadThisProgram(t *testing.T) {
 }
 
 func TestContainsText(t *testing.T) {
-	// Text that crosses the boundary between two 1 MiB blocks is found.
+	// Text is found wherever it is, also across the end of the first block
+	// (a megabyte and the text's length) or the second.
+	const text = "crypto/tls.(*Conn)"
 	path := t.TempDir() + "/file"
-	data := make([]byte, 3<<20)
-	copy(data[1<<20-5:], "crypto/tls.(*Conn)")
-	os.WriteFile(path, data, 0o644)
-	if !containsText(path, []byte("crypto/tls.(*Conn)")) {
-		t.Error("text across blocks not found")
+	const block = 1<<20 + len(text)
+	for _, at := range []int{0, block - len(text), block - 5, block, block + 1<<20 - 5, 3<<20 - len(text)} {
+		data := make([]byte, 3<<20)
+		copy(data[at:], text)
+		os.WriteFile(path, data, 0o644)
+		if !containsText(path, []byte(text)) {
+			t.Errorf("text at %d not found", at)
+		}
 	}
 	if containsText(path, []byte("not there")) {
 		t.Error("missing text found")
