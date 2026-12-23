@@ -20,12 +20,12 @@ Overall:       Key exchange not ready
 
 TLS
 ---
-  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
-  settings, and the crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up TLS (the encryption behind HTTPS):
+  the software, its settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
-    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers only 0 of the 0 processes that were running during the scan.
           Clavesight could not look into the other 0, because it was not run as root or administrator, so
           it cannot tell which software is unused. To be safe, all the software listed counts towards the
@@ -39,20 +39,21 @@ TLS
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   INSTALLED PROGRAMS WITH THEIR OWN CRYPTOGRAPHY
-    Installed programs that bring cryptography of their own, and so can carry their own copies of
+    These installed programs bring cryptography of their own, and so can carry their own copies of
     libraries.
     NAME                VERSION  PUBLISHER
     Sample Crypto Tool  1.0      Example Ltd
 
   SCHANNEL
-    Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.
+    SChannel is Windows' own TLS, used by Windows itself and by most Windows programs. This section shows
+    what its settings allow.
     Defaults for:  Windows build 26100
     Read from:     SCHANNEL
 
@@ -96,7 +97,7 @@ PLATFORMS
       EventLogging = 1
 
   WINDOWS CRYPTOGRAPHY
-    Windows' own cryptography (CNG), which SChannel and many programs use.
+    CNG is Windows' own cryptography, which SChannel and many programs use.
 
     System files
       FILE                  VERSION       ROLE
@@ -115,13 +116,13 @@ PLATFORMS
 
 CERTIFICATES AND KEYS
 ---------------------
-  The certificates, keys and signing keys on this machine, and the trust stores that decide which
-  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
-  host keys are under SSH.
+  This section covers the certificates, keys and signing keys on this machine, and the trust stores that
+  decide which certificates it believes. A key that only one program uses is shown with that program: an
+  SSH server's host keys are under SSH.
 
   WINDOWS CERTIFICATE STORES
-    Certificates in the machine's other certificate stores (users' stores are not read): an inventory,
-    like CERTIFICATE FILES. They do not change the Certificates answer.
+    These certificates are in the machine's other certificate stores (users' stores are not read). They
+    are an inventory, like CERTIFICATE FILES. They do not change the Certificates answer.
     Certificates left out: 12 Windows' own; 1 expired.
     STORE                       KEY            SIGNATURE         VALID TO    PRIVATE KEY   COMPLIANCE
     LocalMachine\CA             RSA 2048 bits  RSA with SHA-256  2029-06-01                compliant
@@ -133,10 +134,11 @@ CERTIFICATES AND KEYS
 
 DISK AND BOOT
 -------------
-  How this machine protects its disks and its start-up.
+  This section covers how this machine protects its disks and its start-up.
 
   DISK ENCRYPTION
-    Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.
+    This section lists the encrypted disks, and says whether the way each is unlocked would stand up to a
+    quantum computer.
     Post-quantum (disk unlock):  not ready
     Encrypted disks:             1, but 1 disk could not be read (run as root to look at it)
 
@@ -149,7 +151,7 @@ DISK AND BOOT
         clear key  no
 
   SECURE BOOT
-    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK
     (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
     Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
     still work, and are judged.
@@ -157,5 +159,5 @@ DISK AND BOOT
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)

@@ -61,7 +61,7 @@ It is worth a moment's thought first:
 
 ### What is connected to
 
-Only ports and programs known to speak TLS: web, mail, directory, database,
+Clavesight connects only to ports and programs known to speak TLS: web, mail, directory, database,
 file transfer and messaging services, and Windows' Remote Desktop and HTTPS.
 Every other port is listed as not checked.
 

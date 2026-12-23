@@ -188,7 +188,7 @@ func countedRoots(stores []trustreport.Store, verdictOf func(fingerprint string)
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	stores, refused, windows := report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows"
 	d.Heading("TRUST STORES")
-	d.Explain("Trusted root certificate authorities.")
+	d.Explain("This section lists the trust stores on this machine: the root certificate authorities that its software trusts.")
 	if len(stores) == 0 {
 		d.Note("(none found)")
 	}

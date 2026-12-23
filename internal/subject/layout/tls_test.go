@@ -16,8 +16,8 @@ func TestSignatureNote(t *testing.T) {
 		schemes []tlsreport.SchemeReport
 		want    string
 	}{
-		{[]tlsreport.SchemeReport{classical}, "No post-quantum certificate presented"},
-		{[]tlsreport.SchemeReport{post}, "Post-quantum certificate presented."},
+		{[]tlsreport.SchemeReport{classical}, "No post-quantum certificate was presented"},
+		{[]tlsreport.SchemeReport{post}, "A post-quantum certificate was presented."},
 		{[]tlsreport.SchemeReport{post, classical}, "also accepted"},
 	}
 	for _, c := range cases {

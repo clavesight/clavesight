@@ -19,11 +19,11 @@ Overall:       Unknown
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -33,12 +33,13 @@ PLATFORMS
 
 CERTIFICATES AND KEYS
 ---------------------
-  The certificates, keys and signing keys on this machine, and the trust stores that decide which
-  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
-  host keys are under SSH.
+  This section covers the certificates, keys and signing keys on this machine, and the trust stores that
+  decide which certificates it believes. A key that only one program uses is shown with that program: an
+  SSH server's host keys are under SSH.
 
   TRUST STORES
-    Trusted root certificate authorities.
+    This section lists the trust stores on this machine: the root certificate authorities that its
+    software trusts.
     The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store
     (LocalMachine\Root) does not trust. A program using this store trusts them anyway; often it is an old
     copy that still holds roots the system has since removed, and it will not receive post-quantum roots
@@ -74,8 +75,8 @@ CERTIFICATES AND KEYS
           Compliance:          (quantum-vulnerable, and only the CA can replace the key)
 
   CERTIFICATE FILES
-    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
-    certificates the machine presents. They do not change the Certificates answer.
+    The disk search found these certificates in files. They are an inventory of what is on disk, beyond
+    the certificates the machine presents. They do not change the Certificates answer.
     PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  COMPLIANCE
     C:\one.crt   machine  RSA 4096 bits  self-signed  2040-01-02               non-compliant
         Subject:     File Root One (root CA)
@@ -85,8 +86,8 @@ CERTIFICATES AND KEYS
         Compliance:  (quantum-vulnerable, and only the CA can replace the key)
 
   WINDOWS CERTIFICATE STORES
-    Certificates in the machine's other certificate stores (users' stores are not read): an inventory,
-    like CERTIFICATE FILES. They do not change the Certificates answer.
+    These certificates are in the machine's other certificate stores (users' stores are not read). They
+    are an inventory, like CERTIFICATE FILES. They do not change the Certificates answer.
     STORE                  KEY            SIGNATURE       VALID TO              PRIVATE KEY
     LocalMachine\AuthRoot  RSA 4096 bits  self-signed     2040-01-02
         Subject:     Store Root One (root CA)
@@ -98,7 +99,7 @@ CERTIFICATES AND KEYS
         Subject: Expired   Compliance: not assessed (expired)
 
   PACKAGE-SIGNING KEYS
-    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    The package manager trusts these keys to sign the packages it installs. Whoever holds one can have
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
@@ -108,10 +109,10 @@ CERTIFICATES AND KEYS
 
 DISK AND BOOT
 -------------
-  How this machine protects its disks and its start-up.
+  This section covers how this machine protects its disks and its start-up.
 
   SECURE BOOT
-    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    The firmware trusts these keys to start the machine: PK (the machine owner's, usually its maker), KEK
     (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
     Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
     still work, and are judged.
@@ -120,7 +121,7 @@ DISK AND BOOT
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

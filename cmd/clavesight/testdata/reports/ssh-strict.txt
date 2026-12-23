@@ -19,12 +19,12 @@ Overall:       Key exchange not ready
 
 SSH
 ---
-  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
-  crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up SSH connections: the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Host keys, which
-    prove who the server is, are under SERVER SETTINGS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Host keys, which prove who the server is, are under SERVER SETTINGS.
 
     Programs (2 of 5 ready)
       NAME                 FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
@@ -42,8 +42,8 @@ SSH
           Path:        /opt/ssh/ssh_config
 
   SERVER SETTINGS
-    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
-    its identity.
+    This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
+    keys that prove its identity.
 
     /etc/ssh/sshd_config
       Program:            /usr/sbin/sshd (version not known)
@@ -118,7 +118,8 @@ SSH
       MACs:               not set: sshd's default list applies
 
   CLIENT SETTINGS
-    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+    This section shows how this machine's SSH client is set up: the key exchanges it offers when it
+    connects to a server.
 
     /etc/ssh/ssh_config
       Program:        /usr/bin/ssh (OpenSSH 10.0)
@@ -163,11 +164,11 @@ SSH
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -177,7 +178,7 @@ PLATFORMS
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

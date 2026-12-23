@@ -14,18 +14,19 @@ Overall:       Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Encryption: Oracle Net without TLS (Oracle-NNE: unauthenticated classic Diffie-Hellman, or no
     encryption at all; not quantum-safe; use TCPS, which is TLS)
 
 ORACLE NET LISTENER
 -------------------
-  What the Oracle Net listener on this port said, and what protects connections to it.
+  This section shows what the Oracle Net listener on this port said, and what protects connections to it.
   Listener found:    yes
   Listener reply:    refused
   Listener version:  19.0.0.0.0
@@ -34,12 +35,12 @@ ORACLE NET LISTENER
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A problem.
 
 === VERDICTS ===

@@ -100,13 +100,13 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	d.Findings(v, ssh.Problems)
 
 	d.Section("KEY EXCHANGE", "")
-	d.Note("In the client's order of preference.")
+	d.Note("These are in the client's order of preference.")
 	layout.SSHKeyExchange(d, ssh.KeyExchange, v)
 
 	layout.SSHSymmetric(d, ssh.Encryption, ssh.MAC, ssh.Compression, v)
 
 	d.Section("HOST KEY ALGORITHMS", "")
-	d.Note("The kinds of host key the client accepts, in its order of preference.")
+	d.Note("The client accepts these kinds of host key, in its order of preference.")
 	layout.SSHHostKeyAlgorithms(d, ssh.HostKeyAlgorithms, v)
 
 	d.Section("PROTOCOL FEATURES SIGNALLED", "")

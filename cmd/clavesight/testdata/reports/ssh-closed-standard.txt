@@ -19,12 +19,12 @@ Overall:       Unknown
 
 SSH
 ---
-  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
-  crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up SSH connections: the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
 
   SERVER SETTINGS
-    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
-    its identity.
+    This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
+    keys that prove its identity.
 
     /etc/ssh/sshd_config
       Program:            /usr/sbin/sshd (OpenSSH 10.2)
@@ -42,7 +42,8 @@ SSH
       Host keys may be incomplete: could not read /etc/ssh/sshd_config.
 
   CLIENT SETTINGS
-    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+    This section shows how this machine's SSH client is set up: the key exchanges it offers when it
+    connects to a server.
 
     /etc/ssh/ssh_config
       Program:        /usr/bin/ssh (OpenSSH 10.2)
@@ -52,11 +53,11 @@ SSH
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -66,7 +67,7 @@ PLATFORMS
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

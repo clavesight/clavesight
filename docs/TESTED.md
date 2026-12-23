@@ -1,6 +1,6 @@
 # What has been tested
 
-The real products Clavesight has been tried against, and what each test showed.
+This page lists the real products Clavesight has been tried against, and what each test showed.
 Read it when you want to know how far to trust a result for a particular product. If you try one that is not here, a report of the result is always welcome. For the short list of what is supported, see
 [Supported protocols](PROTOCOLS.md).
 
@@ -24,13 +24,13 @@ was compared with `openssl s_client`, as under
 
 ### TLS
 
-TLS (direct).
+This server speaks TLS from the first byte.
 
 - OpenSSL test server.
 
 ### Other TLS stacks and unusual settings
 
-TLS servers on other stacks, and servers set up to behave oddly (2026-12-17; each scan compared with `openssl s_client` 3.5 and GnuTLS 3.8.10, for the TLS versions and TLS 1.3 groups).
+These are TLS servers on other stacks, and servers set up to behave oddly. On 2026-12-17 each scan was compared with `openssl s_client` 3.5 and GnuTLS 3.8.10, for the TLS versions and TLS 1.3 groups.
 
 - nginx 1.18 (OpenSSL 1.1.1) and the current Alpine build, Caddy 2 (Go), HAProxy, Redis 8, Mosquitto 2, PostgreSQL 17, Node, Python and Java 11, 21, 25 and 27 (JSSE): all agreed.
 - Set up oddly, all agreed: TLS 1.3 only; TLS 1.2 with one curve; groups limited to X25519 and P-384; TLS 1.0 and 1.1 switched on (nginx 1.18 with `@SECLEVEL=0`); a client certificate required; an HTTP/2-only ALPN list.
@@ -40,14 +40,14 @@ TLS servers on other stacks, and servers set up to behave oddly (2026-12-17; eac
 
 ### ML-DSA certificates
 
-TLS 1.3 server with an ML-DSA-65 certificate (nginx, OpenSSL 3.5.10, Debian 13).
+This was a TLS 1.3 server with an ML-DSA-65 certificate (nginx, OpenSSL 3.5.10, Debian 13).
 
 - Go's own client gets "handshake failure" (it does not offer ML-DSA in `signature_algorithms_cert`), so Clavesight's own small TLS 1.3 client reads the certificate chain; it matched `openssl s_client`.
 - The server's signature is not verified.
 
 ### Post-quantum key exchange only
 
-TLS 1.3 servers that accept none of the usual elliptic curve groups (`openssl s_server`, OpenSSL 3.5, 2026-12-22).
+These were TLS 1.3 servers that accept none of the usual elliptic curve groups (`openssl s_server`, OpenSSL 3.5, 2026-12-22).
 
 - X25519MLKEM768 alone, with an ML-DSA-65 certificate: reported as *PQ only*. Before, Clavesight found no TLS at all.
 - ML-DSA-87 certificate with only MLKEM1024, SecP384r1MLKEM1024, SecP256r1MLKEM768, MLKEM768 or P-384 (OpenSSL 3.5.10, 2026-12-23): the certificate is read with each. Before, it was missing from all five reports.
@@ -56,7 +56,7 @@ TLS 1.3 servers that accept none of the usual elliptic curve groups (`openssl s_
 
 ### TLS 1.2 curves with an ECDSA certificate
 
-TLS 1.2 curves of a server with an ECDSA P-256 certificate (`openssl s_server`, OpenSSL 3.5.10).
+These tests looked at the TLS 1.2 curves of a server with an ECDSA P-256 certificate (`openssl s_server`, OpenSSL 3.5.10).
 
 - Fixed 2026-12-10: the scan listed x25519, x448 and P-256 and missed P-384 and P-521, which the server accepts, because it removed each curve found from the next offer, including P-256, which OpenSSL needs to check its own certificate.
 - The certificate's curve now stays in every offer, last.
@@ -65,7 +65,7 @@ TLS 1.2 curves of a server with an ECDSA P-256 certificate (`openssl s_server`, 
 
 ### A printer
 
-HTTPS and IPP printing on a printer (ports 443, 631; ordinary TLS).
+A printer was scanned for HTTPS and IPP printing (ports 443 and 631, which are ordinary TLS).
 
 - HP OfficeJet Pro 6970: TLS 1.0 to 1.2, RSA key exchange only (no forward secrecy), 3DES still accepted, 2048-bit self-signed certificate.
 - The cipher suites matched `openssl s_client`, and 3DES (not in openssl) was confirmed with a separate Go client.
@@ -75,13 +75,13 @@ HTTPS and IPP printing on a printer (ports 443, 631; ordinary TLS).
 
 ### Secure time (NTS)
 
-NTS key exchange, secure time (port 4460; ordinary TLS).
+NTS (secure time) does its key exchange on port 4460, which is ordinary TLS.
 
 - chrony 4.6.1 (Debian 13): TLS 1.3 only, no post-quantum groups.
 
 ### SNMP over TLS
 
-SNMP over TLS (ports 10161, 10162; scanned as ordinary TLS).
+SNMP over TLS uses ports 10161 and 10162, and is scanned as ordinary TLS.
 
 - Net-SNMP 5.9.4 (Debian 13).
 - With default settings it refuses every handshake, from `openssl s_client` too.
@@ -89,7 +89,7 @@ SNMP over TLS (ports 10161, 10162; scanned as ordinary TLS).
 
 ### Syslog and RELP over TLS
 
-Syslog over TLS (port 6514) and RELP over TLS (no standard port; scanned as ordinary TLS).
+Syslog over TLS uses port 6514, and RELP over TLS has no standard port. Both are scanned as ordinary TLS.
 
 - rsyslog 8.2504.0 (Debian 13 packages), `imtcp` with the GnuTLS driver and no client certificates (`anon`), and `imrelp`.
 - The `imtcp` input offered TLS 1.0 to 1.2 but not 1.3, and accepted anonymous cipher suites (checked with `openssl s_client`); RELP offered TLS 1.3.
@@ -103,7 +103,7 @@ Syslog over TLS (port 6514) and RELP over TLS (no standard port; scanned as ordi
 
 ### OpenSSH
 
-SSH.
+These SSH servers were scanned.
 
 - OpenSSH 10.0.
 - Ciphers, MACs and compression (read from the same KEXINIT message as the key exchange, so no extra connections) checked on OpenSSH 10.0p2 (Debian 13), 2026-12-12.
@@ -144,7 +144,7 @@ SSH.
 
 ### XMPP clients
 
-XMPP client STARTTLS.
+This is the STARTTLS that XMPP clients use.
 
 - Prosody 13.0.1.
 - Same comparison.
@@ -152,7 +152,7 @@ XMPP client STARTTLS.
 
 ### XMPP server to server
 
-XMPP server-to-server STARTTLS (`xmpp-server`, port 5269).
+This is the STARTTLS between XMPP servers (`xmpp-server`, port 5269).
 
 - Prosody 13.0.1 (Debian 13): TLS 1.2 and 1.3 with the same groups as its client port; versions matched `openssl s_client -starttls xmpp-server`.
 - It accepted the stream with a made-up sender name (`clavesight.invalid`).
@@ -162,7 +162,7 @@ XMPP server-to-server STARTTLS (`xmpp-server`, port 5269).
 
 ### FTP
 
-FTP AUTH TLS.
+FTP starts TLS with the `AUTH TLS` command.
 
 - vsftpd 3.0.5: one TLS 1.2 cipher suite and only the P-256 group, so no post-quantum key exchange.
 - Same comparison.
@@ -170,7 +170,7 @@ FTP AUTH TLS.
 
 ### LDAP
 
-LDAP StartTLS.
+LDAP starts TLS with its StartTLS operation.
 
 - OpenLDAP 2.6.10: offered X25519MLKEM768.
 - Same comparison.
@@ -183,7 +183,7 @@ LDAP StartTLS.
 
 ### MySQL and MariaDB
 
-MySQL / MariaDB (`--protocol mysql`).
+Both are scanned with `--protocol mysql`.
 
 - MariaDB 11.4 (official Docker image), port 3306: detected from its greeting, 67 connections per scan.
 - Also tested with host blocking turned on: with the default limit of 100 one scan completes and a second is blocked (error 1129), and the scan then stops cleanly.
@@ -191,7 +191,7 @@ MySQL / MariaDB (`--protocol mysql`).
 
 ### SQL Server
 
-SQL Server (`--protocol mssql`, or port 1433 detected automatically). Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `mssql_strict`).
+SQL Server is scanned with `--protocol mssql`, and port 1433 is detected automatically. Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `mssql_strict`).
 
 - SQL Server 2022 (16.0.4315, official Linux Docker image), port 1433.
 - The TDS 7.x results were checked against an independent handshake with Python's TLS library through a separately written TDS wrapper: same versions and same preferred cipher suite.
@@ -208,7 +208,7 @@ SQL Server (`--protocol mssql`, or port 1433 detected automatically). Both ways 
 
 ### Oracle Database with TLS
 
-Oracle Database TCPS (TLS from the first byte; port 2484 is labelled automatically, 1522 is not).
+Oracle calls this TCPS. It is TLS from the first byte. Port 2484 is labelled automatically, and 1522 is not.
 
 - Oracle AI Database 26ai Free (23.26.4, official Docker image `container-registry.oracle.com/database/free`), TCPS on port 2484 with a self-signed wallet certificate and client certificates requested (the default).
 - Results checked against `openssl s_client`: same versions, preferred TLS 1.3 group (X25519MLKEM768, so Oracle 26ai offers post-quantum hybrid key exchange out of the box), cipher suites and signature type.
@@ -217,7 +217,7 @@ Oracle Database TCPS (TLS from the first byte; port 2484 is labelled automatical
 
 ### Oracle Net without TLS
 
-Oracle Net without TLS (port 1521 detected automatically, or `--protocol oracle`). Detection only: one TNS CONNECT for a made-up service; the report says connections use Native Network Encryption (unauthenticated classic Diffie-Hellman) or none, classified through the primitive `Oracle-NNE`.
+Oracle Net without TLS is detected automatically on port 1521, or scanned with `--protocol oracle`. Clavesight only detects it: it sends one TNS CONNECT for a made-up service; the report says connections use Native Network Encryption (unauthenticated classic Diffie-Hellman) or none, classified through the primitive `Oracle-NNE`.
 
 - The same Oracle AI Database 26ai Free container, port 1521: the listener refused with error 12514 (unknown service), as expected, and logged one refused connection naming the program `clavesight`.
 - It hides its version (`VSNNUM=0`).
@@ -232,14 +232,14 @@ Oracle Net without TLS (port 1521 detected automatically, or `--protocol oracle`
 
 ### Windows Server
 
-Windows Server 2028 preview (build 29706): RDP, IIS, HTTP/3, SMB over QUIC.
+Windows Server 2028 preview (build 29706) was scanned for RDP, IIS, HTTP/3 and SMB over QUIC.
 
 - By default RDP and IIS offered TLS 1.2 and 1.3 with X25519MLKEM768; with Windows' other two ML-KEM groups turned on, all three were reported on RDP, HTTPS and QUIC.
 - IIS and SMB over QUIC share UDP port 443, and both were reported.
 
 ### Windows VPN server
 
-Windows VPN server (RRAS) on the same machine: IKEv2, IKEv1, PPTP.
+The Windows VPN server (RRAS) on the same machine was scanned for IKEv2, IKEv1 and PPTP.
 
 - By default: IKEv2 with 1024-bit Diffie-Hellman only (3DES and SHA-1 among the choices), IKEv1 accepted, PPTP answering, no post-quantum key exchange.
 - With a custom policy (P-384, AES-GCM-256, SHA-384) the IKEv2 report matched it.
@@ -247,7 +247,7 @@ Windows VPN server (RRAS) on the same machine: IKEv2, IKEv1, PPTP.
 
 ### VNC
 
-VNC (`--protocol vnc`).
+VNC is scanned with `--protocol vnc`.
 
 - TigerVNC 1.15.0 with certificate TLS, anonymous TLS, password and RSA-AES types: the list matched its settings; the TLS handshake chose X25519, no ML-KEM; it refused the address after repeated scans, as expected.
 - x11vnc 0.9.17 with `-ssl -vencrypt`: types listed, ML-KEM chosen.
@@ -259,7 +259,7 @@ VNC (`--protocol vnc`).
 
 ### IKEv2 and IPsec
 
-IKEv2 / IPsec VPN (UDP ports 500 and 4500).
+IPsec VPNs agree their keys with IKEv2, on UDP ports 500 and 4500.
 
 - strongSwan 6.0.1 (Debian 13) and 6.1.0 (Alpine, for ML-KEM), each given a known list of algorithms.
 - The key exchange groups, ciphers, PRFs, integrity algorithms and ML-KEM sizes reported matched the lists, including servers that allow some algorithms with some groups only, and servers that require ML-KEM.
@@ -283,7 +283,7 @@ IKEv2 / IPsec VPN (UDP ports 500 and 4500).
 
 ### PPTP
 
-PPTP VPN (port 1723 detected automatically, or `--protocol pptp`). Detection only: one Start-Control-Connection-Request, then a polite Stop; no login. PPTP has no public-key cryptography, so it is classified as a whole through the primitive `PPTP`.
+PPTP is detected automatically on port 1723, or scanned with `--protocol pptp`. Clavesight only detects it: it sends one Start-Control-Connection-Request, then a polite Stop; no login. PPTP has no public-key cryptography, so it is classified as a whole through the primitive `PPTP`.
 
 - PoPToP `pptpd` 1.4.0 (Debian 12 package), port 1723: accepted the control connection and reported host name `local`, vendor `linux`, firmware revision 1 (PoPToP's fixed values).
 - Its per-connection process exited after the Stop request.
@@ -298,7 +298,7 @@ PPTP VPN (port 1723 detected automatically, or `--protocol pptp`). Detection onl
 
 ### QUIC and HTTP/3
 
-QUIC / HTTP/3 (`--protocol quic`, UDP; also scanned automatically when an HTTPS server advertises HTTP/3 with `Alt-Svc`).
+QUIC runs over UDP and is scanned with `--protocol quic`. It is also scanned automatically when an HTTPS server advertises HTTP/3 with `Alt-Svc`.
 
 - nginx 1.31 (official Alpine image, OpenSSL 3.5): the groups reported matched its settings, and openssl's QUIC client agreed on those checked.
 - Without `reuseport`, ML-KEM offers were answered only some of the time.
@@ -312,7 +312,7 @@ QUIC / HTTP/3 (`--protocol quic`, UDP; also scanned automatically when an HTTPS 
 
 ### DTLS
 
-DTLS (`--protocol dtls`, UDP).
+DTLS runs over UDP and is scanned with `--protocol dtls`.
 
 - libcoap 4.3.4 `coap-server` (Debian 13), CoAP over DTLS on port 5684, built with OpenSSL 3.5.10: DTLS 1.2 only, 11 cipher suites, which matched `openssl s_client -dtls1_2` trying each suite (11 of 11); curves x25519, x448 and P-256; the certificate read.
 - With GnuTLS 3.8.9 (the other libcoap build): DTLS 1.0 (two CBC suites) and 1.2, five curves; its version list was only confirmed as far as `gnutls-cli` getting to the certificate exchange.

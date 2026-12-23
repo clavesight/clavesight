@@ -103,7 +103,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
 	disks := report.DiskEncryption
 	d.Heading("DISK ENCRYPTION")
-	d.Explain("Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
+	d.Explain("This section lists the encrypted disks, and says whether the way each is unlocked would stand up to a quantum computer.")
 	rows := [][]string{}
 	if r != nil && r.Answer(readinessProtocol) != "" {
 		rows = append(rows, []string{"Post-quantum (disk unlock):", d.AnswerText(r.Answer(readinessProtocol))})

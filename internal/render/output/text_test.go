@@ -91,8 +91,8 @@ func TestWriteTextTLS(t *testing.T) {
 		"TLS 1.2 and older: DHE prime sizes",
 		"2048 bits  compliant (not preferred)",
 		"Policy:     Test policy, version 1 (built-in)",
-		"NON-COMPLIANT FINDINGS\n----------------------\n  Everything the policy classifies as non-compliant, with the reason.\n  * Certificate key: ECDSA P-256",
-		"NOT COVERED BY POLICY\n---------------------\n  Items the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
+		"NON-COMPLIANT FINDINGS\n----------------------\n  This section lists everything that does not follow the policy, with the reason.\n  * Certificate key: ECDSA P-256",
+		"NOT COVERED BY POLICY\n---------------------\n  This section lists the items that the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
 		"ECDSA P-256 [non-compliant (P-256: moving away from P-256)]",
 		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256  ECDHE",
 		"ECDSA P-256",
@@ -245,7 +245,7 @@ func TestWriteTextSSH(t *testing.T) {
 		"mlkem768x25519-sha256  hybrid post-quantum",
 		"RSA 3072 bits",
 		"rsa-sha2-512, rsa-sha2-256",
-		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)",
+		"PROBLEMS\n--------\n  This section lists what the scan could not do. The report may be incomplete there.\n  (none)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
@@ -286,7 +286,7 @@ func TestWriteTextIKE(t *testing.T) {
 		"3DES                      non-compliant (64-bit block size; deprecated)",
 		"Key exchange:  Curve25519",
 		"PROTOCOL VERSIONS",
-		"KEY EXCHANGE\n------------\n  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.\n  Additional key exchange (post-quantum)\n    (none found)",
+		"KEY EXCHANGE\n------------\n  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum to protect traffic recorded today.\n  Additional key exchange (post-quantum)\n    (none found)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
@@ -414,7 +414,7 @@ func TestWriteHostText(t *testing.T) {
 		"FIPS mode:", "Packages from:",
 		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with `update-crypto-policies`)", "TLS 1.2", "compliant (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
-		"\n  OPENSSL CONFIGURATION\n    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.\n\n    /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
+		"\n  OPENSSL CONFIGURATION\n    OpenSSL reads this settings file, which can change what programs using OpenSSL offer.\n\n    /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
 		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",
 		"Non-compliant root certificates", "CN=P-256 Root", "non-compliant (P-256 CA)",
 		"Disabled root certificates", "/etc/pki/ca-trust/source/blocklist:  1",
@@ -455,7 +455,7 @@ func TestHostReportLayout(t *testing.T) {
 	order := []string{"Policy:", "Key exchange:  PQ in some software (TLS ready, SSH not ready, VPN none found)",
 		"Certificates:  Classical",
 		"Overall:       Key exchange not ready",
-		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
+		"PROBLEMS\n--------\n  This section lists what the scan could not do. The report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
 		at := strings.Index(text, want)
@@ -579,7 +579,7 @@ func TestHostCryptographyFound(t *testing.T) {
 	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "compliant", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
-		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.\n", "NAME", "WHAT IT IS",
+		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  These are not used for TLS or SSH, and are therefore not part of the \"Key exchange\" answer.\n", "NAME", "WHAT IT IS",
 		"Libgcrypt 1.11.0", "can do: ML-KEM", "compliant",
 		"Bouncy Castle 1.80 (bcprov)", "the algorithms", "compliant", "/usr/share/java/bcprov-1.80.jar",
 		"Bouncy Castle 1.80 (bcpkix)", "certificates and signed messages, with bcprov's algorithms", "not assessed",

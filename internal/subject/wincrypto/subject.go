@@ -88,7 +88,7 @@ func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFinding
 func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	w := report.WindowsCrypto
 	d.Heading("WINDOWS CRYPTOGRAPHY")
-	d.Explain("Windows' own cryptography (CNG), which SChannel and many programs use.")
+	d.Explain("CNG is Windows' own cryptography, which SChannel and many programs use.")
 	d.Subheading("System files")
 	rows := [][]string{}
 	for _, f := range w.SystemFiles {

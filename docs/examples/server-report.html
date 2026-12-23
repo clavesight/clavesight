@@ -250,7 +250,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1" open>
 <summary><h2>1. COMPLIANT FINDINGS</h2></summary>
 <div class="section-body" id="section-1">
-<p class="note">Everything that follows the policy. Where something else would be better, the reason says why.</p>
+<p class="note">This section lists everything that follows the policy. Where something else would be better, the reason says why.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">compliant</span>)</td></tr>
@@ -276,7 +276,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>
 <div class="section-body" id="section-2">
-<p class="note">Everything the policy classifies as non-compliant, with the reason.</p>
+<p class="note">This section lists everything that does not follow the policy, with the reason.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref mark-bad">2.1</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
@@ -290,7 +290,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>3. PROTOCOL VERSIONS</h2></summary>
 <div class="section-body" id="section-3">
-<p class="note">The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
+<p class="note">This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
@@ -305,7 +305,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>4. KEY EXCHANGE</h2></summary>
 <div class="section-body" id="section-4">
-<p class="note">How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.</p>
+<p class="note">Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum to protect traffic recorded today.</p>
 <h3>TLS 1.3 groups</h3>
 <p class="note">The server enforces its own order: this is its preference.</p>
 <table>
@@ -349,7 +349,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>5. CIPHER SUITES</h2></summary>
 <div class="section-body" id="section-5">
-<p class="note">The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.</p>
+<p class="note">A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it includes the key exchange; in TLS 1.3 only the encryption.</p>
 <h3>TLS 1.3</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
@@ -392,8 +392,8 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>6. SIGNATURE SCHEMES</h2></summary>
 <div class="section-body" id="section-6">
-<p class="note">The algorithms for proving a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
-<p class="note">No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
+<p class="note">Signature schemes are the algorithms that prove a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
+<p class="note">No post-quantum certificate was presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
 <h3>TLS 1.3</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
@@ -421,7 +421,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>7. CERTIFICATES</h2></summary>
 <div class="section-body" id="section-7">
-<p class="note">The certificates the server sent, and the certificate authorities above each one.</p>
+<p class="note">This section lists the certificates the server sent, and the certificate authorities above each one.</p>
 <h3>Certificate 1</h3>
 <table class="details">
 <tr><th scope="row">Subject:</th><td>CN=server.example.com</td></tr>
@@ -441,7 +441,7 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>8. NOTES</h2></summary>
 <div class="section-body" id="section-8">
-<p class="note">Other things the scan found, which may be worth knowing.</p>
+<p class="note">This section lists other things the scan found, which may be worth knowing.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref">8.1</td><td>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</td></tr>
@@ -455,14 +455,14 @@ nav.contents a { color: inherit; }
 <details class="section" name="sections-1">
 <summary><h2>9. PROBLEMS</h2></summary>
 <div class="section-body" id="section-9">
-<p class="note">What the scan could not do, so the report may be incomplete there.</p>
+<p class="note">This section lists what the scan could not do. The report may be incomplete there.</p>
 <p class="note">(none)</p>
 </div>
 </details>
 <details class="section" name="sections-1">
 <summary><h2>10. HTTPS REQUEST</h2></summary>
 <div class="section-body" id="section-10">
-<p class="note">Whether the web server sends visitors to another address, which may need scanning too.</p>
+<p class="note">A web server can send visitors to another address, which may need scanning too.</p>
 <table class="details">
 <tr><th scope="row">Not made:</th><td>no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it</td></tr>
 </table>

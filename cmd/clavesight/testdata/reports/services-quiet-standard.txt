@@ -19,21 +19,22 @@ Overall:       Unknown
 
 TLS
 ---
-  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
-  settings, and the crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up TLS (the encryption behind HTTPS):
+  the software, its settings, and the crypto policy that limits which algorithms that software may use.
 
   LISTENING SERVICES
-    What each service on this machine accepted when connected to from the machine itself.
+    This table shows what each service on this machine accepted when connected to from the machine
+    itself.
     Not checked: 80 (nginx): no TLS.
     (no service answered with TLS)
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -43,7 +44,7 @@ PLATFORMS
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===

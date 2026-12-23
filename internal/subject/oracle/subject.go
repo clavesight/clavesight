@@ -84,7 +84,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	d.Summary(Subject{}.Summary(report))
 	d.Findings(v, oracle.Problems)
 
-	d.Section("ORACLE NET LISTENER", "What the Oracle Net listener on this port said, and what protects connections to it.")
+	d.Section("ORACLE NET LISTENER", "This section shows what the Oracle Net listener on this port said, and what protects connections to it.")
 	rows := [][]string{
 		{"Listener found:", d.YesNo(oracle.ListenerDetected)},
 		{"Listener reply:", oracle.ListenerReply},

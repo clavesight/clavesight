@@ -143,7 +143,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
 	vpn := report.VPN
 	d.Heading("CONNECTIONS")
-	d.Explain("The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
+	d.Explain("These VPN connections are set up on this machine (strongSwan, Libreswan, WireGuard). The table shows whether each would keep recorded traffic secret from a quantum computer.")
 	if r != nil && r.Answer(readinessProtocol) != "" {
 		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.Answer(readinessProtocol))}})
 	}

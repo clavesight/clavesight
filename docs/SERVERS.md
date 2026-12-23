@@ -61,7 +61,7 @@ machine](HOST.md).)
 
 ## Reading the results
 
-Part of a full report:
+This is part of a full report:
 
 ```text
 Target:     example.com port 443 (IP address 192.0.2.10)

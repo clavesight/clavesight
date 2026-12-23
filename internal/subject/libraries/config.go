@@ -30,7 +30,7 @@ func (Finder) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostreport
 		return
 	}
 	d.Heading("OPENSSL CONFIGURATION")
-	d.Explain("The settings file OpenSSL reads, which can change what programs using OpenSSL offer.")
+	d.Explain("OpenSSL reads this settings file, which can change what programs using OpenSSL offer.")
 	for _, config := range report.OpenSSLConfigs {
 		d.Subheading(config.Path)
 		usesPolicy := "no"

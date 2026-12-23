@@ -171,7 +171,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	}
 	d.NamedTable(4, []string{"NAME", "TYPE", "ID", d.VerdictColumn()}, rows)
 	d.Subheading("Key shares sent")
-	d.Note("TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.")
+	d.Note("The client sent these TLS 1.3 public keys up front, for the groups it expects the server to choose.")
 	rows = [][]string{}
 	for _, share := range tls.KeyShares {
 		rows = append(rows, []string{share.Name, share.ID, fmt.Sprintf("%d bytes", share.KeyBytes)})
@@ -215,7 +215,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 // orderNote says, under a list, that it is in the client's order. Clients
 // always list best first as they see it, so the order is the client's
 // preference.
-const orderNote = "In the client's order of preference."
+const orderNote = "These are in the client's order of preference."
 
 // signatureNote says in one sentence what the signature schemes a client
 // accepts mean.
@@ -223,7 +223,7 @@ func signatureNote(schemes []tlsreport.SchemeReport) string {
 	kinds := subject.SignatureKinds(judgement.Trust{}, schemes) // what is there, whether or not it is trusted
 	switch {
 	case kinds.Any() && kinds.Classical:
-		return "Post-quantum certificates accepted; classical ones too."
+		return "Post-quantum certificates are accepted, and classical ones too."
 	case kinds.Any():
 		return "Only post-quantum certificates accepted."
 	}

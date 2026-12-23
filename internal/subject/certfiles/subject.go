@@ -229,7 +229,7 @@ func drawCertificateFiles(report *hostreport.Report, v *judgement.Report, d subj
 		return
 	}
 	d.Heading("CERTIFICATE FILES")
-	d.Explain("Certificates found in files by the disk search: an inventory of what is on disk, beyond the certificates " +
+	d.Explain("The disk search found these certificates in files. They are an inventory of what is on disk, beyond the certificates " +
 		"the machine presents. They do not change the Certificates answer.")
 	rows := [][]string{}
 	for _, c := range report.CertificateFiles {
@@ -253,7 +253,7 @@ func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d sub
 		return
 	}
 	d.Heading("WINDOWS CERTIFICATE STORES")
-	d.Explain("Certificates in the machine's other certificate stores (users' stores are not read): an inventory, " +
+	d.Explain("These certificates are in the machine's other certificate stores (users' stores are not read). They are an inventory, " +
 		"like CERTIFICATE FILES. They do not change the Certificates answer.")
 	rows := [][]string{}
 	for _, c := range report.StoreCertificates {
@@ -334,7 +334,7 @@ func drawKeyFiles(keys []certreport.KeyFile, v *judgement.Report, d subject.Draw
 		return
 	}
 	d.Heading("PRIVATE KEY FILES")
-	d.Explain("Private keys found in files by the disk search, described from their public part only: the secret part " +
+	d.Explain("The disk search found these private keys in files. They are described from their public part only: the secret part " +
 		"is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE FILES); " +
 		"SSH servers' host keys are shown with the server.")
 	rows := [][]string{}

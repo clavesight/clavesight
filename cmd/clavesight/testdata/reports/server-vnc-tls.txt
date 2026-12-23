@@ -17,24 +17,26 @@ Overall:       Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------
-  Everything that follows the policy. Where something else would be better, the reason says why.
+  This section lists everything that follows the policy. Where something else would be better, the reason
+  says why.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  Everything the policy classifies as non-compliant, with the reason.
+  This section lists everything that does not follow the policy, with the reason.
   * Security type: Apple Diffie-Hellman (FFDH-1024: Diffie-Hellman group too small; VNC-no-encryption:
     the VNC session is not encrypted)
   * Security type: VeNCrypt TLSVnc (anonymous: no server authentication)
 
 NOT COVERED BY POLICY
 ---------------------
-  Items the policy has no rule for, so they are neither compliant nor non-compliant.
+  This section lists the items that the policy has no rule for, so they are neither compliant nor
+  non-compliant.
   * Protocol version: TLS 1.0 (not covered by the policy: TLS 1.0)
 
 SECURITY TYPES
 --------------
-  The ways the server offers to log in and protect the session.
+  This section lists the ways the server offers to log in and protect the session.
   NAME                       KEY SIZE   COMPLIANCE
   Apple Diffie-Hellman       1024 bits  non-compliant (FFDH-1024: Diffie-Hellman group too small;
                                         VNC-no-encryption: the VNC session is not encrypted)
@@ -44,15 +46,15 @@ SECURITY TYPES
 
 PROTOCOL VERSIONS
 -----------------
-  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
-  post-quantum key exchange.
+  This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
+  carry a post-quantum key exchange.
   VERSION  OFFERED  COMPLIANCE
   TLS 1.0  yes      not covered (TLS 1.0)
 
 KEY EXCHANGE
 ------------
-  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
-  protect traffic recorded today.
+  Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
+  to protect traffic recorded today.
   TLS 1.3 groups
     (none found)
   TLS 1.2 and older: ECDHE curves
@@ -64,16 +66,16 @@ KEY EXCHANGE
 
 CIPHER SUITES
 -------------
-  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
-  exchange; in TLS 1.3 only the encryption.
+  A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
+  includes the key exchange; in TLS 1.3 only the encryption.
   (none found)
 
 SIGNATURE SCHEMES
 -----------------
-  The algorithms for proving a server's identity. A server can only use one that matches the key in its
-  certificate.
-  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
-  on the key exchange.
+  Signature schemes are the algorithms that prove a server's identity. A server can only use one that
+  matches the key in its certificate.
+  No post-quantum certificate was presented. This does not put traffic recorded today at risk, which
+  depends on the key exchange.
   TLS 1.3
     (none found)
   TLS 1.2
@@ -81,18 +83,18 @@ SIGNATURE SCHEMES
 
 CERTIFICATES
 ------------
-  The certificates the server sent, and the certificate authorities above each one.
+  This section lists the certificates the server sent, and the certificate authorities above each one.
   (none found)
 
 NOTES
 -----
-  Other things the scan found, which may be worth knowing.
+  This section lists other things the scan found, which may be worth knowing.
   * A VNC note.
   * A TLS note.
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   * A VNC problem.
   * A TLS problem.
 

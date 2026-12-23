@@ -16,7 +16,7 @@
 
 ## Compliant findings
 
-Everything that follows the policy. Where something else would be better, the reason says why.
+This section lists everything that follows the policy. Where something else would be better, the reason says why.
 
 - ✅ Protocol version: TLS 1.3 (compliant)
 - ✅ TLS 1.3 key exchange group: X25519MLKEM768 (compliant)
@@ -37,7 +37,7 @@ Everything that follows the policy. Where something else would be better, the re
 
 ## Non-compliant findings
 
-Everything the policy classifies as non-compliant, with the reason.
+This section lists everything that does not follow the policy, with the reason.
 
 - ❌ TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)
 - ❌ 4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)
@@ -46,7 +46,7 @@ Everything the policy classifies as non-compliant, with the reason.
 
 ## Protocol versions
 
-The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.
+This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.
 
 | VERSION | OFFERED | COMPLIANCE |
 |---|---|---|
@@ -57,7 +57,7 @@ The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 
 
 ## Key exchange
 
-How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.
+Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum to protect traffic recorded today.
 
 ### TLS 1.3 groups
 
@@ -98,7 +98,7 @@ The server follows the client's order: Clavesight offered best to worst.
 
 ## Cipher suites
 
-The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.
+A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it includes the key exchange; in TLS 1.3 only the encryption.
 
 ### TLS 1.3
 
@@ -139,9 +139,9 @@ The server follows the client's order: Clavesight offered best to worst.
 
 ## Signature schemes
 
-The algorithms for proving a server's identity. A server can only use one that matches the key in its certificate.
+Signature schemes are the algorithms that prove a server's identity. A server can only use one that matches the key in its certificate.
 
-No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange.
+No post-quantum certificate was presented. This does not put traffic recorded today at risk, which depends on the key exchange.
 
 ### TLS 1.3
 
@@ -165,7 +165,7 @@ No post-quantum certificate presented. This does not put traffic recorded today 
 
 ## Certificates
 
-The certificates the server sent, and the certificate authorities above each one.
+This section lists the certificates the server sent, and the certificate authorities above each one.
 
 ### Certificate 1
 
@@ -183,7 +183,7 @@ The certificates the server sent, and the certificate authorities above each one
 
 ## Notes
 
-Other things the scan found, which may be worth knowing.
+This section lists other things the scan found, which may be worth knowing.
 
 - TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.
 - The line under each cipher suite list says whether the order is the server's own preference or only the order Clavesight offered them in.
@@ -192,13 +192,13 @@ Other things the scan found, which may be worth knowing.
 
 ## Problems
 
-What the scan could not do, so the report may be incomplete there.
+This section lists what the scan could not do. The report may be incomplete there.
 
 (none)
 
 ## HTTPS request
 
-Whether the web server sends visitors to another address, which may need scanning too.
+A web server can send visitors to another address, which may need scanning too.
 
 - **Not made:** no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it
 

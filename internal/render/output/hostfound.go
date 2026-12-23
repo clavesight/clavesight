@@ -264,7 +264,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		case runtimeGroup:
 			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
 		case settingGroup:
-			note(text, "Every setting read from the configuration of an installed service. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
+			note(text, "These settings were read from the configuration of each installed service. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
 		}
 		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
 	}
@@ -282,7 +282,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 // says what they leave out: the answer is about key exchange, and what proves
 // who a server is (a certificate, a host key) is judged elsewhere.
 func softwareSentence(section subject.Section) string {
-	const answer = "Whether each can use post-quantum key exchange, and whether it meets the policy. "
+	const answer = "These tables show whether each can use post-quantum key exchange, and whether it meets the policy. "
 	if section == subject.SectionSSH {
 		return answer + "Host keys, which prove who the server is, are under SERVER SETTINGS."
 	}
@@ -445,7 +445,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 		return
 	}
 	heading(text, "OTHER CRYPTOGRAPHY LIBRARIES")
-	explain(text, "Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.")
+	explain(text, "These are not used for TLS or SSH, and are therefore not part of the \"Key exchange\" answer.")
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
 	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {

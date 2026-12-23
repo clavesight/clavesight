@@ -143,7 +143,7 @@ func primitivesOf(report *hostreport.Report, path, pq, noPQ string) []string {
 // authorities it trusts, and the settings that apply only to some hosts.
 func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	d.Heading("CLIENT SETTINGS")
-	d.Explain("How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
+	d.Explain("This section shows how this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
 	for _, client := range report.SSHClients {
 		d.Subheading(client.Path)
 		setting := client.KexSetting

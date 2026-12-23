@@ -356,7 +356,7 @@ the results before, or along with, the machines that write them.
 
 ## Open points
 
-Not yet decided:
+This is undecided:
 
 - The judging code is inside the program. How a separate web page applies a
   policy to the records is to be decided.

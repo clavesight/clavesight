@@ -69,7 +69,7 @@ func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostrepor
 		return
 	}
 	d.Heading("INSTALLED PROGRAMS WITH THEIR OWN CRYPTOGRAPHY")
-	d.Explain("Installed programs that bring cryptography of their own, and so can carry their own copies of libraries.")
+	d.Explain("These installed programs bring cryptography of their own, and so can carry their own copies of libraries.")
 	rows := [][]string{}
 	for _, p := range report.Packages {
 		rows = append(rows, []string{p.Name, d.NoneIfEmpty(p.Version), p.Publisher})

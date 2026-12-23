@@ -142,9 +142,9 @@ func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *jud
 	// The TLS sentence has a help button on "the system's own libraries"
 	// (render/output/help.go) that says which they are; the SSH one names
 	// them.
-	intro := "The system-wide setting that decides which TLS algorithms the system's own libraries allow."
+	intro := "A crypto policy is the system-wide setting that decides which TLS algorithms the system's own libraries allow."
 	if protocol == subject.ProtocolSSH {
-		intro = "The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow."
+		intro = "A crypto policy is the system-wide setting that decides which SSH algorithms OpenSSH and libssh allow."
 	}
 	d.Explain(intro)
 	d.Table(2, [][]string{

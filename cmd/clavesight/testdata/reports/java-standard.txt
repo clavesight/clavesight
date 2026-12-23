@@ -19,12 +19,12 @@ Overall:       Key exchange not ready
 
 TLS
 ---
-  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
-  settings, and the crypto policy that limits which algorithms that software may use.
+  This section covers everything on this machine that makes or sets up TLS (the encryption behind HTTPS):
+  the software, its settings, and the crypto policy that limits which algorithms that software may use.
 
   SOFTWARE
-    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
-    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers only 0 of the 0 processes that were running during the scan.
           Clavesight could not look into the other 0, because it was not run as root or administrator, so
           it cannot tell which software is unused. To be safe, all the software listed counts towards the
@@ -114,11 +114,11 @@ TLS
 
 PLATFORMS
 ---------
-  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
-  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
-  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
-  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
-  VPN tables as usual.
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
 
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
@@ -209,7 +209,7 @@ PLATFORMS
 
 OTHER CRYPTOGRAPHY LIBRARIES
 ----------------------------
-  Not used for TLS or SSH, therefore not part of the "Key exchange" answer.
+  These are not used for TLS or SSH, and are therefore not part of the "Key exchange" answer.
   NAME                         COMPLIANCE
   Bouncy Castle 1.87 (bcprov)  compliant
       What it is:  inside a Java archive; the algorithms; can do: ML-KEM
@@ -223,7 +223,7 @@ OTHER CRYPTOGRAPHY LIBRARIES
 
 PROBLEMS
 --------
-  What the scan could not do, so the report may be incomplete there.
+  This section lists what the scan could not do. The report may be incomplete there.
   (none)
 
 === VERDICTS ===
