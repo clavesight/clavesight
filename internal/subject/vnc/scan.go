@@ -37,6 +37,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/util/connect"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // Scanner holds the settings for scanning one VNC server.
@@ -273,19 +274,16 @@ func (s *Scanner) handshake(conn net.Conn, subtype uint32) (*tlsreport.Report, e
 	if ack[0] != 1 {
 		return nil, errors.New("the server refused the subtype")
 	}
-	hostName := ""
-	if net.ParseIP(s.Host) == nil {
-		hostName = s.Host
-	}
 	name := s.ServerName
 	if name == "" {
-		name = hostName
+		name = s.Host
 	}
+	name = hostname.ToAskFor(name)
 	client := tls.Client(conn, &tls.Config{ServerName: name, InsecureSkipVerify: true, MinVersion: tls.VersionTLS10, CipherSuites: tlsscan.EveryGoCipherSuite()})
 	if err := client.Handshake(); err != nil {
 		return nil, err
 	}
-	return tlsscan.OneHandshakeReport(client.ConnectionState(), name, hostName), nil
+	return tlsscan.OneHandshakeReport(client.ConnectionState(), name, name), nil
 }
 
 // readNumber chooses a security type and reads the number the server then

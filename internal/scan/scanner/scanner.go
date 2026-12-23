@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/connect"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -314,8 +315,8 @@ func runScan(report *netreport.Server, options Options, address string) error {
 		if report.StartTLS != "" {
 			// XMPP needs a domain name: the --sni name, or else the host.
 			domain := options.ServerName
-			if domain == "" && net.ParseIP(options.Host) == nil {
-				domain = options.Host
+			if domain == "" {
+				domain = hostname.ToAskFor(options.Host)
 			}
 			protocol := report.StartTLS
 			s.Prepare = func(conn net.Conn) (net.Conn, error) {
@@ -480,7 +481,7 @@ func mysqlDetection(greeting []byte) string {
 // lookUpHost turns a host name into an IP address. IP addresses are
 // returned unchanged. If a name has several addresses we use the first.
 func lookUpHost(host string) (string, error) {
-	if net.ParseIP(host) != nil {
+	if hostname.IsAddress(host) {
 		return host, nil
 	}
 	addresses, err := net.LookupHost(host)
@@ -492,6 +493,10 @@ func lookUpHost(host string) (string, error) {
 	}
 	return addresses[0], nil
 }
+
+// recordHeader is the length of a TLS record's header, which is what a TLS
+// probe reads first.
+const recordHeader = 5
 
 // lateGreetingWait is the longest to wait for a greeting that comes late.
 const lateGreetingWait = 30 * time.Second
@@ -513,8 +518,13 @@ func retryOnLateGreeting(report *netreport.Server, options Options, address stri
 	}
 	// The TLS probes may have been answered with the greeting already.
 	buffer, waited := report.TLS.PlainTextStart, time.Duration(0)
-	if len(buffer) == 0 {
-		buffer, waited = waitForGreeting(options.Via, address, options.Timeout)
+	if len(buffer) <= recordHeader {
+		// Or only its start: when a server hangs up on a TLS hello it did not
+		// read, the rest of its greeting can be lost (it is on Windows). Listen
+		// again, saying nothing.
+		if whole, took := waitForGreeting(options.Via, address, options.Timeout); len(whole) > 0 {
+			buffer, waited = whole, took
+		}
 	}
 	if len(buffer) == 0 || buffer[0] == 0x15 || buffer[0] == 0x16 { // nothing, or TLS
 		return nil
@@ -522,6 +532,9 @@ func retryOnLateGreeting(report *netreport.Server, options Options, address stri
 	protocol, startTLS, how, err := classifyGreeting(buffer, options.Port)
 	if err != nil {
 		return fmt.Errorf("the server was silent at first, then sent a greeting that is not recognised: %w", err)
+	}
+	if options.StopAtMySQL && startTLS == starttls.MySQL {
+		return ErrMySQLLeftAlone // a database slow to greet: do no more
 	}
 	report.Protocol, report.StartTLS, report.TLS = protocol, startTLS, nil
 	late := "which came late"

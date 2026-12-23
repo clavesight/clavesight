@@ -183,6 +183,10 @@ func TestRedirectCheckModes(t *testing.T) {
 		if report.HTTPS != nil || !strings.Contains(report.HTTPSNote, "--redirect-check on") {
 			t.Errorf("mode %q: HTTPS %+v, note %q", mode, report.HTTPS, report.HTTPSNote)
 		}
+		// It is known for a web server all the same, by the handshake.
+		if report.Service != webService || report.Target.Transport != "tcp" || report.ScanDurationSeconds <= 0 {
+			t.Errorf("service %q, transport %q, took %v", report.Service, report.Target.Transport, report.ScanDurationSeconds)
+		}
 	}
 	// Off: no request, and nothing said.
 	if report := scan(RedirectOff); report.HTTPS != nil || report.HTTPSNote != "" {

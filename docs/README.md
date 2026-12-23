@@ -199,7 +199,7 @@ Options start with two dashes, and may go before or after the host and port.
 | `--targets FILE` | scan every target in a list; `-` reads standard input |
 | `--parallel N` | with `--targets`: how many at once (default 4) |
 | `--protocol NAME` | the [protocol](SERVERS.md#protocols) (default `auto`) |
-| `--sni NAME` | TLS: the server name to send, and the domain for XMPP |
+| `--sni NAME` | TLS: the server name to send and to look for in the certificate, and the domain for XMPP |
 | `--timeout TIME` | how long to wait for each reply (default `5s`) |
 | `--redirect-check MODE` | make the [redirect request](SERVERS.md#https-redirects): `auto` (default), `on` or `off` |
 | `--follow-redirects` | also scan where the server redirects, within its domain |

@@ -36,6 +36,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/util/connect"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // PlainHTTPProblem is the problem listed for a port that speaks plain HTTP.
@@ -153,9 +154,10 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	if s.ServerName == "" && net.ParseIP(s.Host) == nil {
+	if s.ServerName == "" {
 		s.ServerName = s.Host
 	}
+	s.ServerName = hostname.ToAskFor(s.ServerName)
 
 	report := &tlsreport.Report{
 		ServerNameSent:   s.ServerName,
@@ -399,11 +401,9 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 			err = nil
 		}
 	}
-	hostName := ""
-	if net.ParseIP(s.Host) == nil {
-		hostName = s.Host
-	}
-	report.Certificates = certificates.reports(hostName)
+	// The certificate must be for the name asked for, as a client would check:
+	// with --sni that is not the host connected to.
+	report.Certificates = certificates.reports(s.ServerName)
 	if err != nil && err != errSkipped && s.blocked == nil { // (a block has already been reported)
 		// The earlier handshakes may have collected a certificate anyway,
 		// for example when the server demands one from the client.

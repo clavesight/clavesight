@@ -13,7 +13,6 @@ package scanner
 
 import (
 	"fmt"
-	"net"
 	"net/url"
 	"strings"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/tlsport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/httpcheck"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // maxRedirects is how many redirects one scan follows, one after another,
@@ -93,6 +93,12 @@ func followRedirect(report *netreport.Server, options Options, seen []string, ho
 	next.Port = port
 	next.Protocol = ProtocolTLS
 	next.ServerName = "" // the redirect names the server, so use that name
+	if strings.EqualFold(host, scannedName(options)) {
+		// Another port of the same server. It may have been scanned by its
+		// address with the name given (--sni), and looking the name up could
+		// lead to another machine.
+		next.Host, next.ServerName = options.Host, options.ServerName
+	}
 	next.visited = seen
 
 	scanned, err := Scan(next)
@@ -133,12 +139,14 @@ func redirectTarget(location string, scannedName string, scannedPort string) (ho
 }
 
 // scannedName is the name the scanned server was asked for: the --sni name
-// if one was given, otherwise the host.
+// if one was given, otherwise the host. A full DNS name may end in a dot, which
+// the web addresses it is compared with do not have.
 func scannedName(options Options) string {
+	name := options.Host
 	if options.ServerName != "" {
-		return options.ServerName
+		name = options.ServerName
 	}
-	return options.Host
+	return strings.TrimSuffix(name, ".")
 }
 
 // sameDomain says whether target belongs to the same domain as scanned, so a
@@ -151,7 +159,7 @@ func sameDomain(scanned string, target string) bool {
 	if scanned == target {
 		return true
 	}
-	if net.ParseIP(scanned) != nil || net.ParseIP(target) != nil {
+	if hostname.IsAddress(scanned) || hostname.IsAddress(target) {
 		return false
 	}
 	domain := registeredDomain(scanned)

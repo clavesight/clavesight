@@ -141,7 +141,7 @@ func TestTLSInsideVeNCrypt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, test := range []struct{ host, serverName, asked string }{
-		{"vnc.test", "", "vnc.test"}, {"vnc.test", "other.test", "other.test"}, {"192.0.2.1", "", ""},
+		{"vnc.test", "", "vnc.test"}, {"vnc.test", "other.test", "other.test"}, {"192.0.2.1", "", ""}, {"fe80::1%eth0", "", ""},
 	} {
 		asked, chosen := make(chan string, 1), make(chan uint32, 1)
 		config := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}

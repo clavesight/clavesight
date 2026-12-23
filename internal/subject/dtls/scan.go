@@ -26,6 +26,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/util/connect"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // Scanner holds the settings for scanning one DTLS server.
@@ -113,8 +114,8 @@ func (s *Scanner) Answers() bool {
 	var roundTrip atomic.Int64
 	translated := newConn(udp, &answered, &roundTrip)
 	serverName := s.ServerName
-	if serverName == "" && net.ParseIP(s.Host) == nil {
-		serverName = s.Host
+	if serverName == "" {
+		serverName = hostname.ToAskFor(s.Host)
 	}
 	client := tls.Client(translated, &tls.Config{
 		ServerName:         serverName,

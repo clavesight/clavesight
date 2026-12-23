@@ -87,7 +87,12 @@ func losesBigOffers(t *testing.T, server string) string {
 // answer "unknown".
 func TestSilenceIsNotNo(t *testing.T) {
 	address := losesBigOffers(t, startServer(t, []tls.CurveID{tls.X25519MLKEM768, tls.CurveP384}))
-	report := (&Scanner{Address: address, Host: "127.0.0.1", Timeout: 300 * time.Millisecond}).Scan()
+	scanner := &Scanner{Address: address, Host: "127.0.0.1", Timeout: 300 * time.Millisecond}
+	report := scanner.Scan()
+	// The services are asked for with the smaller offer too.
+	if !slices.Equal(scanner.Applications, []string{"h3"}) {
+		t.Errorf("services %q", scanner.Applications)
+	}
 	groups := []string{}
 	for _, group := range report.KeyExchange.TLS13Groups {
 		groups = append(groups, group.Name)

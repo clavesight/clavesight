@@ -25,6 +25,28 @@ func startServer(t *testing.T, accepted []tls.CurveID) string {
 // startServerWith does the same, with the TLS settings changed.
 func startServerWith(t *testing.T, accepted []tls.CurveID, change func(*tls.Config)) string {
 	t.Helper()
+	config := serverConfig(t)
+	config.CurvePreferences = accepted
+	change(config)
+	endpoint, err := quic.Listen("udp", "127.0.0.1:0", &quic.Config{TLSConfig: config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeNow(endpoint) })
+	return endpoint.LocalAddr().String()
+}
+
+// closeNow closes a server without waiting for its connections to wind down.
+func closeNow(endpoint *quic.Endpoint) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = endpoint.Close(ctx)
+}
+
+// serverConfig is the settings of an HTTP/3 server with a certificate of its
+// own.
+func serverConfig(t *testing.T) *tls.Config {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -35,23 +57,11 @@ func startServerWith(t *testing.T, accepted []tls.CurveID, change func(*tls.Conf
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := &tls.Config{
-		Certificates:     []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
-		NextProtos:       []string{"h3"},
-		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: accepted,
+	return &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+		NextProtos:   []string{"h3"},
+		MinVersion:   tls.VersionTLS13,
 	}
-	change(config)
-	endpoint, err := quic.Listen("udp", "127.0.0.1:0", &quic.Config{TLSConfig: config})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		_ = endpoint.Close(ctx)
-	})
-	return endpoint.LocalAddr().String()
 }
 
 func TestScanFindsGroups(t *testing.T) {
