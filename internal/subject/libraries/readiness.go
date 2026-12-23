@@ -79,6 +79,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			} else {
 				part.NotKnown("has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read")
 			}
+		case library.Name == "AWS-LC" && !awsLCOffersMLKEM(library.UpstreamVersion):
+			part.NotKnown("has ML-KEM, but offers it by default only from 1.68; before that, only if the program using it asks")
 		case library.Name == "Botan" && vercmp.Before(library.UpstreamVersion, 3, 7):
 			// Botan 3.6 has the ML-KEM groups, but its default policy
 			// leaves them out until 3.7.0 (source of 3.6.0 and 3.7.0;
@@ -244,7 +246,17 @@ func rustlsProvider(library softwarereport.Library, words string) string {
 // are building blocks, not TLS stacks, and provider modules belong to
 // their OpenSSL.
 var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": true, "NSS": true,
-	"wolfSSL": true, "Mbed TLS": true, "Botan": true}
+	"wolfSSL": true, "Mbed TLS": true, "Botan": true, "AWS-LC": true}
+
+// awsLCOffersMLKEM says whether an AWS-LC offers ML-KEM without being asked:
+// from 1.68.0 on, but not in its FIPS branches, which are numbered 2 and 3
+// (read in the source of 1.67.0, 1.68.0, 4.0.0, 5.0.0 and FIPS 3.0.0; a real
+// handshake between two copies of 5.14.0 agreed X25519MLKEM768, December
+// 2026).
+func awsLCOffersMLKEM(version string) bool {
+	fipsBranch := vercmp.Major(version) == 2 || vercmp.Major(version) == 3
+	return vercmp.AtLeast(version, 1, 68) && !fipsBranch
+}
 
 // policyAnswer is what the crypto policy says about one library, or about
 // TLS or SSH in general.
@@ -336,7 +348,9 @@ func followsPolicy(report *hostreport.Report, library softwarereport.Library) bo
 		}
 		return false
 	}
-	return library.Package != nil
+	// Of the rest, the policy has settings for these two alone. Fedora's Botan
+	// and Mbed TLS do not read it (Fedora 45, December 2026).
+	return library.Package != nil && (library.Name == "GnuTLS" || library.Name == "NSS")
 }
 
 // The phrases the web page gives a "?" button to (output/help.go), and the
@@ -392,6 +406,8 @@ func noMLKEMWhy(library softwarereport.Library) string {
 		return "this Mbed TLS has no ML-KEM or ML-DSA (no release has them yet)"
 	case "Botan":
 		return "built without ML-KEM"
+	case "AWS-LC":
+		return "no ML-KEM before AWS-LC 1.36"
 	case "wolfSSL":
 		return "built without ML-KEM (a build option)"
 	}

@@ -127,6 +127,7 @@ var restsOn = map[string][]string{
 	"Botan-with-ML-KEM":                        TLSDefault,
 	"wolfSSL-with-ML-KEM":                      TLSDefault,
 	"BoringSSL-with-ML-KEM":                    TLSDefault,
+	"AWS-LC-with-ML-KEM":                       TLSDefault,
 	"NSS-3.105-or-later":                       TLSDefault,
 	"LibreSSL-4.3-or-later":                    TLSDefault,
 	"Java-27-or-later":                         TLSDefault,

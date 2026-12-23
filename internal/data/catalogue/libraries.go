@@ -152,6 +152,10 @@ var products = map[string]product{
 	"wolfSSL": {byFile: true, with: "wolfSSL-with-ML-KEM", without: "wolfSSL-without-ML-KEM",
 		can: []ability{{name: MLKEM, inFile: true}}},
 
+	// AWS-LC has ML-KEM in TLS from 1.36.0, and in its FIPS branch 3.
+	"AWS-LC": {byFile: true, with: "AWS-LC-with-ML-KEM", without: "AWS-LC-without-ML-KEM",
+		can: []ability{{name: TLS13}, {name: MLKEM, inFile: true}}},
+
 	// BoringSSL has no version.
 	"BoringSSL": {byFile: true, with: "BoringSSL-with-ML-KEM", without: "BoringSSL-without-ML-KEM",
 		can: []ability{{name: MLKEM, inFile: true}}},

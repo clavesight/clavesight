@@ -7,6 +7,8 @@ package libfiles
 //     and dated version line belong to the library itself (embedded.go). It
 //     counts as TLS only if a TLS cipher suite's name is there too; many
 //     programs use only its other half, libcrypto.
+//     LibreSSL is found the same way (Alpine's libressl program), and
+//     AWS-LC by its version text and a TLS cipher suite's name.
 //   - rustls, used by programs written in Rust. A Rust program carries the
 //     paths of the source files it was built from, such as
 //     ".../rustls-0.23.42/src/...", which give the versions. rustls does
@@ -42,6 +44,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -81,12 +84,20 @@ type builtInMarks struct {
 
 	openSSLDir bool            // OpenSSL's build text
 	openSSL    map[string]bool // versions in OpenSSL's dated version line
+	libreSSL   map[string]bool // versions in LibreSSL's, which has no date
+	awsLC      map[string]bool // versions in AWS-LC's
 }
 
 // crateText matches a source path of a crate, from the crate's name on.
 var crateText = regexp.MustCompile(`^(rustls|rustls-post-quantum|ring|aws-lc-rs)-(\d+\.\d+\.\d+)[/\\]`)
 
 var electronText = regexp.MustCompile(`^Electron/(\d+\.\d+\.\d+)`)
+
+// libreSSLText is LibreSSL's version text, which ends there.
+var libreSSLText = regexp.MustCompile(`^LibreSSL (\d+\.\d+\.\d+)\x00`)
+
+// awsLCText is AWS-LC's version text, which ends there.
+var awsLCText = regexp.MustCompile(`^AWS-LC (\d+\.\d+\.\d+)\x00`)
 
 // look searches one block of a file.
 func (m *builtInMarks) look(block []byte) {
@@ -120,6 +131,16 @@ func (m *builtInMarks) look(block []byte) {
 		window := block[at:min(at+64, len(block))]
 		if found := embeddedVersionText.FindSubmatchIndex(window); found != nil && found[0] == 0 {
 			m.openSSL[string(window[found[2]:found[3]])] = true
+		}
+	})
+	each(block, "LibreSSL ", func(at int) {
+		if found := libreSSLText.FindSubmatch(block[at:min(at+32, len(block))]); found != nil {
+			m.libreSSL[string(found[1])] = true
+		}
+	})
+	each(block, "AWS-LC ", func(at int) {
+		if found := awsLCText.FindSubmatch(block[at:min(at+32, len(block))]); found != nil {
+			m.awsLC[string(found[1])] = true
 		}
 	})
 	each(block, "Electron/", func(at int) {
@@ -198,7 +219,7 @@ func IdentifyBuiltIn(path string, openSSL bool) ([]Found, error) {
 	if _, err := io.ReadFull(file, start); err != nil || !isProgram(start) {
 		return nil, nil
 	}
-	marks := builtInMarks{crates: map[string]map[string]bool{}, openSSL: map[string]bool{}}
+	marks := builtInMarks{crates: map[string]map[string]bool{}, openSSL: map[string]bool{}, libreSSL: map[string]bool{}, awsLC: map[string]bool{}}
 	// Each block starts with the end of the one before, so a text lying
 	// across the join is still seen.
 	buffer := make([]byte, overlap+blockSize)
@@ -219,9 +240,14 @@ func IdentifyBuiltIn(path string, openSSL bool) ([]Found, error) {
 	if strings.EqualFold(filepath.Base(path), "winscp.exe") {
 		marks.openSSLDir = true
 	}
+	// Mbed TLS keeps its TLS in a file of its own. It is part of the library,
+	// which is listed by its cryptography, and not a program with it inside.
+	if name := strings.ToLower(filepath.Base(path)); strings.HasPrefix(name, "libmbedtls.") || name == "mbedtls.dll" {
+		marks.mbedTLS = false
+	}
 	if !openSSL {
 		// The file is a library that is already reported by its name.
-		marks.openSSLDir, marks.wolfSSLTLS, marks.mbedTLS = false, false, false
+		marks.openSSLDir, marks.wolfSSLTLS, marks.mbedTLS, marks.awsLC = false, false, false, nil
 	}
 	return marks.found(path, marks.boringSSL && marks.tls && besideChromium(path)), nil
 }
@@ -238,11 +264,23 @@ func isProgram(start []byte) bool {
 // found turns what was seen into libraries.
 func (m *builtInMarks) found(path string, chromium bool) []Found {
 	result := []Found{}
-	if m.openSSLDir && len(m.openSSL) > 0 {
-		library := Found{Name: "OpenSSL", Version: oldest(m.openSSL), Path: path, Description: InsideProgram}
+	// LibreSSL has OpenSSL's build text too, so its own version goes first.
+	name, versions := "OpenSSL", m.openSSL
+	if len(m.libreSSL) > 0 {
+		name, versions = "LibreSSL", m.libreSSL
+	}
+	if m.openSSLDir && len(versions) > 0 {
+		library := Found{Name: name, Version: oldest(versions), Path: path, Description: InsideProgram}
 		if !m.tls {
 			library.Description, library.NoTLS = InsideNoTLS, true
 		}
+		result = append(result, library)
+	}
+	// AWS-LC has a TLS of its own only if a cipher suite's name is there. In a
+	// Rust program it does rustls's cryptography, and rustls is what is listed.
+	if len(m.awsLC) > 0 && m.tls && len(m.crates[catalogue.Rustls]) == 0 {
+		library := Found{Name: "AWS-LC", Version: oldest(m.awsLC), Path: path, Description: InsideProgram}
+		library.saw(catalogue.MLKEM, m.mlkem)
 		result = append(result, library)
 	}
 	if m.wolfSSLTLS {
@@ -307,7 +345,15 @@ func oldest(versions map[string]bool) string {
 	}
 	sort.Slice(all, func(i, j int) bool {
 		a, b := numbers(all[i]), numbers(all[j])
-		return !atLeast(all[i], b[0], b[1], b[2]) && a != b
+		if a != b {
+			return slices.Compare(a[:], b[:]) < 0
+		}
+		// The same numbers: OpenSSL's letters decide (1.0.2k, 1.0.2u, and
+		// 1.0.2za after 1.0.2z).
+		if len(all[i]) != len(all[j]) {
+			return len(all[i]) < len(all[j])
+		}
+		return all[i] < all[j]
 	})
 	return all[0]
 }
@@ -317,15 +363,4 @@ func numbers(version string) (result [3]int) {
 		result[i], _ = strconv.Atoi(strings.TrimRight(part, "abcdefghijklmnopqrstuvwxyz"))
 	}
 	return result
-}
-
-func atLeast(version string, major, minor, patch int) bool {
-	v := numbers(version)
-	if v[0] != major {
-		return v[0] > major
-	}
-	if v[1] != minor {
-		return v[1] > minor
-	}
-	return v[2] >= patch
 }

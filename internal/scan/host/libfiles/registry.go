@@ -60,18 +60,31 @@ var openSSLFiles = []string{"libcrypto.so.*", "libcrypto.so", "libcrypto-*.so*",
 // pattern was checked against real files (Red Hat UBI 8, 9 and 10 images,
 // December 2026), except where marked.
 var libraries = []libraryInfo{
+	// AWS-LC (Amazon's library, from BoringSSL) can be installed under
+	// OpenSSL's file names, and says "AWS-LC 5.14.0". Checked on Alpine's.
+	{Name: "AWS-LC", Files: openSSLFiles,
+		Version: regexp.MustCompile(`\x00AWS-LC (\d+\.\d+\.\d+)\x00`), RequireVersion: true},
+
 	// LibreSSL (OpenBSD's fork of OpenSSL): its libcrypto says "LibreSSL
-	// 3.9.2". (Pattern not yet checked against a real file.)
+	// 4.4.1". Checked on Alpine's libcrypto.so.57.
 	{Name: "LibreSSL", Files: openSSLFiles,
 		Version: regexp.MustCompile(`LibreSSL (\d+\.\d+\.\d+)`), RequireVersion: true},
 
+	// BoringSSL built as a shared library has the name alone where OpenSSL
+	// has its version, and no version (the empty brackets). Read in its
+	// source; no distribution tried ships one.
+	{Name: "BoringSSL", Files: openSSLFiles,
+		Version: regexp.MustCompile(`\x00BoringSSL()\x00`), RequireVersion: true},
+
 	// OpenSSL: "OpenSSL 3.5.9 29 Sep 2026", or on RHEL 8
 	// "OpenSSL 1.1.1k  FIPS 25 Mar 2021".
+	// The releases that only paying customers get have two letters
+	// ("1.0.2zk").
 	{Name: "OpenSSL", Files: openSSLFiles,
-		Version: regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]?)`)},
+		Version: regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]{0,2})`)},
 
 	// GnuTLS: "GnuTLS 3.8.10".
-	{Name: "GnuTLS", Files: []string{"libgnutls.so.*", "libgnutls-*.dll", "libgnutls.*.dylib"},
+	{Name: "GnuTLS", Files: []string{"libgnutls.so.*", "libgnutls-*.dll", "libgnutls.*.dylib", "libgnutls-*.so*"},
 		Version: regexp.MustCompile(`GnuTLS (\d+\.\d+\.\d+)`)},
 
 	// NSS (Mozilla's library, used by Firefox and some Red Hat tools).
@@ -84,18 +97,18 @@ var libraries = []libraryInfo{
 	//     parts, so it does not match.
 	// Otherwise the package gives the version. See nssVersionAgrees for the
 	// cross-check.
-	{Name: "NSS", Files: []string{"libnss3.so", "nss3.dll"},
+	{Name: "NSS", Files: []string{"libnss3.so", "libnss3.so.*", "nss3.dll", "libnss3.dylib"},
 		Version: regexp.MustCompile(`Version: NSS (3\.\d+(?:\.\d+)?)|\x00(3\.\d{2,3})\x00`)},
 
 	// Libgcrypt (GnuPG's library): "Libgcrypt 1.10.0".
-	{Name: "Libgcrypt", Files: []string{"libgcrypt.so.*"},
+	{Name: "Libgcrypt", Files: []string{"libgcrypt.so.*", "libgcrypt-*.so*", "libgcrypt-*.dll", "libgcrypt.*.dylib"},
 		Version: regexp.MustCompile(`Libgcrypt (\d+\.\d+\.\d+)`)},
 
 	// Nettle (used by GnuTLS): no version text; the package gives it.
-	{Name: "Nettle", Files: []string{"libnettle.so.*"}},
+	{Name: "Nettle", Files: []string{"libnettle.so.*", "libnettle-*.so*", "libnettle-*.dll", "libnettle.*.dylib"}},
 
 	// libssh (SSH library, not OpenSSH): "libssh-0.9.6".
-	{Name: "libssh", Files: []string{"libssh.so.*"},
+	{Name: "libssh", Files: []string{"libssh.so.*", "libssh-*.so*", "libssh.dll", "libssh.*.dylib"},
 		Version: regexp.MustCompile(`libssh-(\d+\.\d+\.\d+)`)},
 
 	// wolfSSL (embedded TLS library): "wolfSSL 5.7.2". Checked on Debian 13's
@@ -155,6 +168,13 @@ var marks = map[string]map[string][]string{
 	// key exchange works with them. From 5.8.0 wc_KyberKey_Init is only a
 	// macro (checked in the source of 5.7.6, 5.8.0 and 5.8.4).
 	"wolfSSL": {catalogue.MLKEM: {"wc_MlKemKey_Init"}},
+
+	// AWS-LC names the algorithm in its list of objects, from 1.36.0 on. The
+	// draft before it is "Kyber768", which must not count.
+	"AWS-LC": {catalogue.MLKEM: {"MLKEM768"}},
+
+	// BoringSSL's list has the TLS group.
+	"BoringSSL": {catalogue.MLKEM: {catalogue.HybridGroup}},
 
 	"Mbed TLS": {catalogue.MLKEM: {"ML-KEM", "MLKEM"}, catalogue.MLDSA: {"ML-DSA", "MLDSA"}},
 }

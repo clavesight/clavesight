@@ -73,23 +73,23 @@ func readLdSoConf(root, file string, depth int) []string {
 	}
 	folders := []string{}
 	for _, line := range strings.Split(string(data), "\n") {
-		if comment := strings.Index(line, "#"); comment >= 0 {
-			line = line[:comment]
-		}
+		line, _, _ = strings.Cut(line, "#")
 		line = strings.TrimSpace(line)
+		words := strings.Fields(line)
 		switch {
 		case line == "":
-		case strings.HasPrefix(line, "include "):
-			pattern := strings.TrimSpace(strings.TrimPrefix(line, "include "))
-			if !filepath.IsAbs(pattern) {
-				pattern = filepath.Join(filepath.Dir(file), pattern)
+		case words[0] == "include":
+			for _, pattern := range words[1:] { // a line can name several
+				if !filepath.IsAbs(pattern) {
+					pattern = filepath.Join(filepath.Dir(file), pattern)
+				}
+				matches, _ := filepath.Glob(filepath.Join(root, pattern))
+				for _, match := range matches {
+					included := strings.TrimPrefix(match, filepath.Clean(root))
+					folders = append(folders, readLdSoConf(root, included, depth+1)...)
+				}
 			}
-			matches, _ := filepath.Glob(filepath.Join(root, pattern))
-			for _, match := range matches {
-				included := strings.TrimPrefix(match, filepath.Clean(root))
-				folders = append(folders, readLdSoConf(root, included, depth+1)...)
-			}
-		case strings.HasPrefix(line, "hwcap "):
+		case words[0] == "hwcap":
 			// An old, rarely used setting; not a folder.
 		default:
 			folders = append(folders, line)

@@ -84,7 +84,12 @@ func WindowsPrograms() ([]Package, error) {
 			programs = append(programs, Package{Manager: ManagerWindows, Name: displayName, Version: version, Publisher: publisher})
 		}
 	}
-	sort.Slice(programs, func(i, j int) bool { return programs[i].Name < programs[j].Name })
+	sort.Slice(programs, func(i, j int) bool {
+		if programs[i].Name != programs[j].Name {
+			return programs[i].Name < programs[j].Name
+		}
+		return programs[i].Version < programs[j].Version // two versions of one program
+	})
 	if len(programs) == 0 && firstErr != nil {
 		return programs, firstErr
 	}

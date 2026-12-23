@@ -31,7 +31,7 @@ const (
 // embeddedVersionText is OpenSSL's own version line, with its date
 // ("OpenSSL 3.5.9 29 Sep 2026"), so that other mentions of a version
 // (error messages, documentation) are not taken for it.
-var embeddedVersionText = regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]?)(?:-fips)? +(?:FIPS +)?\d{1,2} [A-Z][a-z]{2} \d{4}`)
+var embeddedVersionText = regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]{0,2})(?:-fips)? +(?:FIPS +)?\d{1,2} [A-Z][a-z]{2} \d{4}`)
 
 // MayEmbed says whether a file's name makes it worth reading for a
 // built-in OpenSSL, and what it would be built into.

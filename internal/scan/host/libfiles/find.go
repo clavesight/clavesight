@@ -58,13 +58,13 @@ type Found struct {
 var (
 	openSSLDirText = regexp.MustCompile(`OPENSSLDIR: "([^"]*)"`)
 	modulesDirText = regexp.MustCompile(`MODULESDIR: "([^"]*)"`)
-	fipsBuildText  = regexp.MustCompile(`OpenSSL \d+\.\d+\.\d+[a-z]? +FIPS`)
+	fipsBuildText  = regexp.MustCompile(`OpenSSL \d+\.\d+\.\d+[a-z]{0,2} +FIPS`)
 	providerText   = regexp.MustCompile(`[A-Z][A-Za-z0-9 .-]{0,60}OpenSSL FIPS Provider`) // starts at a capital: "Red Hat ..."
 
 	// bareVersionText is a version on its own, between two zero bytes
 	// ("\x003.2.2\x00"): how an OpenSSL provider module stores the version
 	// it reports. See providerVersion.
-	bareVersionText = regexp.MustCompile(`\x00([0-9]\.[0-9]{1,2}\.[0-9]{1,2}[a-z]?)\x00`)
+	bareVersionText = regexp.MustCompile(`\x00([0-9]\.[0-9]{1,2}\.[0-9]{1,2}[a-z]{0,2})\x00`)
 )
 
 // kernelFIPSSwitch is the Linux file saying whether FIPS mode is on. A
