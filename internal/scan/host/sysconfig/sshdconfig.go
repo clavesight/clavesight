@@ -145,12 +145,13 @@ func (c *SSHDConfig) read(root, path string, depth int) error {
 			if value != "" && c.AuthorizedKeysCommand == "" && c.Unreadable == "" {
 				c.AuthorizedKeysCommand = value
 			}
+		// "none" names no file (sshd leaves such a line out).
 		case "hostkey":
-			if value != "" {
+			if value != "" && !strings.EqualFold(value, "none") {
 				c.HostKeys = append(c.HostKeys, value)
 			}
 		case "hostcertificate":
-			if value != "" {
+			if value != "" && !strings.EqualFold(value, "none") {
 				c.HostCertificates = append(c.HostCertificates, value)
 			}
 		case "include":

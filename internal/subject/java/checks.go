@@ -97,7 +97,12 @@ func (l list) limited(name string) []string {
 // Red Hat's crypto policy refuses curves with "include
 // jdk.disabled.namedCurves". Includes are followed at most a few deep.
 func inForce(values map[string]string, setting string) []string {
-	return expandIncludes(values, splitList(values[setting]), 0)
+	// Java drops quotes around the whole of the list.
+	value := strings.TrimSpace(values[setting])
+	if len(value) > 1 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+		value = value[1 : len(value)-1]
+	}
+	return expandIncludes(values, splitList(value), 0)
 }
 
 func expandIncludes(values map[string]string, items []string, depth int) []string {
@@ -113,12 +118,21 @@ func expandIncludes(values map[string]string, items []string, depth int) []strin
 	return expanded
 }
 
-// refusesHybrid says whether jdk.tls.disabledAlgorithms refuses
-// X25519MLKEM768, the only post-quantum group Java 27 offers by default
-// (the other two hybrid groups have to be asked for). Refusing x25519 does
-// not refuse the hybrid group: checked with Temurin 27.
-func refusesHybrid(tlsDisabled []string) bool {
-	return parseList(tlsDisabled).fully([]string{catalogue.HybridGroup})
+// hybridRefusal says what jdk.tls.disabledAlgorithms refuses that stops TLS
+// from offering X25519MLKEM768, the only post-quantum group Java 27 offers by
+// default (the other two hybrid groups have to be asked for): the group
+// itself, every group of its kind ("KEM"), or TLS 1.3, which alone has it. ""
+// means nothing does. Refusing X25519, XDH or ML-KEM does not refuse the group,
+// nor does an entry with limits ("usage TLSServer"): all checked with Java 27.
+func hybridRefusal(tlsDisabled []string) string {
+	refused := parseList(tlsDisabled)
+	switch {
+	case refused.fully([]string{catalogue.HybridGroup, "KEM"}):
+		return catalogue.HybridGroup
+	case refused.fully([]string{"TLSv1.3"}):
+		return "TLS 1.3, which " + catalogue.HybridGroup + " needs"
+	}
+	return ""
 }
 
 // keySizeLimit matches "keySize < 2048" or "keySize <= 2047".

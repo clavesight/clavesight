@@ -197,7 +197,8 @@ var valueOptions = map[string]bool{
 }
 
 // mainClass gives the class (or module) a command line starts, the first
-// argument that is not an option or an option's value. "" if there is none
+// argument that is not an option, an option's value or a file of options
+// ("@file", which may name the class: it is not read). "" if there is none
 // or the program was started with -jar.
 func mainClass(args []string) string {
 	for i := 1; i < len(args); i++ {
@@ -214,7 +215,8 @@ func mainClass(args []string) string {
 			return strings.TrimPrefix(arg, "--module=")
 		case valueOptions[arg]:
 			i++
-		case strings.HasPrefix(arg, "-"), arg == "":
+		case strings.HasPrefix(arg, "-"), strings.HasPrefix(arg, "@"), arg == "":
+			// "@file" is a file with more options, not a class.
 		default:
 			return arg
 		}

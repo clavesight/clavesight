@@ -72,3 +72,11 @@ func TestGoVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestJavaFollowsIncludes(t *testing.T) {
+	for version, want := range map[string]bool{"1.8.0_514": false, "21.0.13.1": false, "23": false, "24": true, "27.0.1": true, "": true} {
+		if got := JavaFollowsIncludes(version); got != want {
+			t.Errorf("%q: %v", version, got)
+		}
+	}
+}

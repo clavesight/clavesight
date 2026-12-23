@@ -52,7 +52,8 @@ func MarkRunning(installation *javareport.Installation, runs []RunSettings, fips
 		record := javareport.Run{Program: run.Program, NamedGroups: run.NamedGroups, SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
 			TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}}
 		if run.SecurityFile != "" && len(installation.SettingsFiles) > 0 {
-			readRunFile(&record, installation, fipsOn)
+			// The machine's own files, wherever the installation was found.
+			readRunFile(func(path string) string { return path }, &record, installation, fipsOn)
 		}
 		installation.Running = append(installation.Running, record)
 	}
@@ -60,33 +61,33 @@ func MarkRunning(installation *javareport.Installation, runs []RunSettings, fips
 
 // readRunFile reads the security file a program was started with, on top of
 // the installation's own settings or in their place.
-func readRunFile(run *javareport.Run, installation *javareport.Installation, fipsOn bool) {
-	locate := func(path string) string { return path }
-	base, err := readSettings(locate, installation.Path, installation.SettingsFiles[0], fipsOn)
+func readRunFile(locate locator, run *javareport.Run, installation *javareport.Installation, fipsOn bool) {
+	settings, err := readSecurityFile(locate, installation.Path, installation.Version, installation.SettingsFiles[0], fipsOn)
 	if err != nil {
 		run.SecurityStatus = javareport.SecurityNotRead
 		return
 	}
-	if base.values["security.overridePropertiesFile"] == "false" {
+	if !settings.isTrue("security.overridePropertiesFile") {
 		run.SecurityStatus = javareport.SecurityIgnored
 		return
 	}
 	if run.SecurityReplaces {
-		base.values = map[string]string{}
+		settings.values, settings.files = map[string]string{}, []string{}
 	}
-	if base.load(locate, run.SecurityFile, map[string]string{"java.home": installation.Path}, 0) != nil {
+	// The crypto policy comes last, where Red Hat's older Java puts it.
+	if settings.load(locate, run.SecurityFile, 0) != nil || settings.addCryptoPolicy(locate) != nil {
 		run.SecurityStatus = javareport.SecurityNotRead
 		return
 	}
 	run.SecurityStatus = javareport.SecurityRead
-	run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms = inForce(base.values, tlsSetting), inForce(base.values, certPathSetting)
+	run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms = inForce(settings.values, tlsSetting), inForce(settings.values, certPathSetting)
 }
 
-// The notes on what limits a Java (catalogue.JavaLimit). The web page adds a
-// longer explanation to the last (render/output/help.go).
+// The notes on what limits a Java (catalogue.JavaLimit), but for JavaRefuses,
+// whose note says what is refused (answer). The web page adds a longer
+// explanation to the last (render/output/help.go).
 var limitNotes = map[catalogue.JavaLimit]string{
 	catalogue.JavaWithoutGroup: catalogue.HybridGroup + " is not in this Java's TLS code",
-	catalogue.JavaRefuses:      "`" + tlsSetting + "` refuses " + catalogue.HybridGroup + ", so TLS offers no ML-KEM",
 	catalogue.JavaNotByDefault: catalogue.HybridGroup + " is in this Java but off by default: a program must ask for it with `" + namedGroupsProperty + "`",
 	catalogue.JavaInFIPSMode:   "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519",
 }
@@ -116,9 +117,12 @@ func (InstallationFinder) Abilities(report *hostreport.Report) []hostreport.Abil
 // them.
 func answer(j *javareport.Installation) {
 	seen := catalogue.JavaEvidence{Vendor: j.Vendor, Version: j.Version, HybridGroup: j.HybridGroupInFiles, ByDefault: j.HybridGroupByDefault,
-		NSSFIPS: j.NSSFIPSOnly, Refused: refusesHybrid(j.TLSDisabledAlgorithms)}
+		NSSFIPS: j.NSSFIPSOnly, Refused: hybridRefusal(j.TLSDisabledAlgorithms) != ""}
 	can, limit := catalogue.Java(seen)
 	j.CapabilitiesNote, j.MLKEMSwitchedOff = limitNotes[limit], limit == catalogue.JavaRefuses || limit == catalogue.JavaNotByDefault
+	if limit == catalogue.JavaRefuses {
+		j.CapabilitiesNote = "`" + tlsSetting + "` refuses " + hybridRefusal(j.TLSDisabledAlgorithms) + ", so TLS offers no ML-KEM"
+	}
 
 	j.Checks = []settingreport.Check{}
 	if len(j.SettingsFiles) > 0 { // otherwise the settings could not be read
@@ -136,8 +140,8 @@ func answer(j *javareport.Installation) {
 		case javareport.SecurityNotRead:
 			j.RunningSettings = append(j.RunningSettings, run.Program+" is run with its own security file, "+run.SecurityFile+", which could not be read")
 		case javareport.SecurityRead:
-			if offers && refusesHybrid(run.TLSDisabledAlgorithms) {
-				off = append(off, run.Program+" is run with "+run.SecurityFile+", which refuses "+catalogue.HybridGroup)
+			if refusal := hybridRefusal(run.TLSDisabledAlgorithms); offers && refusal != "" {
+				off = append(off, run.Program+" is run with "+run.SecurityFile+", which refuses "+refusal)
 			}
 			if allowed := weakenChecks(j.Checks, run); len(allowed) > 0 {
 				j.RunningSettings = append(j.RunningSettings, run.Program+" is run with "+run.SecurityFile+", which allows "+strings.Join(allowed, ", "))

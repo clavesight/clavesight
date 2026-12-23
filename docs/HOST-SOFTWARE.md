@@ -228,18 +228,18 @@ versions, such as 25.0.5, so Clavesight reads Java's own TLS code:
 | code cannot be read | decided by the version |
 
 Two settings can remove ML-KEM. In Red Hat's FIPS mode, Java cannot use it.
-`jdk.tls.disabledAlgorithms` can also refuse X25519MLKEM768.
+`jdk.tls.disabledAlgorithms` can refuse X25519MLKEM768 or TLS 1.3.
 
 ### Other weaknesses
 
 Java has no list of what it allows. Its settings file, `java.security`, lists
 what is **switched off**: `jdk.tls.disabledAlgorithms` for connections and
-`jdk.certpath.disabledAlgorithms` for certificates. Anything not listed there
+`jdk.certpath.disabledAlgorithms` for certificates. Anything not listed
 can be used.
 
 Clavesight checks those two lists for twelve known weaknesses, such as TLS
 1.0, SHA-1 signatures and small keys. It reports each as disabled, partly
-disabled or allowed in the JSON report, and the policy judges any that are not
+disabled or allowed in the JSON report, and the policy judges any not
 fully disabled.
 
 ### Bouncy Castle

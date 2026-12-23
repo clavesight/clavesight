@@ -312,7 +312,8 @@ Clavesight reads these from running programs:
 
 It keeps nothing else from a program's environment or command line. Run as
 root or administrator to read the programs of other users. A program that is
-not running is not covered.
+not running is not covered, and nor are Java options kept in a file
+(`java @options.txt`).
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`

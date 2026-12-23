@@ -4,9 +4,11 @@ package java
 // the options it was started with that change its TLS.
 
 import (
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
@@ -45,30 +47,79 @@ func (InstallationFinder) StartSettings() []processreport.StartSetting {
 
 // option gives the value of a property from a Java program's options. They
 // apply in this order, a later one winning: JAVA_TOOL_OPTIONS,
-// JDK_JAVA_OPTIONS, the command line, _JAVA_OPTIONS.
+// JDK_JAVA_OPTIONS, the command line, _JAVA_OPTIONS. An option without a value
+// ("-Djdk.tls.namedGroups") sets an empty one, which is the same as none.
 func option(start processreport.Start, property string) string {
-	options := strings.Fields(start.Variables["JAVA_TOOL_OPTIONS"])
-	options = append(options, strings.Fields(start.Variables["JDK_JAVA_OPTIONS"])...)
+	options := splitOptions(start.Variables["JAVA_TOOL_OPTIONS"])
+	options = append(options, splitOptions(start.Variables["JDK_JAVA_OPTIONS"])...)
 	options = append(options, running.JavaOptions(start.Arguments)...)
-	options = append(options, strings.Fields(start.Variables["_JAVA_OPTIONS"])...)
+	options = append(options, splitOptions(start.Variables["_JAVA_OPTIONS"])...)
 	found := ""
 	for _, option := range options {
-		if value, ok := strings.CutPrefix(strings.Trim(option, `"'`), "-D"+property+"="); ok {
+		if name, value, _ := strings.Cut(option, "="); name == "-D"+property {
 			found = value
 		}
 	}
 	return found
 }
 
+// splitOptions splits the options in an environment variable at their spaces,
+// as Java does: single or double quotes keep the text between them together
+// and are dropped, wherever in an option they are (-Da="b, c").
+func splitOptions(text string) []string {
+	options := []string{}
+	option, started, quote := strings.Builder{}, false, rune(0)
+	for _, r := range text {
+		switch {
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\''):
+			quote, started = r, true
+		case quote == 0 && unicode.IsSpace(r):
+			if started {
+				options = append(options, option.String())
+			}
+			option.Reset()
+			started = false
+		default:
+			option.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		options = append(options, option.String())
+	}
+	return options
+}
+
 // securityFile gives the full name of the security file, after replacesMark
-// if it replaces java.security.
+// if it replaces java.security. Java takes a file's name or its URL.
 func securityFile(start processreport.Start) string {
 	name, replaces := strings.CutPrefix(option(start, securityFileProperty), "=")
-	name = start.FullName(strings.TrimPrefix(name, "file:"))
+	name = start.FullName(fileOfURL(name))
 	if replaces && name != "" {
 		return replacesMark + name
 	}
 	return name
+}
+
+// fileOfURL gives the file that a "file:" URL names ("file:/etc/my%20file",
+// "file:///C:/my.security"). Any other text is a file's name already.
+func fileOfURL(name string) string {
+	address, isURL := strings.CutPrefix(name, "file:")
+	if !isURL {
+		return name
+	}
+	if plain, err := url.PathUnescape(address); err == nil {
+		address = plain
+	}
+	if path, full := strings.CutPrefix(address, "//"); full && strings.HasPrefix(path, "/") {
+		address = path // no server's name between the slashes
+	}
+	if drive := strings.TrimPrefix(address, "/"); len(drive) > 1 && drive[1] == ':' {
+		address = drive // "/C:/my.security"
+	}
+	return address
 }
 
 // MarkStarted lists the running Java programs, and gives each installation the

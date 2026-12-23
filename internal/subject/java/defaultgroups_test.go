@@ -107,6 +107,39 @@ func TestHybridByDefault(t *testing.T) {
 	}
 }
 
+// Bytecode that is not what the compiler writes for such a list is not
+// followed, and a class cut off anywhere does no harm.
+func TestGroupListsNotFollowed(t *testing.T) {
+	const owner = "sun/security/ssl/NamedGroup"
+	good := groupClass(owner, classicList)
+	if len(groupLists(good)) != 1 {
+		t.Fatal("the unchanged class")
+	}
+	at := bytes.Index(good, []byte{opAnewarray}) + 3 // the first entry: dup, 0, getstatic, two bytes, aastore
+	for what, offset := range map[string]int{"dup": 0, "place": 1, "getstatic": 2, "field": 4, "aastore": 5} {
+		changed := bytes.Clone(good)
+		changed[at+offset] ^= 0x40
+		if lists := groupLists(changed); len(lists) != 0 {
+			t.Errorf("another %s: %v", what, lists)
+		}
+	}
+	for end := range good {
+		if got := hybridByDefault(good[:end]); got == scalar.Yes {
+			t.Errorf("cut off at %d: %v", end, got)
+		}
+	}
+	unknown := bytes.Clone(good)
+	unknown[10] = 99 // the kind of the first constant
+	if lists := groupLists(unknown); len(lists) != 0 {
+		t.Errorf("an unknown kind of constant: %v", lists)
+	}
+	// A list of another class's fields in an array of groups.
+	mixed := constantPool{{}, {kind: constantField, first: 9, second: 9}}
+	if class, name := mixed.field(1); class != "" || name != "" {
+		t.Errorf("references that lead nowhere: %q %q", class, name)
+	}
+}
+
 func TestClassFromModules(t *testing.T) {
 	const name = "NamedGroup$SupportedGroups"
 	class := groupClass("sun/security/ssl/NamedGroup", hybridList)
