@@ -67,7 +67,10 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 }
 
 // Readiness: PPTP has no post-quantum key exchange at all.
-func (Subject) Readiness(*netreport.Server) subject.Answer {
+func (Subject) Readiness(report *netreport.Server) subject.Answer {
+	if !report.PPTP.ServerDetected {
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "no PPTP server answered"}
+	}
 	return subject.Answer{Answer: hostreport.ReadyNo, Why: "PPTP has no post-quantum key exchange"}
 }
 

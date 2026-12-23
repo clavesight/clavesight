@@ -56,6 +56,9 @@ type Checker struct {
 
 // Check makes the request and reports the answer.
 func (c Checker) Check() *httpreport.Report {
+	if c.Timeout == 0 {
+		c.Timeout = 5 * time.Second
+	}
 	report := &httpreport.Report{Requested: requestedURL(c.Name, c.Port)}
 
 	// The TLS settings for the request. The certificate is not checked:
@@ -70,30 +73,29 @@ func (c Checker) Check() *httpreport.Report {
 	}
 	tlsConfig.ServerName = hostname.ToAskFor(c.Name)
 
-	client := &http.Client{
-		Timeout: c.Timeout,
-		Transport: &http.Transport{
-			// Always connect to the address the scanner looked up, whatever
-			// name is in the URL.
-			DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
-				return connect.DialTLS(c.Via, c.Address, c.Timeout, tlsConfig)
-			},
-			DisableKeepAlives: true,
+	// The request goes straight to the transport, not through an http.Client:
+	// a client would follow redirects, and we only want to see where they
+	// point. It would also throw away the whole answer, with its offer of
+	// HTTP/3, if the address redirected to made no sense.
+	transport := &http.Transport{
+		// Always connect to the address the scanner looked up, whatever
+		// name is in the URL.
+		DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
+			return connect.DialTLS(c.Via, c.Address, c.Timeout, tlsConfig)
 		},
-		// Never follow redirects: we only want to see where they point.
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
+		DisableKeepAlives: true,
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), c.Timeout) // for all of it, the page too
+	defer cancel()
 
-	request, err := http.NewRequest(http.MethodGet, report.Requested, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, report.Requested, nil)
 	if err != nil {
 		report.Problem = err.Error()
 		return report
 	}
 	request.Header.Set("User-Agent", "clavesight")
 
-	response, err := client.Do(request)
+	response, err := transport.RoundTrip(request)
 	if err != nil {
 		report.Problem = explain(err)
 		return report

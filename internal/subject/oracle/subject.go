@@ -70,7 +70,10 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 }
 
 // Readiness: Oracle Net without TLS has no post-quantum key exchange.
-func (Subject) Readiness(*netreport.Server) subject.Answer {
+func (Subject) Readiness(report *netreport.Server) subject.Answer {
+	if !report.Oracle.ListenerDetected {
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "no Oracle Net server answered"}
+	}
 	return subject.Answer{Answer: hostreport.ReadyNo, Why: "Oracle Net without TLS has no post-quantum key exchange"}
 }
 

@@ -157,9 +157,11 @@ func readLine(reader *bufio.Reader) (string, error) {
 
 // readNumberedReply reads an SMTP or FTP reply and checks its 3-digit code.
 //
-// A reply can take several lines. Every line starts with the code; a dash
-// after the code ("250-") means more lines follow, a space ("250 ") means
-// this is the last. All the lines are returned, joined together.
+// A reply can take several lines. The first has a dash after the code
+// ("250-") if more follow, and the last has a space ("250 "). In SMTP every
+// line between them starts with the code too, but in FTP they may be any text
+// (RFC 959 section 4.2): ProFTPD sends its welcome message like that. All the
+// lines are returned, joined together.
 func readNumberedReply(reader *bufio.Reader, wantCode string) (string, error) {
 	lines := []string{}
 	for i := 0; i < 100; i++ {
@@ -173,7 +175,10 @@ func readNumberedReply(reader *bufio.Reader, wantCode string) (string, error) {
 			// "Service not available, try again later" (SMTP and FTP).
 			return "", fmt.Errorf("%w: %q", ErrServerBusy, line)
 		}
-		if len(line) < 3 || line[:3] != wantCode {
+		if !strings.HasPrefix(line, wantCode) {
+			if i > 0 && !startsWithCode(line) {
+				continue // the text between an FTP reply's first and last lines
+			}
 			return "", fmt.Errorf("server replied %q", line)
 		}
 		if len(line) == 3 || line[3] == ' ' {
@@ -181,4 +186,14 @@ func readNumberedReply(reader *bufio.Reader, wantCode string) (string, error) {
 		}
 	}
 	return "", errTooLong
+}
+
+// startsWithCode says whether a line starts like a reply: three digits, then
+// a space, a dash or nothing. (Text in an FTP reply that starts with a number
+// has to be indented, so that it cannot be mistaken for one.)
+func startsWithCode(line string) bool {
+	if len(line) < 3 || strings.Trim(line[:3], "0123456789") != "" {
+		return false
+	}
+	return len(line) == 3 || line[3] == ' ' || line[3] == '-'
 }
