@@ -21,6 +21,7 @@ var (
 	sshHybrid = settingreport.Algorithm{Name: "mlkem768x25519-sha256", Primitives: []string{"X25519", "ML-KEM-768"}}
 	sshOld    = settingreport.Algorithm{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
 	tls12     = settingreport.Algorithm{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}
+	tls13     = settingreport.Algorithm{Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}
 )
 
 // TestFallbackInACryptoPolicy: classical key exchange, and TLS 1.2, pass where
@@ -42,11 +43,14 @@ func TestFallbackInACryptoPolicy(t *testing.T) {
 		"SSH server, classical only":     {cryptopolicyreport.Policy{SSHServerKeyExchange: algorithms{sshOld}}, "", cryptopolicyreport.PartPolicySSHKex, "curve25519-sha256", fail},
 		"SSH client, classical first":    {cryptopolicyreport.Policy{SSHClientKeyExchange: algorithms{sshOld, sshHybrid}}, "", cryptopolicyreport.PartPolicySSHClientKex, "curve25519-sha256", fail},
 		// TLS 1.2 goes by the groups, or by the software if there are none.
-		"TLS 1.2, post-quantum first": {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}, TLSGroups: algorithms{hybrid, classical}}, hostreport.ReadyNo, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", pass},
-		"TLS 1.2, classical first":    {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}, TLSGroups: algorithms{classical, hybrid}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", fail},
-		"TLS 1.2, ready software":     {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", pass},
-		"TLS 1.2, old software":       {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}}, hostreport.ReadyNo, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", fail},
-		"TLS 1.2, unknown software":   {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}}, "", cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", judgement.NotJudged},
+		"TLS 1.2, post-quantum first": {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12, tls13}, TLSGroups: algorithms{hybrid, classical}}, hostreport.ReadyNo, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", pass},
+		"TLS 1.2, classical first":    {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12, tls13}, TLSGroups: algorithms{classical, hybrid}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", fail},
+		"TLS 1.2, ready software":     {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12, tls13}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", pass},
+		"TLS 1.2, old software":       {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12, tls13}}, hostreport.ReadyNo, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", fail},
+		"TLS 1.2, TLS 1.3 left out":   {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}, TLSGroups: algorithms{hybrid, classical}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", fail},
+		"its groups":                  {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}, TLSGroups: algorithms{hybrid, classical}}, hostreport.ReadyYes, cryptopolicyreport.PartPolicyTLSGroup, "x25519", fail},
+		"but SSH is as before":        {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12}, SSHServerKeyExchange: algorithms{sshOld, sshHybrid}}, "", cryptopolicyreport.PartPolicySSHKex, "curve25519-sha256", pass},
+		"TLS 1.2, unknown software":   {cryptopolicyreport.Policy{TLSVersions: algorithms{tls12, tls13}}, "", cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", judgement.NotJudged},
 	} {
 		report := &hostreport.Report{CryptoPolicy: &c.policy}
 		if c.machine != "" {

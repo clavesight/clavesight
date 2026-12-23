@@ -1048,32 +1048,6 @@
     },
     {
       "type": "cryptographic-asset",
-      "bom-ref": "algorithm:X25519MLKEM768",
-      "name": "X25519MLKEM768",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "primitive": "kem",
-          "parameterSetIdentifier": "768",
-          "ellipticCurve": "other/Curve25519",
-          "cryptoFunctions": [
-            "keygen",
-            "encapsulate",
-            "decapsulate"
-          ],
-          "nistQuantumSecurityLevel": 3,
-          "classicalSecurityLevel": 192
-        }
-      },
-      "properties": [
-        {
-          "name": "clavesight:primitives",
-          "value": "X25519, ML-KEM-768"
-        }
-      ]
-    },
-    {
-      "type": "cryptographic-asset",
       "bom-ref": "algorithm:secp256r1",
       "name": "secp256r1",
       "cryptoProperties": {
@@ -1132,10 +1106,6 @@
           "relatedCryptographicAssets": [
             {
               "type": "algorithm",
-              "ref": "algorithm:X25519MLKEM768"
-            },
-            {
-              "type": "algorithm",
               "ref": "algorithm:secp256r1"
             },
             {
@@ -1153,6 +1123,32 @@
         {
           "name": "clavesight:note",
           "value": "groups the first is used if OpenSSL has it"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:X25519MLKEM768",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519, ML-KEM-768"
         }
       ]
     },

@@ -2,7 +2,11 @@
 // Hat's system-wide crypto policy.
 package cryptopolicyreport
 
-import "github.com/clavesight/clavesight/internal/data/report/settingreport"
+import (
+	"slices"
+
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+)
 
 // Policy is Red Hat's system-wide crypto policy: its name, and the
 // algorithms it allows, named and classified as the network scan names
@@ -45,6 +49,13 @@ type Policy struct {
 
 	// Files are the policy files these come from.
 	Files []string `json:"files"`
+}
+
+// AllowsTLS13 says whether the policy leaves TLS 1.3 on, without which there
+// is no post-quantum key exchange in TLS, whatever groups it lists. A policy
+// that names no versions has not switched it off.
+func (p *Policy) AllowsTLS13() bool {
+	return len(p.TLSVersions) == 0 || slices.ContainsFunc(p.TLSVersions, func(v settingreport.Algorithm) bool { return v.Name == "TLS 1.3" })
 }
 
 // The names the policy's verdicts use for these (judgement.Item.Part), and in
