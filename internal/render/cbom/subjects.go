@@ -5,6 +5,7 @@ package cbom
 // description of a protocol and turning it into components.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -158,7 +159,7 @@ func (b *builder) AddPublicKey(k subject.KeyComponent) string {
 func (b *builder) AddCertificate(c subject.CertificateComponent) string {
 	name := c.Name
 	if name == "" {
-		name = certificateName(c.Subject, c.DNSNames, c.Fingerprint)
+		name = certinfo.CertificateName(c.Subject, c.DNSNames, c.Fingerprint)
 	}
 	return b.addX509(x509Certificate{
 		name: name, subject: c.Subject, issuer: c.Issuer, notBefore: c.NotBefore, notAfter: c.NotAfter,

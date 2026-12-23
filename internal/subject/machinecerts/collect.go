@@ -317,7 +317,7 @@ func postQuantumAnswer(trust judgement.Trust, c certreport.MachineCertificate) (
 		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 	}
 	for _, link := range c.Chain {
-		name := "issuer " + certinfo.ShortName(link.Subject)
+		name := "issuer " + certinfo.ShortCertificateName(link.Subject, nil, link.SHA256Fingerprint)
 		add(name+" key "+link.PublicKey.Text(), keyOf(link.PublicKey))
 		if !link.Root {
 			add(name+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
@@ -350,7 +350,7 @@ func certificateParts(certificates []certreport.MachineCertificate) []hostreport
 		if c.Expired {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, Item: c.SHA256Fingerprint, What: certinfo.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
+		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, Item: c.SHA256Fingerprint, What: certinfo.ShortCertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint) + " (" + c.KeyLocationText() + ")",
 			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
 		if len(c.UsedBy) > 0 {
 			names := []string{}

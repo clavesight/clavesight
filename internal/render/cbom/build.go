@@ -448,7 +448,7 @@ func (b *builder) addTLSCertificates(certificates []tlsreport.CertificateReport)
 	refs := []string{}
 	for _, c := range certificates {
 		refs = append(refs, b.addX509(x509Certificate{
-			name:               certificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint),
+			name:               certinfo.CertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint),
 			subject:            c.Subject,
 			issuer:             c.Issuer,
 			notBefore:          c.NotBefore,
@@ -467,7 +467,7 @@ func (b *builder) addTLSCertificates(certificates []tlsreport.CertificateReport)
 		}))
 		for _, link := range c.Chain {
 			b.addX509(x509Certificate{
-				name:               certificateName(link.Subject, nil, link.SHA256Fingerprint),
+				name:               certinfo.CertificateName(link.Subject, nil, link.SHA256Fingerprint),
 				subject:            link.Subject,
 				issuer:             link.Issuer,
 				notBefore:          link.NotBefore,
@@ -612,21 +612,6 @@ func suiteIdentifiers(id string) []string {
 		return []string{id}
 	}
 	return []string{"0x" + id[2:4], "0x" + id[4:6]}
-}
-
-// certificateName names a certificate. Many certificates now have an
-// empty subject, so the first host name, or else the start of the
-// fingerprint, is used instead.
-func certificateName(subject string, dnsNames []string, fingerprint string) string {
-	switch {
-	case subject != "":
-		return subject
-	case len(dnsNames) > 0:
-		return dnsNames[0]
-	case len(fingerprint) > 16:
-		return "SHA-256 " + fingerprint[:16] + "..."
-	}
-	return "(no name)"
 }
 
 // ikeTransforms adds the algorithm components of IKEv2's transform types

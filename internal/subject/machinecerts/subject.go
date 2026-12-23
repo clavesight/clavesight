@@ -89,7 +89,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		if certificate.Expired {
 			continue
 		}
-		where := "certificate " + certinfo.FriendlyNames(certificate.Subject) + " (" + certificate.Store + ")"
+		where := "certificate " + certinfo.CertificateName(certificate.Subject, certificate.DNSNames, certificate.SHA256Fingerprint) + " (" + certificate.Store + ")"
 
 		key := &certificate.PublicKey
 		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, key.Text()+" in "+where,
@@ -110,7 +110,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			if link.Root {
 				use, role = subject.UseCertificateAuthorityRoot, "root CA certificate "
 			}
-			role += certinfo.FriendlyNames(link.Subject)
+			role += certinfo.CertificateName(link.Subject, nil, link.SHA256Fingerprint)
 			key := &link.PublicKey
 			verdict := c.ClassifyAs(subject.ProtocolTLS, use, key.Text()+" in "+role,
 				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
@@ -147,7 +147,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	d.Heading("MACHINE CERTIFICATES")
 	d.Explain("The certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
 	for _, c := range report.Certificates {
-		title := certinfo.FriendlyNames(c.Subject) // saved by an earlier version, it may hold a long number
+		title := certinfo.CertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint) // saved by an earlier version, it may hold a long number
 		if c.FriendlyName != "" {
 			title += " (" + c.FriendlyName + ")"
 		}
@@ -190,7 +190,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 				keyWords += d.VerdictSuffix(judged.Of(link.KeyPart(), link.SHA256Fingerprint))
 				signature += d.VerdictSuffix(judged.Of(certreport.PartChainIntermediateSig, link.SHA256Fingerprint))
 			}
-			rows = append(rows, []string{"Issuer above:", certinfo.FriendlyNames(link.Subject) + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
+			rows = append(rows, []string{"Issuer above:", certinfo.CertificateName(link.Subject, nil, link.SHA256Fingerprint) + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
 		}
 		if !c.ChainComplete && !c.SelfSigned {
 			rows = append(rows, []string{"Chain:", "incomplete: the next issuer is not in this machine's stores"})
@@ -255,7 +255,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			issuer = c.Chain[0].SHA256Fingerprint
 		}
 		ref := b.AddCertificate(subject.CertificateComponent{
-			Name:               certificateName(c.Subject, c.SHA256Fingerprint),
+			Name:               certinfo.CertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint),
 			Subject:            c.Subject,
 			Issuer:             c.Issuer,
 			NotBefore:          c.NotBefore,
@@ -280,7 +280,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			}
 			key := link.PublicKey
 			b.AddCertificate(subject.CertificateComponent{
-				Name:               certificateName(link.Subject, link.SHA256Fingerprint),
+				Name:               certinfo.CertificateName(link.Subject, nil, link.SHA256Fingerprint),
 				Subject:            link.Subject,
 				Issuer:             link.Issuer,
 				NotBefore:          link.NotBefore,
@@ -314,19 +314,6 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		text += "; post-quantum: " + hostreport.AnswerWord(c.PostQuantum)
 		b.AddMachineProperty(subject.Property{Name: "clavesight:machine-certificate", Value: text})
 	}
-}
-
-// certificateName names a certificate by its subject, or, when that is
-// empty (many certificates now have no subject), by the start of its
-// fingerprint.
-func certificateName(name, fingerprint string) string {
-	switch {
-	case name != "":
-		return name
-	case len(fingerprint) > 16:
-		return "SHA-256 " + fingerprint[:16] + "..."
-	}
-	return "(no name)"
 }
 
 // issuerKeyAbove is the key that signed link i of a chain: the next link's,

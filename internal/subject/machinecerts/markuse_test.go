@@ -55,3 +55,49 @@ func TestMarkUse(t *testing.T) {
 		})
 	}
 }
+
+// TestMarkUseOther has the services told in other ways: by their port, as
+// they have no program of their own (one a program holds, one the kernel does,
+// as Windows' does for IIS), and those in a container, judged by what runs in
+// that container. Without every process seen, "not seen" is not said.
+func TestMarkUseOther(t *testing.T) {
+	certificate := func(container string) certreport.MachineCertificate {
+		return certreport.MachineCertificate{Container: container, UsedBy: []certreport.Service{{}}}
+	}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes},
+		Certificates: []certreport.MachineCertificate{certificate(""), certificate(""), certificate(""), certificate("web"), certificate("web"), certificate("partly seen"), certificate("not read")}}
+	program := func(name string) []serviceSigns { return []serviceSigns{{programs: []string{name}}} }
+	kept := &state{
+		signs: [][]serviceSigns{{{port: 3389}}, {{port: 443}}, {{port: 8443}}, program("nginx"), program("sshd"), program("nginx"), program("nginx")},
+		containerRuns: map[string]*processreport.Result{
+			"web":         {Processes: []processreport.Process{{Program: "/usr/sbin/nginx"}}},
+			"partly seen": {Hidden: 1},
+		}}
+	host := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/sshd", Ports: []int{22, 3389}}}, KernelPorts: []int{443}}
+	work := subject.NewWorkspace()
+	stateSlot.Keep(work, kept)
+	Subject{}.MarkUse(report, work, host)
+	for i, want := range []certreport.Service{
+		{Use: hostreport.UseListening, Ports: []int{3389}},
+		{Use: hostreport.UseListening, Ports: []int{443}},
+		{Use: hostreport.UseNotSeen},
+		{Use: hostreport.UseRunning},
+		{Use: hostreport.UseNotSeen}, // the host's sshd is not the container's
+		{},
+		{},
+	} {
+		if got := report.Certificates[i].UsedBy[0]; got.Use != want.Use || !slices.Equal(got.Ports, want.Ports) {
+			t.Errorf("certificate %d: %q on %v, want %q on %v", i, got.Use, got.Ports, want.Use, want.Ports)
+		}
+	}
+
+	// With processes hidden, a service that was not seen may still run.
+	report.Certificates, kept.signs = []certreport.MachineCertificate{certificate("")}, [][]serviceSigns{program("nginx")}
+	host.Hidden = 3
+	Subject{}.MarkUse(report, work, host)
+	if got := report.Certificates[0].UsedBy[0].Use; got != "" {
+		t.Errorf("with hidden processes: %q, want nothing", got)
+	}
+	// Nothing was collected: nothing to mark.
+	Subject{}.MarkUse(report, subject.NewWorkspace(), host)
+}

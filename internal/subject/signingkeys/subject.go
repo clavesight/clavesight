@@ -193,10 +193,7 @@ func judgeSecureBootKey(k *signingreport.SecureBootKey, c subject.Classifier, f 
 // signing key (apt) 6ED0E7B82643E131 (Debian Archive Automatic Signing
 // Key...)").
 func signingKeyItem(k signingreport.Key) string {
-	id := k.Fingerprint
-	if len(id) > 16 {
-		id = id[len(id)-16:]
-	}
+	id := shortFingerprint(k.Fingerprint) // as the table gives it
 	if id == "" && len(k.TrustedBy) > 0 {
 		id = k.TrustedBy[0].File
 	}

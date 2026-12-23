@@ -217,9 +217,9 @@ const (
 // report shows these in their own section (output/host.go).
 func CertificateFileItem(c CertificateFile) string {
 	if c.Store != "" {
-		return "Certificate in Windows store " + c.Store + " (" + certinfo.ShortName(c.Subject) + ")"
+		return "Certificate in Windows store " + c.Store + " (" + certinfo.ShortCertificateName(c.Subject, nil, c.SHA256Fingerprint) + ")"
 	}
-	return "Certificate file " + c.Path + " (" + certinfo.ShortName(c.Subject) + ")"
+	return "Certificate file " + c.Path + " (" + certinfo.ShortCertificateName(c.Subject, nil, c.SHA256Fingerprint) + ")"
 }
 
 // KeyFileName names a private key file in the findings.

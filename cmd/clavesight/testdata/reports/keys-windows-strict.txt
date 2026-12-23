@@ -1,0 +1,223 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight strict policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS, SSH or VPN software found)
+Certificates:  None found
+Overall:       Unknown
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+CERTIFICATES AND KEYS
+---------------------
+  The certificates, keys and signing keys on this machine, and the trust stores that decide which
+  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
+  host keys are under SSH.
+
+  TRUST STORES
+    Trusted root certificate authorities.
+    The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store
+    (LocalMachine\Root) does not trust. A program using this store trusts them anyway; often it is an old
+    copy that still holds roots the system has since removed, and it will not receive post-quantum roots
+    when the system does. The JSON report names them.
+    STORE              KIND    ROOTS                NOT IN SYSTEM STORE  IGNORED  DEFAULT FOR
+    LocalMachine\Root  system  3 (2 added locally)
+    C:\jdk\cacerts     java    1                    1
+
+    Non-compliant root certificates (a weak key, or one a policy rule refuses):
+      ROOT            KEY            UNTIL       COMPLIANCE
+      CN=Only Root    RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   LocalMachine\Root, C:\jdk\cacerts
+      CN=Policy Root  RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   LocalMachine\Root
+      CN=Domain Root  ECDSA P-256    2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   LocalMachine\Root
+
+    Root certificates added locally, by group policy or by Active Directory:
+      The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its
+      own store (`cacerts`): a Java from the distribution uses one rebuilt from the system's root
+      certificates, so it has the root, but a Java installed by hand or bundled with a program has its
+      own copy, which nothing updates. Java programs using these stores will not trust the root: import
+      it into them with `keytool`, or have the program use a store that has it (such as Windows' own,
+      with -Djavax.net.ssl.trustStoreType=Windows-ROOT).
+      ROOT            KEY            UNTIL       COMPLIANCE     FROM              IN STORES
+      CN=Policy Root  RSA 4096 bits  2040-01-02  non-compliant  group policy      LocalMachine\Root
+          Compliance:          (quantum-vulnerable, and only the CA can replace the key)
+          Not in Java stores:  C:\jdk\cacerts
+      CN=Domain Root  ECDSA P-256    2040-01-02  non-compliant  Active Directory  LocalMachine\Root
+          Compliance:          (quantum-vulnerable, and only the CA can replace the key)
+
+  CERTIFICATE FILES
+    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
+    certificates the machine presents. They do not change the Certificates answer.
+    PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  COMPLIANCE
+    C:\one.crt   machine  RSA 4096 bits  self-signed  2040-01-02               non-compliant
+        Subject:     File Root One (root CA)
+        Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+    C:\copy.crt  machine  RSA 4096 bits  self-signed  2040-01-02               non-compliant
+        Subject:     File Root One (root CA)
+        Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+
+  WINDOWS CERTIFICATE STORES
+    Certificates in the machine's other certificate stores (users' stores are not read): an inventory,
+    like CERTIFICATE FILES. They do not change the Certificates answer.
+    STORE                  KEY            SIGNATURE       VALID TO              PRIVATE KEY
+    LocalMachine\AuthRoot  RSA 4096 bits  self-signed     2040-01-02
+        Subject:     Store Root One (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+    LocalMachine\AuthRoot  ECDSA P-256    self-signed     2040-01-02
+        Subject:     Store Root Two (root CA)
+        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+    LocalMachine\CA        RSA 1024 bits  RSA with SHA-1  2021-01-02 (expired)  in the store
+        Subject: Expired   Compliance: not assessed (expired)
+
+  PACKAGE-SIGNING KEYS
+    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    software of their choosing installed, and they last for years. Only the publisher (the distribution
+    or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
+    judged.
+    Repositories whose packages are not checked at all (no `signature_type`): example.
+    (none found)
+
+DISK AND BOOT
+-------------
+  How this machine protects its disks and its start-up.
+
+  SECURE BOOT
+    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
+    Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
+    still work, and are judged.
+    Secure Boot: off
+    7 boot programs refused by their hash (dbx).
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "trusted_root_key",
+      "item": "a100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c100000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c200000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c300000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Trusted root CA CN=Only Root (RSA 4096 bits key) in LocalMachine\\Root, C:\\jdk\\cacerts (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "Trusted root CA CN=Policy Root (RSA 4096 bits key) in LocalMachine\\Root (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "Trusted root CA CN=Domain Root (ECDSA P-256 key) in LocalMachine\\Root (ECDSA, P-256: quantum-vulnerable, and only the CA can replace the key)",
+    "Certificate file C:\\one.crt (File Root One): key RSA 4096 bits (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "Certificate file C:\\copy.crt (File Root One): key RSA 4096 bits (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "2 root CA certificates in Windows certificate stores (quantum-vulnerable, and only the CA can replace the key)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": [
+    "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+  ]
+}
