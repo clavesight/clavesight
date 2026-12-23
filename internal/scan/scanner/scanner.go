@@ -450,7 +450,7 @@ func classifyGreeting(buffer []byte, port string) (string, string, string, error
 			return ProtocolTLS, hint.Name, "guessed from the port number; use --protocol NAME to override", nil
 		}
 		return ProtocolTLS, "", silentDetection, nil
-	case strings.HasPrefix(greeting, sshreport.RefusalGreeting):
+	case sshreport.Refused(greeting):
 		return "", "", "", fmt.Errorf("the SSH server refused the connection (%q). %s", firstLine, sshreport.RefusalAdvice)
 	case strings.HasPrefix(greeting, "\x15\x03"):
 		// A TLS "alert" (a refusal) sent before we said anything: a TLS

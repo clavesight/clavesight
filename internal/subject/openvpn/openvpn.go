@@ -111,6 +111,11 @@ func parse(data []byte) (packet, error) {
 	return p, nil
 }
 
+// maxEarly is how far ahead of the next packet one may be and still be kept.
+// OpenVPN itself has at most 12 on their way; without a limit, a hostile
+// server could make us hold as much as it can send.
+const maxEarly = 64
+
 // Conn is a connection on which TLS bytes are written and read.
 type Conn struct {
 	net.Conn // the TCP or UDP connection underneath
@@ -274,6 +279,9 @@ func (c *Conn) Read(into []byte) (int, error) {
 		}
 		if p.opcode != opControl && p.opcode != opHardResetServer {
 			continue
+		}
+		if p.id >= c.nextID && p.id-c.nextID >= maxEarly {
+			continue // never acknowledged, so an honest server sends it again
 		}
 		c.received = append(c.received, p.id)
 		if len(c.received) > 4 {

@@ -164,6 +164,7 @@ FTP AUTH TLS.
 
 - vsftpd 3.0.5: one TLS 1.2 cipher suite and only the P-256 group, so no post-quantum key exchange.
 - Same comparison.
+- ProFTPD 1.3.9f on AlmaLinux 10 with a welcome message (`DisplayConnect`), on an unusual port (2026-12-23): found by itself, with X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024. The lines of its welcome message have no reply code in front, which FTP allows and mail does not.
 
 ### LDAP
 
@@ -470,7 +471,7 @@ DTLS (`--protocol dtls`, UDP).
 
 | Feature | Tested with |
 | --- | --- |
-| Repeat scans of OpenSSH (2026-12-16) | 9.9 on AlmaLinux 10, default settings: after about three quick scans it dropped the host key connections, then answered `Not allowed at this time`. It recovered after a few minutes |
+| Repeat scans of OpenSSH (2026-12-16) | 9.9 on AlmaLinux 10, default settings: after about three quick scans it dropped the host key connections, then answered `Not allowed at this time`. It recovered after a few minutes. It says the same while too many connections, from anyone, are waiting to log in (`MaxStartups`; tried 2026-12-23) |
 | Repeat IKE scans | strongSwan: the fifth quick scan got no answer; half a minute was enough |
 | HTTPS redirects | nginx: a TLS 1.3-only portal redirecting to a gateway that also accepts TLS 1.2, and a JavaScript redirect then a meta refresh; Go's HTTPS server in the tests |
 | `nmap-to-list` | nmap 7.95 |

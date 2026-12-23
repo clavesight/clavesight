@@ -66,7 +66,7 @@ type Protocol struct {
 // protocols is the table, in the order the help text lists them.
 var protocols = []Protocol{
 	{Name: SMTP, Service: "SMTP (STARTTLS)", Ports: []int{25, 587},
-		Greets:    func(g Greeting) bool { return g.starts("220") && g.has("SMTP") },
+		Greets:    func(g Greeting) bool { return g.by220() == SMTP },
 		negotiate: plain(negotiateSMTP), accept: acceptSMTP},
 	{Name: IMAP, Service: "IMAP (STARTTLS)", Ports: []int{143},
 		Greets:    func(g Greeting) bool { return g.starts("* OK") },
@@ -75,7 +75,7 @@ var protocols = []Protocol{
 		Greets:    func(g Greeting) bool { return g.starts("+OK") },
 		negotiate: plain(negotiatePOP3), accept: acceptPOP3},
 	{Name: FTP, Service: "FTP (AUTH TLS)", Ports: []int{21},
-		Greets:    func(g Greeting) bool { return g.starts("220") && g.has("FTP") },
+		Greets:    func(g Greeting) bool { return g.by220() == FTP },
 		negotiate: plain(negotiateFTP), accept: acceptFTP},
 	// 3268 is Active Directory's Global Catalog.
 	{Name: LDAP, Service: "LDAP (StartTLS)", Ports: []int{389, 3268}, ByPort: true,
@@ -112,10 +112,8 @@ var protocols = []Protocol{
 			return strings.HasPrefix(g.line(), "NOTICE ") || g.starts(":") && g.has(" NOTICE ")
 		},
 		negotiate: plain(negotiateIRC)},
-	// Port 24 is where Dovecot's LMTP service usually listens. Its greeting
-	// ("220 host Dovecot ready.") does not say LMTP, so the port decides.
 	{Name: LMTP, Service: "LMTP (STARTTLS)", Ports: []int{24},
-		Greets:    func(g Greeting) bool { return g.starts("220") && (g.has("LMTP") || g.Port == "24") },
+		Greets:    func(g Greeting) bool { return g.by220() == LMTP },
 		negotiate: plain(negotiateLMTP)},
 }
 
@@ -171,6 +169,42 @@ func ByGreeting(greeting Greeting) (Protocol, bool) {
 		}
 	}
 	return Protocol{}, false
+}
+
+// by220 tells apart the protocols that greet with "220": SMTP, FTP and LMTP,
+// or "" if nothing says which.
+//
+// The first line usually names the protocol. Where it does not, the port
+// decides: Dovecot's LMTP service says only "220 host Dovecot ready.", and an
+// FTP server may start with the owner's welcome message. On another port the
+// rest of the greeting may still say, as such a message comes first.
+func (g Greeting) by220() string {
+	if !g.starts("220") {
+		return ""
+	}
+	named := func(text string) string {
+		for _, name := range []string{"SMTP", "FTP", "LMTP"} {
+			if strings.Contains(strings.ToUpper(text), name) {
+				return strings.ToLower(name)
+			}
+		}
+		return ""
+	}
+	if name := named(g.line()); name != "" {
+		return name
+	}
+	switch g.Port {
+	case "25", "587":
+		return SMTP
+	case "21":
+		return FTP
+	case "24":
+		return LMTP
+	}
+	if g.starts("220-") { // more of it follows
+		return named(g.Text)
+	}
+	return ""
 }
 
 // line is the greeting's first line, in capitals.

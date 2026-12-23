@@ -108,7 +108,7 @@ func readBanner(reader *bufio.Reader) (string, error) {
 			return "", fmt.Errorf("did not receive an SSH banner: %w", err)
 		}
 		line := strings.TrimRight(string(raw), "\r\n")
-		if line == sshreport.RefusalGreeting {
+		if sshreport.Refused(line) {
 			return "", fmt.Errorf("the server refused the connection (%q). %s", line, sshreport.RefusalAdvice)
 		}
 		if strings.HasPrefix(line, "SSH-") {

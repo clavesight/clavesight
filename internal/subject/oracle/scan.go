@@ -275,10 +275,21 @@ func valueAfter(text string, name string) string {
 // one decimal number) into the usual dotted form. For example 186646784,
 // which is 0x0B200100, is version 11.2.0.1.0. Current listeners send 0 to
 // hide their version; that, or anything unreadable, gives "".
+//
+// Oracle 18c changed the layout along with what the parts mean, so 19.3 is
+// 0x13030000 (python-oracledb's _get_version_tuple reads both).
 func versionFromVSNNUM(vsnnum string) string {
 	number, err := strconv.ParseUint(vsnnum, 10, 32)
 	if err != nil || number == 0 {
 		return ""
+	}
+	if number>>24 >= 18 {
+		return fmt.Sprintf("%d.%d.%d.%d.%d",
+			number>>24,        // release
+			(number>>16)&0xFF, // release update
+			(number>>12)&0xF,  // revision
+			(number>>4)&0xFF,  // increment
+			number&0xF)        // extension
 	}
 	return fmt.Sprintf("%d.%d.%d.%d.%d",
 		number>>24,        // major version
