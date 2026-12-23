@@ -35,12 +35,8 @@ type Layout struct {
 	// Files are the main configuration files.
 	Files []File
 	// Include are the words (lower case) that start a line naming more
-	// files to read. IncludesLast reads those files after the file that
-	// names them, not where the line stands: for a service where the last
-	// setting wins and the include lines are at the end of the file in
-	// practice (Debian's postgresql.conf and my.cnf both end that way).
-	Include      []string
-	IncludesLast bool
+	// files to read.
+	Include []string
 
 	// Continued: a line that starts with a space or tab carries on the one
 	// before it (Postfix).
@@ -110,6 +106,10 @@ type Line struct {
 	// outside it, and the line that closes one is inside. A line of an
 	// included file is in the block that holds the include line.
 	Block *Block
+
+	// place is where the line comes among all those of its configuration,
+	// in the order the service reads them (see Config.InOrder).
+	place int
 }
 
 // Block is a group of settings in a configuration file: an nginx "server",
@@ -149,6 +149,7 @@ type Config struct {
 	seen     map[string]bool
 	macros   map[string]string
 	blocksID int // the last Block.ID given
+	lines    int // how many lines have been read, for Line.place
 }
 
 const (
@@ -187,9 +188,31 @@ func (l Layout) File(root, path string) *Config {
 
 // Read reads the main file and the files it includes, and calls visit once
 // for each file read, with that file's lines. A file is visited after the
-// files it includes, unless the layout has IncludesLast.
+// files it includes: where the last value of a setting wins, use InOrder.
 func (c *Config) Read(visit func(path string, lines []Line)) {
 	c.read(c.Main, 0, nil, visit)
+}
+
+// PlacedLine is a line and the file it is in.
+type PlacedLine struct {
+	Path string
+	Line
+}
+
+// InOrder gives the lines of the main file and of the files it includes in
+// the order the service reads them, an included file where the line that
+// names it stands. A setting after that line wins over the included file's,
+// and one before it does not (tried with Dovecot 2.3.21 and MariaDB;
+// PostgreSQL's manual says the same).
+func (c *Config) InOrder() []PlacedLine {
+	all := []PlacedLine{}
+	c.Read(func(path string, lines []Line) {
+		for _, line := range lines {
+			all = append(all, PlacedLine{Path: path, Line: line})
+		}
+	})
+	slices.SortFunc(all, func(a, b PlacedLine) int { return a.place - b.place })
+	return all
 }
 
 // read reads one configuration file, and the files it includes. block is
@@ -220,7 +243,6 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		c.readMacros(lines)
 	}
 	var found []Line
-	var later []string // included files to read after this one
 	section := ""
 	for _, entry := range c.settings(string(data), lines) {
 		word, values := entry.word, entry.values
@@ -238,7 +260,8 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			values = c.replaceMacros(values)
 		}
 		if !include {
-			line := Line{Word: word, Values: values, Number: entry.number, Block: block}
+			c.lines++
+			line := Line{Word: word, Values: values, Number: entry.number, Block: block, place: c.lines}
 			if c.layout.Blocks != BlocksNone {
 				block = c.trackBlocks(&line, block)
 			}
@@ -247,18 +270,11 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		}
 		for _, value := range values {
 			for _, match := range c.Expand(value) {
-				if c.layout.IncludesLast {
-					later = append(later, match)
-				} else {
-					c.read(match, depth+1, block, visit)
-				}
+				c.read(match, depth+1, block, visit)
 			}
 		}
 	}
 	visit(path, found)
-	for _, match := range later {
-		c.read(match, depth+1, nil, visit)
-	}
 }
 
 // settings splits a file into its settings. text is the file, and lines the

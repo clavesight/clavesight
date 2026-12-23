@@ -4,6 +4,7 @@ package servicesettings
 
 import (
 	"debug/elf"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -142,15 +143,18 @@ type effective map[string]servicereport.Setting
 // a setting is kept under, for a program that takes one setting by two names
 // (nil: its own); the setting keeps the name as written.
 func (e effective) add(config *serviceconf.Config, key func(string) string) {
-	config.Read(func(file string, lines []serviceconf.Line) {
-		for _, line := range lines {
-			word := line.Word
-			if key != nil {
-				word = key(word)
-			}
-			e[word] = servicereport.Setting{File: file, Line: line.Number, Name: line.Word, Value: lineValue(line)}
+	for _, line := range config.InOrder() {
+		word := line.Word
+		if key != nil {
+			word = key(word)
 		}
-	})
+		e[word] = settingOf(line)
+	}
+}
+
+// settingOf makes a setting of a line, as written.
+func settingOf(line serviceconf.PlacedLine) servicereport.Setting {
+	return servicereport.Setting{File: line.Path, Line: line.Number, Name: line.Word, Value: lineValue(line.Line)}
 }
 
 // lineValue is what a line sets, without a comment after it.
@@ -164,12 +168,11 @@ func lineValue(line serviceconf.Line) string {
 }
 
 // localOnly says whether a list of addresses to listen on has none that
-// other machines can reach.
+// other machines can reach. All of 127.0.0.0/8 is this machine.
 func localOnly(addresses string) bool {
 	for _, address := range strings.FieldsFunc(addresses, func(r rune) bool { return r == ',' || r == ' ' }) {
-		switch strings.Trim(address, `'"`) {
-		case "localhost", "127.0.0.1", "::1":
-		default:
+		address = strings.Trim(address, `'"`)
+		if ip, err := netip.ParseAddr(address); address != "localhost" && (err != nil || !ip.IsLoopback()) {
 			return false
 		}
 	}

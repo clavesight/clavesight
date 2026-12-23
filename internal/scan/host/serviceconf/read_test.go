@@ -56,12 +56,6 @@ func TestRead(t *testing.T) {
 			want: []string{"y.conf: c three", "main.conf: a one", "main.conf: b two"},
 		},
 		{
-			name:   "includes read last",
-			layout: Layout{Files: files, Include: []string{"include"}, IncludesLast: true},
-			files:  map[string]string{"main.conf": "include more\na one\n", "more": "b two\n"},
-			want:   []string{"main.conf: a one", "more: b two"},
-		},
-		{
 			name:   "sections",
 			layout: Layout{Files: files, Include: []string{"!include"}, Sections: []string{"mysqld"}},
 			files: map[string]string{
@@ -98,6 +92,25 @@ func TestRead(t *testing.T) {
 				t.Errorf("got %q\nwant %q", got, test.want)
 			}
 		})
+	}
+}
+
+// The lines come in the order the service reads them, an included file where
+// its line stands, however deep, so that the last value can be told.
+func TestInOrder(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/s/main.conf", "a before\ninclude x\na after\ninclude y\n")
+	write(t, root, "/etc/s/x", "a x1\ninclude deep\na x2\n")
+	write(t, root, "/etc/s/deep", "a deep\n")
+	write(t, root, "/etc/s/y", "a y\n")
+	layout := Layout{Files: []File{{Glob: "/etc/s/main.conf"}}, Include: []string{"include"}}
+	got := []string{}
+	for _, line := range layout.Open(root)[0].InOrder() {
+		got = append(got, filepath.Base(line.Path)+" "+strings.Join(line.Values, " "))
+	}
+	want := []string{"main.conf before", "x x1", "deep deep", "x x2", "main.conf after", "y y"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
 

@@ -25,7 +25,7 @@ var (
 	Dovecot = Layout{
 		Name: "Dovecot", Programs: []string{"dovecot"},
 		Files:   []File{{Glob: "/etc/dovecot/dovecot.conf"}, {Glob: "/usr/local/etc/dovecot/dovecot.conf"}},
-		Include: []string{"!include", "!include_try"}, IncludesLast: true,
+		Include: []string{"!include", "!include_try"},
 	}
 	HAProxy = Layout{
 		Name: "HAProxy", Programs: []string{"haproxy"},
@@ -67,7 +67,7 @@ var (
 		Files: []File{{Glob: "/etc/openvpn/*.conf"}, {Glob: "/etc/openvpn/server/*.conf"}, {Glob: "/usr/local/etc/openvpn/*.conf"}},
 	}
 	PostgreSQL = Layout{
-		Name: "PostgreSQL", Programs: []string{"postgres", "postmaster"}, IncludesLast: true,
+		Name: "PostgreSQL", Programs: []string{"postgres", "postmaster"},
 		Files: []File{
 			{Glob: "/etc/postgresql/*/*/postgresql.conf"},    // Debian, Ubuntu
 			{Glob: "/var/lib/pgsql/data/postgresql.conf"},    // Red Hat family
@@ -80,7 +80,7 @@ var (
 	// MariaDB's and MySQL's settings count only in the server's sections:
 	// the same words under [client] are the client's own.
 	MariaDB = Layout{
-		Name: "MariaDB/MySQL", Programs: []string{"mariadbd", "mysqld"}, IncludesLast: true,
+		Name: "MariaDB/MySQL", Programs: []string{"mariadbd", "mysqld"},
 		Sections: []string{"mysqld", "server", "mariadb"},
 		Files: []File{
 			{Glob: "/etc/mysql/my.cnf"}, {Glob: "/etc/my.cnf"}, {Glob: "/usr/local/etc/mysql/my.cnf"},

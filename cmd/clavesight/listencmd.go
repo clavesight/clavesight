@@ -69,6 +69,9 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 	if o.timeout <= 0 {
 		return fmt.Errorf("--timeout needs a length of time above zero, such as 10s or 1m30s, not %v", o.timeout)
 	}
+	if _, _, err := net.SplitHostPort(address); err != nil {
+		return fmt.Errorf("could not read %q as an address to listen on: give a port with a colon before it, such as :8443, or an address and port", address)
+	}
 	if !slices.Contains(listener.AllProtocols(), o.protocol) {
 		return errors.New("--protocol must be one of: " + strings.Join(listener.AllProtocols(), ", "))
 	}

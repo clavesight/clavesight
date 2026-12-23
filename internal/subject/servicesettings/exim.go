@@ -38,15 +38,12 @@ func readExim(root string) []servicereport.Setting {
 	layout.Macros = false
 	for _, config := range layout.Open(root) {
 		values := effective{}
-		config.Read(func(file string, lines []serviceconf.Line) {
-			for _, line := range lines {
-				if line.Word == "begin" {
-					break
-				}
-				values[line.Word] = servicereport.Setting{File: file, Line: line.Number,
-					Name: line.Word, Value: strings.Join(line.Values, " ")}
+		for _, line := range config.InOrder() {
+			if line.Word == "begin" {
+				break
 			}
-		})
+			values[line.Word] = settingOf(line)
+		}
 		// Offered to every client unless the list of hosts is emptied.
 		if hosts, set := values["tls_advertise_hosts"]; set && hosts.Value == "" {
 			continue
@@ -80,8 +77,9 @@ func eximLocalOnly(value string) bool {
 
 // eximRestriction is the restriction of Exim's settings.
 func eximRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-	// A value that is a macro's name ("MAIN_CURVE") is not judged.
-	if strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value) {
+	// A value that is a macro's name ("MAIN_CURVE"), or that Exim works out
+	// for each connection ("${if ...}"), is not judged.
+	if strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value) || strings.Contains(s.Value, "$") {
 		return "", ""
 	}
 	switch s.Name {

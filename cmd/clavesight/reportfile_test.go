@@ -121,6 +121,16 @@ func TestHints(t *testing.T) {
 	if out.Len() != 0 {
 		t.Errorf("after a full report that was not saved: %q", out.String())
 	}
+	// Characters that mean something to a shell are quoted.
+	for word, want := range map[string]string{
+		"web01": "web01", "10.0.0.1:443": "10.0.0.1:443", `C:\x\a.jsonl`: `C:\x\a.jsonl`, "~/x": "~/x",
+		"R&D": `"R&D"`, "[::1]:443": `"[::1]:443"`, "a b": `"a b"`, "": `""`, "it's": `"it's"`,
+		"a$b": `'a$b'`, `say "x"`: `'say "x"'`, "`id`": "'`id`'",
+	} {
+		if got := quoted(word); got != want {
+			t.Errorf("quoted(%q) = %s, want %s", word, got, want)
+		}
+	}
 	for system, want := range map[string]string{"linux": "as root.", "freebsd": "as root.", "darwin": "as root.", "windows": "as administrator."} {
 		if got := notAdministrator(system); !strings.HasSuffix(got, want) || strings.Contains(got, "sudo") {
 			t.Errorf("advice on %s: %q", system, got)

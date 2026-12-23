@@ -204,7 +204,14 @@ func ReadServices(root string) []ServiceUse {
 	for _, spec := range serviceSpecs {
 		for _, config := range spec.layout.Open(root) {
 			reader := &serviceReader{root: root, spec: spec, config: config}
-			config.Read(reader.readFile)
+			if spec.lastWins {
+				// Line by line, as which is last goes across the files.
+				for _, line := range config.InOrder() {
+					reader.readFile(line.Path, []serviceconf.Line{line.Line})
+				}
+			} else {
+				config.Read(reader.readFile)
+			}
 			uses = append(uses, reader.result()...)
 		}
 	}
@@ -305,6 +312,9 @@ type serviceReader struct {
 	spec   serviceSpec
 	config *serviceconf.Config
 	uses   []ServiceUse
+	// lastKey is the last key file named, for a service whose last setting
+	// wins: it may be in another file than the certificate.
+	lastKey string
 
 	// certBase is the folder certificate and key names are under, when it
 	// is not the configuration's own (see serviceSpec.folder).
@@ -339,13 +349,11 @@ func (r *serviceReader) result() []ServiceUse {
 			Certificate: filepath.ToSlash(filepath.Join(folder, r.spec.defaults[0])),
 			Key:         filepath.ToSlash(filepath.Join(folder, r.spec.defaults[1]))}}
 	}
-	if !r.spec.lastWins || len(r.uses) < 2 {
+	if !r.spec.lastWins || len(r.uses) == 0 {
 		return r.uses
 	}
 	last := r.uses[len(r.uses)-1]
-	for i := len(r.uses) - 1; i >= 0 && last.Key == ""; i-- {
-		last.Key = r.uses[i].Key
-	}
+	last.Key = r.lastKey
 	return []ServiceUse{last}
 }
 
@@ -355,7 +363,8 @@ func (r *serviceReader) use(config, certificate string) ServiceUse {
 		Programs: r.spec.layout.Programs, Port: r.spec.layout.Port}
 }
 
-// readFile takes the certificates and keys from the lines of one file.
+// readFile takes the certificates and keys from the lines of one file (or
+// from one line of it: see ReadServices).
 func (r *serviceReader) readFile(path string, lines []serviceconf.Line) {
 	// A key line comes before or after the certificate line, so the lines
 	// of one file are collected first and paired afterwards.
@@ -413,6 +422,9 @@ func (r *serviceReader) readFile(path string, lines []serviceconf.Line) {
 				}
 			}
 		}
+	}
+	if len(keys) > 0 {
+		r.lastKey = keys[len(keys)-1]
 	}
 	// The key lines are matched to the certificate lines in order, when
 	// there are as many (nginx and Apache put each pair in a server block;

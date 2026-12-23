@@ -97,10 +97,17 @@ func haproxyOptions(values []string) [][2]string {
 }
 
 // localBind says whether a bind address ("127.0.0.1:443", "*:443",
-// "[::1]:443,:8443") is reached from this machine only. A socket file is.
+// "[::1]:443,:8443") is reached from this machine only. A socket file is, and
+// a kind of address can be named before it ("ipv4@127.0.0.1:443").
 func localBind(address string) bool {
 	for _, one := range strings.Split(address, ",") {
-		if strings.HasPrefix(one, "/") || strings.HasPrefix(one, "unix@") {
+		if kind, rest, named := strings.Cut(one, "@"); named {
+			if slices.Contains([]string{"unix", "uxst", "abns", "abnsz"}, kind) {
+				continue // a socket of this machine
+			}
+			one = rest
+		}
+		if strings.HasPrefix(one, "/") {
 			continue
 		}
 		host := ""

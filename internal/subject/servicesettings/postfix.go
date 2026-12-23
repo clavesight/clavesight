@@ -89,9 +89,10 @@ func emptyListsWork(minor, patch int) bool {
 	return minor >= 10 || listed && patch >= needed
 }
 
-// postfixLevels are the security levels at which TLS must be used, so that
-// the "mandatory" settings apply.
-var postfixLevels = []string{"encrypt", "dane-only", "fingerprint", "verify", "secure"}
+// postfixLevels are the security levels at which the "mandatory" settings
+// apply: those at which TLS must be used, and "dane", at which it must be with
+// each server that publishes its key.
+var postfixLevels = []string{"encrypt", "dane", "dane-only", "fingerprint", "verify", "secure"}
 
 // readPostfix gives the TLS settings of a Postfix that uses TLS, to receive
 // mail or to send it.
@@ -105,20 +106,21 @@ func readPostfix(root string) []servicereport.Setting {
 	for _, config := range layout.Open(root) {
 		values := effective{}
 		values.add(config, nil)
-		level := func(name, oldSwitch string) string {
-			if l := strings.ToLower(values[name].Value); l != "" {
+		// The old switches count only while the level is not set, even if it
+		// is set to "none" (tried with 3.8.5).
+		level := func(name, oldUse, oldEnforce string) string {
+			switch l := strings.ToLower(values[name].Value); {
+			case l != "":
 				return l
-			}
-			if isOn(values[oldSwitch].Value) {
+			case isOn(values[oldEnforce].Value):
+				return "encrypt"
+			case isOn(values[oldUse].Value):
 				return "may"
 			}
 			return "none"
 		}
-		server := level("smtpd_tls_security_level", "smtpd_use_tls")
-		if isOn(values["smtpd_enforce_tls"].Value) {
-			server = "encrypt"
-		}
-		client := level("smtp_tls_security_level", "smtp_use_tls")
+		server := level("smtpd_tls_security_level", "smtpd_use_tls", "smtpd_enforce_tls")
+		client := level("smtp_tls_security_level", "smtp_use_tls", "smtp_enforce_tls")
 		if server == "none" && client == "none" {
 			continue // no TLS, the default
 		}
@@ -205,12 +207,32 @@ func postfixRestriction(s servicereport.Setting, all []servicereport.Setting) (w
 	return "", ""
 }
 
+// postfixWords splits a protocols setting into its words.
+func postfixWords(value string) []string {
+	return strings.FieldsFunc(value, func(r rune) bool { return r == ' ' || r == ':' || r == ',' })
+}
+
+// postfixNumbers are the versions' numbers, which can stand for their names
+// after ">=" and "<=".
+var postfixNumbers = map[string]string{"0300": "SSLv3", "0301": "TLSv1", "0302": "TLSv1.1",
+	"0303": "TLSv1.2", "0304": "TLSv1.3"}
+
+// postfixBound is the version that a word starting with ">=" or "<=" names.
+func postfixBound(version string) string {
+	if name, known := postfixNumbers[version]; known {
+		return name
+	}
+	return version
+}
+
 // postfixNamed lists the versions a protocols setting names as allowed:
 // "TLSv1.2" and ">=TLSv1.2" do, "!TLSv1" and "<=TLSv1.3" do not.
 func postfixNamed(value string) []string {
 	names := []string{}
-	for _, word := range strings.FieldsFunc(value, func(r rune) bool { return r == ' ' || r == ':' || r == ',' }) {
-		if word = strings.TrimPrefix(word, ">="); !strings.HasPrefix(word, "!") && !strings.HasPrefix(word, "<=") {
+	for _, word := range postfixWords(value) {
+		if lowest, bound := strings.CutPrefix(word, ">="); bound {
+			names = append(names, postfixBound(lowest))
+		} else if !strings.HasPrefix(word, "!") && !strings.HasPrefix(word, "<=") {
 			names = append(names, word)
 		}
 	}
@@ -222,12 +244,14 @@ func postfixNamed(value string) []string {
 // them.
 func postfixLeavesTLS13(value string) bool {
 	listed, includes := false, false
-	for _, word := range strings.FieldsFunc(strings.ToLower(value), func(r rune) bool { return r == ' ' || r == ':' || r == ',' }) {
+	for _, word := range postfixWords(strings.ToLower(value)) {
+		highest, bound := strings.CutPrefix(word, "<=")
 		switch {
 		case word == "!tlsv1.3":
 			return false
-		case strings.HasPrefix(word, "<="):
-			if word != "<=tlsv1.3" {
+		case bound:
+			// Any other number is a version still to come.
+			if slices.Contains(belowTLS13, strings.ToLower(postfixBound(highest))) {
 				return false
 			}
 		case strings.HasPrefix(word, "!"), strings.HasPrefix(word, ">="):

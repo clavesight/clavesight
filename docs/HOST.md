@@ -336,7 +336,7 @@ or `Protocol`) counts against the TLS answer. A program can still set its own.
 | `--policy FILE` | judge with your own policy |
 | `--probe-services` | also connect to the [listening services](HOST-SERVICES.md) |
 | `--skip-path FOLDERS` | do not search these |
-| `--search-path FOLDERS` | search only these |
+| `--search-path FOLDERS` | search only these, which must exist |
 | `--include-caches` | search caches too |
 | `--debug-privilege` | Windows: [see more of what is running](#see-what-is-running-on-windows) |
 
