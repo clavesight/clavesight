@@ -94,7 +94,7 @@ then the other names it can find:
 | Found in | Names used |
 | --- | --- |
 | nginx, Apache | `server_name`, `ServerName`, `ServerAlias` |
-| Caddy, HAProxy | Caddyfile addresses; `ssl_fc_sni` rules and `crt-list` files |
+| Caddy, HAProxy | Caddyfile addresses; `ssl_fc_sni` and `req.ssl_sni` rules, and `crt-list` files |
 | Traefik, Envoy | `Host()`, `HostSNI()` rules; `server_names` |
 | certificates | the names each service's certificate lists |
 | Windows | IIS and HTTP.sys bindings that use SNI (server name indication) |
@@ -258,8 +258,7 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **A service that turns away every known name** is listed as not checked.
 - **Settings are not matched to ports or names:** every `server` or
   `<VirtualHost>` block counts, even one that is overridden.
-- **Some lines are missed:** a directive on the same line as `server {`, and
-  Postfix's per-port `-o` settings in `master.cf`.
+- **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.
 - **Some sites are not found:** from Traefik's Docker labels or Kubernetes

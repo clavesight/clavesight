@@ -116,6 +116,8 @@ func attribute(element xml.StartElement, name string) string {
 // it; one given as ${property} is left out.
 func tomcatKeystore(root, home, file, storePassword, keyPassword string) []string {
 	file = strings.TrimPrefix(strings.TrimSpace(file), "file:")
+	// Usually the same folder, and the one that is known.
+	file = strings.NewReplacer("${catalina.base}", home, "${catalina.home}", home).Replace(file)
 	if file == "" || strings.Contains(file, "${") {
 		return nil
 	}

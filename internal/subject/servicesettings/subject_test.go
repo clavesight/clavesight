@@ -79,7 +79,7 @@ func TestRead(t *testing.T) {
 			t.Errorf("%+v", s)
 		}
 	}
-	want := []string{"ssl_protocols TLSv1.2", "ssl_conf_command Groups X25519"}
+	want := []string{"ssl_protocols TLSv1.2", "ssl_ciphers HIGH", "ssl_conf_command Groups X25519"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

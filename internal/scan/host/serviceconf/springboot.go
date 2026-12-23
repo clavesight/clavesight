@@ -21,8 +21,8 @@ package serviceconf
 // KEY_STORE are the same). A value taken from the environment or another
 // property (${VAR}) is not known, apart from a default written in it
 // (${PORT:8443}), so a password given that way leaves the keystore closed.
-// The YAML reader understands nested keys and plain values only, and takes
-// the first document.
+// The YAML reader understands nested keys and plain values only. Only the
+// first document of a file is read.
 //
 // A password written in the settings opens the keystore it belongs to, as
 // in jetty.go; it is not kept.
@@ -60,16 +60,17 @@ func SpringBootPorts(root, jar string) []WebPort {
 		return readZipFile(archive.Reader, "BOOT-INF/classes/"+name)
 	}
 
-	// The settings, the least important first: the jar's, then those next to it.
+	// The settings, the least important first: the jar's, then those next to
+	// it. In one place, a properties file wins over YAML.
 	settings := map[string]string{}
-	for _, name := range []string{"application.properties", "application.yml", "application.yaml"} {
-		for _, where := range []func(string) []byte{
-			inJar,
-			func(n string) []byte { return readSetting(root, path.Join(folder, n)) },
-			func(n string) []byte { return readSetting(root, path.Join(folder, "config", n)) },
-		} {
+	for _, where := range []func(string) []byte{
+		inJar,
+		func(n string) []byte { return readSetting(root, path.Join(folder, n)) },
+		func(n string) []byte { return readSetting(root, path.Join(folder, "config", n)) },
+	} {
+		for _, name := range []string{"application.yaml", "application.yml", "application.properties"} {
 			if data := where(name); data != nil {
-				readSettings(settings, name, string(data))
+				readSettings(settings, name, firstDocument(string(data)))
 			}
 		}
 	}
@@ -98,6 +99,9 @@ func SpringBootPorts(root, jar string) []WebPort {
 		return nil
 	}
 	result := WebPort{Port: port, Names: []string{}, Skipped: []string{}}
+	if location = settingValue(location, ""); location == "" {
+		return []WebPort{result} // named by something that is not known
+	}
 
 	var known []string
 	for _, password := range passwords {
@@ -131,6 +135,19 @@ func readSetting(root, name string) []byte {
 		return nil
 	}
 	return data
+}
+
+// firstDocument is what a properties file holds before a line "#---" or
+// "!---". What follows is another document, often for one profile only.
+// (readSettings does the same for YAML's "---".)
+func firstDocument(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if line = strings.TrimRight(line, " \t\r"); line == "#---" || line == "!---" {
+			return strings.Join(lines[:i], "\n")
+		}
+	}
+	return text
 }
 
 // readZipFile reads one file of an archive, nil if it is not there or is
@@ -226,8 +243,10 @@ func readSettings(into map[string]string, name, text string) {
 		}
 		key = strings.Trim(strings.TrimSpace(key), `"'`)
 		value = strings.TrimSpace(value)
-		if i := strings.Index(value, " #"); i >= 0 {
-			value = strings.TrimSpace(value[:i])
+		if quote := strings.IndexAny(value, `"'`); quote == 0 { // may hold " #"
+			value = value[:1+lengthTo(value[1:], value[0])]
+		} else {
+			value = strings.TrimSpace(withoutComment(value))
 		}
 		if value == "" {
 			stack = append(stack, level{indent, key})

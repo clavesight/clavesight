@@ -20,6 +20,7 @@ package serviceconf
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,10 +39,22 @@ var haproxySections = map[string]bool{
 	"log-forward": true,
 }
 
-// haproxySNIFetches are the sample fetches that give the name sent.
-var haproxySNIFetches = map[string]bool{
-	"ssl_fc_sni": true, "ssl_fc_sni_end": true, "ssl_fc_sni_sub": true, "ssl_fc_sni_reg": true,
-	"req.ssl_sni": true, "req_ssl_sni": true,
+// haproxySNIFetches are the sample fetches that give the name sent. The last
+// two read it from a connection that HAProxy passes on without opening it.
+var haproxySNIFetches = map[string]bool{"ssl_fc_sni": true, "req.ssl_sni": true, "req_ssl_sni": true}
+
+// haproxyFetch reads a word of a rule as one of those fetches. It may be
+// followed by converters ("ssl_fc_sni,lower") and, in the older way, end in how
+// to compare ("ssl_fc_sni_end"), which is given as method.
+func haproxyFetch(word string) (method string, ok bool) {
+	word, _, _ = strings.Cut(word, ",")
+	if haproxySNIFetches[word] {
+		return "", true
+	}
+	if i := strings.LastIndex(word, "_"); i > 0 && haproxySNIFetches[word[:i]] {
+		return word[i+1:], true
+	}
+	return "", false
 }
 
 // haproxyStops end the list of names after a fetch.
@@ -51,11 +64,12 @@ var haproxyStops = map[string]bool{"}": true, "if": true, "unless": true, "or": 
 func haproxySites(root string, config *Config) []site {
 	result := []site{}
 	var current *site
+	var plain []int // the section's ports without "ssl"
 	flush := func() {
 		if current != nil && len(current.ports) > 0 {
 			result = append(result, *current)
 		}
-		current = nil
+		current, plain = nil, nil
 	}
 	config.Read(func(_ string, lines []Line) {
 		for _, line := range lines {
@@ -67,11 +81,17 @@ func haproxySites(root string, config *Config) []site {
 				flush()
 			case current == nil:
 			case line.Word == "bind":
-				if ports, listed := haproxyBind(root, line.Values); len(ports) > 0 {
-					current.ports = append(current.ports, ports...)
-					current.names = append(current.names, listed...)
+				ports, listed, tls := haproxyBind(root, line.Values)
+				if !tls {
+					plain = append(plain, ports...)
+					continue
 				}
+				current.ports = append(current.ports, ports...)
+				current.names = append(current.names, listed...)
 			default:
+				if slices.ContainsFunc(line.Values, passesTLSOn) {
+					current.ports, plain = append(current.ports, plain...), nil
+				}
 				current.names = append(current.names, haproxyRuleNames(line.Values)...)
 			}
 		}
@@ -80,13 +100,20 @@ func haproxySites(root string, config *Config) []site {
 	return result
 }
 
-// haproxyBind gives the TLS ports of a bind line ("bind :443,:8443 ssl crt
-// ..."), and the names its crt-list gives. A bind without "ssl" is not TLS.
-func haproxyBind(root string, values []string) (ports []int, names []string) {
+// passesTLSOn says whether a word of a rule reads the name from a connection
+// that is passed on unopened. The section's ports then speak TLS though their
+// bind lines have no "ssl" (they come before the rules in practice).
+func passesTLSOn(word string) bool {
+	_, ok := haproxyFetch(word)
+	return ok && strings.HasPrefix(word, "req")
+}
+
+// haproxyBind gives the ports of a bind line ("bind :443,:8443 ssl crt ..."),
+// the names its crt-list gives, and whether it opens TLS ("ssl").
+func haproxyBind(root string, values []string) (ports []int, names []string, tls bool) {
 	if len(values) == 0 {
-		return nil, nil
+		return nil, nil, false
 	}
-	tls := false
 	for i, value := range values {
 		switch value {
 		case "ssl":
@@ -97,9 +124,6 @@ func haproxyBind(root string, values []string) (ports []int, names []string) {
 			}
 		}
 	}
-	if !tls {
-		return nil, nil
-	}
 	for _, address := range strings.Split(values[0], ",") {
 		// "*:443", ":::443", "[::]:443", "ipv4@10.0.0.1:443"; a range
 		// ("8000-8010") and a socket file have no single port.
@@ -108,21 +132,23 @@ func haproxyBind(root string, values []string) (ports []int, names []string) {
 			ports = append(ports, port)
 		}
 	}
-	return ports, names
+	return ports, names, tls
 }
 
 // haproxyRuleNames gives the names a rule compares the name sent with: what
 // follows ssl_fc_sni and the like, after its flags, up to the end of the
-// condition. A regular expression is given with a leading "~", which names
-// no one host.
+// condition. A regular expression, or a piece of a name, is given with a
+// leading "~", as it names no one host.
 func haproxyRuleNames(values []string) []string {
 	names := []string{}
 	collecting, method := false, ""
 	for i := 0; i < len(values); i++ {
 		value := values[i]
+		if how, ok := haproxyFetch(value); ok {
+			collecting, method = true, how
+			continue
+		}
 		switch {
-		case haproxySNIFetches[value]:
-			collecting, method = true, ""
 		case !collecting:
 		case haproxyStops[value]:
 			collecting = false
@@ -132,7 +158,7 @@ func haproxyRuleNames(values []string) []string {
 		case value == "-f" && i+1 < len(values):
 			i++ // a file of patterns is not read
 		case strings.HasPrefix(value, "-"): // -i and the like
-		case method == "reg":
+		case method == "reg" || method == "sub" || method == "beg": // no whole name
 			names = append(names, "~"+value)
 		default:
 			names = append(names, value)

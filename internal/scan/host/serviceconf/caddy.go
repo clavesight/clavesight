@@ -6,7 +6,8 @@ package serviceconf
 //	example.com, www.example.com {
 //	    ...
 //	}
-//	https://shop.example.com:8443 {
+//	https://shop.example.com:8443,
+//	blog.example.com {
 //	    ...
 //	}
 //
@@ -31,7 +32,7 @@ const defaultHTTPSPort = 443
 var Caddy = Layout{
 	Name: "Caddy", Programs: []string{"caddy"},
 	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
-	Include: []string{"import"}, Blocks: BlocksBraces,
+	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true,
 }
 
 // caddySites gives the TLS sites of a Caddyfile, one for each address.
@@ -64,12 +65,13 @@ func caddySites(config *Config) []site {
 	})
 	result := []site{}
 	for _, block := range order {
-		// "(snippet)" is a reusable piece, and an empty name the global options.
-		if block.Name == "" || strings.HasPrefix(block.Name, "(") {
+		// "(snippet)" and "&(route)" are reusable pieces, and an empty name the
+		// global options.
+		if block.Name == "" || strings.HasPrefix(block.Name, "(") || strings.HasPrefix(block.Name, "&(") {
 			continue
 		}
-		for _, address := range strings.Split(block.Name+" "+strings.Join(block.Args, " "), ",") {
-			if name, port, ok := caddyAddress(strings.TrimSpace(address), httpsPort); ok {
+		for _, address := range append([]string{block.Name}, block.Args...) {
+			if name, port, ok := caddyAddress(strings.Trim(address, ","), httpsPort); ok {
 				entry := site{ports: []int{port}}
 				if name != "" {
 					entry.names = []string{name}
