@@ -46,31 +46,54 @@ type Restriction struct {
 // false if they do not. A value with a variable in it is not judged. A program
 // can still set its own.
 func Restricts(defaults []string) (result Restriction, found bool) {
-	values := map[string]string{}
 	for _, setting := range defaults {
-		if name, value, ok := strings.Cut(setting, " = "); ok {
-			values[name] = value
+		name, value, _ := strings.Cut(setting, " = ")
+		if value == "" || strings.Contains(value, "$") {
+			continue
 		}
-	}
-	for _, name := range []string{"Groups", "Curves"} {
-		if value := values[name]; value != "" && !strings.Contains(value, "$") && !AllowsMLKEM(value) {
-			return Restriction{Why: "`" + name + " = " + value + "` allows no ML-KEM group", Fix: "add `" + catalogue.HybridGroup + "` to it"}, true
-		}
-	}
-	for _, name := range []string{"MaxProtocol", "TLS.MaxProtocol"} {
-		switch value := values[name]; strings.ToLower(value) {
-		case "sslv3", "tlsv1", "tlsv1.1", "tlsv1.2":
-			return Restriction{Why: "`" + name + " = " + value + "` switches TLS 1.3 off, which post-quantum key exchange needs", Fix: "allow `TLSv1.3`"}, true
+		switch settingName(name) {
+		case "groups", "curves":
+			if !AllowsMLKEM(value) {
+				return Restriction{Why: "`" + setting + "` allows no ML-KEM group", Fix: "add `" + catalogue.HybridGroup + "` to it"}, true
+			}
+		case "maxprotocol":
+			if !slices.Contains([]string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}, strings.ToLower(value)) {
+				continue
+			}
+			return tls13Off(setting), true
+		case "protocol":
+			if protocolLeavesOutTLS13(value) {
+				return tls13Off(setting), true
+			}
 		}
 	}
 	return Restriction{}, false
+}
+
+func tls13Off(setting string) Restriction {
+	return Restriction{Why: "`" + setting + "` switches TLS 1.3 off, which post-quantum key exchange needs", Fix: "allow `TLSv1.3`"}
+}
+
+// protocolLeavesOutTLS13 reads the older Protocol setting, a list such as
+// "ALL, -TLSv1.3" or "-ALL,TLSv1.2": "-" switches a version off, and the last
+// word about TLS 1.3 counts. Naming other versions does not switch it off.
+func protocolLeavesOutTLS13(list string) bool {
+	off := false
+	for _, item := range strings.Split(strings.ToLower(list), ",") {
+		item = strings.TrimSpace(item)
+		switch strings.TrimLeft(item, "+-") {
+		case "all", "tlsv1.3":
+			off = strings.HasPrefix(item, "-")
+		}
+	}
+	return off
 }
 
 // DefaultSettings gives Defaults as a list of "name = value", by name.
 func (c *OpenSSLConfig) DefaultSettings() []string {
 	list := []string{}
 	for name, value := range c.Defaults {
-		if tlsSettingNames[name] {
+		if tlsSettingNames[settingName(name)] {
 			list = append(list, name+" = "+value)
 		}
 	}

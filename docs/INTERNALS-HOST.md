@@ -135,7 +135,8 @@ Settings often say more than versions do.
   policy is brought in.
 - **The OpenSSH server and client:** the version from the program file, and
   `sshd_config` / `ssh_config` read the way OpenSSH reads them (first value
-  wins, `Include` followed, `Match` ends the global settings). Host keys,
+  wins, `Include` followed, `Match` ends the server's global settings, and the
+  client's `Match final` comes last). Host keys,
   host certificates and trusted certificate authorities are read too.
   Microsoft's OpenSSH build is judged by its own rules, as its version
   numbers do not match upstream's.
@@ -149,7 +150,7 @@ Settings often say more than versions do.
 - **VPN software and settings** for strongSwan, Libreswan and WireGuard on
   Linux and FreeBSD. A VPN that only connects out is invisible to a network
   scan. The software is judged by its version (ML-KEM from strongSwan 6.0 and
-  Libreswan 5.4). For IPsec, "ready" means every proposal *requires* ML-KEM. WireGuard
+  Libreswan 5.4). For IPsec, "ready" means the first proposal asks for ML-KEM. WireGuard
   always uses X25519, so it is ready only when every peer has a preshared
   key.
 

@@ -10,12 +10,18 @@ package sysconfig
 //     settings outside any block, and inside blocks that name every
 //     connection ("Host *", "Match all", "Match final all"), are the
 //     client's answer for every connection;
+//   - a "Match final" block is read last, in a second pass, wherever it
+//     stands in the files. Its settings count only if nothing else sets
+//     them: an administrator's "Host *" further down wins over the crypto
+//     policy. "Match canonical" counts for some connections only, as there
+//     is no second pass for it alone (tried with OpenSSH 10.0's "ssh -G");
 //   - settings in the other blocks are kept apart (SSHClientHostSetting),
 //     because they change the answer for some hosts only;
 //   - Ciphers and MACs are read too, for every connection only: unlike
 //     KexAlgorithms, their per-host values are not kept;
 //   - "Include" lines are read where they stand, and a block continues
-//     into the file it includes. (RHEL puts the crypto policy in
+//     into the file it includes: a "Host *" there is still only for the
+//     connections of the block around the Include. (RHEL puts the crypto policy in
 //     ssh_config.d/50-redhat.conf this way, under "Match final all".)
 //
 // Users' own ~/.ssh/config files are not read: they are not the
@@ -70,15 +76,62 @@ type SSHClientConfig struct {
 	// Unreadable names a file that could not be read before KexAlgorithms
 	// was found, so the setting is not known.
 	Unreadable string
+
+	// final holds the settings of "Match final" blocks, which count only if
+	// nothing outside them sets the same.
+	final finalSettings
+}
+
+// finalSettings are the values of "Match final" blocks that apply to every
+// connection, and the files they are in.
+type finalSettings struct {
+	kex, kexFile, ciphers, ciphersFile, macs, macsFile string
+}
+
+// sshBlock is the Host or Match line in force.
+type sshBlock struct {
+	condition string // as written, "" outside any block
+	everyone  bool   // it applies to every connection
+	final     bool   // it is read in the second pass
+}
+
+// inside gives the block that a Host or Match line starts, within the block
+// that was in force where the file was included.
+func (outer sshBlock) inside(line string) sshBlock {
+	everyone, final := namesEveryConnection(line)
+	block := sshBlock{condition: line, everyone: outer.everyone && everyone, final: outer.final || final}
+	switch {
+	case outer.everyone:
+	case everyone:
+		block.condition = outer.condition // it narrows nothing further
+	default:
+		block.condition = outer.condition + ", " + line
+	}
+	return block
+}
+
+// setFirst records a value unless an earlier one is there: the first wins.
+func setFirst(value, file *string, newValue, path string) {
+	if *value == "" {
+		*value, *file = newValue, path
+	}
 }
 
 // ReadSSHClientConfig reads the ssh_config at path. It returns nil if there
 // is no such file.
 func ReadSSHClientConfig(root, path string) *SSHClientConfig {
 	config := &SSHClientConfig{Path: path, Files: []string{}}
-	err := config.read(root, path, "*", 0)
+	err := config.read(root, path, sshBlock{everyone: true}, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
+	}
+	// The second pass. After a file that could not be read, it is not known
+	// whether something there comes before these.
+	if config.Unreadable == "" {
+		final := config.final
+		setFirst(&config.KexAlgorithms, &config.KexFile, final.kex, final.kexFile)
+		setFirst(&config.Ciphers, &config.CiphersFile, final.ciphers, final.ciphersFile)
+		setFirst(&config.MACs, &config.MACsFile, final.macs, final.macsFile)
 	}
 	if config.KexAlgorithms != "" {
 		config.Unreadable = ""
@@ -86,10 +139,9 @@ func ReadSSHClientConfig(root, path string) *SSHClientConfig {
 	return config
 }
 
-// read reads one file. block is the Host or Match line in force where the
-// file starts ("*" outside any block). A block started in the file ends
-// with it.
-func (c *SSHClientConfig) read(root, path, block string, depth int) error {
+// read reads one file. outer is the block in force where the file is
+// included. A block started in the file ends with it.
+func (c *SSHClientConfig) read(root, path string, outer sshBlock, depth int) error {
 	data, err := regularfile.Read(filepath.Join(root, path))
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && c.Unreadable == "" {
@@ -99,31 +151,18 @@ func (c *SSHClientConfig) read(root, path, block string, depth int) error {
 	}
 	c.Files = append(c.Files, path)
 
+	block := outer
 	for _, line := range strings.Split(string(data), "\n") {
 		keyword, value := sshdLine(line)
-		switch strings.ToLower(keyword) {
+		keyword = strings.ToLower(keyword)
+		switch keyword {
 		case "host":
-			block = "Host " + value
+			block = outer.inside("Host " + value)
 		case "match":
-			block = "Match " + value
-		case "kexalgorithms":
-			if value == "" {
-				continue
-			}
-			if namesEveryConnection(block) {
-				if c.KexAlgorithms == "" && c.Unreadable == "" {
-					c.KexAlgorithms, c.KexFile = value, path
-				}
-			} else {
-				c.HostSettings = append(c.HostSettings, SSHClientHostSetting{Condition: block, Value: value, File: path})
-			}
-		case "ciphers":
-			if value != "" && namesEveryConnection(block) && c.Ciphers == "" && c.Unreadable == "" {
-				c.Ciphers, c.CiphersFile = value, path
-			}
-		case "macs":
-			if value != "" && namesEveryConnection(block) && c.MACs == "" && c.Unreadable == "" {
-				c.MACs, c.MACsFile = value, path
+			block = outer.inside("Match " + value)
+		case "kexalgorithms", "ciphers", "macs":
+			if value != "" {
+				c.set(keyword, value, path, block)
 			}
 		case "include":
 			if depth < maxIncludes {
@@ -142,51 +181,75 @@ func (c *SSHClientConfig) read(root, path, block string, depth int) error {
 	return nil
 }
 
-// namesEveryConnection says whether a block applies to every connection:
-// no block at all, a "Host" line with a "*" pattern (and no "!" exclusion),
-// or a "Match" line whose every condition is true for every connection:
-// "all", "final", "canonical", and "host", "originalhost", "user" or
-// "localuser" with the pattern "*". Anything else is for some connections
-// only. "Match exec" would need the command to be run, which a scan never
-// does, so it is always "some connections".
-func namesEveryConnection(block string) bool {
-	words := strings.Fields(strings.ToLower(block))
-	if len(words) == 0 || block == "*" {
-		return true
+// set records one algorithm list, by the block it is in.
+func (c *SSHClientConfig) set(keyword, value, path string, block sshBlock) {
+	if !block.everyone {
+		if keyword == "kexalgorithms" {
+			c.HostSettings = append(c.HostSettings, SSHClientHostSetting{Condition: block.condition, Value: value, File: path})
+		}
+		return
 	}
-	switch words[0] {
-	case "host":
-		everything := false
+	if c.Unreadable != "" {
+		return // a file before it may have set this first
+	}
+	switch {
+	case keyword == "kexalgorithms" && block.final:
+		setFirst(&c.final.kex, &c.final.kexFile, value, path)
+	case keyword == "kexalgorithms":
+		setFirst(&c.KexAlgorithms, &c.KexFile, value, path)
+	case keyword == "ciphers" && block.final:
+		setFirst(&c.final.ciphers, &c.final.ciphersFile, value, path)
+	case keyword == "ciphers":
+		setFirst(&c.Ciphers, &c.CiphersFile, value, path)
+	case block.final:
+		setFirst(&c.final.macs, &c.final.macsFile, value, path)
+	default:
+		setFirst(&c.MACs, &c.MACsFile, value, path)
+	}
+}
+
+// namesEveryConnection says whether a Host or Match line applies to every
+// connection: a "Host" line with a "*" pattern (and no "!" exclusion), or a
+// "Match" line whose every condition is true for every connection: "all",
+// "final", and "host", "originalhost", "user" or "localuser" with the pattern
+// "*". Anything else is for some connections only. "Match exec" would need the
+// command to be run, which a scan never does, so it is always "some
+// connections". final says that "final" is among a Match line's conditions.
+func namesEveryConnection(line string) (everyone, final bool) {
+	words := strings.Fields(strings.ToLower(line))
+	if words[0] == "host" {
 		for _, pattern := range words[1:] {
 			if strings.HasPrefix(pattern, "!") {
-				return false
+				return false, false
 			}
-			everything = everything || pattern == "*"
+			everyone = everyone || pattern == "*"
 		}
-		return everything
-	case "match":
-		words = words[1:]
-		for len(words) > 0 {
-			switch words[0] {
-			case "all", "final", "canonical":
-				words = words[1:]
-			case "host", "originalhost", "user", "localuser":
-				if len(words) < 2 || words[1] != "*" {
-					return false
-				}
-				words = words[2:]
-			default:
-				return false
-			}
-		}
-		return true
+		return everyone, false
 	}
-	return false
+	words = words[1:]
+	for len(words) > 0 {
+		switch words[0] {
+		case "all":
+			words = words[1:]
+		case "final":
+			final = true
+			words = words[1:]
+		case "host", "originalhost", "user", "localuser":
+			if len(words) < 2 || words[1] != "*" {
+				return false, final
+			}
+			words = words[2:]
+		default:
+			return false, final
+		}
+	}
+	return true, final
 }
 
 // include reads the files an Include line names, in name order. A name that
-// is not complete is under the folder of the file that holds the line.
-func (c *SSHClientConfig) include(root, pattern, block string, depth int) {
+// is not complete is under the main ssh_config's folder, whichever file holds
+// the line.
+func (c *SSHClientConfig) include(root, pattern string, block sshBlock, depth int) {
 	// Windows' own ssh_config writes its folder this way.
 	pattern = strings.Replace(pattern, "__PROGRAMDATA__", filepath.Dir(filepath.Dir(c.Path)), 1)
 	if !filepath.IsAbs(pattern) && !strings.HasPrefix(pattern, "/") {

@@ -62,7 +62,8 @@ the ML-KEM choice, or a classical proposal after the first. The reason says so.
 
 WireGuard uses X25519, which a quantum computer could break. A tunnel is ready
 only if **every peer has a pre-shared key**, which is mixed into its keys. The
-files cannot show whether that key was shared safely.
+files cannot show whether that key was shared safely. A key of all zeros counts
+as none, as WireGuard ignores it.
 
 **Check some tunnels by hand.** Rosenpass and Mullvad add a fresh pre-shared
 key while the tunnel runs. It is never written to a file, so such a tunnel
@@ -82,7 +83,11 @@ policy file changes the VPN answer only if it
 | WireGuard | `wg-quick`, systemd-networkd and NetworkManager files |
 
 These are usually readable by root only. Without root, the VPN answer is
-"unknown". A tunnel whose key NetworkManager keeps outside the file is also unknown.
+"unknown".
+
+A Libreswan or strongSwan connection in `ipsec.conf` is left out if it is never
+loaded: one with `auto=ignore`, or one with no `auto=` that others copy with
+`also=`. A tunnel whose key NetworkManager keeps outside the file is also unknown.
 
 ## Disk encryption
 

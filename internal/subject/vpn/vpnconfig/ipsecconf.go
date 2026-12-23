@@ -15,9 +15,11 @@ package vpnconfig
 //
 // A section starts at the beginning of a line; its settings are indented.
 // A connection's settings come from itself, then the connections its
-// "also=" lines name, then "conn %default". Red Hat puts the crypto policy's
-// IKE proposals in "conn %default" through an include line. A connection
-// with "auto=ignore" is not loaded, and is left out.
+// "also=" lines name (there may be several), then "conn %default". Red Hat
+// puts the crypto policy's IKE proposals in "conn %default" through an include
+// line. A connection with "auto=ignore" is not loaded, and is left out. One
+// with no "auto=" is left out too if others name it with "also=", as it is only
+// there for them to copy.
 //
 // The two programs read some settings differently:
 //
@@ -69,12 +71,18 @@ func ReadIPsecConf(root, path, software string) *IPsecConfResult {
 			byName[s.name] = s
 		}
 	}
+	copied := map[string]bool{} // named by another's also=
+	for _, s := range sections {
+		for _, name := range strings.Fields(s.settings["also"]) {
+			copied[name] = true
+		}
+	}
 	for _, s := range sections {
 		if s.name == "%default" || byName[s.name] != s {
 			continue
 		}
-		get := func(key string) (string, string) { return ipsecLookup(s, key, byName, 0) }
-		if auto, _ := get("auto"); auto == "ignore" {
+		get := func(key string) (string, string) { return ipsecLookup(s, key, byName) }
+		if auto, _ := get("auto"); strings.EqualFold(auto, "ignore") || (auto == "" && copied[s.name]) {
 			continue
 		}
 		connection := IKEConnection{Software: software, Name: s.name, File: s.file}
@@ -96,6 +104,7 @@ func ReadIPsecConf(root, path, software string) *IPsecConfResult {
 func ipsecVersion(software string, get func(string) (string, string)) string {
 	keyExchange, _ := get("keyexchange")
 	ikev2, _ := get("ikev2")
+	keyExchange, ikev2 = strings.ToLower(keyExchange), strings.ToLower(ikev2)
 	if software == "Libreswan" {
 		switch {
 		case keyExchange == "ikev1" || ikev2 == "no" || ikev2 == "never":
@@ -116,24 +125,30 @@ func ipsecVersion(software string, get func(string) (string, string)) string {
 
 // ipsecLookup gives a connection's setting: its own, then from the
 // connections its also= names (in order), then from conn %default.
-func ipsecLookup(s *ipsecSection, key string, byName map[string]*ipsecSection, depth int) (string, string) {
+func ipsecLookup(s *ipsecSection, key string, byName map[string]*ipsecSection) (value, file string) {
+	seen := map[*ipsecSection]bool{} // connections may name each other
+	if value, file = ipsecCopied(s, key, byName, seen); value != "" || s.files[key] != "" {
+		return value, file
+	}
+	if defaults := byName["%default"]; defaults != nil {
+		return ipsecCopied(defaults, key, byName, seen)
+	}
+	return "", ""
+}
+
+// ipsecCopied is ipsecLookup without conn %default.
+func ipsecCopied(s *ipsecSection, key string, byName map[string]*ipsecSection, seen map[*ipsecSection]bool) (value, file string) {
+	if seen[s] {
+		return "", ""
+	}
+	seen[s] = true
 	if value, set := s.settings[key]; set {
 		return value, s.files[key]
 	}
-	if depth > 8 {
-		return "", ""
-	}
 	for _, name := range strings.Fields(s.settings["also"]) {
-		if other := byName[name]; other != nil && other != s {
-			if value, file := ipsecLookup(other, key, byName, depth+1); value != "" {
+		if other := byName[name]; other != nil {
+			if value, file := ipsecCopied(other, key, byName, seen); value != "" {
 				return value, file
-			}
-		}
-	}
-	if depth == 0 {
-		if defaults := byName["%default"]; defaults != nil && defaults != s {
-			if value, set := defaults.settings[key]; set {
-				return value, defaults.files[key]
 			}
 		}
 	}
@@ -171,7 +186,10 @@ func readIPsecFile(root, path string, sections *[]*ipsecSection, result *IPsecCo
 			current = nil // "config setup", "ca ...": not needed
 		case current != nil && strings.Contains(line, "="):
 			key, value, _ := strings.Cut(line, "=")
-			key, value = strings.TrimSpace(key), strings.Trim(strings.TrimSpace(value), `"`)
+			key, value = strings.ToLower(strings.TrimSpace(key)), strings.Trim(strings.TrimSpace(value), `"`)
+			if key == "also" { // each line adds to the ones before
+				value = strings.TrimSpace(current.settings[key] + " " + value)
+			}
 			if _, set := current.settings[key]; !set || current.files[key] == path {
 				current.settings[key] = value
 				current.files[key] = path

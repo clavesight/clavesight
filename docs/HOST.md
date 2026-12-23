@@ -315,8 +315,8 @@ root or administrator to read the programs of other users. A program that is
 not running is not covered.
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
-that leaves every connection without ML-KEM or TLS 1.3 counts against the TLS
-answer. A program can still set its own.
+that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`
+or `Protocol`) counts against the TLS answer. A program can still set its own.
 
 ## Reference
 

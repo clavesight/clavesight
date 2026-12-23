@@ -3,6 +3,7 @@ package sysconfig
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -35,11 +36,22 @@ type OpenSSLConfig struct {
 }
 
 // tlsSettingNames are the openssl.cnf settings that change what TLS
-// allows.
+// allows, as settingName gives them.
 var tlsSettingNames = map[string]bool{
-	"MinProtocol": true, "MaxProtocol": true, "TLS.MinProtocol": true, "TLS.MaxProtocol": true,
-	"CipherString": true, "Ciphersuites": true, "Groups": true, "Curves": true,
-	"SignatureAlgorithms": true, "Options": true,
+	"minprotocol": true, "maxprotocol": true, "protocol": true,
+	"cipherstring": true, "ciphersuites": true, "groups": true, "curves": true,
+	"signaturealgorithms": true, "options": true,
+}
+
+// settingName gives the plain name of a TLS setting. OpenSSL takes capitals
+// and small letters alike, and leaves out whatever is before the first dot,
+// which is there so that a name can be used twice ("TLS.MinProtocol" and
+// "DTLS.MinProtocol").
+func settingName(name string) string {
+	if _, after, dotted := strings.Cut(name, "."); dotted {
+		name = after
+	}
+	return strings.ToLower(name)
 }
 
 // ReadOpenSSLConfig reads openssl.cnf in the folder OpenSSL was built to
@@ -104,7 +116,7 @@ func readOpenSSLFile(root, path string) (*OpenSSLConfig, error) {
 			if !found {
 				continue
 			}
-			name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+			name, value = strings.TrimSpace(name), strings.Trim(strings.TrimSpace(value), "\"'")
 			if sectionValues[section] == nil {
 				sectionValues[section] = map[string]string{}
 			}
@@ -112,10 +124,10 @@ func readOpenSSLFile(root, path string) (*OpenSSLConfig, error) {
 			if name == "providers" {
 				providerListSections[value] = true
 			}
-			if name == "activate" && (value == "1" || strings.EqualFold(value, "yes") || strings.EqualFold(value, "true")) {
+			if name == "activate" && slices.Contains([]string{"1", "yes", "true", "on"}, strings.ToLower(value)) {
 				activated[section] = true
 			}
-			if tlsSettingNames[name] {
+			if tlsSettingNames[settingName(name)] {
 				config.Settings = append(config.Settings, name+" = "+value)
 			}
 		}

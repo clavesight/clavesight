@@ -67,7 +67,7 @@ func ReadWireGuard(root string) WireGuardResult {
 	result := WireGuardResult{}
 	for _, folder := range []string{"/etc/wireguard", "/usr/local/etc/wireguard"} {
 		for _, path := range filesIn(root, folder, ".conf", &result.NotRead) {
-			if tunnel, ok := readINI(root, path, &result.NotRead); ok {
+			if tunnel, ok := readINI(root, path, true, &result.NotRead); ok {
 				result.add(wgQuickTunnel(path, tunnel))
 			}
 		}
@@ -75,23 +75,29 @@ func ReadWireGuard(root string) WireGuardResult {
 	// systemd-networkd: a file in /etc replaces one of the same name in
 	// /run or /usr/lib.
 	seen := map[string]bool{}
-	for _, folder := range []string{"/etc/systemd/network", "/run/systemd/network", "/usr/lib/systemd/network"} {
+	for _, folder := range []string{"/etc/systemd/network", "/run/systemd/network", "/usr/local/lib/systemd/network", "/usr/lib/systemd/network"} {
 		for _, path := range filesIn(root, folder, ".netdev", &result.NotRead) {
 			if seen[filepath.Base(path)] {
 				continue
 			}
 			seen[filepath.Base(path)] = true
-			if sections, ok := readINI(root, path, &result.NotRead); ok {
+			if sections, ok := readINI(root, path, false, &result.NotRead); ok {
 				if tunnel, isWireGuard := networkdTunnel(path, sections); isWireGuard {
 					result.add(tunnel)
 				}
 			}
 		}
 	}
-	for _, folder := range []string{"/etc/NetworkManager/system-connections"} {
+	// NetworkManager likewise. Ubuntu's netplan writes its files in /run.
+	seen = map[string]bool{}
+	for _, folder := range []string{"/etc/NetworkManager/system-connections", "/run/NetworkManager/system-connections", "/usr/lib/NetworkManager/system-connections"} {
 		for _, path := range filesIn(root, folder, ".nmconnection", &result.NotRead) {
+			if seen[filepath.Base(path)] {
+				continue
+			}
+			seen[filepath.Base(path)] = true
 			unreadable := []string{}
-			sections, ok := readINI(root, path, &unreadable)
+			sections, ok := readINI(root, path, false, &unreadable)
 			result.NetworkManagerNotRead += len(unreadable)
 			if ok {
 				if tunnel, isWireGuard := networkManagerTunnel(path, sections); isWireGuard {
@@ -114,8 +120,10 @@ type iniSection struct {
 }
 
 // readINI reads an INI-style file. Repeated section names stay separate
-// (each [Peer] is one peer).
-func readINI(root, path string, notRead *[]string) ([]iniSection, bool) {
+// (each [Peer] is one peer). hashEnds says that a "#" anywhere ends the line, as
+// in wg-quick's files ("[Peer] # laptop"); in the others a comment has a line of
+// its own, and "#" may be part of a value.
+func readINI(root, path string, hashEnds bool, notRead *[]string) ([]iniSection, bool) {
 	data, err := regularfile.Read(filepath.Join(root, path))
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
@@ -125,6 +133,9 @@ func readINI(root, path string, notRead *[]string) ([]iniSection, bool) {
 	}
 	sections := []iniSection{}
 	for _, line := range strings.Split(string(data), "\n") {
+		if hashEnds {
+			line, _, _ = strings.Cut(line, "#")
+		}
 		line = strings.TrimSpace(line)
 		switch {
 		case line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";"):
@@ -138,13 +149,19 @@ func readINI(root, path string, notRead *[]string) ([]iniSection, bool) {
 	return sections, true
 }
 
+// noKey is a key of 32 zero bytes, which WireGuard takes to mean "none".
+const noKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+// isPresharedKey says whether a setting's value is a pre-shared key.
+func isPresharedKey(value string) bool { return value != "" && value != noKey }
+
 // wgQuickTunnel reads a wg-quick file: the tunnel is named after the file.
 func wgQuickTunnel(path string, sections []iniSection) WireGuardTunnel {
 	tunnel := WireGuardTunnel{Name: strings.TrimSuffix(filepath.Base(path), ".conf"), File: path, Source: "wg-quick"}
 	for _, s := range sections {
 		if strings.EqualFold(s.name, "Peer") {
 			tunnel.Peers++
-			if s.settings["presharedkey"] != "" {
+			if isPresharedKey(s.settings["presharedkey"]) {
 				tunnel.WithPresharedKey++
 			}
 		}
@@ -165,7 +182,7 @@ func networkdTunnel(path string, sections []iniSection) (WireGuardTunnel, bool) 
 			}
 		case strings.EqualFold(s.name, "WireGuardPeer"):
 			tunnel.Peers++
-			if s.settings["presharedkey"] != "" || s.settings["presharedkeyfile"] != "" {
+			if isPresharedKey(s.settings["presharedkey"]) || s.settings["presharedkeyfile"] != "" {
 				tunnel.WithPresharedKey++
 			}
 		}
@@ -191,7 +208,7 @@ func networkManagerTunnel(path string, sections []iniSection) (WireGuardTunnel, 
 			tunnel.Peers++
 			flags, _ := strconv.Atoi(s.settings["preshared-key-flags"])
 			switch {
-			case s.settings["preshared-key"] != "":
+			case isPresharedKey(s.settings["preshared-key"]):
 				tunnel.WithPresharedKey++
 			case flags&(1|2) != 0:
 				tunnel.PresharedKeyUnknown++
