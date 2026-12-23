@@ -10,60 +10,52 @@ import (
 )
 
 // The explanation covers every answer that a report of its kind can give, in
-// the colour the answer has in the report, and no answer of another kind.
+// the colour the answer has in the report, and no answer of another kind. With
+// both kinds, each has a table of its own that says whose it is.
 func TestGuideCoversEveryAnswer(t *testing.T) {
+	server := [][]string{estate.KeyExchangeWords,
+		{judgement.ProofPostQuantum, judgement.ProofBoth, judgement.ProofClassical, judgement.ProofNotChecked, judgement.Unknown}}
+	machine := [][]string{estate.MachineWords,
+		{judgement.ProofPostQuantum, judgement.ProofSome, judgement.ProofClassical, judgement.ProofNoneFound, judgement.Unknown}}
 	for name, test := range map[string]struct {
 		of   guideFor
-		want []string
+		want [][][]string // for each table, the words of key exchange and of certificates
 	}{
-		"servers":  {guideFor{servers: true}, estate.KeyExchangeWords},
-		"machines": {guideFor{machines: true}, estate.MachineWords},
-		"both":     {guideFor{servers: true, machines: true}, estate.AllKeyExchangeWords},
+		"servers":  {guideFor{servers: true}, [][][]string{server}},
+		"machines": {guideFor{machines: true}, [][][]string{machine}},
+		"both":     {guideFor{servers: true, machines: true}, [][][]string{server, machine}},
 	} {
 		parts := guide(test.of)
-		got := map[string]bool{}
-		for _, word := range parts[0].words {
-			got[word.word] = true
-			if word.level != summaryLevel(word.word) || word.level == "" {
-				t.Errorf("%s: %q has the colour %q", name, word.word, word.level)
+		for i, part := range parts[:2] {
+			if len(part.tables) != len(test.want) {
+				t.Fatalf("%s, %s: %d tables, want %d", name, part.heading, len(part.tables), len(test.want))
+			}
+			for j, answers := range part.tables {
+				checkGuideTable(t, name+", "+part.heading, answers, test.want[j][i])
+				if (answers.whose != "") != (len(part.tables) > 1) {
+					t.Errorf("%s, %s: a table is headed %q", name, part.heading, answers.whose)
+				}
 			}
 		}
-		if len(got) != len(test.want) {
-			t.Errorf("%s: explains %d answers, want %d: %v", name, len(got), len(test.want), got)
-		}
-		for _, word := range test.want {
-			if !got[word] {
-				t.Errorf("%s: %q is not explained", name, word)
-			}
-		}
+		checkGuideTable(t, name+", overall", parts[2].tables[0], estate.OverallWords)
 	}
-	// The certificate's answers, which have no list of their own elsewhere.
-	server := []string{judgement.ProofPostQuantum, judgement.ProofBoth, judgement.ProofClassical, judgement.ProofNotChecked, judgement.Unknown}
-	machine := []string{judgement.ProofPostQuantum, judgement.ProofSome, judgement.ProofClassical, judgement.ProofNoneFound, judgement.Unknown}
-	for _, test := range []struct {
-		of   guideFor
-		want []string
-	}{{guideFor{servers: true}, server}, {guideFor{machines: true}, machine}} {
-		var got []string
-		for _, word := range guide(test.of)[1].words {
-			got = append(got, word.word)
-			if want := summaryLevel(word.word); want != "" && word.level != want {
-				t.Errorf("the certificate answer %q has the colour %q, want %q", word.word, word.level, want)
-			}
-		}
-		if !slices.Equal(got, test.want) {
-			t.Errorf("certificate answers: %q, want %q", got, test.want)
-		}
-	}
+}
 
-	overall := map[string]bool{}
-	for _, word := range guide(guideFor{})[2].words {
-		overall[word.word] = true
-	}
-	for _, word := range estate.OverallWords {
-		if !overall[word] {
-			t.Errorf("the overall answer %q is not explained", word)
+// checkGuideTable checks that a table explains these answers, each once, in
+// any order, and in the colours of the report.
+func checkGuideTable(t *testing.T, name string, answers guideTable, want []string) {
+	t.Helper()
+	got := []string{}
+	for _, word := range answers.words {
+		got = append(got, word.word)
+		level := summaryLevel(word.word)
+		if word.level == "" || word.meaning == "" || level != "" && word.level != level {
+			t.Errorf("%s: %q has the colour %q and the meaning %q", name, word.word, word.level, word.meaning)
 		}
+	}
+	want = slices.Sorted(slices.Values(want))
+	if slices.Sort(got); !slices.Equal(got, want) {
+		t.Errorf("%s: explains %q, want %q", name, got, want)
 	}
 }
 
@@ -78,7 +70,7 @@ func TestHowToReadLayout(t *testing.T) {
 	}
 	for name, d := range map[string]document{"text": {}, "Markdown": {markdown: true}} {
 		got := drawn(d, func(d *document) { writePlainHowToRead(d, guideFor{servers: true, machines: true}) })
-		wantInOrder(t, got, "Key exchange", "PQ only", "PQ in some software", "Overall", "Ready", "Policy")
+		wantInOrder(t, got, "Key exchange", "A server or client", "PQ only", "A machine or container image", "PQ in some software", "Overall", "Ready", "Policy")
 		if strings.Contains(got, "search box") {
 			t.Errorf("%s speaks of a search box", name)
 		}

@@ -17,11 +17,18 @@ import (
 )
 
 // guidePart is one heading of the explanation, with its sentences and the
-// words it explains.
+// answers it explains.
 type guidePart struct {
 	heading string
 	text    string
-	words   []guideWord
+	tables  []guideTable
+}
+
+// guideTable is the answers that one kind of thing can have. whose says which
+// kind, and is "" where there is only one table, which needs no name.
+type guideTable struct {
+	whose string
+	words []guideWord
 }
 
 // guideWord is one answer and its meaning. The level is its colour.
@@ -31,60 +38,65 @@ type guideWord struct{ level, word, meaning string }
 // machine's, or both, as in a readiness report.
 type guideFor struct{ servers, machines bool }
 
+// tables gives the tables an explanation needs, out of the servers' and the
+// machines'. With both, each says whose it is: a machine has many programs, so its
+// answers count them, and look out of place among a server's.
+func (of guideFor) tables(server []guideWord, machines string, machine []guideWord) []guideTable {
+	switch {
+	case of.servers && of.machines:
+		return []guideTable{{"A server or client", server}, {machines, machine}}
+	case of.machines:
+		return []guideTable{{"", machine}}
+	}
+	return []guideTable{{"", server}}
+}
+
 // guide is the explanation, in the order of the answers it explains.
 func guide(of guideFor) []guidePart {
-	keyExchange := guidePart{heading: "Key exchange",
-		text: "How two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. " +
-			"Traffic protected only by classical key exchange can be recorded today and decrypted later (\"harvest now, decrypt later\")."}
-	if of.servers {
-		keyExchange.words = append(keyExchange.words,
-			guideAnswer(judgement.PQOnly, "nothing but post-quantum key exchange is accepted"),
-			guideAnswer(judgement.PQWithFallback, "a client that prefers post-quantum gets it. Others get classical encryption"),
-			guideAnswer(judgement.ClassicalPreferred, "post-quantum is supported, but classical is chosen first"),
-			guideAnswer(judgement.EncryptionOptional, "connections with no encryption are accepted too, which anyone can read today"))
-	}
-	if of.machines {
-		keyExchange.words = append(keyExchange.words,
-			guideAnswer(judgement.PQInAll, "all the TLS and SSH software on the machine can use it, and every VPN connection asks for it first"),
-			guideAnswer(judgement.PQInSome, "some of the machine's software can use it"))
-	}
-	keyExchange.words = append(keyExchange.words,
-		guideAnswer(judgement.NoPQ, "there is no post-quantum key exchange"),
-		guideAnswer(judgement.Unknown, "the scan could not tell"))
-
-	certificate := guidePart{heading: "Certificate or host key",
-		text: "What proves who the other end is. A classical one could be forged once there is a quantum computer, " +
-			"but does not put traffic recorded today at risk.",
-		words: []guideWord{guideAnswer(judgement.ProofPostQuantum, "post-quantum: a quantum computer could not forge it")}}
-	if of.servers {
-		certificate.words = append(certificate.words, guideAnswer(judgement.ProofBoth, "both kinds, post-quantum and classical"))
-	}
-	if of.machines {
-		certificate.words = append(certificate.words, guideAnswer(judgement.ProofSome, "some of the machine's certificates are post-quantum"))
-	}
-	certificate.words = append(certificate.words,
-		guideAnswer(judgement.ProofClassical, "RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough"))
-	if of.servers {
-		// The readiness report draws this one and the next in grey.
-		certificate.words = append(certificate.words, guideWord{levelUnknown, judgement.ProofNotChecked, "the scan cannot see it, as with an IPsec VPN"})
-	}
-	if of.machines {
-		certificate.words = append(certificate.words, guideWord{levelUnknown, judgement.ProofNoneFound, "the machine has no certificates of its own"})
-	}
-	certificate.words = append(certificate.words, guideAnswer(judgement.Unknown, "the scan could not tell"))
-
+	unknown := guideAnswer(judgement.Unknown, "the scan could not tell")
 	return []guidePart{
-		keyExchange,
-		certificate,
+		{heading: "Key exchange",
+			text: "How two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. " +
+				"Traffic protected only by classical key exchange can be recorded today and decrypted later (\"harvest now, decrypt later\").",
+			tables: of.tables([]guideWord{
+				guideAnswer(judgement.PQOnly, "nothing but post-quantum key exchange is accepted"),
+				guideAnswer(judgement.PQWithFallback, "a client that prefers post-quantum gets it. Others get classical encryption"),
+				guideAnswer(judgement.ClassicalPreferred, "post-quantum is supported, but classical is chosen first"),
+				guideAnswer(judgement.EncryptionOptional, "connections with no encryption are accepted too, which anyone can read today"),
+				guideAnswer(judgement.NoPQ, "there is no post-quantum key exchange"),
+				unknown,
+			}, "A machine or container image, which has many programs", []guideWord{
+				guideAnswer(judgement.PQInAll, "all its TLS and SSH software can use post-quantum key exchange, and every VPN connection asks for it first"),
+				guideAnswer(judgement.PQInSome, "some of its software can"),
+				guideAnswer(judgement.NoPQ, "none of its software can"),
+				unknown,
+			})},
+		{heading: "Certificate or host key",
+			text: "What proves who the other end is. A classical one could be forged once there is a quantum computer, " +
+				"but does not put traffic recorded today at risk.",
+			// The readiness report draws "Not checked" and "None found" in grey.
+			tables: of.tables([]guideWord{
+				guideAnswer(judgement.ProofPostQuantum, "post-quantum: a quantum computer could not forge it"),
+				guideAnswer(judgement.ProofBoth, "both kinds, post-quantum and classical"),
+				guideAnswer(judgement.ProofClassical, "RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough"),
+				{levelUnknown, judgement.ProofNotChecked, "the scan cannot see it, as with an IPsec VPN"},
+				unknown,
+			}, "A machine, which can have many certificates", []guideWord{
+				guideAnswer(judgement.ProofPostQuantum, "all its own certificates are post-quantum"),
+				guideAnswer(judgement.ProofSome, "some of them are"),
+				guideAnswer(judgement.ProofClassical, "none of them are. The policy decides whether that is good enough"),
+				{levelUnknown, judgement.ProofNoneFound, "it has no certificates of its own"},
+				unknown,
+			})},
 		{heading: "Overall",
 			text: "The two together, judged by the policy named at the top of the report.",
-			words: []guideWord{
+			tables: []guideTable{{"", []guideWord{
 				guideAnswer(judgement.Ready, "there is nothing to do under that policy"),
 				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for a post-quantum certificate"),
 				// Its colour is that of the key exchange (statusLevel); red is the worst.
 				{levelBad, judgement.KeyExchangeNotReady, "the key exchange has to change first"},
 				guideAnswer(judgement.Unknown, "one of the two is not known, and the answer depends on it"),
-			}},
+			}}}},
 		{heading: "Policy",
 			text: "The rules that decide what is good enough. Clavesight's standard policy accepts classical certificates, " +
 				"as post-quantum ones are not yet widely available. Its strict policy does not. An organisation can also write its own."},
@@ -113,14 +125,16 @@ func writeHowToRead(text *document, of guideFor) {
 			text: "The search box and the menus beside it choose which rows are shown. The contents list jumps to a section."})
 	for _, part := range parts {
 		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n<p>%s</p>\n", html.EscapeString(part.heading), htmlText(part.text))
-		if len(part.words) == 0 {
-			continue
+		for _, answers := range part.tables {
+			if answers.whose != "" {
+				fmt.Fprintf(text, "<p class=\"whose\">%s</p>\n", html.EscapeString(answers.whose))
+			}
+			fmt.Fprintln(text, "<table>")
+			for _, word := range answers.words {
+				fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th><td>%s</td></tr>\n", htmlText(markVerdict(word.level, word.word)), htmlText(word.meaning))
+			}
+			fmt.Fprintln(text, "</table>")
 		}
-		fmt.Fprintln(text, "<table>")
-		for _, word := range part.words {
-			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th><td>%s</td></tr>\n", htmlText(markVerdict(word.level, word.word)), htmlText(word.meaning))
-		}
-		fmt.Fprintln(text, "</table>")
 	}
 	fmt.Fprintln(text, "</details>")
 }
@@ -138,12 +152,15 @@ func writePlainHowToRead(text *document, of guideFor) {
 			fmt.Fprintf(text, "  %s\n", part.heading)
 		}
 		noteAt(text, 4, part.text)
-		if len(part.words) > 0 {
-			rows := make([][]string, len(part.words))
-			for i, word := range part.words {
+		for _, answers := range part.tables {
+			fmt.Fprintln(text)
+			if answers.whose != "" {
+				noteAt(text, 4, answers.whose+":")
+			}
+			rows := make([][]string, len(answers.words))
+			for i, word := range answers.words {
 				rows[i] = []string{word.word + ":", word.meaning}
 			}
-			fmt.Fprintln(text)
 			table(text, 6, rows)
 		}
 	}
