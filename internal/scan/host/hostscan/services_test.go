@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -175,6 +176,11 @@ func TestPortIsListenedToOnce(t *testing.T) {
 		if done, why := attempt(service, name); !done || service.TLS.ServerNameSent != name || service.Speaks != "tls" {
 			t.Fatalf("%s: done %v (%s), speaks %q", name, done, why, service.Speaks)
 		}
+	}
+	// The server counts a connection when it sees it close, which can be after
+	// the scan has moved on (Windows).
+	for end := time.Now().Add(10 * time.Second); listener.silent.Load() == 0 && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if got := listener.silent.Load(); got != 1 {
 		t.Errorf("listened for a greeting %d times, want once", got)

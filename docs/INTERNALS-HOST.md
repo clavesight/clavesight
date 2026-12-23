@@ -201,7 +201,9 @@ judged by its ML-DSA half, and encryption subkeys are left out.
 Container images and stopped containers are searched as files, and named
 by reading the container tools' own records (Docker, Podman, Incus,
 containerd and so on). A path inside a container is followed the way the
-container would see it, never out to the host. For running containers, the
+container would see it, never out to the host. An image is a pile of layers, and
+a file in one counts only if no layer above it deletes or replaces the file or a
+folder it is in; a folder that two layers have is merged. For running containers, the
 services' certificates are read through the container's own view of its
 files. Nothing in a container is run.
 

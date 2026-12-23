@@ -50,18 +50,26 @@ type Image struct {
 func Read(root string) *Names {
 	n := &Names{folders: map[string][]string{}}
 	n.docker(root, "/var/lib/docker")
-	n.storage(root, "/var/lib/containers/storage")
 	for _, base := range containerdBases {
 		n.containerd(root, base) // containerd.go
 	}
-	users, _ := filepath.Glob(filepath.Join(root, "home/*/.local/share/containers/storage"))
-	for _, folder := range append(users, filepath.Join(root, "root/.local/share/containers/storage")) {
-		relative, err := filepath.Rel(root, folder)
-		if err == nil {
-			n.storage(root, "/"+filepath.ToSlash(relative))
-		}
+	for _, base := range storageBases(root) {
+		n.storage(root, base)
 	}
 	return n
+}
+
+// storageBases are the places Podman and CRI-O keep their files: the
+// machine's own first, then each user's.
+func storageBases(root string) []string {
+	bases := []string{"/var/lib/containers/storage", "/root/.local/share/containers/storage"}
+	users, _ := filepath.Glob(filepath.Join(root, "home/*/.local/share/containers/storage"))
+	for _, folder := range users {
+		if relative, err := filepath.Rel(root, folder); err == nil {
+			bases = append(bases, "/"+filepath.ToSlash(relative))
+		}
+	}
+	return bases
 }
 
 // containerdPath is a snapshot of containerd: Kubernetes' node runtime, with
@@ -207,42 +215,55 @@ func (n *Names) docker(root, base string) {
 	}
 }
 
+// storageEntry is a layer, an image or a container in the lists of the
+// containers/storage library.
+type storageEntry struct {
+	ID, Parent, Layer string
+	Names             []string
+}
+
+// label is the entry's name, or the start of its number.
+func (e storageEntry) label() string {
+	if len(e.Names) > 0 {
+		return e.Names[0]
+	}
+	return short(e.ID)
+}
+
+// storageList reads the lists in one of the library's folders. What belongs to
+// a container that is to leave nothing behind ("podman run --rm", and CRI-O's)
+// is in a second list, whose name starts with "volatile-".
+func storageList(root, base, folder, file string) []storageEntry {
+	all := []storageEntry{}
+	for _, name := range []string{file, "volatile-" + file} {
+		entries := []storageEntry{}
+		readJSON(filepath.Join(root, base, folder, name), &entries)
+		all = append(all, entries...)
+	}
+	return all
+}
+
 // storage reads the containers/storage library's lists under base.
 func (n *Names) storage(root, base string) {
-	type entry struct {
-		ID, Parent, Layer string
-		Names             []string
-	}
-	list := func(file string) []entry {
-		entries := []entry{}
-		readJSON(filepath.Join(root, base, file), &entries)
-		return entries
-	}
 	parents := map[string]string{}
-	for _, layer := range list("overlay-layers/layers.json") {
+	for _, layer := range storageList(root, base, "overlay-layers", "layers.json") {
 		parents[layer.ID] = layer.Parent
 	}
-	label := func(e entry) string {
-		if len(e.Names) > 0 {
-			return e.Names[0]
-		}
-		return short(e.ID)
-	}
-	for _, image := range list("overlay-images/images.json") {
+	for _, image := range storageList(root, base, "overlay-images", "images.json") {
 		// An image's layers are its top one and everything below it.
 		seen := map[string]bool{}
 		layers := []string{}
 		for layer := image.Layer; layer != "" && !seen[layer]; layer = parents[layer] {
 			seen[layer] = true
-			n.add(base+"/overlay/"+layer+"/diff", "Podman image "+label(image))
+			n.add(base+"/overlay/"+layer+"/diff", "Podman image "+image.label())
 			layers = append([]string{base + "/overlay/" + layer + "/diff"}, layers...)
 		}
-		n.Images = append(n.Images, Image{Name: "Podman image " + label(image), Layers: layers})
+		n.Images = append(n.Images, Image{Name: "Podman image " + image.label(), Layers: layers})
 	}
-	for _, container := range list("overlay-containers/containers.json") {
+	for _, container := range storageList(root, base, "overlay-containers", "containers.json") {
 		if container.Layer != "" {
-			n.add(base+"/overlay/"+container.Layer+"/diff", "Podman container "+label(container))
-			n.Images = append(n.Images, Image{Name: "Podman container " + label(container) + " (its own files)", Layers: []string{base + "/overlay/" + container.Layer + "/diff"}, Container: true})
+			n.add(base+"/overlay/"+container.Layer+"/diff", "Podman container "+container.label())
+			n.Images = append(n.Images, Image{Name: "Podman container " + container.label() + " (its own files)", Layers: []string{base + "/overlay/" + container.Layer + "/diff"}, Container: true})
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -123,33 +124,78 @@ func (v *View) Locate(path string) string {
 // lookup finds name in the folder done, in the highest layer that has it.
 // info is nil if there is none, or a higher layer deleted it.
 func (v *View) lookup(done []string, name string) (string, fs.FileInfo) {
-layers:
+	path := append(slices.Clone(done), name)
 	for _, layer := range v.layers {
-		folder := filepath.Join(v.root, layer)
-		for _, part := range done {
-			folder = filepath.Join(folder, part)
-			info, err := os.Lstat(folder)
-			if os.IsNotExist(err) {
-				continue layers // this layer does not have the folder
-			}
-			if err != nil || !info.IsDir() {
-				return "", nil // replaced or deleted: hides lower layers
-			}
+		info, hides := lookInLayer(filepath.Join(v.root, layer), path)
+		if info != nil {
+			return layer, info
 		}
-		info, err := os.Lstat(filepath.Join(folder, name))
-		if os.IsNotExist(err) {
-			if _, err := os.Lstat(filepath.Join(folder, ".wh."+name)); err == nil {
-				return "", nil // deleted
-			}
-			continue
+		if hides {
+			break
 		}
-		// A character device is how overlayfs marks a deleted file.
-		if err != nil || info.Mode()&fs.ModeCharDevice != 0 {
-			return "", nil
-		}
-		return layer, info
 	}
 	return "", nil
+}
+
+// lookInLayer looks for a path, given as its parts, in one layer. info is nil
+// if the layer does not have it; hides then says whether the layer deleted or
+// replaced it, or a folder it is in, so that a lower layer's copy is not seen.
+func lookInLayer(layer string, path []string) (info fs.FileInfo, hides bool) {
+	at := layer
+	for i, part := range path {
+		folder := at
+		at = filepath.Join(folder, part)
+		found, err := os.Lstat(at)
+		if os.IsNotExist(err) {
+			_, err := os.Lstat(filepath.Join(folder, ".wh."+part))
+			return nil, hides || err == nil // with the marker, deleted
+		}
+		// A character device is how overlayfs marks a deleted file.
+		if err != nil || found.Mode()&fs.ModeCharDevice != 0 {
+			return nil, true
+		}
+		if i == len(path)-1 {
+			return found, false
+		}
+		if !found.IsDir() {
+			return nil, true // replaced by something that is not a folder
+		}
+		hides = hides || isOpaque(at)
+	}
+	return nil, hides
+}
+
+// isOpaque says whether a layer's folder replaces the folder of that name in
+// the layers below, and is not merged with it: an image that deletes a folder
+// and makes it again. overlayfs marks it with an attribute, which only root can
+// read ("trusted"; "user" is Podman's without root), and fuse-overlayfs with
+// a file.
+func isOpaque(folder string) bool {
+	if _, err := os.Lstat(filepath.Join(folder, ".wh..wh..opq")); err == nil {
+		return true
+	}
+	return attribute(folder, "trusted.overlay.opaque") == "y" || attribute(folder, "user.overlay.opaque") == "y"
+}
+
+// Hidden says whether something found in one layer of an image is hidden by
+// the layers above it, which delete or replace it. inside is its path within
+// the layer. A folder that a layer above has too is not hidden, as the two are
+// merged: an image can add a certificate to the Java of the image it is made
+// from.
+func Hidden(root, layer string, above []string, inside string) bool {
+	parts := strings.Split(strings.Trim(filepath.ToSlash(inside), "/"), "/")
+	own, err := os.Lstat(filepath.Join(root, layer, inside))
+	folder := err == nil && own.IsDir()
+	for _, upper := range above {
+		info, hides := lookInLayer(filepath.Join(root, upper), parts)
+		if hides {
+			return true
+		}
+		if info != nil && !(folder && info.IsDir() && !isOpaque(filepath.Join(root, upper, inside))) {
+			return true
+		}
+	}
+	return false
 }
 
 // Rooted gives the view of a folder that is a whole file system's "/": a
