@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -310,14 +311,13 @@ func verdictCell(c certreport.CertificateFile, v *judgement.Report, d subject.Dr
 	key := v.Of(certreport.PartCertificateFileKey, c.SHA256Fingerprint)
 	signature := v.Of(certreport.PartCertificateFileSig, c.SHA256Fingerprint)
 	if c.SelfSigned || signature.Classification == "" || signature.Classification == key.Classification {
+		// The key's reasons, then those of the signature's that the key's do
+		// not give already.
 		reasons := []string{}
-		for _, reason := range []string{d.ExtraReasons(key), d.ExtraReasons(signature)} {
-			if reason != "" && !strings.Contains(strings.Join(reasons, "; "), reason) {
+		for _, reason := range strings.Split(d.ExtraReasons(key)+"; "+d.ExtraReasons(signature), "; ") {
+			if reason != "" && !slices.Contains(reasons, reason) {
 				reasons = append(reasons, reason)
 			}
-		}
-		if c.SelfSigned {
-			reasons = reasons[:min(len(reasons), 1)]
 		}
 		return d.ClassCell(key.Classification, strings.Join(reasons, "; "))
 	}

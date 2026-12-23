@@ -1,0 +1,1629 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT READINESS REPORT
+===========================
+Results file:  v0.7.1.jsonl
+Made:          (now)
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+"Key exchange" is how two computers agree their encryption keys. PQ means post-quantum: safe from a
+future quantum computer. Traffic protected only by classical key exchange can be recorded today and
+decrypted later ("harvest now, decrypt later"). "PQ with fallback" means that a client that prefers PQ
+gets it, and only others get classical encryption. "Classical preferred" means that PQ is supported, but
+classical is chosen first, and "Encryption optional" that connections with no encryption are accepted
+too. The certificate or host key proves who the other end is. A classical one could be forged once there
+is a quantum computer, but does not put traffic recorded today at risk. "Overall" is the two together,
+under the policy. Each answer is the one in that result's own summary.
+
+KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
+Servers       0      0                    0                    1        2                 0        3
+Clients       0      0                    0                    0        1                 0        1
+
+KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL
+Machines      0      1                    0        0                   1
+Images        0      0                    1        0                   1
+
+OVERALL   KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
+Servers   0                       1        0                      2      3
+Machines  1                       0        0                      0      1
+Clients   0                       0        0                      1      1
+
+SERVERS
+-------
+  Every server in the results file, with the answers of its own summary.
+  SERVER                            SERVICE        KEY EXCHANGE      CERTIFICATE OR HOST KEY  OVERALL
+  172.28.135.60:443 over QUIC on    HTTP/3 (QUIC)  Unknown           Unknown                  Unknown
+  localhost.localdomain
+      Reason:   no TLS version was accepted
+  172.28.135.60:443 on              HTTPS (TLS)    PQ with fallback  Classical                Ready
+  localhost.localdomain
+      Reason:   X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024; also accepts classical key
+                exchange
+  172.28.135.80:22 on               SSH            PQ with fallback  Classical                Ready
+  localhost.localdomain
+      Reason:   mlkem768nistp256-sha256, mlkem1024nistp384-sha384; also accepts classical key exchange
+      Machine:  localhost.localdomain (PQ in some software)
+
+MACHINES
+--------
+  Every machine scanned with "clavesight host", with the answers of its own summary.
+  localhost.localdomain (AlmaLinux 10.0 (Purple Lion))
+    Key exchange:  PQ in some software
+    Certificates:  Classical
+    Overall:       Key exchange not ready
+    TLS:           partly
+    SSH:           ready
+    VPN:           partly
+    Data at rest:  none found
+    TPM:           TPM 2.0, IBM SW TPM, firmware 8217.4131.22.13878
+    Serves:        172.28.135.80:22 on localhost.localdomain
+    Why:
+      * VPN: strongSwan connection defaults-only: no proposals set, so strongSwan's default ones apply,
+        which have no ML-KEM (/etc/strongswan/swanctl/conf.d/pq.conf)
+      * VPN: Libreswan connection pq-libreswan: names ML-KEM-768, but in FIPS mode Libreswan refuses
+        ML-KEM and does not load the connection (/etc/ipsec.d/cstest.conf)
+      * VPN: Libreswan connection policy-libreswan: no ML-KEM in its proposals (/etc/ipsec.d/cstest.conf)
+      * VPN: WireGuard tunnel wg-plain (wg-quick): no pre-shared key, so X25519 alone protects the
+        traffic (/etc/wireguard/wg-plain.conf)
+      * VPN: WireGuard tunnel nm-office (NetworkManager): the pre-shared key of 1 peer is kept outside
+        the file (/etc/NetworkManager/system-connections/nm-office.nmconnection)
+      * TLS: nginx setting `ssl_ecdh_curve`: line 12 (`ssl_ecdh_curve prime256v1`) allows no ML-KEM
+        group. To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its TLS
+        library is OpenSSL 3.5 or later (an older one does not know the name, and the server may not
+        start) (/etc/nginx/conf.d/cstest.conf)
+      * TLS: nginx setting `ssl_protocols`: line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off, which
+        post-quantum key exchange needs. To fix: allow `TLSv1.3`, or remove the line
+        (/etc/nginx/conf.d/cstest.conf)
+      * TLS: Apache setting `sslopensslconfcmd`: line 6 (`sslopensslconfcmd Groups prime256v1`) allows no
+        ML-KEM group. To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if
+        its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the server may
+        not start) (/etc/httpd/conf.d/cstest.conf)
+      * TLS: PostgreSQL 16 setting `ssl_ecdh_curve`: `ssl_ecdh_curve` is not set (`prime256v1`) is one
+        classical curve, and PostgreSQL before 18 can be given no more. To fix: upgrade to PostgreSQL 18
+        or later with OpenSSL 3.5 or later, and set `ssl_groups =
+        'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` (/var/lib/pgsql/data/postgresql.conf)
+      * TLS: Postfix 3.8.5 setting `tls_eecdh_auto_curves`: `tls_eecdh_auto_curves` is not set (`X25519
+        X448 prime256v1 secp521r1 secp384r1`) allows no ML-KEM group, and this Postfix cannot be given
+        one. To fix: upgrade to Postfix 3.10 or later, or to 3.8.8 or later and set
+        `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing (ML-KEM also needs OpenSSL 3.5 or
+        later) (/etc/postfix/main.cf)
+      * TLS: Java 21.0.13.1: FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519
+        (/usr/lib/jvm/java-21-openjdk) [on disk, not running]
+      * TLS: Java 25.0.5.1: FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519
+        (/usr/lib/jvm/java-25-openjdk) [on disk, not running]
+      * VPN: Libreswan 5.4.2: in FIPS mode Libreswan refuses ML-KEM (/usr/libexec/ipsec/pluto) [on disk,
+        not running]
+    Certificates found:
+      * exim.alma.test (private key: key file next to it, /etc/pki/tls/private/exim.pem): no (key RSA
+        2048 bits classical) [used by Exim, running]
+      * localhost (private key: key file next to it, /etc/pki/tls/private/localhost.key): no (key RSA
+        2048 bits classical; signature RSA with SHA-256 classical; issuer localhost key RSA 2048 bits
+        classical) [used by Apache, running]
+      * localhost.localdomain (private key: key file next to it, /etc/pki/cstest/key.pem): no (key ECDSA
+        P-256 classical) [used by Apache, Dovecot, Postfix, nginx, vsftpd, running]
+      * imap.example.com (private key: key file next to it, /etc/pki/dovecot/private/dovecot.pem): no
+        (key RSA 3072 bits classical) [used by Dovecot, running]
+      * ftp.example.test (private key: key file next to it, /srv/tls/ftp.key): no (key ECDSA P-256
+        classical) [used by ProFTPD, running]
+      * ... and 8 more certificates (all are listed with `--format` csv, html or json)
+
+CONTAINER IMAGES
+----------------
+  The container images found on the machines, each judged on its own software.
+  IMAGE                                        MACHINE                KEY EXCHANGE  REASON
+  Podman image docker.io/library/nginx:alpine  localhost.localdomain  Unknown       
+
+CLIENTS
+-------
+  The clients recorded in listening mode, with the answers of their own summaries.
+  CLIENT                                     PROTOCOL  KEY EXCHANGE      CERTIFICATES ACCEPTED  OVERALL
+  client 127.0.0.1 of localhost.localdomain  TLS       PQ with fallback  PQ with fallback       Ready
+      Reason:   SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024; also accepts classical key
+                exchange
+      Machine:  localhost.localdomain (PQ in some software)
+
+NOT SCANNED
+-----------
+  The targets whose latest scan failed, so they have no answer.
+  * 127.0.0.1 port 9 on localhost.localdomain: cannot connect to 127.0.0.1:9: dial tcp 127.0.0.1:9:
+    connect: connection refused (at 2026-12-20T13:10:10Z)
+
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     172.28.135.60 port 443 (IP address 172.28.135.60)
+Service:    HTTPS (TLS)
+Detection:  detected automatically (the server waited for the client to speak first); service name
+            guessed from the port number
+Scanned:    2026-12-20 13:10:08 UTC, took 2.2 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  PQ with fallback (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024; also accepts
+               classical key exchange)
+Certificate:   Classical
+Overall:       Ready
+HTTP/3:        Unknown (a service of its own: see the QUIC report below)
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * Protocol version: TLS 1.3 (compliant)
+  * 3 TLS 1.3 key exchange groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 (compliant)
+  * TLS 1.3 cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
+  * Protocol version: TLS 1.2 (compliant; fallback for clients without post-quantum)
+  * 3 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256), secp384r1 (P-384) (compliant; fallback for
+    clients without post-quantum)
+  * 3 TLS 1.2 ECDHE curves: x25519, secp256r1 (P-256), secp384r1 (P-384) (compliant; fallback for clients
+    without post-quantum)
+  * 3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512
+    (compliant; post-quantum certificates and keys are not yet widely available)
+  * 3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512
+    (compliant; post-quantum certificates and keys are not yet widely available)
+  * 3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (compliant;
+    post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature
+    padding; RSA-PSS is preferred)
+  * TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (compliant; AES-128: Grover's algorithm halves its
+    strength, so AES-256 is preferred)
+  * TLS 1.2 cipher suite: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 (compliant; ECDHE: fallback for clients
+    without post-quantum)
+  * TLS 1.2 cipher suite: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (compliant; ECDHE: fallback for clients
+    without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+  * TLS 1.2 cipher suite: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384 (compliant; ECDHE: fallback for clients
+    without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)
+  * TLS 1.2 cipher suite: TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256 (compliant; ECDHE: fallback for clients
+    without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred; CBC:
+    the mode does not check integrity itself; AEAD modes are preferred)
+  * Certificate key: RSA 2048 bits in certificate CN=server2028.pqc.test (compliant; RSA: post-quantum
+    certificates and keys are not yet widely available)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * TLS 1.2 signature scheme: rsa_pkcs1_sha1 (legacy) (SHA-1: deprecated)
+  * 4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256,
+    TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward
+    secrecy; quantum-vulnerable)
+  * 2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA
+    (HMAC-SHA-1: deprecated)
+  * 2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA
+    (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  VERSION  OFFERED  COMPLIANCE
+  TLS 1.3  yes      compliant
+  TLS 1.2  yes      compliant (fallback for clients without post-quantum)
+  TLS 1.1  no       
+  TLS 1.0  no       
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  TLS 1.3 groups
+  The server enforces its own order: this is its preference.
+    NAME                ID      COMPLIANCE
+    X25519MLKEM768      0x11EC  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+    secp384r1 (P-384)   0x0018  compliant (P-384: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    x25519              0x001D  compliant (X25519: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    secp256r1 (P-256)   0x0017  compliant (P-256: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    SecP256r1MLKEM768   0x11EB  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+    SecP384r1MLKEM1024  0x11ED  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+  TLS 1.2 and older: ECDHE curves
+  The server enforces its own order: this is its preference.
+    NAME               ID      COMPLIANCE
+    secp384r1 (P-384)  0x0018  compliant (P-384: fallback for clients without post-quantum)
+    x25519             0x001D  compliant (X25519: fallback for clients without post-quantum)
+    secp256r1 (P-256)  0x0017  compliant (P-256: fallback for clients without post-quantum)
+  TLS 1.2 and older: DHE prime sizes
+    (none found)
+  TLS 1.2 and older: other
+    RSA key transport (no forward secrecy):  yes
+
+CIPHER SUITES
+-------------
+  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
+  exchange; in TLS 1.3 only the encryption.
+  TLS 1.3
+  The server enforces its own order: this is its preference.
+    NAME                    KEY EXCHANGE        ID      COMPLIANCE
+    TLS_AES_256_GCM_SHA384  see TLS 1.3 groups  0x1302  compliant
+        Authentication:  see TLS 1.3 signature schemes
+    TLS_AES_128_GCM_SHA256  see TLS 1.3 groups  0x1301  compliant
+        Authentication:  see TLS 1.3 signature schemes
+        Compliance:      (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+  TLS 1.2
+  The server enforces its own order: this is its preference.
+    NAME                                   KEY EXCHANGE  AUTHENTICATION  ID      COMPLIANCE
+    TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384  ECDHE         RSA             0xC030  compliant
+        Compliance:  (ECDHE: fallback for clients without post-quantum)
+    TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256  ECDHE         RSA             0xC02F  compliant
+        Compliance:  (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                     halves its strength, so AES-256 is preferred)
+    TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384  ECDHE         RSA             0xC028  compliant
+        Compliance:  (ECDHE: fallback for clients without post-quantum; CBC: the mode does not check
+                     integrity itself; AEAD modes are preferred)
+    TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256  ECDHE         RSA             0xC027  compliant
+        Compliance:  (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                     halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity
+                     itself; AEAD modes are preferred)
+    TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA     ECDHE         RSA             0xC014  non-compliant
+        Compliance:  (HMAC-SHA-1: deprecated)
+    TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA     ECDHE         RSA             0xC013  non-compliant
+        Compliance:  (HMAC-SHA-1: deprecated)
+    TLS_RSA_WITH_AES_256_GCM_SHA384        RSA           RSA             0x009D  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)
+    TLS_RSA_WITH_AES_128_GCM_SHA256        RSA           RSA             0x009C  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)
+    TLS_RSA_WITH_AES_256_CBC_SHA256        RSA           RSA             0x003D  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)
+    TLS_RSA_WITH_AES_128_CBC_SHA256        RSA           RSA             0x003C  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)
+    TLS_RSA_WITH_AES_256_CBC_SHA           RSA           RSA             0x0035  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1:
+                     deprecated)
+    TLS_RSA_WITH_AES_128_CBC_SHA           RSA           RSA             0x002F  non-compliant
+        Compliance:  (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1:
+                     deprecated)
+
+SIGNATURE SCHEMES
+-----------------
+  The algorithms for proving a server's identity. A server can only use one that matches the key in its
+  certificate.
+  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
+  on the key exchange.
+  TLS 1.3
+    NAME                 ID      COMPLIANCE
+    rsa_pss_rsae_sha256  0x0804  compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+    rsa_pss_rsae_sha384  0x0805  compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+    rsa_pss_rsae_sha512  0x0806  compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+  TLS 1.2
+    NAME                     ID      COMPLIANCE
+    rsa_pss_rsae_sha256      0x0804  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available)
+    rsa_pss_rsae_sha384      0x0805  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available)
+    rsa_pss_rsae_sha512      0x0806  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available)
+    rsa_pkcs1_sha256         0x0401  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                     is preferred)
+    rsa_pkcs1_sha384         0x0501  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                     is preferred)
+    rsa_pkcs1_sha512         0x0601  compliant (RSA: post-quantum certificates and keys are not yet
+                                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                     is preferred)
+    rsa_pkcs1_sha1 (legacy)  0x0201  non-compliant (SHA-1: deprecated)
+
+CERTIFICATES
+------------
+  The certificates the server sent, and the certificate authorities above each one.
+  Certificate 1
+    Subject:          CN=server2028.pqc.test
+    Issuer:           CN=server2028.pqc.test
+    Host names:       server2028.pqc.test, server2028
+    Valid:            2026-12-08 to 2027-06-08
+    Public key:       RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet
+                      widely available)]
+    Signed with:      RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)
+    SHA-256:          8e795fd2ade77c2ed32cfad611d929dbc694948f0100d9e63e8cdd0db3c5617c
+    Issuer found:     (self-signed)
+    Key identifiers:  subject 5708ccd5de2cbf7fc61c4f652816d2ed00903e9c, authority (none)
+    Trusted:          no: it does not lead to a certificate authority this machine trusts
+    Seen during:      TLS 1.2 handshake, RSA authentication; standard connection (TLS 1.3)
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The
+    signature itself is encrypted in TLS 1.3, so it was not verified directly.
+  * The line under each cipher suite list says whether the order is the server's own preference or only
+    the order Clavesight offered them in.
+  * Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else
+    the server supports is not shown.
+  * SSL 2.0 and SSL 3.0 are not tested.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+HTTPS REQUEST
+-------------
+  Whether the web server sends visitors to another address, which may need scanning too.
+  Requested:  https://172.28.135.60/
+  Answer:     200 OK
+  HTTP/3:     advertised (h3=":443"; ma=86400): scanned: see the QUIC report
+
+#############################################
+# QUIC (HTTP/3): 172.28.135.60 UDP PORT 443 #
+#############################################
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     172.28.135.60 port 443 (IP address 172.28.135.60)
+Service:    HTTP/3 (QUIC)
+Detection:  advertised by the HTTPS server on 172.28.135.60 port 443 (Alt-Svc)
+Scanned:    2026-12-20 13:10:10 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS version was accepted)
+Certificate:   Unknown
+Overall:       Unknown
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  VERSION  OFFERED  COMPLIANCE
+  TLS 1.3  no       
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  TLS 1.3 groups
+    (none found)
+  TLS 1.2 and older: ECDHE curves
+    (none found)
+  TLS 1.2 and older: DHE prime sizes
+    (none found)
+  TLS 1.2 and older: other
+    RSA key transport (no forward secrecy):  no
+
+CIPHER SUITES
+-------------
+  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
+  exchange; in TLS 1.3 only the encryption.
+  (none found)
+
+SIGNATURE SCHEMES
+-----------------
+  The algorithms for proving a server's identity. A server can only use one that matches the key in its
+  certificate.
+  No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends
+  on the key exchange.
+  TLS 1.3
+    (none found)
+  TLS 1.2
+    (none found)
+
+CERTIFICATES
+------------
+  The certificates the server sent, and the certificate authorities above each one.
+  (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * the server answered but the QUIC handshake failed: peer closed connection: CONNECTION_REFUSED: "".
+    Many servers need a host name: give it with -sni NAME
+
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     172.28.135.80 port 22 (IP address 172.28.135.80)
+Service:    SSH
+Detection:  detected automatically from the server's greeting
+Scanned:    2026-12-20 13:10:08 UTC, took 0.3 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Server banner:  SSH-2.0-OpenSSH_9.9
+
+Key exchange:  PQ with fallback (mlkem768nistp256-sha256, mlkem1024nistp384-sha384; also accepts
+               classical key exchange)
+Host key:      Classical
+Overall:       Ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * 2 key exchanges: mlkem768nistp256-sha256, mlkem1024nistp384-sha384 (compliant)
+  * 2 encryption algorithms: aes256-gcm@openssh.com, aes256-ctr (compliant)
+  * 4 integrity algorithms: hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512,
+    hmac-sha2-256 (compliant)
+  * 7 key exchanges: ecdh-sha2-nistp256, ecdh-sha2-nistp384, ecdh-sha2-nistp521,
+    diffie-hellman-group18-sha512, diffie-hellman-group16-sha512, diffie-hellman-group-exchange-sha256,
+    diffie-hellman-group14-sha256 (compliant; fallback for clients without post-quantum)
+  * Host key algorithm: ecdsa-sha2-nistp256 (compliant; ECDSA, P-256: post-quantum certificates and keys
+    are not yet widely available)
+  * 2 host key algorithms: rsa-sha2-512, rsa-sha2-256 (compliant; post-quantum certificates and keys are
+    not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+  * 2 encryption algorithms: aes128-gcm@openssh.com, aes128-ctr (compliant; AES-128: Grover's algorithm
+    halves its strength, so AES-256 is preferred)
+  * 2 host keys: RSA 3072 bits, ECDSA P-256 (compliant; post-quantum certificates and keys are not yet
+    widely available)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  (none)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  NAME                                  COMPLIANCE
+  mlkem768nistp256-sha256               compliant
+      Type:        hybrid post-quantum (post-quantum + elliptic curve)
+      Algorithm:   ML-KEM-768 combined with NIST P-256
+  mlkem1024nistp384-sha384              compliant
+      Type:        hybrid post-quantum (post-quantum + elliptic curve)
+      Algorithm:   ML-KEM-1024 combined with NIST P-384
+  ecdh-sha2-nistp256                    compliant (P-256: fallback for clients without post-quantum)
+      Type: elliptic curve Diffie-Hellman   Algorithm: NIST P-256
+  ecdh-sha2-nistp384                    compliant (P-384: fallback for clients without post-quantum)
+      Type: elliptic curve Diffie-Hellman   Algorithm: NIST P-384
+  ecdh-sha2-nistp521                    compliant (P-521: fallback for clients without post-quantum)
+      Type: elliptic curve Diffie-Hellman   Algorithm: NIST P-521
+  diffie-hellman-group-exchange-sha256  compliant
+      Type:        finite-field Diffie-Hellman, group chosen by server
+      Algorithm:   group size chosen by the server
+      Compliance:  (FFDH-server-chosen: fallback for clients without post-quantum)
+  diffie-hellman-group14-sha256         compliant (FFDH-2048: fallback for clients without post-quantum)
+      Type: finite-field Diffie-Hellman   Algorithm: 2048-bit group
+  diffie-hellman-group16-sha512         compliant (FFDH-4096: fallback for clients without post-quantum)
+      Type: finite-field Diffie-Hellman   Algorithm: 4096-bit group
+  diffie-hellman-group18-sha512         compliant (FFDH-8192: fallback for clients without post-quantum)
+      Type: finite-field Diffie-Hellman   Algorithm: 8192-bit group
+
+ENCRYPTION
+----------
+  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
+  from preferring 256-bit keys.
+  NAME                    COMPLIANCE
+  aes256-gcm@openssh.com  compliant
+      Algorithm:   AES-256 in GCM mode (authenticated: no separate MAC)
+  aes256-ctr              compliant
+      Algorithm:   AES-256 in CTR mode
+  aes128-gcm@openssh.com  compliant
+      Algorithm:   AES-128 in GCM mode (authenticated: no separate MAC)
+      Compliance:  (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+  aes128-ctr              compliant
+      Algorithm:   AES-128 in CTR mode
+      Compliance:  (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+
+INTEGRITY (MAC)
+---------------
+  How each message is checked for tampering, when the cipher does not do it itself.
+  NAME                           ALGORITHM                       COMPLIANCE
+  hmac-sha2-256-etm@openssh.com  HMAC-SHA-256, encrypt-then-MAC  compliant
+  hmac-sha2-512-etm@openssh.com  HMAC-SHA-512, encrypt-then-MAC  compliant
+  hmac-sha2-256                  HMAC-SHA-256                    compliant
+  hmac-sha2-512                  HMAC-SHA-512                    compliant
+
+COMPRESSION
+-----------
+  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  NAME              MEANING
+  none              no compression
+  zlib@openssh.com  zlib compression, started only after the user has logged in
+
+HOST KEY ALGORITHMS
+-------------------
+  The kinds of host key that can prove the server's identity.
+  NAME                 ALGORITHM              COMPLIANCE
+  rsa-sha2-512         RSA with SHA-512       compliant (RSA: post-quantum certificates and keys are not
+                                              yet widely available; PKCS1-v1.5: older RSA signature
+                                              padding; RSA-PSS is preferred)
+  rsa-sha2-256         RSA with SHA-256       compliant (RSA: post-quantum certificates and keys are not
+                                              yet widely available; PKCS1-v1.5: older RSA signature
+                                              padding; RSA-PSS is preferred)
+  ecdsa-sha2-nistp256  ECDSA with NIST P-256  compliant (ECDSA, P-256: post-quantum certificates and keys
+                                              are not yet widely available)
+
+PROTOCOL FEATURES SIGNALLED
+---------------------------
+  Names in the key exchange list that announce extensions rather than algorithms.
+  NAME                          MEANING
+  ext-info-s                    server supports extension negotiation (RFC 8308)
+  kex-strict-s-v00@openssh.com  server supports strict key exchange (protection against the Terrapin
+                                attack)
+
+HOST KEYS
+---------
+  The server's own keys, which prove its identity to clients.
+  Host key 1
+    Type:         ssh-rsa
+    Key:          RSA 3072 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                  available)]
+    Fingerprint:  SHA256:xos0AoXrE+oxx7l8l+WJbIW1Mb5rhzpL9GEYMB+8t8E
+    Used for:     rsa-sha2-512, rsa-sha2-256
+  Host key 2
+    Type:         ecdsa-sha2-nistp256
+    Key:          ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                  widely available)]
+    Fingerprint:  SHA256:qlbOLp1WADILEYlWko89csZWLfbp9QLy3tdVLgKcHkw
+    Used for:     ecdsa-sha2-nistp256
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * Algorithms are listed in the order the server gives them. In SSH the client's own order decides which
+    one is used.
+  * For diffie-hellman-group-exchange methods the server picks the group size during the connection;
+    Clavesight does not measure it.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        localhost.localdomain
+Machine ID:     5bba1bd9dde58877 (from system)
+System:         AlmaLinux 10.0 (Purple Lion) (almalinux)
+Architecture:   amd64
+Addresses:      10.99.0.1, 10.99.0.1, 172.28.135.80
+Administrator:  yes
+FIPS mode:      on
+Packages from:  rpm
+TPM:            2.0, IBM SW TPM, firmware 8217.4131.22.13878
+Scanned:        2026-12-20 13:10:12 UTC, took 1.1 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  PQ in some software (TLS partly, SSH ready, VPN partly)
+Certificates:  Classical
+Overall:       Key exchange not ready
+
+WHAT WAS SEARCHED
+-----------------
+  Where the scan looked for cryptography on this machine's disks.
+  Searched:      /etc (364 folders, 1045 files, in 0.0 seconds)
+  Ignored:       (none)
+  Not readable:  0 folders, 0 archives
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
+    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    Note: the IN USE BY column covers all 58 processes that were running during the scan. Software that
+          nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
+          towards the overall answer at the top of the report. The exception is software that programs on
+          the disk need ("installed software links to it"): they can start at any time, so it counts.
+    Note: where "(not from a package)" is shown after a path, that file was not installed by the system's
+          package manager, so system updates will not change it. It may have come with another program or
+          from another installer (such as pip or a vendor's setup program), or been installed manually.
+
+    Libraries (5 of 5 ready)
+      NAME                             FOR  POST-QUANTUM  COMPLIANCE
+      GnuTLS 3.8.10                    TLS  ready         compliant
+      NSS 3.124                        TLS  ready         compliant
+      OpenSSL 4.1.1                    TLS  ready         compliant
+      OpenSSL 3.5.10                   TLS  ready         compliant
+      old OpenSSL 3.5.9 still running  TLS  ready         not assessed
+
+    Runtimes (0 of 2 ready)
+      Each runtime's own settings, trust store and security providers are in Platforms.
+      NAME            FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      Java 21.0.13.1  TLS  not ready     non-compliant  Not running
+          Reason:      FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519
+          Path:        /usr/lib/jvm/java-21-openjdk
+      Java 25.0.5.1   TLS  not ready     non-compliant  Not running
+          Reason:      FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519
+          Compliance:  (post-quantum key exchange backported, but not known to be on by default; to see,
+                       scan a server that runs on this Java, or point a client at clavesight listen)
+          Path:        /usr/lib/jvm/java-25-openjdk
+
+    Settings (5 holding back post-quantum key exchange, 3 with no effect seen)
+      Every setting read from the configuration of an installed service. A setting that is not listed is
+      left to the TLS library, unless a row says the service has its own default.
+      NAME                                           FOR  POST-QUANTUM
+      nginx setting `ssl_ecdh_curve`                 TLS  not ready
+          Reason:  Line 12 (`ssl_ecdh_curve prime256v1`) allows no ML-KEM group.
+                   To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its
+                   TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
+                   server may not start)
+          Path:    /etc/nginx/conf.d/cstest.conf
+      nginx setting `ssl_protocols`                  TLS  not ready
+          Reason:  Line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off, which post-quantum key
+                   exchange needs. Non-compliant by the policy: protocol version TLS 1.2 (TLS-1.2: no
+                   post-quantum key exchange).
+                   To fix: allow `TLSv1.3`, or remove the line
+          Path:    /etc/nginx/conf.d/cstest.conf
+      Apache setting `sslopensslconfcmd`             TLS  not ready
+          Reason:  Line 6 (`sslopensslconfcmd Groups prime256v1`) allows no ML-KEM group.
+                   To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its
+                   TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
+                   server may not start)
+          Path:    /etc/httpd/conf.d/cstest.conf
+      PostgreSQL 16 setting `ssl_ecdh_curve`         TLS  not ready
+          Reason:  `ssl_ecdh_curve` is not set (`prime256v1`) is one classical curve, and PostgreSQL
+                   before 18 can be given no more.
+                   To fix: upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and set
+                   `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
+          Path:    /var/lib/pgsql/data/postgresql.conf
+      Postfix 3.8.5 setting `tls_eecdh_auto_curves`  TLS  not ready
+          Reason:  `tls_eecdh_auto_curves` is not set (`X25519 X448 prime256v1 secp521r1 secp384r1`)
+                   allows no ML-KEM group, and this Postfix cannot be given one.
+                   To fix: upgrade to Postfix 3.10 or later, or to 3.8.8 or later and set
+                   `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing (ML-KEM also needs
+                   OpenSSL 3.5 or later)
+          Path:    /etc/postfix/main.cf
+      Apache setting `sslciphersuite`                TLS  no effect seen
+          Reason:  Line 73 (`sslciphersuite PROFILE=SYSTEM`): nothing seen that holds it back
+          Path:    /etc/httpd/conf.d/ssl.conf
+      Dovecot setting `ssl_cipher_list`              TLS  no effect seen
+          Reason:  Line 69 (`ssl_cipher_list PROFILE=SYSTEM`): nothing seen that holds it back
+          Path:    /etc/dovecot/conf.d/10-ssl.conf
+      ProFTPD setting `tlsciphersuite`               TLS  no effect seen
+          Reason:  Line 8 (`tlsciphersuite PROFILE=SYSTEM`): nothing seen that holds it back
+          Path:    /etc/proftpd/mod_tls.conf
+
+  CRYPTO POLICY
+    The system-wide setting that decides which TLS algorithms the system's own libraries allow.
+    Policy:     FIPS (set with `update-crypto-policies`)
+    Read from:  /etc/crypto-policies/back-ends/opensslcnf.config,
+                /etc/crypto-policies/back-ends/opensshserver.config,
+                /etc/crypto-policies/back-ends/gnutls.config, /etc/crypto-policies/back-ends/nss.config,
+                /etc/crypto-policies/back-ends/libssh.config,
+                /etc/crypto-policies/back-ends/openssh.config
+
+    TLS versions (OpenSSL)
+      NAME     COMPLIANCE
+      TLS 1.2  compliant (TLS-1.2: fallback for clients without post-quantum)
+      TLS 1.3  compliant
+
+    TLS groups (OpenSSL)
+      NAME                COMPLIANCE
+      SecP256r1MLKEM768   compliant
+      X25519MLKEM768      compliant
+      SecP384r1MLKEM1024  compliant
+      secp256r1 (P-256)   compliant (P-256: fallback for clients without post-quantum)
+      secp521r1 (P-521)   compliant (P-521: fallback for clients without post-quantum)
+      secp384r1 (P-384)   compliant (P-384: fallback for clients without post-quantum)
+      ffdhe2048           compliant (FFDH-2048: fallback for clients without post-quantum)
+      ffdhe3072           compliant (FFDH-3072: fallback for clients without post-quantum)
+      ffdhe4096           compliant (FFDH-4096: fallback for clients without post-quantum)
+      ffdhe6144           compliant (FFDH-6144: fallback for clients without post-quantum)
+      ffdhe8192           compliant (FFDH-8192: fallback for clients without post-quantum)
+
+    TLS signature schemes (OpenSSL)
+      NAME                       COMPLIANCE
+      mldsa44                    compliant (ML-DSA-44: lowest ML-DSA security level)
+      mldsa65                    compliant
+      mldsa87                    compliant
+      ecdsa_secp256r1_sha256     compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                                 widely available)
+      ecdsa_secp384r1_sha384     compliant (ECDSA, P-384: post-quantum certificates and keys are not yet
+                                 widely available)
+      ecdsa_secp521r1_sha512     compliant (ECDSA, P-521: post-quantum certificates and keys are not yet
+                                 widely available)
+      rsa_pss_pss_sha256         compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pss_pss_sha384         compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pss_pss_sha512         compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pss_rsae_sha256        compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pss_rsae_sha384        compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pss_rsae_sha512        compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available)
+      rsa_pkcs1_sha256           compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is
+                                 preferred)
+      rsa_pkcs1_sha384           compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is
+                                 preferred)
+      rsa_pkcs1_sha512           compliant (RSA: post-quantum certificates and keys are not yet widely
+                                 available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is
+                                 preferred)
+      ecdsa_sha224 (legacy)      non-compliant (SHA-224: legacy hash; not allowed in TLS 1.3)
+      rsa_pkcs1_sha224 (legacy)  non-compliant (SHA-224: legacy hash; not allowed in TLS 1.3)
+
+    TLS groups (GnuTLS)
+      NAME                COMPLIANCE
+      X25519MLKEM768      compliant
+      SecP256r1MLKEM768   compliant
+      SecP384r1MLKEM1024  compliant
+      secp256r1 (P-256)   compliant (P-256: fallback for clients without post-quantum)
+      secp521r1 (P-521)   compliant (P-521: fallback for clients without post-quantum)
+      secp384r1 (P-384)   compliant (P-384: fallback for clients without post-quantum)
+      ffdhe2048           compliant (FFDH-2048: fallback for clients without post-quantum)
+      ffdhe3072           compliant (FFDH-3072: fallback for clients without post-quantum)
+      ffdhe4096           compliant (FFDH-4096: fallback for clients without post-quantum)
+      ffdhe6144           compliant (FFDH-6144: fallback for clients without post-quantum)
+      ffdhe8192           compliant (FFDH-8192: fallback for clients without post-quantum)
+
+    TLS groups (NSS)
+      NAME                COMPLIANCE
+      X25519MLKEM768      compliant
+      SecP256r1MLKEM768   compliant
+      SecP384r1MLKEM1024  compliant
+      secp256r1 (P-256)   compliant (P-256: fallback for clients without post-quantum)
+      secp521r1 (P-521)   compliant (P-521: fallback for clients without post-quantum)
+      secp384r1 (P-384)   compliant (P-384: fallback for clients without post-quantum)
+
+  OPENSSL CONFIGURATION
+    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.
+
+    /usr/local/ssl/openssl.cnf
+      Used by:                 /opt/vendorapp/lib/libcrypto.so.4, /usr/local/lib64/libcrypto.so.4
+      Uses the crypto policy:  no
+      Providers switched on:   (none)
+      Includes:                (none)
+      Own TLS settings:        (none)
+
+    /etc/pki/tls/openssl.cnf
+      Used by:                 /usr/lib64/libcrypto.so.3.5.10
+      Uses the crypto policy:  yes
+      Providers switched on:   default
+      Loaded automatically:    base, fips (the system is in FIPS mode, and this OpenSSL then loads them
+                               itself and uses only the fips provider's algorithms)
+      Includes:                /etc/pki/tls/openssl.d, /etc/crypto-policies/back-ends/opensslcnf.config
+      Own TLS settings:        (none)
+
+SSH
+---
+  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
+  crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Host keys, which
+    prove who the server is, are under SERVER SETTINGS.
+
+    Libraries (1 of 1 ready)
+      NAME           FOR  POST-QUANTUM  COMPLIANCE  IN USE BY
+      libssh 0.12.2  SSH  ready         compliant   NetworkManager
+
+    Programs (2 of 2 ready)
+      NAME                FOR  POST-QUANTUM  COMPLIANCE  IN USE BY  PATH
+      OpenSSH server 9.9  SSH  ready         compliant              /etc/ssh/sshd_config
+      OpenSSH client 9.9  SSH  ready         compliant              /etc/ssh/ssh_config
+
+  CRYPTO POLICY
+    The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.
+    Policy:     FIPS (set with `update-crypto-policies`)
+    Read from:  /etc/crypto-policies/back-ends/opensslcnf.config,
+                /etc/crypto-policies/back-ends/opensshserver.config,
+                /etc/crypto-policies/back-ends/gnutls.config, /etc/crypto-policies/back-ends/nss.config,
+                /etc/crypto-policies/back-ends/libssh.config,
+                /etc/crypto-policies/back-ends/openssh.config
+
+    SSH server key exchange (OpenSSH)
+      NAME                                  COMPLIANCE
+      mlkem768nistp256-sha256               compliant
+      mlkem1024nistp384-sha384              compliant
+      ecdh-sha2-nistp256                    compliant (P-256: fallback for clients without post-quantum)
+      ecdh-sha2-nistp384                    compliant (P-384: fallback for clients without post-quantum)
+      ecdh-sha2-nistp521                    compliant (P-521: fallback for clients without post-quantum)
+      diffie-hellman-group-exchange-sha256  compliant (FFDH-server-chosen: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group14-sha256         compliant (FFDH-2048: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group16-sha512         compliant (FFDH-4096: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group18-sha512         compliant (FFDH-8192: fallback for clients without
+                                            post-quantum)
+
+    SSH client key exchange (OpenSSH)
+      NAME                                  COMPLIANCE
+      mlkem768nistp256-sha256               compliant
+      mlkem1024nistp384-sha384              compliant
+      ecdh-sha2-nistp256                    compliant (P-256: fallback for clients without post-quantum)
+      ecdh-sha2-nistp384                    compliant (P-384: fallback for clients without post-quantum)
+      ecdh-sha2-nistp521                    compliant (P-521: fallback for clients without post-quantum)
+      diffie-hellman-group-exchange-sha256  compliant (FFDH-server-chosen: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group14-sha256         compliant (FFDH-2048: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group16-sha512         compliant (FFDH-4096: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group18-sha512         compliant (FFDH-8192: fallback for clients without
+                                            post-quantum)
+
+    SSH key exchange (libssh)
+      NAME                                  COMPLIANCE
+      mlkem768x25519-sha256                 compliant
+      mlkem768nistp256-sha256               compliant
+      mlkem1024nistp384-sha384              compliant
+      ecdh-sha2-nistp256                    compliant (P-256: fallback for clients without post-quantum)
+      ecdh-sha2-nistp384                    compliant (P-384: fallback for clients without post-quantum)
+      ecdh-sha2-nistp521                    compliant (P-521: fallback for clients without post-quantum)
+      diffie-hellman-group-exchange-sha256  compliant (FFDH-server-chosen: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group14-sha256         compliant (FFDH-2048: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group16-sha512         compliant (FFDH-4096: fallback for clients without
+                                            post-quantum)
+      diffie-hellman-group18-sha512         compliant (FFDH-8192: fallback for clients without
+                                            post-quantum)
+
+    SSH server host key algorithms (OpenSSH)
+      NAME                                      COMPLIANCE
+      ecdsa-sha2-nistp256                       compliant (ECDSA, P-256: post-quantum certificates and
+                                                keys are not yet widely available)
+      ecdsa-sha2-nistp256-cert-v01@openssh.com  compliant (ECDSA, P-256: post-quantum certificates and
+                                                keys are not yet widely available)
+      ecdsa-sha2-nistp384                       compliant (ECDSA, P-384: post-quantum certificates and
+                                                keys are not yet widely available)
+      ecdsa-sha2-nistp384-cert-v01@openssh.com  compliant (ECDSA, P-384: post-quantum certificates and
+                                                keys are not yet widely available)
+      ecdsa-sha2-nistp521                       compliant (ECDSA, P-521: post-quantum certificates and
+                                                keys are not yet widely available)
+      ecdsa-sha2-nistp521-cert-v01@openssh.com  compliant (ECDSA, P-521: post-quantum certificates and
+                                                keys are not yet widely available)
+      rsa-sha2-256                              compliant (RSA: post-quantum certificates and keys are
+                                                not yet widely available; PKCS1-v1.5: older RSA signature
+                                                padding; RSA-PSS is preferred)
+      rsa-sha2-256-cert-v01@openssh.com         compliant (RSA: post-quantum certificates and keys are
+                                                not yet widely available; PKCS1-v1.5: older RSA signature
+                                                padding; RSA-PSS is preferred)
+      rsa-sha2-512                              compliant (RSA: post-quantum certificates and keys are
+                                                not yet widely available; PKCS1-v1.5: older RSA signature
+                                                padding; RSA-PSS is preferred)
+      rsa-sha2-512-cert-v01@openssh.com         compliant (RSA: post-quantum certificates and keys are
+                                                not yet widely available; PKCS1-v1.5: older RSA signature
+                                                padding; RSA-PSS is preferred)
+
+  SERVER SETTINGS
+    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
+    its identity.
+
+    /etc/ssh/sshd_config
+      Program:            /usr/sbin/sshd (OpenSSH 9.9)
+      KexAlgorithms:
+                          mlkem768nistp256-sha256,mlkem1024nistp384-sha384,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+      Set in:             /etc/crypto-policies/back-ends/opensshserver.config
+      HostKeyAlgorithms:
+                          ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp521-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com
+      Set in:             /etc/crypto-policies/back-ends/opensshserver.config
+      Ciphers:            aes256-gcm@openssh.com,aes256-ctr,aes128-gcm@openssh.com,aes128-ctr
+      Set in:             /etc/crypto-policies/back-ends/opensshserver.config
+      MACs:
+                          hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512
+      Set in:             /etc/crypto-policies/back-ends/opensshserver.config
+      Symmetric algorithms (ciphers and MACs) the settings above allow:
+        NAME                                 COMPLIANCE
+        aes256-gcm@openssh.com (cipher)      compliant
+        aes256-ctr (cipher)                  compliant
+        aes128-gcm@openssh.com (cipher)      compliant (AES-128: Grover's algorithm halves its strength,
+                                             so AES-256 is preferred)
+        aes128-ctr (cipher)                  compliant (AES-128: Grover's algorithm halves its strength,
+                                             so AES-256 is preferred)
+        hmac-sha2-256-etm@openssh.com (MAC)  compliant
+        hmac-sha2-512-etm@openssh.com (MAC)  compliant
+        hmac-sha2-256 (MAC)                  compliant
+        hmac-sha2-512 (MAC)                  compliant
+
+    Host keys
+      These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
+      quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not.
+      FILE                           KEY            COMPLIANCE
+      /etc/ssh/ssh_host_rsa_key      RSA 3072 bits  compliant
+          Compliance:   (RSA: post-quantum certificates and keys are not yet widely available)
+          Fingerprint:  SHA256:xos0AoXrE+oxx7l8l+WJbIW1Mb5rhzpL9GEYMB+8t8E
+      /etc/ssh/ssh_host_ecdsa_key    ECDSA          compliant
+          Compliance:   (ECDSA, P-256: post-quantum certificates and keys are not yet widely available)
+          Fingerprint:  SHA256:qlbOLp1WADILEYlWko89csZWLfbp9QLy3tdVLgKcHkw
+      /etc/ssh/ssh_host_ed25519_key  Ed25519        compliant
+          Compliance:   (Ed25519: post-quantum certificates and keys are not yet widely available; not
+                        offered, because `HostKeyAlgorithms` leaves it out)
+          Fingerprint:  SHA256:k0f2zAsYByxnVG+4z/xAQb5UOnJPNx5BJYp4fvivaZ4
+
+    Keys that can log in (authorized keys)
+      3 keys for 1 user. Files: .ssh/authorized_keys.
+      Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every
+      key. Only keys the policy rejects for another reason are listed by user.
+      KEY          KEYS  USERS  COMPLIANCE
+      ECDSA P-384  3     1      compliant (ECDSA, P-384: post-quantum certificates and keys are not yet
+                                widely available)
+
+  CLIENT SETTINGS
+    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+
+    /etc/ssh/ssh_config
+      Program:        /usr/bin/ssh (OpenSSH 9.9)
+      KexAlgorithms:
+                      mlkem768nistp256-sha256,mlkem1024nistp384-sha384,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+      Set in:         /etc/crypto-policies/back-ends/openssh.config
+      Ciphers:        aes256-gcm@openssh.com,aes256-ctr,aes128-gcm@openssh.com,aes128-ctr
+      Set in:         /etc/crypto-policies/back-ends/openssh.config
+      MACs:
+                      hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512
+      Set in:         /etc/crypto-policies/back-ends/openssh.config
+      Symmetric algorithms (ciphers and MACs) the settings above allow:
+        NAME                                 COMPLIANCE
+        aes256-gcm@openssh.com (cipher)      compliant
+        aes256-ctr (cipher)                  compliant
+        aes128-gcm@openssh.com (cipher)      compliant (AES-128: Grover's algorithm halves its strength,
+                                             so AES-256 is preferred)
+        aes128-ctr (cipher)                  compliant (AES-128: Grover's algorithm halves its strength,
+                                             so AES-256 is preferred)
+        hmac-sha2-256-etm@openssh.com (MAC)  compliant
+        hmac-sha2-512-etm@openssh.com (MAC)  compliant
+        hmac-sha2-256 (MAC)                  compliant
+        hmac-sha2-512 (MAC)                  compliant
+
+VPN
+---
+  The VPN software on this machine and the connections and tunnels it is set up with.
+
+  CONNECTIONS
+    The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would
+    keep recorded traffic secret from a quantum computer.
+    Post-quantum (VPN):  partly
+
+    strongSwan connection cstest
+      File:           /etc/strongswan/swanctl/conf.d/cstest.conf
+      IKE version:    IKEv2
+      IKE proposals:  aes256gcm16-prfsha384-ecp256-ke1_mlkem768-ke1_none
+      ESP proposals:  default
+      Post-quantum:   ready (asks for ML-KEM-768 first, and accepts a peer without it)
+        NAME                                 COMPLIANCE
+        ECP-256 (NIST P-256) (key exchange)  compliant (P-256: fallback for clients without post-quantum)
+        ML-KEM-768 (key exchange)            compliant
+
+    strongSwan connection pq-required
+      File:           /etc/strongswan/swanctl/conf.d/pq.conf
+      IKE version:    IKEv2
+      IKE proposals:  aes256gcm16-prfsha384-ecp384-ke1_mlkem1024
+      ESP proposals:  aes256gcm16
+      Post-quantum:   ready (requires ML-KEM-1024)
+        NAME                                 COMPLIANCE
+        ECP-384 (NIST P-384) (key exchange)  compliant
+        ML-KEM-1024 (key exchange)           compliant
+
+    strongSwan connection defaults-only
+      File:           /etc/strongswan/swanctl/conf.d/pq.conf
+      IKE version:    IKEv2
+      IKE proposals:  not set: strongSwan's default proposals apply
+      Post-quantum:   not ready (no proposals set, so strongSwan's default ones apply, which have no
+                      ML-KEM)
+
+    Libreswan connection pq-libreswan
+      File:           /etc/ipsec.d/cstest.conf
+      IKE version:    IKEv2
+      IKE proposals:  aes_gcm256-sha2_256-dh19;addke1=ml_kem_768
+      ESP proposals:  aes_gcm256,aes_gcm128
+      Post-quantum:   not ready (names ML-KEM-768, but in FIPS mode Libreswan refuses ML-KEM and does not
+                      load the connection)
+        NAME                                 COMPLIANCE
+        ECP-256 (NIST P-256) (key exchange)  compliant (P-256: fallback for clients without post-quantum)
+        ML-KEM-768 (key exchange)            compliant
+
+    Libreswan connection policy-libreswan
+      File:           /etc/ipsec.d/cstest.conf
+      IKE version:    IKEv2
+      IKE proposals:
+                      aes_gcm256-sha2_512+sha2_256-dh19+dh14+dh21+dh20+dh15+dh16+dh18,aes_gcm128-sha2_512+sha2_256-dh19+dh14+dh21+dh20+dh15+dh16+dh18
+      Set in:         /etc/crypto-policies/back-ends/libreswan.config
+      ESP proposals:  aes_gcm256,aes_gcm128
+      Post-quantum:   not ready (no ML-KEM in its proposals)
+        NAME                                 COMPLIANCE
+        ECP-256 (NIST P-256) (key exchange)  compliant (P-256: fallback for clients without post-quantum)
+        MODP-2048 (key exchange)             non-compliant (FFDH-2048: quantum-vulnerable)
+        ECP-521 (NIST P-521) (key exchange)  non-compliant (P-521: quantum-vulnerable)
+        ECP-384 (NIST P-384) (key exchange)  compliant
+        MODP-3072 (key exchange)             non-compliant (FFDH-3072: quantum-vulnerable)
+        MODP-4096 (key exchange)             non-compliant (FFDH-4096: quantum-vulnerable)
+        MODP-8192 (key exchange)             non-compliant (FFDH-8192: quantum-vulnerable)
+
+    WireGuard tunnel wg-plain
+      File:          /etc/wireguard/wg-plain.conf (wg-quick)
+      Peers:         1 peer, 0 with a pre-shared key
+      Post-quantum:  not ready (no pre-shared key, so X25519 alone protects the traffic)
+        NAME                   COMPLIANCE
+        X25519 (key exchange)  non-compliant (X25519: quantum-vulnerable)
+
+    WireGuard tunnel wg-psk
+      File:          /etc/wireguard/wg-psk.conf (wg-quick)
+      Peers:         1 peer, 1 with a pre-shared key
+      Post-quantum:  ready (every peer has a pre-shared key, which is mixed into X25519's keys)
+        NAME                   COMPLIANCE
+        X25519 (key exchange)  non-compliant (X25519: quantum-vulnerable)
+
+    WireGuard tunnel nm-office
+      File:          /etc/NetworkManager/system-connections/nm-office.nmconnection (NetworkManager)
+      Peers:         1 peer, 0 with a pre-shared key, 1 with one kept outside the file
+      Post-quantum:  unknown (the pre-shared key of 1 peer is kept outside the file)
+        NAME                   COMPLIANCE
+        X25519 (key exchange)  non-compliant (X25519: quantum-vulnerable)
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    JAVA                                 COMPLIANCE
+    Java 25.0.5.1 (Red Hat, Inc., JDK)   non-compliant
+        Post-quantum:                  not ready (FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519)
+        Compliance:                    (post-quantum key exchange backported, but not known to be on by
+                                       default; to see, scan a server that runs on this Java, or point a
+                                       client at clavesight listen)
+        Path:                          /usr/lib/jvm/java-25-openjdk
+        Package:                       java-25-openjdk-headless 1:25.0.5.1.2-1.1.el10.alma.1
+        Follows system crypto policy:  yes, through an include line in java.security
+        Trust store:                   /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+        Security providers:            SunPKCS11
+                                       /usr/lib/jvm/java-25-openjdk/conf/security/redhat/SunPKCS11-FIPS.cfg,
+                                       SUN, SunEC, SunJSSE, SunJCE, SunRsaSign, XMLDSig (Red Hat's FIPS
+                                       list, because the system is in FIPS mode)
+    Java 21.0.13.1 (Red Hat, Inc., JDK)  non-compliant
+        Post-quantum:                  not ready (FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519)
+        Path:                          /usr/lib/jvm/java-21-openjdk
+        Package:                       java-21-openjdk-headless 1:21.0.13.1.2-1.2.el10.alma.1
+        Follows system crypto policy:  yes, through security.useSystemPropertiesFile=true in
+                                       java.security
+        Trust store:                   /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+        Security providers:            SunPKCS11 /usr/lib/jvm/java-21-openjdk/conf/security/nss.fips.cfg,
+                                       SUN, SunEC, SunJSSE, SunJCE, SunRsaSign, XMLDSig (the
+                                       fips.provider list, because the system is in FIPS mode)
+
+CERTIFICATES AND KEYS
+---------------------
+  The certificates, keys and signing keys on this machine, and the trust stores that decide which
+  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
+  host keys are under SSH.
+
+  TRUST STORES
+    Trusted root certificate authorities.
+    STORE                                              KIND             ROOTS  NOT IN SYSTEM STORE
+    /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem  system (note 1)  146
+        Ignored:           2 expired
+        Default for:       /usr/lib64/libcrypto.so.3.5.10, /usr/lib/jvm/java-21-openjdk,
+                           /usr/lib/jvm/java-25-openjdk
+        Linked from:       /etc/ssl/cert.pem
+        Identical copies:  /etc/pki/tls/certs, /etc/pki/ca-trust/extracted/java/cacerts,
+                           /usr/lib/jvm/java-21-openjdk/lib/security/cacerts,
+                           /usr/lib/jvm/java-25-openjdk/lib/security/cacerts
+    Note 1: Red Hat family: made by update-ca-trust; OpenSSL, GnuTLS and NSS (through p11-kit) all use
+            it.
+
+    Locally added root certificates:
+      (none found)
+
+  MACHINE CERTIFICATES
+    The certificates that identify this machine, such as those of its web, mail or remote desktop
+    servers.
+
+    CN=exim.alma.test
+      Store:         /etc/pki/tls/certs/exim.pem (machine)
+      Issuer:        CN=exim.alma.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       Exim (named in /etc/exim/exim.conf) - listening on 25, 465, 587
+      Private key:   key file next to it (/etc/pki/tls/private/exim.pem)
+      Post-quantum:  not ready (key RSA 2048 bits classical)
+
+    CN=localhost,O=Unspecified,C=US,emailAddress=root@localhost.localdomain
+      Store:         /etc/pki/tls/certs/localhost.crt (machine)
+      Issuer:
+                     CN=localhost,OU=ca-6278912120436682787,O=Unspecified,C=US,emailAddress=root@localhost.localdomain
+      Valid:         2026-12-16 to 2027-12-16
+      Uses:          server authentication
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     RSA with SHA-256 [compliant (RSA: post-quantum certificates and keys are not yet
+                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)]
+      Issuer above:
+                     CN=localhost,OU=ca-6278912120436682787,O=Unspecified,C=US,emailAddress=root@localhost.localdomain
+                     (root, key RSA 2048 bits, signature RSA with SHA-256)
+      Used by:       Apache (named in /etc/httpd/conf.d/ssl.conf) - listening on 80, 443, 9443
+      Private key:   key file next to it (/etc/pki/tls/private/localhost.key)
+      Post-quantum:  not ready (key RSA 2048 bits classical; signature RSA with SHA-256 classical; issuer
+                     localhost key RSA 2048 bits classical)
+
+    CN=localhost.localdomain,OU=SomeOrganizationalUnit,O=SomeOrganization,L=SomeCity,ST=SomeState,C=--,emailAddress=root@localhost.localdomain
+      Store:         /etc/pki/tls/certs/postfix.pem (machine)
+      Issuer:
+                     CN=localhost.localdomain,OU=SomeOrganizationalUnit,O=SomeOrganization,L=SomeCity,ST=SomeState,C=--,emailAddress=root@localhost.localdomain
+      Valid:         2026-12-16 to 2027-12-16
+      Key:           RSA 4096 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Private key:   key file next to it (/etc/pki/tls/private/postfix.key)
+      Post-quantum:  not ready (key RSA 4096 bits classical)
+
+    CN=localhost.localdomain
+      Store:         /etc/pki/cstest/cert.pem (machine)
+      Issuer:        CN=localhost.localdomain
+      Valid:         2026-12-16 to 2027-12-16
+      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                     widely available)]
+      Signature:     self-signed
+      Used by:       nginx (named in /etc/nginx/conf.d/cstest.conf) - listening on 8008, 8443, 8444, 8445
+      Used by:       Apache (named in /etc/httpd/conf.d/cstest.conf) - listening on 80, 443, 9443
+      Used by:       Postfix (named in /etc/postfix/main.cf) - not running
+      Used by:       Dovecot (named in /etc/dovecot/conf.d/99-cstest.conf) - listening on 110, 143, 993,
+                     995
+      Used by:       vsftpd (named in /etc/vsftpd/vsftpd.conf) - listening on 2121
+      Private key:   key file next to it (/etc/pki/cstest/key.pem)
+      Post-quantum:  not ready (key ECDSA P-256 classical)
+
+    CN=imap.example.com,OU=IMAP server,emailAddress=postmaster@example.com
+      Store:         /etc/pki/dovecot/certs/dovecot.pem (machine)
+      Issuer:        CN=imap.example.com,OU=IMAP server,emailAddress=postmaster@example.com
+      Valid:         2026-12-16 to 2027-12-16
+      Key:           RSA 3072 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       Dovecot (named in /etc/dovecot/conf.d/10-ssl.conf) - listening on 110, 143, 993, 995
+      Private key:   key file next to it (/etc/pki/dovecot/private/dovecot.pem)
+      Post-quantum:  not ready (key RSA 3072 bits classical)
+
+    CN=ftp.example.test
+      Store:         /srv/tls/ftp.pem (machine)
+      Issuer:        CN=ftp.example.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                     widely available)]
+      Signature:     self-signed
+      Used by:       ProFTPD (named in /etc/proftpd/conf.d/tls.conf) - listening on 21
+      Private key:   key file next to it (/srv/tls/ftp.key)
+      Post-quantum:  not ready (key ECDSA P-256 classical)
+
+    CN=pg.alma.test
+      Store:         /var/lib/pgsql/data/server.crt (machine)
+      Issuer:        CN=pg.alma.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       PostgreSQL (named in /var/lib/pgsql/data/postgresql.conf) - listening on 5432
+      Private key:   key file next to it (/var/lib/pgsql/data/server.key)
+      Post-quantum:  not ready (key RSA 2048 bits classical)
+
+    CN=db.alma.test
+      Store:         /etc/pki/tls/dbssl/db.pem (machine)
+      Issuer:        CN=db.alma.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       MariaDB/MySQL (named in /etc/my.cnf.d/99-ssl.cnf) - listening on 3306
+      Private key:   key file next to it (/etc/pki/tls/dbssl/db.key)
+      Post-quantum:  not ready (key RSA 2048 bits classical)
+
+    CN=ldap.alma.test
+      Store:         /etc/openldap/certs/ldap.pem (machine)
+      Issuer:        CN=ldap.alma.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       OpenLDAP (slapd) (named in /etc/openldap/slapd.d/cn=config.ldif) - listening on 389,
+                     636
+      Private key:   key file next to it (/etc/openldap/certs/ldap.key)
+      Post-quantum:  not ready (key RSA 2048 bits classical)
+
+    CN=cockpit.alma.test
+      Store:         /etc/cockpit/ws-certs.d/20-site.cert (machine)
+      Issuer:        CN=cockpit.alma.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       Cockpit (named in /etc/cockpit/ws-certs.d) - not running
+      Private key:   key file next to it (/etc/cockpit/ws-certs.d/20-site.cert)
+      Post-quantum:  not ready (key RSA 2048 bits classical)
+
+    CN=localhost.localdomain,OU=SomeOrganizationalUnit,O=SomeOrganization,L=SomeCity,ST=SomeState,C=--,emailAddress=root@localhost.localdomain
+      Store:         /etc/prosody/certs/localhost.crt (machine)
+      Issuer:
+                     CN=localhost.localdomain,OU=SomeOrganizationalUnit,O=SomeOrganization,L=SomeCity,ST=SomeState,C=--,emailAddress=root@localhost.localdomain
+      Valid:         2026-12-09 to 2027-12-09
+      Key:           RSA 4096 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     self-signed
+      Used by:       Prosody (named in /etc/prosody/certs) - not running
+      Private key:   key file next to it (/etc/prosody/certs/localhost.key)
+      Post-quantum:  not ready (key RSA 4096 bits classical)
+
+    CN=xmpp2.example.test
+      Store:         /etc/prosody/certs/xmpp2.example.test.crt (machine)
+      Issuer:        CN=xmpp2.example.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                     widely available)]
+      Signature:     self-signed
+      Used by:       Prosody (named in /etc/prosody/certs) - not running
+      Private key:   key file next to it (/etc/prosody/certs/xmpp2.example.test.key)
+      Post-quantum:  not ready (key ECDSA P-256 classical)
+
+    CN=xmpp3.example.test
+      Store:         /etc/prosody/certs/xmpp3.example.test/fullchain.pem (machine)
+      Issuer:        CN=xmpp3.example.test
+      Valid:         2026-12-09 to 2027-01-08
+      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                     widely available)]
+      Signature:     self-signed
+      Used by:       Prosody (named in /etc/prosody/certs) - not running
+      Private key:   key file next to it (/etc/prosody/certs/xmpp3.example.test/privkey.pem)
+      Post-quantum:  not ready (key ECDSA P-256 classical)
+
+  CERTIFICATE FILES
+    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
+    certificates the machine presents. They do not change the Certificates answer.
+    Certificate and key files left out: 2 CA lists, read with the trust stores; 2 CA bundles (more than
+    20 certificates); 148 copies of certificates in the trust stores; 10 the machine's own certificates,
+    listed with them.
+    PATH                                   OWNER    KEY            SIGNATURE         VALID TO
+    /etc/keys/ima/centosimarelease-10.der  machine  ECDSA P-384    RSA with SHA-256  2038-01-18
+        Subject:      CentOS IMA release key (for verification)
+        Compliance:   compliant (post-quantum certificates and keys are not yet widely available; older
+                      RSA signature padding; RSA-PSS is preferred)
+    /etc/keys/ima/redhatimarelease-10.der  machine  ECDSA P-384    RSA with SHA-256  2038-01-18
+        Subject:      Red Hat IMA release key (for verification)
+        Compliance:   compliant (post-quantum certificates and keys are not yet widely available; older
+                      RSA signature padding; RSA-PSS is preferred)
+    /etc/pki/tls/certs/localhost.crt       machine  RSA 2048 bits  self-signed       2027-12-16
+        Subject:      localhost (root CA)
+        Compliance:   compliant (post-quantum certificates and keys are not yet widely available)
+    /etc/unbound/icannbundle.pem           machine  RSA 2048 bits  self-signed       2029-12-18
+        Subject:      ICANN Root CA (root CA)
+        Compliance:   compliant (post-quantum certificates and keys are not yet widely available)
+
+  PACKAGE-SIGNING KEYS
+    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    software of their choosing installed, and they last for years. Only the publisher (the distribution
+    or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
+    judged.
+    MANAGER  KEY            KEY ID            EXPIRES  COMPLIANCE
+    rpm      RSA 4096 bits  DEE5C11CC2A1E572  never    non-compliant
+        Name:        AlmaLinux OS 10 <packager@almalinux.org>
+        Found in:    rpm database; /etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-10 (appstream, baseos, extras)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      RSA 4096 bits  A599FD5E9DB84141  never    non-compliant
+        Name:        OpenZFS <release@openzfs.org>
+        Found in:    rpm database; /etc/pki/rpm-gpg/RPM-GPG-KEY-openzfs-el-10 (zfs)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      RSA 4096 bits  33D98517E37ED158  never    non-compliant
+        Name:        Fedora (epel10) <epel@fedoraproject.org>
+        Found in:    rpm database; /etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10 (epel)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+
+DISK AND BOOT
+-------------
+  How this machine protects its disks and its start-up.
+
+  DISK ENCRYPTION
+    Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.
+    Post-quantum (disk unlock):  none found
+    Encrypted disks:             none found
+
+  SECURE BOOT
+    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
+    Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
+    still work, and are judged.
+    Secure Boot: not UEFI (the machine starts with BIOS, the older way, which has no Secure Boot)
+
+  KERNEL MODULE SIGNING
+    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
+    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
+    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
+    kernel does not show the size of its RSA keys.
+    Module signatures: checked, not required; signed with SHA-512: compliant (kernel
+                       6.12.0-264.24.1.el10_3.x86_64)
+    KEYRING                COMPLIANCE
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux kernel signing key   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux IMA CA   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux NVIDIA Module Signing   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: NVIDIA Bluefield DPU OOT signing 001   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: NVIDIA Jetson SoC OOT signing 001   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: Nvidia GPU OOT signing 001   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux kpatch signing key   Key: RSA (size not shown by the kernel)
+    .builtin_trusted_keys  non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux Driver update signing key   Key: RSA (size not shown by the kernel)
+    .ima                   non-compliant (quantum-vulnerable, and only the publisher can replace the key)
+        Name: AlmaLinux kernel signing key   Key: RSA (size not shown by the kernel)
+
+OTHER CRYPTOGRAPHY LIBRARIES
+----------------------------
+  Not used for TLS or SSH, therefore not part of the "Key exchange" answer.
+  NAME                            COMPLIANCE
+  Libgcrypt 1.11.0                compliant
+      What it is: can do: ML-KEM   Path: /usr/lib64/libgcrypt.so.20.5.0
+  OpenSSL FIPS provider 3.5.10    not assessed
+      What it is: Red Hat Enterprise Linux OpenSSL FIPS Provider   Path: /usr/lib64/ossl-modules/fips.so
+  OpenSSL legacy provider 3.5.10  not assessed
+      What it is: algorithms loaded into OpenSSL   Path: /usr/lib64/ossl-modules/legacy.so
+  OpenSSL legacy provider 4.1.1   not assessed
+      What it is:  algorithms loaded into OpenSSL
+      Path:        /usr/local/lib64/ossl-modules/legacy.so (not from a package)
+  Note: where "(not from a package)" is shown after a path, that file was not installed by the system's
+        package manager, so system updates will not change it. It may have come with another program or
+        from another installer (such as pip or a vendor's setup program), or been installed manually.
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * OpenSSL at /opt/vendorapp/lib/libcrypto.so.4 does not follow the system's FIPS mode, and its
+    /usr/local/ssl/openssl.cnf does not switch on a fips provider, so programs using it are not limited
+    to FIPS-approved algorithms.
+  * OpenSSL at /usr/local/lib64/libcrypto.so.4 does not follow the system's FIPS mode, and its
+    /usr/local/ssl/openssl.cnf does not switch on a fips provider, so programs using it are not limited
+    to FIPS-approved algorithms.
+  * OpenSSL at /opt/vendorapp/lib/libcrypto.so.4, /usr/local/lib64/libcrypto.so.4 has no default CA file
+    (/usr/local/ssl/cert.pem) or CA folder (/usr/local/ssl/certs) with certificates in it: programs using
+    it trust no certificate authority unless they name their own list.
+  * Running containers found: 1. Their own certificates and the services' certificates in them are read
+    as the container sees them (see Container); stopped containers and images are not.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * ProFTPD (/etc/proftpd/mod_tls.conf) names the certificate file /etc/pki/tls/certs/proftpd-chain.pem,
+    which could not be read: it does not exist
+  * ProFTPD (/etc/proftpd/mod_tls.conf) names the certificate file /etc/pki/tls/certs/proftpd-cert.pem,
+    which could not be read: it does not exist
+
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT CLIENT REPORT
+========================
+Client:        127.0.0.1 port 47804
+Listening on:  127.0.0.1:18443
+Protocol:      TLS
+Detection:     detected from the client's first message (a TLS handshake)
+Connected:     2026-12-20 13:10:12 UTC
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+Server name requested:  (none)
+Application protocols:  h2, http/1.1
+
+Key exchange:           PQ with fallback (SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024; also
+                        accepts classical key exchange)
+Certificates accepted:  PQ with fallback
+Overall:                Ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * Protocol version: TLS 1.3 (compliant)
+  * Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
+  * 3 key exchange groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 (compliant)
+  * 2 signature schemes: mldsa65, mldsa87 (compliant)
+  * Protocol version: TLS 1.2 (compliant; fallback for clients without post-quantum)
+  * Cipher suite: TLS_AES_128_GCM_SHA256 (compliant; AES-128: Grover's algorithm halves its strength, so
+    AES-256 is preferred)
+  * Cipher suite: TLS_AES_128_CCM_SHA256 (compliant; AES-128: Grover's algorithm halves its strength, so
+    AES-256 is preferred; CCM: sound, but slower and less widely used than GCM)
+  * 3 cipher suites: TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+    TLS_DHE_RSA_WITH_AES_256_GCM_SHA384 (compliant; fallback for clients without post-quantum)
+  * 2 cipher suites: TLS_ECDHE_ECDSA_WITH_AES_256_CCM, TLS_DHE_RSA_WITH_AES_256_CCM (compliant; fallback
+    for clients without post-quantum; CCM: sound, but slower and less widely used than GCM)
+  * 3 cipher suites: TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+    TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 (compliant; fallback for clients without post-quantum; AES-128:
+    Grover's algorithm halves its strength, so AES-256 is preferred)
+  * 2 cipher suites: TLS_ECDHE_ECDSA_WITH_AES_128_CCM, TLS_DHE_RSA_WITH_AES_128_CCM (compliant; fallback
+    for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is
+    preferred; CCM: sound, but slower and less widely used than GCM)
+  * 8 key exchange groups: secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072,
+    ffdhe4096, ffdhe6144, ffdhe8192 (compliant; fallback for clients without post-quantum)
+  * Signature scheme: mldsa44 (compliant; ML-DSA-44: lowest ML-DSA security level)
+  * 9 signature schemes: ecdsa_secp256r1_sha256, ecdsa_secp384r1_sha384, ecdsa_secp521r1_sha512,
+    rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pss_pss_sha256,
+    rsa_pss_pss_sha384, rsa_pss_pss_sha512 (compliant; post-quantum certificates and keys are not yet
+    widely available)
+  * 3 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (compliant; post-quantum
+    certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+    is preferred)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * 2 signature schemes: rsa_pkcs1_sha224 (legacy), ecdsa_sha224 (legacy) (SHA-224: legacy hash; not
+    allowed in TLS 1.3)
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  VERSION  COMPLIANCE
+  TLS 1.3  compliant
+  TLS 1.2  compliant (fallback for clients without post-quantum)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  Groups
+  In the client's order of preference.
+    NAME                ID      COMPLIANCE
+    SecP256r1MLKEM768   0x11EB  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+    X25519MLKEM768      0x11EC  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+    SecP384r1MLKEM1024  0x11ED  compliant
+        Type:        hybrid post-quantum (ML-KEM + elliptic curve)
+    secp256r1 (P-256)   0x0017  compliant (P-256: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    secp521r1 (P-521)   0x0019  compliant (P-521: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    secp384r1 (P-384)   0x0018  compliant (P-384: fallback for clients without post-quantum)
+        Type:        elliptic curve
+    ffdhe2048           0x0100  compliant (FFDH-2048: fallback for clients without post-quantum)
+        Type:        finite-field Diffie-Hellman
+    ffdhe3072           0x0101  compliant (FFDH-3072: fallback for clients without post-quantum)
+        Type:        finite-field Diffie-Hellman
+    ffdhe4096           0x0102  compliant (FFDH-4096: fallback for clients without post-quantum)
+        Type:        finite-field Diffie-Hellman
+    ffdhe6144           0x0103  compliant (FFDH-6144: fallback for clients without post-quantum)
+        Type:        finite-field Diffie-Hellman
+    ffdhe8192           0x0104  compliant (FFDH-8192: fallback for clients without post-quantum)
+        Type:        finite-field Diffie-Hellman
+  Key shares sent
+  TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.
+    NAME               ID      KEY SIZE
+    SecP256r1MLKEM768  0x11EB  1249 bytes
+    secp256r1 (P-256)  0x0017  65 bytes
+
+CIPHER SUITES
+-------------
+  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
+  exchange; in TLS 1.3 only the encryption.
+  In the client's order of preference.
+  NAME                                     KEY EXCHANGE        ID      COMPLIANCE
+  TLS_AES_256_GCM_SHA384                   see TLS 1.3 groups  0x1302  compliant
+      Authentication:  see TLS 1.3 signature schemes
+  TLS_AES_128_GCM_SHA256                   see TLS 1.3 groups  0x1301  compliant
+      Authentication:  see TLS 1.3 signature schemes
+      Compliance:      (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+  TLS_AES_128_CCM_SHA256                   see TLS 1.3 groups  0x1304  compliant
+      Authentication:  see TLS 1.3 signature schemes
+      Compliance:      (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred; CCM:
+                       sound, but slower and less widely used than GCM)
+  TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384  ECDHE               0xC02C  compliant
+      Authentication: ECDSA   Compliance: (ECDHE: fallback for clients without post-quantum)
+  TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384    ECDHE               0xC030  compliant
+      Authentication: RSA   Compliance: (ECDHE: fallback for clients without post-quantum)
+  TLS_ECDHE_ECDSA_WITH_AES_256_CCM         ECDHE               0xC0AD  compliant
+      Authentication:  ECDSA
+      Compliance:      (ECDHE: fallback for clients without post-quantum; CCM: sound, but slower and less
+                       widely used than GCM)
+  TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256  ECDHE               0xC02B  compliant
+      Authentication:  ECDSA
+      Compliance:      (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                       halves its strength, so AES-256 is preferred)
+  TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256    ECDHE               0xC02F  compliant
+      Authentication:  RSA
+      Compliance:      (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                       halves its strength, so AES-256 is preferred)
+  TLS_ECDHE_ECDSA_WITH_AES_128_CCM         ECDHE               0xC0AC  compliant
+      Authentication:  ECDSA
+      Compliance:      (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                       halves its strength, so AES-256 is preferred; CCM: sound, but slower and less
+                       widely used than GCM)
+  TLS_DHE_RSA_WITH_AES_256_GCM_SHA384      DHE                 0x009F  compliant
+      Authentication: RSA   Compliance: (DHE: fallback for clients without post-quantum)
+  TLS_DHE_RSA_WITH_AES_256_CCM             DHE                 0xC09F  compliant
+      Authentication:  RSA
+      Compliance:      (DHE: fallback for clients without post-quantum; CCM: sound, but slower and less
+                       widely used than GCM)
+  TLS_DHE_RSA_WITH_AES_128_GCM_SHA256      DHE                 0x009E  compliant
+      Authentication:  RSA
+      Compliance:      (DHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                       halves its strength, so AES-256 is preferred)
+  TLS_DHE_RSA_WITH_AES_128_CCM             DHE                 0xC09E  compliant
+      Authentication:  RSA
+      Compliance:      (DHE: fallback for clients without post-quantum; AES-128: Grover's algorithm
+                       halves its strength, so AES-256 is preferred; CCM: sound, but slower and less
+                       widely used than GCM)
+
+SIGNATURE SCHEMES
+-----------------
+  The algorithms for proving a server's identity. A server can only use one that matches the key in its
+  certificate.
+  Post-quantum certificates accepted; classical ones too.
+  For the server's handshake signature
+    NAME                       ID      COMPLIANCE
+    mldsa44                    0x0904  compliant (ML-DSA-44: lowest ML-DSA security level)
+    mldsa65                    0x0905  compliant
+    mldsa87                    0x0906  compliant
+    ecdsa_secp256r1_sha256     0x0403  compliant (ECDSA, P-256: post-quantum certificates and keys are
+                                       not yet widely available)
+    ecdsa_secp384r1_sha384     0x0503  compliant (ECDSA, P-384: post-quantum certificates and keys are
+                                       not yet widely available)
+    ecdsa_secp521r1_sha512     0x0603  compliant (ECDSA, P-521: post-quantum certificates and keys are
+                                       not yet widely available)
+    rsa_pss_pss_sha256         0x0809  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pss_pss_sha384         0x080A  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pss_pss_sha512         0x080B  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pss_rsae_sha256        0x0804  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pss_rsae_sha384        0x0805  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pss_rsae_sha512        0x0806  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available)
+    rsa_pkcs1_sha256           0x0401  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                       is preferred)
+    rsa_pkcs1_sha384           0x0501  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                       is preferred)
+    rsa_pkcs1_sha512           0x0601  compliant (RSA: post-quantum certificates and keys are not yet
+                                       widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS
+                                       is preferred)
+    ecdsa_sha224 (legacy)      0x0303  non-compliant (SHA-224: legacy hash; not allowed in TLS 1.3)
+    rsa_pkcs1_sha224 (legacy)  0x0301  non-compliant (SHA-224: legacy hash; not allowed in TLS 1.3)
+
+OTHER SIGNALS
+-------------
+  Other things the client's first message shows about it.
+  * renegotiation_info extension: supports secure renegotiation
+  * extended_master_secret: protects against the triple handshake attack
+
+EXTENSIONS SENT
+---------------
+  The TLS extensions in the client's first message, in the order sent.
+  renegotiation_info (65281), ec_point_formats (11), supported_groups (10),
+  application_layer_protocol_negotiation (16), encrypt_then_mac (22), extended_master_secret (23),
+  post_handshake_auth (49), signature_algorithms (13), supported_versions (43), psk_key_exchange_modes
+  (45), key_share (51), compress_certificate (27)
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * Everything is listed in the client's order of preference.
+  * This is what the client offered in one connection. It may offer something different to other servers,
+    or try again with older settings if a connection fails.
+  * Clavesight refused the connection after reading the ClientHello, so the client will report a failed
+    connection. No certificate was sent, so nothing is known about how the client checks certificates.
+  * Key shares are the groups the client sent a public key for up front; it can still use any of its
+    groups if the server asks for one.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)

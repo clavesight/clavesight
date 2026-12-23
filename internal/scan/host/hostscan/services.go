@@ -364,15 +364,26 @@ func probeNamed(service *subject.ProbeTarget, name string) {
 // that settled the matter (the service's result, or NotChecked, is set), and
 // if not, why the attempt failed.
 func attempt(service *subject.ProbeTarget, name string) (done bool, failure string) {
+	protocol := service.Protocol
+	if service.Speaks != "" {
+		protocol = service.Speaks
+	}
 	result, err := scanner.Scan(scanner.Options{
-		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
+		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: protocol, ServerName: name,
 		Timeout: probeTimeout, Via: service.Via,
 		// Only this port: no web request, and no QUIC.
 		RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
 		// Anything that greets as MySQL is left alone, unless it is
-		// the database server itself, on loopback.
-		StopAtMySQL: !service.IsMySQLServer,
+		// the database server itself, on loopback. Once is enough for a
+		// port: what listens there does not change with the name sent.
+		StopAtMySQL: !service.IsMySQLServer && service.Speaks == "",
 	})
+	if err == nil { // after an error the port may not have been listened to
+		service.Speaks = result.Protocol
+		if result.StartTLS != "" {
+			service.Speaks = result.StartTLS
+		}
+	}
 	switch {
 	case errors.Is(err, scanner.ErrMySQLLeftAlone):
 		// Not a second try either: that is one more counted connection.

@@ -175,6 +175,7 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 		default:
 			part.Ready("has mlkem768x25519-sha256 and sntrup761x25519-sha512")
 		}
+		part.Bundled = library.FoundBy == "disk search"
 		parts = append(parts, part)
 	}
 	return parts

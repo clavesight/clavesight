@@ -1,0 +1,635 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT CLIENT REPORT
+========================
+Client:        192.0.2.2 port 1
+Listening on:  
+Protocol:      (none)
+Detection:     
+Connected:     2026-01-02 03:04:05 UTC
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+IKE version:   IKEv2
+Key sent for:  ECP-384 (NIST P-384) (96 bytes)
+
+Key exchange:  PQ with fallback (ML-KEM-768; also accepts classical key exchange)
+Certificate:   Not checked
+Overall:       Ready (certificate not checked)
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * Encryption: AES-GCM, 256-bit key (compliant)
+  * PRF: HMAC-SHA-256 (compliant)
+  * Additional key exchange: ML-KEM-768 (compliant)
+  * Key exchange: ECP-384 (NIST P-384) (compliant; P-384: fallback for clients without post-quantum)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Encryption: 3DES (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)
+  * PRF: HMAC-MD5 (HMAC-MD5: broken)
+  * Key exchange: MODP-1024 (FFDH-1024: Diffie-Hellman group too small)
+  * Integrity: HMAC-MD5 (HMAC-MD5: broken)
+  * Signature hash: SHA-1 (SHA-1: deprecated)
+
+PROPOSALS
+---------
+  The sets of algorithms the client offered; the server picks one.
+  In the client's order of preference.
+  Proposal 1
+    PART                                  ALGORITHM             COMPLIANCE
+    Additional key exchange 1 (optional)  ML-KEM-768            compliant
+    Key exchange                          ECP-384 (NIST P-384)  compliant (P-384: fallback for clients
+                                                                without post-quantum)
+    Key exchange                          MODP-1024             non-compliant (FFDH-1024: Diffie-Hellman
+                                                                group too small)
+    Encryption                            AES-GCM, 256-bit key  compliant
+    PRF                                   HMAC-SHA-256          compliant
+  Proposal 2
+    PART          ALGORITHM  COMPLIANCE
+    Key exchange  MODP-1024  non-compliant (FFDH-1024: Diffie-Hellman group too small)
+    Encryption    3DES       non-compliant (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be
+                             chosen with it)
+    PRF           HMAC-MD5   non-compliant (HMAC-MD5: broken)
+    Integrity     HMAC-MD5   non-compliant (HMAC-MD5: broken)
+
+AUTHENTICATION
+--------------
+  How the two sides prove who they are.
+  Signature hash algorithms
+    NAME   COMPLIANCE
+    SHA-1  non-compliant (SHA-1: deprecated)
+
+FEATURES ANNOUNCED
+------------------
+  Optional IKE features announced in the exchange.
+  * MOBIKE
+
+VENDOR IDS
+----------
+  The vendor IDs the client sent: they name its software or the features it supports.
+  * strongSwan
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "ike": {
+      "items": [
+        {
+          "part": "proposal_encryption",
+          "item": "proposal 1: AES-GCM, 256-bit key",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "proposal_prf",
+          "item": "proposal 1: HMAC-SHA-256",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "proposal_key_exchange",
+          "item": "proposal 1: ECP-384 (NIST P-384)",
+          "classification": "compliant-not-preferred",
+          "reasons": [
+            {
+              "primitives": [
+                "P-384"
+              ],
+              "text": "fallback for clients without post-quantum"
+            }
+          ]
+        },
+        {
+          "part": "proposal_key_exchange",
+          "item": "proposal 1: MODP-1024",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "FFDH-1024"
+              ],
+              "text": "Diffie-Hellman group too small"
+            }
+          ]
+        },
+        {
+          "part": "proposal_additional_key_exchange",
+          "item": "proposal 1: ML-KEM-768",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "proposal_encryption",
+          "item": "proposal 2: 3DES",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "3DES"
+              ],
+              "text": "64-bit block size; deprecated"
+            },
+            {
+              "primitives": [
+                "CBC"
+              ],
+              "text": "a weak MAC can be chosen with it"
+            }
+          ]
+        },
+        {
+          "part": "proposal_prf",
+          "item": "proposal 2: HMAC-MD5",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "HMAC-MD5"
+              ],
+              "text": "broken"
+            }
+          ]
+        },
+        {
+          "part": "proposal_integrity",
+          "item": "proposal 2: HMAC-MD5",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "HMAC-MD5"
+              ],
+              "text": "broken"
+            }
+          ]
+        },
+        {
+          "part": "proposal_key_exchange",
+          "item": "proposal 2: MODP-1024",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "FFDH-1024"
+              ],
+              "text": "Diffie-Hellman group too small"
+            }
+          ]
+        },
+        {
+          "part": "key_exchange_sent",
+          "item": "ECP-384 (NIST P-384)",
+          "classification": "compliant-not-preferred",
+          "reasons": [
+            {
+              "primitives": [
+                "P-384"
+              ],
+              "text": "fallback for clients without post-quantum"
+            }
+          ]
+        },
+        {
+          "part": "signature_hash",
+          "item": "SHA-1",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "SHA-1"
+              ],
+              "text": "deprecated"
+            }
+          ]
+        }
+      ],
+      "compliant": [
+        "Encryption: AES-GCM, 256-bit key (compliant)",
+        "PRF: HMAC-SHA-256 (compliant)",
+        "Additional key exchange: ML-KEM-768 (compliant)",
+        "Key exchange: ECP-384 (NIST P-384) (compliant-not-preferred; P-384: fallback for clients without post-quantum)"
+      ],
+      "non_compliant": [
+        "Encryption: 3DES (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)",
+        "PRF: HMAC-MD5 (HMAC-MD5: broken)",
+        "Key exchange: MODP-1024 (FFDH-1024: Diffie-Hellman group too small)",
+        "Integrity: HMAC-MD5 (HMAC-MD5: broken)",
+        "Signature hash: SHA-1 (SHA-1: deprecated)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "client",
+      "name": "client 192.0.2.2",
+      "description": "IKE (IPsec VPN) client, IKEv2",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.2"
+        },
+        {
+          "name": "clavesight:client-port",
+          "value": "1"
+        },
+        {
+          "name": "clavesight:listening-on",
+          "value": ""
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-encr:AES-GCM, 256-bit key",
+      "name": "AES-GCM, 256-bit key",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "mode": "gcm",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, GCM"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-encr:3DES",
+      "name": "3DES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.3.7",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "3DES",
+          "mode": "cbc",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "3DES, CBC"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-prf:HMAC-SHA-256",
+      "name": "HMAC-SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.2.9",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "HMAC-SHA-256"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "5"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-prf:HMAC-MD5",
+      "name": "HMAC-MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.6.1.5.5.8.1.1",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "HMAC-MD5"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-integ:HMAC-MD5",
+      "name": "HMAC-MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.6.1.5.5.8.1.1",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "HMAC-MD5"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-ke:ECP-384 (NIST P-384)",
+      "name": "ECP-384 (NIST P-384)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "nist/P-384",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "P-384"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-ke:MODP-1024",
+      "name": "MODP-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "FFDH",
+          "parameterSetIdentifier": "1024",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "FFDH-1024"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-additional-ke:ML-KEM-768",
+      "name": "ML-KEM-768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.4.2",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM",
+          "parameterSetIdentifier": "768",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ML-KEM-768"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "36"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-signature-hash:SHA-1",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.14.3.2.26",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-1",
+          "cryptoFunctions": [
+            "digest"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "SHA-1"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:IKEv2",
+      "name": "IKEv2 (offered by the client)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ike",
+          "version": "2",
+          "ikev2TransformTypes": {
+            "encr": [
+              {
+                "name": "AES-GCM, 256-bit key",
+                "algorithm": "algorithm:ike-encr:AES-GCM, 256-bit key"
+              },
+              {
+                "name": "3DES",
+                "algorithm": "algorithm:ike-encr:3DES"
+              }
+            ],
+            "prf": [
+              {
+                "name": "HMAC-SHA-256",
+                "algorithm": "algorithm:ike-prf:HMAC-SHA-256"
+              },
+              {
+                "name": "HMAC-MD5",
+                "algorithm": "algorithm:ike-prf:HMAC-MD5"
+              }
+            ],
+            "integ": [
+              {
+                "name": "HMAC-MD5",
+                "algorithm": "algorithm:ike-integ:HMAC-MD5"
+              }
+            ],
+            "ke": [
+              {
+                "group": 20,
+                "algorithm": "algorithm:ike-ke:ECP-384 (NIST P-384)"
+              },
+              {
+                "group": 2,
+                "algorithm": "algorithm:ike-ke:MODP-1024"
+              },
+              {
+                "group": 36,
+                "algorithm": "algorithm:ike-additional-ke:ML-KEM-768"
+              }
+            ]
+          },
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ike-signature-hash:SHA-1"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ike-feature",
+          "value": "MOBIKE"
+        },
+        {
+          "name": "clavesight:vendor-id",
+          "value": "strongSwan"
+        },
+        {
+          "name": "clavesight:key-exchange-sent",
+          "value": "ECP-384 (NIST P-384)"
+        }
+      ]
+    }
+  ]
+}

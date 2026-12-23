@@ -31,12 +31,16 @@ func CountGroups(trust judgement.Trust, groups []tlsreport.GroupReport) *subject
 // so a client that cannot do TLS 1.3 gets a classical one.
 func oldVersionAccepted(versions []tlsreport.VersionReport) bool {
 	for _, version := range versions {
-		if version.Supported && !strings.HasSuffix(version.Version, " 1.3") {
+		if version.Supported && !isTLS13(version.Version) {
 			return true
 		}
 	}
 	return false
 }
+
+// isTLS13 says whether a version is TLS 1.3 or DTLS 1.3, the first with
+// post-quantum key exchange.
+func isTLS13(version string) bool { return strings.HasSuffix(version, " 1.3") }
 
 // anyVersionAccepted says whether the server accepted any version at all.
 func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
@@ -105,6 +109,13 @@ func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsrepor
 	if !anyVersionAccepted(report.ProtocolVersions) {
 		return judgement.Line{State: judgement.Unknown, Reason: "no TLS version was accepted"}
 	}
+	for _, version := range report.ProtocolVersions {
+		// A server that accepts TLS 1.3 accepts some group in it, which may be
+		// a post-quantum one, so none listed means the scan did not find out.
+		if version.Supported && isTLS13(version.Version) && len(report.KeyExchange.TLS13Groups) == 0 {
+			return judgement.Line{State: judgement.Unknown, Reason: "TLS 1.3 accepted, but its key exchange groups could not be listed"}
+		}
+	}
 	return judgement.Line{State: judgement.NoPQ, Reason: groups.Without("no post-quantum key exchange")}
 }
 
@@ -137,7 +148,7 @@ func Answer(trust judgement.Trust, report *tlsreport.Report) subject.Answer {
 	for _, version := range report.ProtocolVersions {
 		if version.Supported {
 			newest = version.Version // the list runs from oldest to newest
-			hasTLS13 = hasTLS13 || version.Version == "TLS 1.3"
+			hasTLS13 = hasTLS13 || isTLS13(version.Version)
 		}
 	}
 	groups := CountGroups(trust, report.KeyExchange.TLS13Groups)

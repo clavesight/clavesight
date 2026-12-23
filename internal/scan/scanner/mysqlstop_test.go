@@ -52,6 +52,7 @@ func TestStopAtMySQL(t *testing.T) {
 // Without the option the scan goes on as before, and a TLS server, which
 // says nothing first, is scanned with it.
 func TestStopAtMySQLLeavesOthersAlone(t *testing.T) {
+	t.Parallel()
 	address, _ := countingMySQL(t)
 	host, port, _ := net.SplitHostPort(address)
 	_, err := Scan(Options{Host: host, Port: port, Protocol: ProtocolAuto, Timeout: 2 * time.Second,

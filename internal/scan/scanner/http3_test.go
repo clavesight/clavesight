@@ -100,6 +100,7 @@ func startQUICServer(t *testing.T, accepted []tls.CurveID) string {
 // has its QUIC service scanned as part of the same scan, and with
 // --quic-check off it is not.
 func TestHTTP3Scanned(t *testing.T) {
+	t.Parallel()
 	quicPort := startQUICServer(t, []tls.CurveID{tls.CurveP256})
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Alt-Svc", `h3=":`+quicPort+`"; ma=86400`)

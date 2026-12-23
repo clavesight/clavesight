@@ -547,7 +547,7 @@ func line(text *document, indent int, words string) {
 		fmt.Fprintf(text, "\n%s\n", markdownVerdicts(words))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+words)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+plainVerdicts(words))
 }
 
 // bullet writes one bullet point of a list.

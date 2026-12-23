@@ -3,6 +3,7 @@ package tls
 import (
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -20,5 +21,41 @@ func TestSummaryIsOfOneService(t *testing.T) {
 	}
 	if got := (Subject{}).Summary(report.QUICScan); got.KeyExchange.State != judgement.Unknown {
 		t.Errorf("its HTTP/3 service: %+v", got)
+	}
+}
+
+// TestClientSummary has a client of each kind: it gets post-quantum key
+// exchange if it puts it first, whatever else it can fall back to.
+func TestClientSummary(t *testing.T) {
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}
+	classical := tlsreport.GroupReport{Name: "x25519", Primitives: []string{"X25519"}}
+	for _, c := range []struct {
+		name     string
+		versions []string
+		groups   []tlsreport.GroupReport
+		cipher   string
+		want     string
+		answer   string
+	}{
+		{"post-quantum only", []string{"TLS 1.3"}, []tlsreport.GroupReport{hybrid}, "AES-256", judgement.PQOnly, hostreport.ReadyYes},
+		{"TLS 1.2 as well", []string{"TLS 1.2", "TLS 1.3"}, []tlsreport.GroupReport{hybrid}, "AES-256", judgement.PQWithFallback, hostreport.ReadyYes},
+		{"post-quantum first", []string{"TLS 1.3"}, []tlsreport.GroupReport{hybrid, classical}, "AES-256", judgement.PQWithFallback, hostreport.ReadyYes},
+		{"classical first", []string{"TLS 1.3"}, []tlsreport.GroupReport{classical, hybrid}, "AES-256", judgement.ClassicalPreferred, hostreport.ReadyYes},
+		{"a cipher with no encryption", []string{"TLS 1.3"}, []tlsreport.GroupReport{hybrid}, "NULL-cipher", judgement.EncryptionOptional, hostreport.ReadyYes},
+		{"classical only", []string{"TLS 1.3"}, []tlsreport.GroupReport{classical}, "AES-256", judgement.NoPQ, hostreport.ReadyNo},
+		{"TLS 1.2 with no groups", []string{"TLS 1.2"}, nil, "AES-256", judgement.NoPQ, hostreport.ReadyNo},
+		{"nothing read", nil, nil, "AES-256", judgement.Unknown, hostreport.ReadyUnknown},
+	} {
+		client := &tlsreport.ClientReport{Groups: c.groups, CipherSuites: []tlsreport.CipherSuiteReport{{Primitives: []string{c.cipher}}}}
+		for _, version := range c.versions {
+			client.ProtocolVersions = append(client.ProtocolVersions, tlsreport.VersionReport{Version: version, Supported: true})
+		}
+		report := &netreport.Client{TLS: client}
+		if got := (ClientSubject{}).Summary(report).KeyExchange; got.State != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if got := (ClientSubject{}).Readiness(report); got.Answer != c.answer {
+			t.Errorf("%s: answer %q (%s), want %q", c.name, got.Answer, got.Why, c.answer)
+		}
 	}
 }

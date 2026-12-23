@@ -164,13 +164,21 @@ func Scan(options Options) (*netreport.Server, error) {
 		ScanStarted: started.UTC().Truncate(time.Second),
 	}
 
-	if options.StopAtMySQL {
+	// Detecting the protocol listens for the greeting itself, and one
+	// connection does for both.
+	detects := detectsByGreeting(options)
+	if options.StopAtMySQL && !detects {
 		if err := stopAtMySQL(options.Via, address, options.Timeout); err != nil {
 			return nil, err
 		}
 	}
 	if err := chooseProtocol(report, options, address); err != nil {
 		return nil, err
+	}
+	// By its greeting, or by the port number if it said nothing: a database
+	// that is slow to greet is better left alone too.
+	if options.StopAtMySQL && detects && report.StartTLS == starttls.MySQL {
+		return nil, ErrMySQLLeftAlone
 	}
 	err = runScan(report, options, address)
 	if err == nil {
@@ -189,6 +197,14 @@ func Scan(options Options) (*netreport.Server, error) {
 
 	report.ScanDurationSeconds = scalar.Seconds(time.Since(started))
 	return report, nil
+}
+
+// detectsByGreeting says whether chooseProtocol will find the protocol by
+// connecting and listening (detectProtocol), and not by what the user chose
+// or the port number.
+func detectsByGreeting(options Options) bool {
+	return (options.Protocol == ProtocolAuto || options.Protocol == "") &&
+		subjects.CarrierOnProbePort(options.Port) == nil && subjects.ScannableOnUDPPort(options.Port) == nil
 }
 
 // chooseProtocol fills in the report's protocol, how it was chosen, and the

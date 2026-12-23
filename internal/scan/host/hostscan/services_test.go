@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -25,6 +26,7 @@ import (
 // A service listening on this machine is connected to, and what it accepted
 // recorded; a port where nothing answers says why.
 func TestProbeServices(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewTLSServer(http.NotFoundHandler())
 	defer server.Close()
 	_, portText, err := net.SplitHostPort(server.Listener.Addr().String())
@@ -63,6 +65,7 @@ func TestProbeServices(t *testing.T) {
 // Something that greets as MySQL, such as a proxy in front of a database, is
 // connected to once and not probed; the database server itself is.
 func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
+	t.Parallel()
 	var connections atomic.Int32
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -117,6 +120,73 @@ func startTwoSites(t *testing.T) (portText string, port int) {
 	return portText, port
 }
 
+// listenedTo counts the connections to a server that were closed without
+// having sent it anything: those that only waited for a greeting.
+type listenedTo struct {
+	net.Listener
+	silent atomic.Int32
+}
+
+func (l *listenedTo) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &listenedToConn{Conn: conn, by: l}, nil
+}
+
+type listenedToConn struct {
+	net.Conn
+	by     *listenedTo
+	spoken atomic.Bool
+	closed sync.Once
+}
+
+func (c *listenedToConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	if n > 0 {
+		c.spoken.Store(true)
+	}
+	return n, err
+}
+
+func (c *listenedToConn) Close() error {
+	c.closed.Do(func() {
+		if !c.spoken.Load() {
+			c.by.silent.Add(1)
+		}
+	})
+	return c.Conn.Close()
+}
+
+// Once a port has been scanned, asking it for another name does not listen
+// for a greeting again. It does if the port could not be connected to.
+func TestPortIsListenedToOnce(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	listener := &listenedTo{Listener: server.Listener}
+	server.Listener = listener
+	server.StartTLS()
+	defer server.Close()
+
+	service := &subject.ProbeTarget{}
+	service.Address, service.Port, service.Protocol = "127.0.0.1", listener.Addr().(*net.TCPAddr).Port, "auto"
+	for _, name := range []string{"one.example.com", "two.example.com", "three.example.com"} {
+		if done, why := attempt(service, name); !done || service.TLS.ServerNameSent != name || service.Speaks != "tls" {
+			t.Fatalf("%s: done %v (%s), speaks %q", name, done, why, service.Speaks)
+		}
+	}
+	if got := listener.silent.Load(); got != 1 {
+		t.Errorf("listened for a greeting %d times, want once", got)
+	}
+
+	closed := &subject.ProbeTarget{}
+	closed.Address, closed.Port, closed.Protocol = "127.0.0.1", 1, "auto"
+	if done, _ := attempt(closed, ""); done || closed.Speaks != "" {
+		t.Errorf("a closed port: done %v, speaks %q", done, closed.Speaks)
+	}
+}
+
 // probeSites runs the service probe with a web server configuration written
 // at file under a temporary root, and gives the one service found.
 func probeWithConfig(t *testing.T, file, config string, port int) servicereport.Service {
@@ -143,6 +213,7 @@ func probeWithConfig(t *testing.T, file, config string, port int) servicereport.
 // configuration gives, and only the answers that differ from the default's
 // are kept. Names that cannot be sent are said to have been skipped.
 func TestProbeServicesBySiteName(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	config := "events { }\nhttp {\n"
 	for _, name := range []string{"new.example.com", "old.example.com", "*.wild.example.com"} {
@@ -160,6 +231,7 @@ func TestProbeServicesBySiteName(t *testing.T) {
 
 // The same for Apache's virtual hosts.
 func TestProbeServicesBySiteNameApache(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	config := "<VirtualHost *:" + portText + ">\n  SSLEngine on\n  ServerName new.example.com\n  ServerAlias old.example.com\n</VirtualHost>\n"
 	service := probeWithConfig(t, "etc/apache2/apache2.conf", config, port)
@@ -171,6 +243,7 @@ func TestProbeServicesBySiteNameApache(t *testing.T) {
 // The names in the certificates a service uses are tried too, for a proxy
 // whose configuration is not read: here there is no configuration at all.
 func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
+	t.Parallel()
 	_, port := startTwoSites(t)
 	processes := &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/sbin/haproxy", Ports: []int{port}},
@@ -198,6 +271,7 @@ func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
 // A Windows binding made for one host name is tried even when the
 // certificate (a wildcard one, say) does not list it.
 func TestProbeServicesByBindingHost(t *testing.T) {
+	t.Parallel()
 	_, port := startTwoSites(t)
 	// Windows' own listener is only connected to on well-known ports, which a
 	// test cannot bind, so a program stands in for it.
@@ -222,6 +296,7 @@ func TestProbeServicesByBindingHost(t *testing.T) {
 // only SNI bindings) is seen through the names from the certificates: the
 // first that is answered stands for the port, and the next is compared.
 func TestProbeServicesRefusingDefault(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewUnstartedServer(http.NotFoundHandler())
 	server.TLS = &tls.Config{
 		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
@@ -269,6 +344,7 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 // A name that could not be tried is said so, not left out as if it answered
 // like the default.
 func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewUnstartedServer(http.NotFoundHandler())
 	server.TLS = &tls.Config{
 		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
@@ -301,6 +377,7 @@ func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
 // A Tomcat is connected to on its TLS port, with the site names its
 // server.xml gives, found from the folder on its command line.
 func TestProbeServicesTomcat(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "srv/tomcat/conf"), 0o755); err != nil {
@@ -331,6 +408,7 @@ func TestProbeServicesTomcat(t *testing.T) {
 // testdata/jetty.p12 (password "changeit") holds new.example.com and
 // old.example.com.
 func TestProbeServicesJettyKeystore(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	store, err := os.ReadFile("testdata/jetty.p12")
@@ -368,6 +446,7 @@ func TestProbeServicesJettyKeystore(t *testing.T) {
 // A WildFly is connected to on the HTTPS port in its standalone.xml, with
 // the names in the keystore that file names, opened with the password in it.
 func TestProbeServicesWildFlyKeystore(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
@@ -407,6 +486,7 @@ func TestProbeServicesWildFlyKeystore(t *testing.T) {
 // A Spring Boot program is connected to on the port its settings give, with
 // the names in its keystore, which sits in the jar next to its properties.
 func TestProbeServicesSpringBootKeystore(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
@@ -446,6 +526,7 @@ func TestProbeServicesSpringBootKeystore(t *testing.T) {
 }
 
 func TestProbeServicesQuarkusKeystore(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
@@ -490,6 +571,7 @@ func TestProbeServicesQuarkusKeystore(t *testing.T) {
 }
 
 func TestProbeServicesTomcatKeystore(t *testing.T) {
+	t.Parallel()
 	portText, port := startTwoSites(t)
 	root := t.TempDir()
 	store, err := os.ReadFile("testdata/jetty.p12")

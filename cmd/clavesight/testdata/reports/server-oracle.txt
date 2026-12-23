@@ -1,0 +1,178 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  No PQ (Oracle Net has no post-quantum key exchange)
+Overall:       Key exchange not ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Encryption: Oracle Net without TLS (Oracle-NNE: unauthenticated classic Diffie-Hellman, or no
+    encryption at all; not quantum-safe; use TCPS, which is TLS)
+
+ORACLE NET LISTENER
+-------------------
+  What the Oracle Net listener on this port said, and what protects connections to it.
+  Listener found:    yes
+  Listener reply:    refused
+  Listener version:  19.0.0.0.0
+  Encryption:        not known [non-compliant (Oracle-NNE: unauthenticated classic Diffie-Hellman, or no
+                     encryption at all; not quantum-safe; use TCPS, which is TLS)]
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "oracle": {
+      "items": [
+        {
+          "part": "oracle_net",
+          "item": "Oracle Net without TLS",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "Oracle-NNE"
+              ],
+              "text": "unauthenticated classic Diffie-Hellman, or no encryption at all; not quantum-safe; use TCPS, which is TLS"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [
+        "Encryption: Oracle Net without TLS (Oracle-NNE: unauthenticated classic Diffie-Hellman, or no encryption at all; not quantum-safe; use TCPS, which is TLS)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:oracle-nne-dh",
+      "name": "Diffie-Hellman (Oracle Native Network Encryption, unauthenticated)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Oracle-NNE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:oracle-net",
+      "name": "Oracle Net (no TLS)",
+      "description": "not known",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:oracle-nne-dh"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:listener-reply",
+          "value": "refused"
+        },
+        {
+          "name": "clavesight:listener-version",
+          "value": "19.0.0.0.0"
+        }
+      ]
+    }
+  ]
+}

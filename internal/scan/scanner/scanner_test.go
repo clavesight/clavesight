@@ -55,6 +55,7 @@ const mariaDBGreeting = "[\x00\x00\x00\n11.4.14-MariaDB-ubu2404\x00\x05\x00\x00\
 	"\x00\x00\x00\x00\x00\x00\x1d\x00\x00\x00Aq9eq)s.&t:b\x00mysql_native_password\x00"
 
 func TestDetectProtocol(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		greeting     string

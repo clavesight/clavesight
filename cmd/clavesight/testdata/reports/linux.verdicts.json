@@ -1,0 +1,859 @@
+{
+  "items": [
+    {
+      "part": "library",
+      "item": "/usr/lib64/libssl.so.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "library",
+      "item": "/opt/old/libssl.so.1.1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "OpenSSL-1.1"
+          ],
+          "text": "end of life upstream since September 2023, though RHEL 8 still receives Red Hat fixes; no post-quantum algorithms"
+        }
+      ]
+    },
+    {
+      "part": "library",
+      "item": "/srv/web/usr/lib/libssl.so.3",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "OpenSSL-3.0-to-3.4"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "rpm 0123456789ABCDEF0123456789ABCDEF01234567 (RSA 4096 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "signing_key",
+      "item": "rpm 1123456789ABCDEF0123456789ABCDEF01234567 (Ed25519)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "secure_boot_key",
+      "item": "PK: e1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "secure_boot_key",
+      "item": "db: e2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        },
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "kernel_module_hash",
+      "item": "SHA-512",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "kernel_key",
+      "item": ".builtin_trusted_keys: Example kernel (RSA 4096 bits)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "quantum-vulnerable, and only the publisher can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "kernel_key",
+      "item": ".platform: Unknown ()",
+      "classification": "not-covered",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "not covered by the policy"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a1",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a3",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "disk_volume",
+      "item": "/dev/sda3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "disk_unlock",
+      "item": "/dev/sda3: tpm2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-256"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_tls_version",
+      "item": "TLS 1.2",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.2"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_tls_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "crypto_policy_tls_group",
+      "item": "X25519MLKEM768",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "crypto_policy_tls_group",
+      "item": "secp256r1",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "P-256"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_tls_signature_scheme",
+      "item": "rsa_pss_rsae_sha256",
+      "classification": "not-covered",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "not covered by the policy: PSS"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_gnutls_group",
+      "item": "X25519MLKEM768",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "crypto_policy_nss_group",
+      "item": "secp384r1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-384"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_ssh_server_kex",
+      "item": "mlkem768x25519-sha256",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "crypto_policy_ssh_server_kex",
+      "item": "curve25519-sha256",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_ssh_client_kex",
+      "item": "curve25519-sha256",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "crypto_policy_ssh_server_host_key",
+      "item": "ssh-ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "openssh_server",
+      "item": "/etc/ssh/sshd_config",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "sshd_kex",
+      "item": "mlkem768x25519-sha256",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "sshd_kex",
+      "item": "curve25519-sha256",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "sshd_host_key_algorithm",
+      "item": "ssh-ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "sshd_host_key_algorithm",
+      "item": "ssh-rsa",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "sshd_cipher",
+      "item": "aes256-ctr",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "CTR"
+          ],
+          "text": "a weak MAC can be chosen with it"
+        }
+      ]
+    },
+    {
+      "part": "sshd_cipher",
+      "item": "3des-cbc",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "3DES"
+          ],
+          "text": "64-bit block size; deprecated"
+        },
+        {
+          "primitives": [
+            "CBC"
+          ],
+          "text": "a weak MAC can be chosen with it"
+        }
+      ]
+    },
+    {
+      "part": "sshd_host_key",
+      "item": "/etc/ssh/ssh_host_ed25519_key",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "sshd_host_key",
+      "item": "/etc/ssh/ssh_host_rsa_key",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "ssh_host_certificate_key",
+      "item": "/etc/ssh/ssh_host_ed25519_key-cert.pub",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "ssh_host_certificate_authority",
+      "item": "/etc/ssh/ssh_host_ed25519_key-cert.pub",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "ssh_user_ca",
+      "item": "/etc/ssh/ca.pub: Ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "authorized_key_kind",
+      "item": "Ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "authorized_key_kind",
+      "item": "RSA 1024 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "poor_authorized_key",
+      "item": "RSA 1024 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "authorized_authority_key",
+      "item": "Ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "openssh_client",
+      "item": "/etc/ssh/ssh_config",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "ssh_client_kex",
+      "item": "curve25519-sha256",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "ssh_host_ca",
+      "item": "/etc/ssh/ssh_known_hosts: Ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "vpn_ipsec_kex",
+      "item": "ECP-384 (NIST P-384)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "vpn_ipsec_kex",
+      "item": "ML-KEM-768",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "vpn_ipsec_kex",
+      "item": "MODP-1024",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "wireguard_kex",
+      "item": "Curve25519",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b1",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_signature",
+      "item": "b1",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        },
+        {
+          "primitives": [
+            "PKCS1-v1.5"
+          ],
+          "text": "older RSA signature padding; RSA-PSS is preferred"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_key",
+      "item": "b2",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_intermediate_signature",
+      "item": "b2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "machine_chain_root_key",
+      "item": "a1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_key",
+      "item": "b4",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "machine_certificate_signature",
+      "item": "b4",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        },
+        {
+          "primitives": [
+            "PKCS1-v1.5"
+          ],
+          "text": "older RSA signature padding; RSA-PSS is preferred"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c1",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c2",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "c2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c3",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "c3",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "MD5"
+          ],
+          "text": "broken"
+        }
+      ]
+    },
+    {
+      "part": "key_file",
+      "item": "/srv/leaf.key: RSA 1024 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "key_file",
+      "item": "/home/ann/.ssh/id_ed25519: Ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.0",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.0"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.2"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.1"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Library: OpenSSL 1.1.1k (/opt/old/libssl.so.1.1) (OpenSSL-1.1: end of life upstream since September 2023, though RHEL 8 still receives Red Hat fixes; no post-quantum algorithms)",
+    "Library: OpenSSL 3.0.2 (/srv/web/usr/lib/libssl.so.3) (OpenSSL-3.0-to-3.4: no post-quantum key exchange)",
+    "2 package-signing keys (rpm) (quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot PK key (Maker PK): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Secure Boot db key (Company Boot): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
+    "Kernel key in .builtin_trusted_keys (Example kernel): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
+    "Trusted root CA CN=Company Root (RSA 1024 bits key) in /etc/ssl/certs/ca-certificates.crt (RSA-1024: RSA key too small)",
+    "Disk unlock: tpm2 (/dev/sda3) (P-256: quantum-vulnerable)",
+    "/etc/ssh/sshd_config allows SSH server host key algorithm: ssh-rsa (RSA-1024: RSA key too small)",
+    "/etc/ssh/sshd_config allows SSH server cipher: aes256-ctr (CTR: a weak MAC can be chosen with it)",
+    "/etc/ssh/sshd_config allows SSH server cipher: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)",
+    "SSH server host key /etc/ssh/ssh_host_rsa_key: RSA 1024 (RSA-1024: RSA key too small)",
+    "SSH authorized keys of ben in /home/ben/.ssh/authorized_keys: key RSA 1024 bits (RSA-1024: RSA key too small)",
+    " allows SSH client key exchange: curve25519-sha256 (X25519: quantum-vulnerable)",
+    " allows Libreswan key exchange: MODP-1024 (FFDH-1024: Diffie-Hellman group too small)",
+    "/etc/wireguard/wg0.conf uses WireGuard key exchange: Curve25519 (X25519: quantum-vulnerable)",
+    "/etc/wireguard/wg1.conf uses WireGuard key exchange: Curve25519 (X25519: quantum-vulnerable)",
+    "Machine certificate CN=web.example (/etc/ssl/web.pem): intermediate CA certificate CN=Example Issuing signature RSA with SHA-1 (SHA-1: deprecated)",
+    "Certificate file /srv/issuing.crt (File Issuing): signature RSA with SHA-1 (SHA-1: deprecated)",
+    "Certificate file /srv/leaf.crt (O=No common name): key RSA 1024 bits (RSA-1024: RSA key too small); signature RSA with MD5 (MD5: broken)",
+    "Private key file /srv/leaf.key: key RSA 1024 bits (RSA-1024: RSA key too small)",
+    "setting of nginx at /etc/nginx/nginx.conf line 3: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange)",
+    "setting of Apache at /etc/httpd/ssl.conf line 9: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.1 (TLS-1.1: deprecated by RFC 8996)",
+    "Crypto policy DEFAULT: allows NSS group secp384r1, SSH client key exchange curve25519-sha256 (quantum-vulnerable)",
+    "service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key exchange)",
+    "service on port 8443 (java: Tomcat) in web: Protocol version TLS 1.2 (no post-quantum key exchange)"
+  ],
+  "not_covered": [
+    "Kernel key in .platform (Unknown): key  (not covered by the policy)",
+    "Crypto policy DEFAULT: allows TLS signature scheme rsa_pss_rsae_sha256 (not covered by the policy: PSS)"
+  ],
+  "not_judged": [],
+  "notes": [
+    "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+  ]
+}

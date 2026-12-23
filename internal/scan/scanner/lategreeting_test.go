@@ -10,6 +10,7 @@ import (
 // A mail server that greets only after a long time is first taken for a TLS
 // server (silent at first), then found out and scanned as SMTP.
 func TestScanLateGreeting(t *testing.T) {
+	t.Parallel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

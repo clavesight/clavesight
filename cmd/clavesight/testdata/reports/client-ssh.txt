@@ -1,0 +1,538 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT CLIENT REPORT
+========================
+Client:        192.0.2.2 port 1
+Listening on:  
+Protocol:      (none)
+Detection:     
+Connected:     2026-01-02 03:04:05 UTC
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+Client banner:  SSH-2.0-OpenSSH_10.2
+
+Key exchange:        PQ with fallback (mlkem768x25519-sha256; also accepts classical key exchange)
+Host keys accepted:  Classical
+Overall:             Ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * Key exchange: mlkem768x25519-sha256 (compliant)
+  * Encryption: aes256-gcm@openssh.com (compliant)
+  * Integrity: hmac-sha2-256 (compliant)
+  * Host key algorithm: ssh-ed25519 (compliant; Ed25519: post-quantum certificates and keys are not yet
+    widely available)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Key exchange: diffie-hellman-group14-sha1 (SHA-1: deprecated)
+  * Host key algorithm: ssh-rsa (SHA-1: deprecated)
+  * Encryption: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)
+  * Integrity: hmac-md5 (HMAC-MD5: broken)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  In the client's order of preference.
+  NAME                         ALGORITHM  COMPLIANCE
+  mlkem768x25519-sha256                   compliant
+      Type:        hybrid post-quantum (post-quantum + elliptic curve)
+  diffie-hellman-group14-sha1             non-compliant (SHA-1: deprecated)
+      Type:        finite-field Diffie-Hellman
+
+ENCRYPTION
+----------
+  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
+  from preferring 256-bit keys.
+  NAME                    ALGORITHM                                 COMPLIANCE
+  aes256-gcm@openssh.com  AES-256 in GCM mode                       compliant
+  3des-cbc                3DES in CBC mode (server to client only)  non-compliant (3DES: 64-bit block
+                                                                    size; deprecated; CBC: a weak MAC can
+                                                                    be chosen with it)
+
+INTEGRITY (MAC)
+---------------
+  How each message is checked for tampering, when the cipher does not do it itself.
+  NAME           ALGORITHM     COMPLIANCE
+  hmac-sha2-256  HMAC-SHA-256  compliant
+  hmac-md5       HMAC-MD5      non-compliant (HMAC-MD5: broken)
+
+COMPRESSION
+-----------
+  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  NAME  MEANING
+  none  no compression
+
+HOST KEY ALGORITHMS
+-------------------
+  The kinds of host key that can prove the server's identity.
+  The kinds of host key the client accepts, in its order of preference.
+  NAME         ALGORITHM  COMPLIANCE
+  ssh-ed25519             compliant (Ed25519: post-quantum certificates and keys are not yet widely
+                          available)
+  ssh-rsa                 non-compliant (SHA-1: deprecated)
+
+PROTOCOL FEATURES SIGNALLED
+---------------------------
+  Names in the key exchange list that announce extensions rather than algorithms.
+  NAME                          MEANING
+  kex-strict-s-v00@openssh.com  strict key exchange
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "ssh": {
+      "items": [
+        {
+          "part": "key_exchange",
+          "item": "mlkem768x25519-sha256",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "key_exchange",
+          "item": "diffie-hellman-group14-sha1",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "SHA-1"
+              ],
+              "text": "deprecated"
+            }
+          ]
+        },
+        {
+          "part": "host_key_algorithm",
+          "item": "ssh-ed25519",
+          "classification": "compliant-not-preferred",
+          "reasons": [
+            {
+              "primitives": [
+                "Ed25519"
+              ],
+              "text": "post-quantum certificates and keys are not yet widely available"
+            }
+          ]
+        },
+        {
+          "part": "host_key_algorithm",
+          "item": "ssh-rsa",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "SHA-1"
+              ],
+              "text": "deprecated"
+            }
+          ]
+        },
+        {
+          "part": "encryption",
+          "item": "aes256-gcm@openssh.com",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "encryption",
+          "item": "3des-cbc",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "3DES"
+              ],
+              "text": "64-bit block size; deprecated"
+            },
+            {
+              "primitives": [
+                "CBC"
+              ],
+              "text": "a weak MAC can be chosen with it"
+            }
+          ]
+        },
+        {
+          "part": "mac",
+          "item": "hmac-sha2-256",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "mac",
+          "item": "hmac-md5",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "HMAC-MD5"
+              ],
+              "text": "broken"
+            }
+          ]
+        }
+      ],
+      "compliant": [
+        "Key exchange: mlkem768x25519-sha256 (compliant)",
+        "Encryption: aes256-gcm@openssh.com (compliant)",
+        "Integrity: hmac-sha2-256 (compliant)",
+        "Host key algorithm: ssh-ed25519 (compliant-not-preferred; Ed25519: post-quantum certificates and keys are not yet widely available)"
+      ],
+      "non_compliant": [
+        "Key exchange: diffie-hellman-group14-sha1 (SHA-1: deprecated)",
+        "Host key algorithm: ssh-rsa (SHA-1: deprecated)",
+        "Encryption: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)",
+        "Integrity: hmac-md5 (HMAC-MD5: broken)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "client",
+      "name": "client 192.0.2.2",
+      "description": "SSH client SSH-2.0-OpenSSH_10.2",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.2"
+        },
+        {
+          "name": "clavesight:client-port",
+          "value": "1"
+        },
+        {
+          "name": "clavesight:listening-on",
+          "value": ""
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:mlkem768x25519-sha256",
+      "name": "mlkem768x25519-sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ML-KEM-768, X25519, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:diffie-hellman-group14-sha1",
+      "name": "diffie-hellman-group14-sha1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "FFDH",
+          "parameterSetIdentifier": "2048",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "FFDH-2048, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-ed25519",
+      "name": "ssh-ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "ellipticCurve": "other/Ed25519",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Ed25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-rsa",
+      "name": "ssh-rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-encryption:aes256-gcm@openssh.com",
+      "name": "aes256-gcm@openssh.com",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "mode": "gcm",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, GCM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-encryption:3des-cbc",
+      "name": "3des-cbc",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.3.7",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "3DES",
+          "mode": "cbc",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "3DES, CBC"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-mac:hmac-sha2-256",
+      "name": "hmac-sha2-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.2.9",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "HMAC-SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-mac:hmac-md5",
+      "name": "hmac-md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.6.1.5.5.8.1.1",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "algorithmFamily": "HMAC",
+          "cryptoFunctions": [
+            "tag"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "HMAC-MD5"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:SSH 2.0",
+      "name": "SSH 2.0 (offered by the client)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ssh",
+          "version": "2.0",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:mlkem768x25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:diffie-hellman-group14-sha1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-ed25519"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-rsa"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-encryption:aes256-gcm@openssh.com"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-encryption:3des-cbc"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-mac:hmac-sha2-256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-mac:hmac-md5"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:client-banner",
+          "value": "SSH-2.0-OpenSSH_10.2"
+        },
+        {
+          "name": "clavesight:ssh-feature",
+          "value": "kex-strict-s-v00@openssh.com: strict key exchange"
+        },
+        {
+          "name": "clavesight:ssh-encryption-direction",
+          "value": "3des-cbc: server to client only"
+        },
+        {
+          "name": "clavesight:ssh-compression",
+          "value": "none: no compression"
+        }
+      ]
+    }
+  ]
+}

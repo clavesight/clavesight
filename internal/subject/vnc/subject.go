@@ -100,13 +100,25 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.TLS == nil {
 		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
 	}
-	otherWays := [][]string{}
-	for _, t := range report.VNC.SecurityTypes {
-		if !usesScannedTLS(t) && !(t.ID == 116 || t.ID == 117) {
-			otherWays = append(otherWays, t.Primitives)
+	others := [][]string{}
+	for _, t := range otherWays(report.VNC.SecurityTypes) {
+		others = append(others, t.Primitives)
+	}
+	return tlsanswer.SummariseWith(report.Trust, report.TLS, others)
+}
+
+// otherWays gives the security types that are a way in without the TLS the
+// scan examined. The summary and the readiness answer both use it, so they
+// cannot disagree.
+func otherWays(types []vncreport.TypeReport) []vncreport.TypeReport {
+	others := []vncreport.TypeReport{}
+	for _, t := range types {
+		marker := !t.Subtype && (t.ID == 116 || t.ID == 117)
+		if !usesScannedTLS(t) && !marker {
+			others = append(others, t)
 		}
 	}
-	return tlsanswer.SummariseWith(report.Trust, report.TLS, otherWays)
+	return others
 }
 
 // Readiness answers for a VNC server. Only its TLS types can use
@@ -126,10 +138,8 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	}
 	answered := tlsanswer.Answer(report.Trust, report.TLS)
 	others := []string{}
-	for _, t := range types {
-		if !t.Subtype {
-			others = append(others, t.Name)
-		}
+	for _, t := range otherWays(types) {
+		others = append(others, t.Name)
 	}
 	if answered.Answer == hostreport.ReadyYes && len(others) > 0 {
 		return subject.Answer{Answer: hostreport.ReadyPartly, Why: answered.Why + ", but also offers without it: " + strings.Join(others, ", ")}

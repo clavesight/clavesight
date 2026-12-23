@@ -1,0 +1,155 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT CLIENT REPORT
+========================
+Client:        192.0.2.2 port 1
+Listening on:  
+Protocol:      (none)
+Detection:     
+Connected:     2026-01-02 03:04:05 UTC
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+IKE version:     IKEv1
+IKEv1 exchange:  aggressive [non-compliant (IKEv1: deprecated by RFC 9395)]
+
+Key exchange:  No PQ (IKEv1 has no post-quantum key exchange)
+Certificate:   Not checked
+Overall:       Key exchange not ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * IKE version: IKEv1 (aggressive) (IKEv1: deprecated by RFC 9395)
+
+IKEv1 TRANSFORMS
+----------------
+  The sets of algorithms the client offered for IKEv1.
+  In the client's order of preference: encryption, hash, authentication, group.
+  3DES, SHA-1, MODP-1024
+
+FEATURES ANNOUNCED
+------------------
+  Optional IKE features announced in the exchange.
+  (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "ike": {
+      "items": [
+        {
+          "part": "ikev1",
+          "item": "IKEv1",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "IKEv1"
+              ],
+              "text": "deprecated by RFC 9395"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [
+        "IKE version: IKEv1 (aggressive) (IKEv1: deprecated by RFC 9395)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "client",
+      "name": "client 192.0.2.2",
+      "description": "IKE (IPsec VPN) client, IKEv1",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.2"
+        },
+        {
+          "name": "clavesight:client-port",
+          "value": "1"
+        },
+        {
+          "name": "clavesight:listening-on",
+          "value": ""
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:IKEv1",
+      "name": "IKEv1 (offered by the client)",
+      "description": "aggressive",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ike",
+          "version": "1"
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ikev1-transform",
+          "value": "3DES, SHA-1, MODP-1024"
+        }
+      ]
+    }
+  ]
+}

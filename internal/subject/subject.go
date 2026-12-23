@@ -572,6 +572,12 @@ type ProbeTarget struct {
 	// itself, on loopback, where it does not count connections. Any other
 	// port that turns out to speak MySQL is not probed.
 	IsMySQLServer bool
+
+	// Speaks is the protocol the port was found to speak the first time it
+	// was scanned, as scanner.Options has it, or "" before that. A port is
+	// asked again for each host name it serves, and this saves listening for
+	// a greeting every time, which takes two seconds.
+	Speaks string
 }
 
 // Concluding is a host subject whose readiness parts depend on other parts:

@@ -1,0 +1,543 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT CLIENT REPORT
+========================
+Client:        192.0.2.2 port 1
+Listening on:  
+Protocol:      (none)
+Detection:     
+Connected:     2026-01-02 03:04:05 UTC
+Policy:        Clavesight standard policy, version (date) (built-in)
+
+Server name requested:  www.example
+Application protocols:  h2
+
+Key exchange:           PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
+Certificates accepted:  PQ with fallback
+Overall:                Ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  * Protocol version: TLS 1.3 (compliant)
+  * Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
+  * Key exchange group: X25519MLKEM768 (compliant)
+  * Signature scheme: mldsa65 (compliant)
+  * Key exchange group: x25519 (compliant; X25519: fallback for clients without post-quantum)
+  * Certificate signature scheme: rsa_pkcs1_sha256 (compliant; RSA: post-quantum certificates and keys
+    are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Protocol version: TLS 1.0 (deprecated by RFC 8996)
+  * Signature scheme: rsa_pkcs1_sha1 (SHA-1: deprecated)
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  VERSION  COMPLIANCE
+  TLS 1.3  compliant
+  TLS 1.0  non-compliant (deprecated by RFC 8996)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  Groups
+  In the client's order of preference.
+    NAME            TYPE  ID      COMPLIANCE
+    X25519MLKEM768        0x11EC  compliant
+    x25519                0x001D  compliant (X25519: fallback for clients without post-quantum)
+  Key shares sent
+  TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.
+    (none found)
+
+CIPHER SUITES
+-------------
+  The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key
+  exchange; in TLS 1.3 only the encryption.
+  In the client's order of preference.
+  NAME                    KEY EXCHANGE  AUTHENTICATION  ID      COMPLIANCE
+  TLS_AES_256_GCM_SHA384                                0x1302  compliant
+
+SIGNATURE SCHEMES
+-----------------
+  The algorithms for proving a server's identity. A server can only use one that matches the key in its
+  certificate.
+  Post-quantum certificates accepted; classical ones too.
+  For the server's handshake signature
+    NAME            ID      COMPLIANCE
+    mldsa65         0x0905  compliant
+    rsa_pkcs1_sha1  0x0201  non-compliant (SHA-1: deprecated)
+  For certificates
+    NAME              ID      COMPLIANCE
+    rsa_pkcs1_sha256  0x0401  compliant (RSA: post-quantum certificates and keys are not yet widely
+                              available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+
+OTHER SIGNALS
+-------------
+  Other things the client's first message shows about it.
+  * TLS_FALLBACK_SCSV
+
+EXTENSIONS SENT
+---------------
+  The TLS extensions in the client's first message, in the order sent.
+  server_name
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "tls": {
+      "items": [
+        {
+          "part": "protocol_version",
+          "item": "TLS 1.3",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "protocol_version",
+          "item": "TLS 1.0",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [],
+              "text": "deprecated by RFC 8996"
+            }
+          ]
+        },
+        {
+          "part": "cipher_suite",
+          "item": "TLS_AES_256_GCM_SHA384",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "group",
+          "item": "X25519MLKEM768",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "group",
+          "item": "x25519",
+          "classification": "compliant-not-preferred",
+          "reasons": [
+            {
+              "primitives": [
+                "X25519"
+              ],
+              "text": "fallback for clients without post-quantum"
+            }
+          ]
+        },
+        {
+          "part": "signature_scheme",
+          "item": "mldsa65",
+          "classification": "compliant",
+          "reasons": null
+        },
+        {
+          "part": "signature_scheme",
+          "item": "rsa_pkcs1_sha1",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "SHA-1"
+              ],
+              "text": "deprecated"
+            }
+          ]
+        },
+        {
+          "part": "certificate_signature_scheme",
+          "item": "rsa_pkcs1_sha256",
+          "classification": "compliant-not-preferred",
+          "reasons": [
+            {
+              "primitives": [
+                "RSA"
+              ],
+              "text": "post-quantum certificates and keys are not yet widely available"
+            },
+            {
+              "primitives": [
+                "PKCS1-v1.5"
+              ],
+              "text": "older RSA signature padding; RSA-PSS is preferred"
+            }
+          ]
+        }
+      ],
+      "compliant": [
+        "Protocol version: TLS 1.3 (compliant)",
+        "Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)",
+        "Key exchange group: X25519MLKEM768 (compliant)",
+        "Signature scheme: mldsa65 (compliant)",
+        "Key exchange group: x25519 (compliant-not-preferred; X25519: fallback for clients without post-quantum)",
+        "Certificate signature scheme: rsa_pkcs1_sha256 (compliant-not-preferred; RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)"
+      ],
+      "non_compliant": [
+        "Protocol version: TLS 1.0 (deprecated by RFC 8996)",
+        "Signature scheme: rsa_pkcs1_sha1 (SHA-1: deprecated)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "client",
+      "name": "client 192.0.2.2",
+      "description": "TLS client",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.2"
+        },
+        {
+          "name": "clavesight:client-port",
+          "value": "1"
+        },
+        {
+          "name": "clavesight:listening-on",
+          "value": ""
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        },
+        {
+          "name": "clavesight:server-name-requested",
+          "value": "www.example"
+        },
+        {
+          "name": "clavesight:alpn-protocol",
+          "value": "h2"
+        },
+        {
+          "name": "clavesight:extended-master-secret",
+          "value": "not offered"
+        },
+        {
+          "name": "clavesight:secure-renegotiation",
+          "value": "not offered"
+        },
+        {
+          "name": "clavesight:encrypt-then-mac",
+          "value": "not offered"
+        },
+        {
+          "name": "clavesight:session-tickets",
+          "value": "not offered"
+        },
+        {
+          "name": "clavesight:ocsp-stapling",
+          "value": "not offered"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:X25519MLKEM768",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519, ML-KEM-768"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "0x11EC"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:x25519",
+      "name": "x25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "0x001D"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:mldsa65",
+      "name": "mldsa65",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.3.18",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ML-DSA",
+          "parameterSetIdentifier": "65",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ML-DSA-65"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "0x0905"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa_pkcs1_sha1",
+      "name": "rsa_pkcs1_sha1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "0x0201"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa_pkcs1_sha256",
+      "name": "rsa_pkcs1_sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "0x0401"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:TLS 1.3",
+      "name": "TLS 1.3 (offered by the client)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:x25519"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:mldsa65"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pkcs1_sha1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pkcs1_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:tls-cipher:AES-256-GCM",
+      "name": "AES-256-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "mode": "gcm",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, GCM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:TLS 1.0",
+      "name": "TLS 1.0 (offered by the client)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0",
+          "cipherSuites": [
+            {
+              "name": "TLS_AES_256_GCM_SHA384",
+              "identifiers": [
+                "0x13",
+                "0x02"
+              ],
+              "algorithms": [
+                "algorithm:tls-cipher:AES-256-GCM"
+              ]
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "client"
+        }
+      ]
+    }
+  ]
+}

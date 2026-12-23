@@ -1,0 +1,581 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        linux.example
+System:         Example Linux 10
+Architecture:   amd64
+Addresses:      192.0.2.10
+Administrator:  unknown
+FIPS mode:      off
+Packages from:  rpm
+TPM:            2.0, EXMP Model 1, firmware 7.2
+Scanned:        2026-06-01 12:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  PQ in some software (TLS partly, SSH ready, VPN partly)
+Certificates:  Classical
+Overall:       Key exchange not ready
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
+    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    Note: the IN USE BY column covers all 40 processes that were running during the scan. Software that
+          nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
+          towards the overall answer at the top of the report. The exception is software that programs on
+          the disk need ("installed software links to it"): they can start at any time, so it counts.
+          Libraries inside container images are marked with their image in the PATH column, and always
+          count.
+
+    Libraries (1 of 4 ready)
+      NAME            FOR  POST-QUANTUM  COMPLIANCE
+      OpenSSL 3.5.1   TLS  ready         compliant
+      GnuTLS 3.8.9    TLS  unknown       not assessed
+          Reason:      Only its file tells whether it was built with ML-KEM, and that was not read
+          In use by:   No running program uses it, but installed software links to it: wget
+          Path:        /usr/lib64/libgnutls.so.30
+      OpenSSL 1.1.1k  TLS  not ready     non-compliant
+          Reason:      No ML-KEM before OpenSSL 3.5
+          Compliance:  (end of life upstream since September 2023, though RHEL 8 still receives Red Hat
+                       fixes; no post-quantum algorithms)
+          In use by:   No running program uses it, and the disk was not fully searched, so installed
+                       software may link to it
+          Path:        /opt/old/libssl.so.1.1
+      OpenSSL 3.0.2   TLS  not ready     non-compliant
+          Reason:      No ML-KEM before OpenSSL 3.5
+          In use by:   No running program uses it, and the disk was not fully searched, so installed
+                       software may link to it
+          Path:        [Podman container web] /srv/web/usr/lib/libssl.so.3
+
+    Services (1 of 3 ready)
+      NAME                                         FOR  POST-QUANTUM  COMPLIANCE    PATH
+      service on port 443 (nginx)                  TLS  ready         not assessed
+      service on port 443 (nginx) for old.example  TLS  not ready     not assessed
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
+                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
+                       other ports): `ssl_protocols` at /etc/nginx/nginx.conf line 3: to fix, allow
+                       `TLSv1.3`, or remove the line; `ssl_ecdh_curve` at /etc/nginx/nginx.conf line 4:
+                       to fix, remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if
+                       its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and
+                       the server may not start)
+          In use by:   nginx; listening on 443
+      service on port 8443 (java: Tomcat) in web   TLS  not ready     not assessed
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause unknown: the service is in a container, whose libraries and settings are not
+                       compared
+          In use by:   java; listening on 8443
+
+    Settings (4 holding back post-quantum key exchange, 3 with no effect seen)
+      Every setting read from the configuration of an installed service. A setting that is not listed is
+      left to the TLS library, unless a row says the service has its own default.
+      NAME                                              FOR  POST-QUANTUM
+      nginx setting `ssl_protocols`                     TLS  not ready
+          Reason:  Line 3 (`ssl_protocols TLSv1 TLSv1.2`) switches TLS 1.3 off, which post-quantum key
+                   exchange needs. Non-compliant by the policy: protocol version TLS 1.0 (TLS-1.0:
+                   deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange).
+                   To fix: allow `TLSv1.3`, or remove the line
+          Path:    /etc/nginx/nginx.conf
+      nginx setting `ssl_ecdh_curve`                    TLS  not ready
+          Reason:  Line 4 (`ssl_ecdh_curve secp384r1`) allows no ML-KEM group.
+                   To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its
+                   TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
+                   server may not start)
+          Path:    /etc/nginx/nginx.conf
+      OpenSSL configuration                             TLS  not ready
+          Reason:  `Groups = X25519` allows no ML-KEM group, for programs that do not set their own.
+                   To fix: remove the line, or add `X25519MLKEM768` to it
+          Path:    /etc/ssl/openssl.cnf
+      OpenSSL configuration of one, two, three, others  TLS  not ready
+          Reason:  Named by `OPENSSL_CONF`: `Groups = X25519` allows no ML-KEM group
+          Path:    [Podman volume srv] /srv/run.cnf
+      Apache setting `sslprotocol`                      TLS  no effect seen
+          Reason:  Line 9 (`sslprotocol all -SSLv3`): nothing seen that holds it back. Non-compliant by
+                   the policy: protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS
+                   1.1 (TLS-1.1: deprecated by RFC 8996).
+          Path:    /etc/httpd/ssl.conf
+      HAProxy setting `ssl-default-bind-curves`         TLS  no effect seen
+          Reason:  Line 5 (`ssl-default-bind-curves X25519MLKEM768:X25519`): nothing seen that holds it
+                   back
+          Path:    /etc/haproxy/haproxy.cfg
+      OpenSSL configuration of hidden                   TLS  no effect seen
+          Reason: Named by `OPENSSL_CONF`, and could not be read   Path: /srv/hidden.cnf
+
+      Updated on disk but still running the old copy (restart these):
+      LIBRARY                   STILL USED BY
+      /usr/lib64/libssl.so.3.2  old-daemon
+      /usr/lib64/libssl.so.3.4  older-daemon
+
+  CRYPTO POLICY
+    The system-wide setting that decides which TLS algorithms the system's own libraries allow.
+    Policy:     DEFAULT (set with `update-crypto-policies`)
+    Read from:  /etc/crypto-policies/state/current
+
+    TLS versions (OpenSSL)
+      NAME     COMPLIANCE
+      TLS 1.2  compliant (TLS-1.2: fallback for clients without post-quantum)
+      TLS 1.3  compliant
+
+    TLS groups (OpenSSL)
+      The first is used if OpenSSL has it.
+
+    TLS signature schemes (OpenSSL)
+      NAME                 COMPLIANCE
+      rsa_pss_rsae_sha256  not covered (PSS)
+
+    TLS groups (GnuTLS)
+      NAME            COMPLIANCE
+      X25519MLKEM768  compliant
+
+    TLS groups (NSS)
+      NAME       COMPLIANCE
+      secp384r1  non-compliant (P-384: quantum-vulnerable)
+
+  LISTENING SERVICES
+    What each service on this machine accepted when connected to from the machine itself.
+    Not tried as site names on port 443: *.example.
+    Not checked: 3306 (mysqld), 3307 (mysqld): the server is MySQL.
+    Not checked: 500 (charon): UDP.
+    PORT                 PROGRAM       SERVICE      TLS VERSIONS  TLS 1.3 KEY EXCHANGE  POST-QUANTUM
+    443                  nginx         HTTPS (TLS)  TLS 1.3       X25519MLKEM768        yes
+    443 for old.example  nginx         HTTPS (TLS)  TLS 1.2                             no
+    8443 in web          java: Tomcat  HTTPS (TLS)  TLS 1.2                             no
+
+    Non-compliant:
+      * service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key
+        exchange)
+      * service on port 8443 (java: Tomcat) in web: Protocol version TLS 1.2 (no post-quantum key
+        exchange)
+
+  OPENSSL CONFIGURATION
+    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.
+
+    /etc/ssl/openssl.cnf
+      Used by:                 /usr/lib64/libssl.so.3
+      Uses the crypto policy:  yes
+      Providers switched on:   default, legacy
+      Loaded automatically:    oqs (the system is in FIPS mode, and this OpenSSL then loads them itself
+                               and uses only the fips provider's algorithms)
+      Includes:                /etc/ssl/more.cnf
+      Own TLS settings:        MinProtocol = TLSv1.2
+
+    /opt/app/openssl.cnf
+      Used by:                 
+      Uses the crypto policy:  no
+      Providers switched on:   (none)
+      Includes:                (none)
+      Own TLS settings:        (none)
+
+SSH
+---
+  Everything on this machine that makes or sets up SSH connections: the software, its settings, and the
+  crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Host keys, which
+    prove who the server is, are under SERVER SETTINGS.
+
+    Programs (2 of 2 ready)
+      NAME                 FOR  POST-QUANTUM  COMPLIANCE  IN USE BY  PATH
+      OpenSSH server 10.2  SSH  ready         compliant              /etc/ssh/sshd_config
+      OpenSSH client 9.2   SSH  ready         compliant              /etc/ssh/ssh_config
+
+  CRYPTO POLICY
+    The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.
+    Policy:     DEFAULT (set with `update-crypto-policies`)
+    Read from:  /etc/crypto-policies/state/current
+
+    SSH server key exchange (OpenSSH)
+      NAME                   COMPLIANCE
+      mlkem768x25519-sha256  compliant
+      curve25519-sha256      compliant (X25519: fallback for clients without post-quantum)
+
+    SSH client key exchange (OpenSSH)
+      NAME               COMPLIANCE
+      curve25519-sha256  non-compliant (X25519: quantum-vulnerable)
+
+    SSH server host key algorithms (OpenSSH)
+      NAME         COMPLIANCE
+      ssh-ed25519  compliant (Ed25519: post-quantum certificates and keys are not yet widely available)
+
+  SERVER SETTINGS
+    How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove
+    its identity.
+
+    /etc/ssh/sshd_config
+      Program:            /usr/sbin/sshd (OpenSSH 10.2)
+      KexAlgorithms:      +mlkem768x25519-sha256
+      Set in:             /etc/ssh/sshd_config.d/50.conf
+      HostKeyAlgorithms:  ssh-ed25519,ssh-rsa
+      Set in:             /etc/ssh/sshd_config
+      Ciphers:            aes256-ctr,3des-cbc
+      Set in:             /etc/ssh/sshd_config
+      MACs:               not set: sshd's default list applies
+      Algorithms the settings above allow:
+        NAME                              COMPLIANCE
+        mlkem768x25519-sha256             compliant
+        curve25519-sha256                 compliant (X25519: fallback for clients without post-quantum)
+        ssh-ed25519 (host key algorithm)  compliant (Ed25519: post-quantum certificates and keys are not
+                                          yet widely available)
+        ssh-rsa (host key algorithm)      non-compliant (RSA-1024: RSA key too small)
+        aes256-ctr (cipher)               non-compliant (CTR: a weak MAC can be chosen with it)
+        3des-cbc (cipher)                 non-compliant (3DES: 64-bit block size; deprecated; CBC: a weak
+                                          MAC can be chosen with it)
+
+    Host keys (/etc/ssh/sshd_config)
+      These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
+      quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not.
+      FILE                           COMPLIANCE     FINGERPRINT
+      /etc/ssh/ssh_host_ed25519_key  compliant      SHA256:aa
+          Key:         Ed25519
+          Compliance:  (Ed25519: post-quantum certificates and keys are not yet widely available)
+      /etc/ssh/ssh_host_rsa_key      non-compliant  SHA256:bb
+          Key:         RSA 1024 bits
+          Compliance:  (RSA-1024: RSA key too small; not offered, because `HostKeyAlgorithms` leaves it
+                       out)
+      /etc/ssh/ssh_host_ecdsa_key
+          Key:         there is no such file
+
+    Host certificates (HostCertificate) (/etc/ssh/sshd_config)
+      /etc/ssh/ssh_host_ed25519_key-cert.pub
+        Key:              Ed25519 [compliant (Ed25519: post-quantum certificates and keys are not yet
+                          widely available)]
+        Certificate ID:   linux
+        Valid for names:  linux.example
+        Valid:            2024-06-01 to 2026-05-01 (expired)
+        Signed by key:    Ed25519, SHA256:ca [compliant (Ed25519: post-quantum certificates and keys are
+                          not yet widely available)]
+      Host certificate /etc/ssh/gone-cert.pub: there is no such file
+
+    Trusted user certificate authorities (TrustedUserCAKeys) (/etc/ssh/sshd_config)
+      FOR                    KEY                 COMPLIANCE
+      (any user)             Ed25519, SHA256:ca  compliant (Ed25519: post-quantum certificates and keys
+                                                 are not yet widely available)
+      /etc/ssh/other_ca.pub  could not be read
+
+    Keys that can log in (authorized keys) (/etc/ssh/sshd_config)
+      3 keys for 2 users. Files: .ssh/authorized_keys.
+      Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every
+      key. Only keys the policy rejects for another reason are listed by user; the key files of 1 user
+      could not be read (run as root); more keys come from AuthorizedKeysCommand (/usr/bin/keys %u),
+      which is not run, so they are not known.
+      KEY            KEYS  USERS  COMPLIANCE
+      Ed25519        2     1      compliant (Ed25519: post-quantum certificates and keys are not yet
+                                  widely available)
+      RSA 1024 bits  1     1      non-compliant (RSA-1024: RSA key too small)
+      Keys the policy rejects for another reason, by user:
+        USER  POOR KEYS          WHERE                                    COMPLIANCE
+        ben   1 × RSA 1024 bits  /home/ben/.ssh/authorized_keys (line 2)  non-compliant (RSA key too
+                                                                          small)
+      Certificate authorities trusted for logging in (cert-authority lines):
+        USER  AUTHORITY KEY  WHERE                                    COMPLIANCE
+        ann   Ed25519        /home/ann/.ssh/authorized_keys (line 4)  compliant (not preferred)
+
+    /opt/sshd_config
+      KexAlgorithms:      not known: could not read /opt/sshd_config
+      HostKeyAlgorithms:  not set: sshd's default applies
+      Ciphers:            not set: sshd's default list applies
+      MACs:               not set: sshd's default list applies
+
+  CLIENT SETTINGS
+    How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.
+
+    /etc/ssh/ssh_config
+      Program:        /usr/bin/ssh (OpenSSH 9.2)
+      KexAlgorithms:  not set: ssh's default list applies
+      Ciphers:        not set: ssh's default list applies
+      MACs:           not set: ssh's default list applies
+      Algorithms the settings above allow:
+        NAME               COMPLIANCE
+        curve25519-sha256  non-compliant (X25519: quantum-vulnerable)
+      Trusted host certificate authorities (@cert-authority):
+        FOR        KEY                 COMPLIANCE
+        *.example  Ed25519, SHA256:ca  compliant (Ed25519: post-quantum certificates and keys are not yet
+                                       widely available)
+      Not read (a user's own files): ~/.ssh/more
+      Only for some hosts:
+        FILE                 CONDITION         SETTING                     POST-QUANTUM
+        /etc/ssh/ssh_config  Host old.example  diffie-hellman-group1-sha1  no post-quantum key exchange
+                                                                           named
+
+    /opt/ssh_config
+      Program:         (version not known)
+      KexAlgorithms:  not known: could not read /opt/ssh_config
+      Ciphers:        not set: ssh's default list applies
+      MACs:           not set: ssh's default list applies
+
+VPN
+---
+  The VPN software on this machine and the connections and tunnels it is set up with.
+
+  CONNECTIONS
+    The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would
+    keep recorded traffic secret from a quantum computer.
+    Post-quantum (VPN):  partly
+
+    strongSwan connection office
+      File:           /etc/swanctl/swanctl.conf
+      IKE version:    IKEv2
+      IKE proposals:  aes256-sha384-ecp384-ke1_mlkem768
+      ESP proposals:  aes256gcm16
+      Post-quantum:   ready (requires ML-KEM-768)
+        NAME                                 COMPLIANCE
+        ECP-384 (NIST P-384) (key exchange)  compliant
+        ML-KEM-768 (key exchange)            compliant
+
+    Libreswan connection branch
+      File:           /etc/ipsec.conf
+      IKE version:    IKEv1
+      IKE proposals:  not set: Libreswan's default proposals apply
+      Post-quantum:   not ready (IKEv1, which has no post-quantum key exchange)
+        NAME                      COMPLIANCE
+        MODP-1024 (key exchange)  non-compliant (FFDH-1024: Diffie-Hellman group too small)
+
+    WireGuard tunnel wg0
+      File:          /etc/wireguard/wg0.conf (wg-quick)
+      Peers:         3 peers, 1 with a pre-shared key, 1 with one kept outside the file
+      Post-quantum:  not ready (no pre-shared key on 1 of 3 peers: X25519 alone protects their traffic)
+        NAME                       COMPLIANCE
+        Curve25519 (key exchange)  non-compliant (X25519: quantum-vulnerable)
+
+    WireGuard tunnel wg1
+      File:   /etc/wireguard/wg1.conf (systemd-networkd)
+      Peers:  0 peers, 0 with a pre-shared key
+        NAME                       COMPLIANCE
+        Curve25519 (key exchange)  non-compliant (X25519: quantum-vulnerable)
+      Not readable (run as root to read them): /etc/swanctl/conf.d: permission denied
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+CERTIFICATES AND KEYS
+---------------------
+  The certificates, keys and signing keys on this machine, and the trust stores that decide which
+  certificates it believes. A key that only one program uses is shown with that program: an SSH server's
+  host keys are under SSH.
+
+  TRUST STORES
+    Trusted root certificate authorities.
+    The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store
+    (/etc/ssl/certs/ca-certificates.crt) does not trust. A program using this store trusts them anyway;
+    often it is an old copy that still holds roots the system has since removed, and it will not receive
+    post-quantum roots when the system does. The JSON report names them.
+    STORE                               KIND             ROOTS                NOT IN SYSTEM STORE
+    /etc/ssl/certs/ca-certificates.crt  system (note 1)  2 (1 added locally)
+        Ignored:           2 expired, 1 not roots
+        Default for:       curl
+        Linked from:       /etc/ssl/cert.pem
+        Identical copies:  /etc/pki/tls/cert.pem
+    /opt/jdk/lib/security/cacerts       java             1                    1
+    /etc/pki/nssdb                      nss (note 2)     0
+    Note 1: Read in full.
+    Note 2: Could not be read.
+
+    Non-compliant root certificates (a weak key, or one a policy rule refuses):
+      ROOT                                                KEY            UNTIL       COMPLIANCE
+      CN=Company Root (not a CA certificate: trusted      RSA 1024 bits  2029-06-01  non-compliant
+      only as itself)
+          Compliance: (RSA key too small)   In stores: /etc/ssl/certs/ca-certificates.crt
+
+    Locally added root certificates:
+      The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its
+      own store (`cacerts`): a Java from the distribution uses one rebuilt from the system's root
+      certificates, so it has the root, but a Java installed by hand or bundled with a program has its
+      own copy, which nothing updates. Java programs using these stores will not trust the root: import
+      it into them with `keytool`, or have the program use a store that has it.
+      ROOT                                                KEY            UNTIL       COMPLIANCE
+      CN=Company Root (not a CA certificate: trusted      RSA 1024 bits  2029-06-01  non-compliant
+      only as itself)
+          Compliance:          (RSA key too small)
+          From:                /etc/pki/ca-trust/source/anchors/company.pem
+          In stores:           /etc/ssl/certs/ca-certificates.crt
+          Not in Java stores:  /opt/jdk/lib/security/cacerts
+
+    Disabled root certificates:
+      /etc/pki/ca-trust/source/blocklist:  2
+      /etc/other:                          0 (could not be read)
+
+  MACHINE CERTIFICATES
+    The certificates that identify this machine, such as those of its web, mail or remote desktop
+    servers.
+
+    CN=web.example (Web)
+      Store:         /etc/ssl/web.pem (machine)
+      Issuer:        CN=Example Issuing
+      Valid:         2024-06-01 to 2029-06-01
+      Uses:          server
+      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
+                     widely available)]
+      Signature:     RSA with SHA-256 [compliant (RSA: post-quantum certificates and keys are not yet
+                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)]
+      Issuer above:  CN=Example Issuing (intermediate, key RSA 3072 bits [compliant (RSA: post-quantum
+                     certificates and keys are not yet widely available)], signature RSA with SHA-1
+                     [non-compliant (SHA-1: deprecated)])
+      Issuer above:  CN=Example Root (root, key RSA 1024 bits, signature RSA with SHA-256)
+      Used by:       nginx (named in /etc/nginx/nginx.conf) - listening on 443, 8443
+      Used by:       Postfix (named in /etc/postfix/main.cf) - not running
+      Private key:   /etc/ssl/web.key
+      Post-quantum:  not ready (key ECDSA P-256 classical; signature RSA with SHA-256 classical; issuer
+                     Example Issuing key RSA 3072 bits classical; issuer Example Issuing signature RSA
+                     with SHA-1 classical; issuer Example Root key RSA 1024 bits classical)
+
+    CN=old.example
+      Store:         /etc/ssl/old.pem (in web)
+      Issuer:        CN=old.example
+      Valid:         2024-06-01 to 2026-05-01 (expired: not judged)
+      Key:           RSA 1024 bits
+      Signature:     self-signed
+      Private key:   not found
+      Post-quantum:  not ready (key RSA 1024 bits classical)
+
+    CN=alone.example
+      Store:         /etc/ssl/alone.pem (user ann)
+      Issuer:        CN=Unknown CA
+      Valid:         2024-06-01 to 2029-06-01
+      Key:           RSA 2048 bits [compliant (RSA: post-quantum certificates and keys are not yet widely
+                     available)]
+      Signature:     RSA with SHA-256 [compliant (RSA: post-quantum certificates and keys are not yet
+                     widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)]
+      Chain:         incomplete: the next issuer is not in this machine's stores
+      Private key:   /home/ann/alone.key (PKCS #11)
+      Post-quantum:  not ready (key RSA 2048 bits classical; signature RSA with SHA-256 classical; the
+                     issuer is not in the machine's stores, so the chain above is not known)
+
+  CERTIFICATE FILES
+    Certificates found in files by the disk search: an inventory of what is on disk, beyond the
+    certificates the machine presents. They do not change the Certificates answer.
+    Certificate and key files left out: 140 in a trust store; 1 in containers.
+    PATH              OWNER     KEY            SIGNATURE       VALID TO              PRIVATE KEY
+    /srv/root.crt     machine   RSA 4096 bits  self-signed     2029-06-01
+        Subject:     File Root (root CA)
+        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+    /srv/issuing.crt  machine   RSA 4096 bits  RSA with SHA-1  2029-06-01
+        Subject:     File Issuing (CA)
+        Compliance:  key compliant (post-quantum certificates and keys are not yet widely available);
+                     signature non-compliant (deprecated)
+    /srv/leaf.crt     user ann  RSA 1024 bits  RSA with MD5    2029-06-01            in the same file
+        Subject: O=No common name   Compliance: non-compliant (RSA key too small; broken)
+    /srv/old.crt      machine   RSA 1024 bits  RSA with SHA-1  2026-05-01 (expired)
+        Subject: Old   Compliance: not assessed (expired)
+    /srv/locked.p12   machine
+        Subject:     not read: it needs a password
+
+  PRIVATE KEY FILES
+    Private keys found in files by the disk search, described from their public part only: the secret
+    part is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE
+    FILES); SSH servers' host keys are shown with the server.
+    PATH                       OWNER     PASSWORD   COMPLIANCE
+    /srv/leaf.key              machine   no         non-compliant (RSA key too small)
+        Key: RSA 1024 bits   Format: PKCS #8
+    /home/ann/.ssh/id_ed25519  user ann  yes        compliant
+        Key:         Ed25519
+        Format:      OpenSSH (described from id_ed25519.pub; the key file was not opened)
+        Compliance:  (post-quantum certificates and keys are not yet widely available)
+    /srv/unknown.key           machine   yes
+        Key: not known (encrypted)   Format: PKCS #8, encrypted
+    /srv/noalgorithm.key       machine   not known
+        Key: not known (encrypted)   Format: PEM
+
+  PACKAGE-SIGNING KEYS
+    The keys the package manager trusts to sign the packages it installs. Whoever holds one can have
+    software of their choosing installed, and they last for years. Only the publisher (the distribution
+    or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
+    judged.
+    Repositories whose packages are not checked at all (no `signature_type`):
+    /etc/yum.repos.d/local.repo: local.
+    MANAGER  KEY ID            EXPIRES               COMPLIANCE
+    rpm      89ABCDEF01234567  2029-06-01            non-compliant
+        Key:         RSA 4096 bits
+        Name:        Example Linux
+        Found in:    /etc/pki/rpm-gpg/KEY (base, updates)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      89ABCDEF01234567  never                 non-compliant
+        Key:         Ed25519
+        Name:        signing subkey of Example Linux
+        Found in:    /etc/pki/rpm-gpg/KEY (base, updates)
+        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+    rpm      89ABCDEF01234567  2026-05-01 (expired)  not assessed (expired)
+        Key:         DSA 1024 bits
+        Name:        Old key
+        Found in:    /etc/pki/rpm-gpg/OLD (global; no repository uses it)
+    rpm      89ABCDEF01234567  never                 not assessed (revoked)
+        Key: RSA 2048 bits   Name: Lost key   Found in: /etc/pki/rpm-gpg/LOST
+    rpm
+        Key: not known: not an OpenPGP file   Found in: /etc/pki/rpm-gpg/BAD
+
+DISK AND BOOT
+-------------
+  How this machine protects its disks and its start-up.
+
+  DISK ENCRYPTION
+    Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.
+    Post-quantum (disk unlock):  not ready
+    Encrypted disks:             2, but 2 disks could not be read (run as root to look at them)
+
+    /dev/sda3 (LUKS2, open as root)
+      Cipher:  AES-256-XTS (aes-xts-plain64, 512-bit key) [compliant]
+      Unlocked by:
+        METHOD      PUBLIC-KEY?  COMPLIANCE                                 DETAIL
+        passphrase  no                                                      
+        tpm2        yes          non-compliant (P-256: quantum-vulnerable)  bound to PCR 7
+        token       unknown                                                 
+
+    /dev/sdb1 (LUKS1)
+      Not read:  its header is damaged
+
+  SECURE BOOT
+    The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK
+    (may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's
+    Machine Owner Keys (`MokListRT`). The firmware does not check end dates, so certificates past theirs
+    still work, and are judged.
+    Secure Boot: on (read from the firmware)
+    1 boot programs allowed by their hash (db); 300 boot programs refused by their hash (dbx); 2
+    certificates refused (dbx).
+    LIST  OWNER  SUBJECT            KEY            VALID TO             COMPLIANCE
+    PK    maker  Maker PK           RSA 4096 bits  2026-05-01 (passed)  non-compliant
+                                                                        (quantum-vulnerable, and only the
+                                                                        publisher can replace the key)
+    db           Company Boot       RSA 1024 bits  2029-06-01           non-compliant
+                                                                        (quantum-vulnerable, and only the
+                                                                        publisher can replace the key;
+                                                                        RSA key too small)
+    db           not read: damaged
+
+  KERNEL MODULE SIGNING
+    How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into
+    the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those
+    for file signatures (`.ima`). A key that signs modules can put code into the running kernel. The
+    kernel does not show the size of its RSA keys.
+    Module signatures: required (by Secure Boot); signed with SHA-512: compliant (kernel 6.12.0)
+    3 keys or hashes refused (.blacklist); one keyring needs root.
+    KEYRING                NAME            KEY            COMPLIANCE
+    .builtin_trusted_keys  Example kernel  RSA 4096 bits  non-compliant (quantum-vulnerable, and only the
+                                                          publisher can replace the key)
+    .platform              Unknown                        not covered
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.

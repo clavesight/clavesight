@@ -83,7 +83,7 @@ again if `clavesight report` says *Unknown*.
 ### SSL VPN products
 
 Point Clavesight at the portal's address and port. Only the TLS part is seen,
-not a separate data channel. These products have not been tried.
+not a separate data channel. Only the FortiGate (FortiOS 8.0.3) has been tried.
 
 | Product | Usual port |
 | --- | --- |

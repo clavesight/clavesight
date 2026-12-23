@@ -160,6 +160,16 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 		"Certificate", judgement.Line{State: judgement.ProofNotChecked})
 }
 
+// noAnswerReason is why nothing is known of a server's key exchange. One that
+// turned down every offer did answer, but what it would accept from a caller
+// it knows cannot be told.
+func noAnswerReason(ike *ikereport.Report) string {
+	if ike.IKEv2Refused {
+		return "it answered, but accepted nothing offered over IKEv2"
+	}
+	return "no IKE answer"
+}
+
 // keyExchangeLine words the first summary line.
 func keyExchangeLine(ike *ikereport.Report, keys *subject.Tally) judgement.Line {
 	accepted := keys.List()
@@ -169,7 +179,7 @@ func keyExchangeLine(ike *ikereport.Report, keys *subject.Tally) judgement.Line 
 	case !keys.Any() && ike.IKEv1Detected:
 		return judgement.Line{State: judgement.NoPQ, Reason: "IKEv1 has no post-quantum key exchange"}
 	case !keys.Any():
-		return judgement.Line{State: judgement.Unknown, Reason: "no IKE answer"}
+		return judgement.Line{State: judgement.Unknown, Reason: noAnswerReason(ike)}
 	case keys.Refused() != "":
 		return judgement.Line{State: judgement.Unknown, Reason: "accepts " + accepted + "; also accepted: " + keys.Refused()}
 	case ike.RequiresPostQuantum() && ike.IKEv1Detected:
@@ -203,7 +213,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	case ike.IKEv1Detected:
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "only IKEv1, which has no post-quantum key exchange"}
 	}
-	return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "no IKE answer"}
+	return subject.Answer{Answer: hostreport.ReadyUnknown, Why: noAnswerReason(ike)}
 }
 
 // Draw writes every section of the IKE report, with the findings that

@@ -14,6 +14,7 @@ import (
 // port answers as OpenVPN. The test server is on another port, so the
 // functions are given 1194 as the port's number.
 func TestNotOpenVPNOnItsPort(t *testing.T) {
+	t.Parallel()
 	options := Options{Host: "127.0.0.1", Port: "1194", Timeout: 500 * time.Millisecond}
 	if !guessedByProbePort(options) {
 		t.Fatal("port 1194 is not probed")
