@@ -109,6 +109,20 @@ func TestWindowsServices(t *testing.T) {
 	if len(implied.Certificates[0].Services) != 1 || implied.Certificates[0].Services[0].Port != 3389 || len(implied.Certificates[1].Services) != 0 {
 		t.Errorf("implied Remote Desktop: %+v", implied.Certificates)
 	}
+	// The port is Remote Desktop's own setting, whether or not a certificate is
+	// chosen: a machine moved to port 3390 has only that value.
+	moved := &Result{Certificates: []Own{{Owner: "machine", Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\Remote Desktop`}}}
+	moved.AttachWindowsServices(ReadWindowsServices(serviceRegistry{rdpKey + "|PortNumber": {0x3e, 0x0d, 0, 0}}))
+	if s := moved.Certificates[0].Services; len(s) != 1 || s[0].Port != 3390 || len(moved.Problems) != 0 {
+		t.Errorf("Remote Desktop on another port: %+v, problems %v", s, moved.Problems)
+	}
+	// A certificate chosen and no port: the usual port.
+	if b := ReadWindowsServices(serviceRegistry{rdpKey + "|SSLCertificateSHA1Hash": rdpHash}); len(b) != 1 || b[0].Port != 3389 || b[0].Thumbprint == "" {
+		t.Errorf("Remote Desktop with no port set: %+v", b)
+	}
+	if b := ReadWindowsServices(serviceRegistry{}); len(b) != 0 {
+		t.Errorf("an empty registry: %+v", b)
+	}
 	if len(result.Problems) != 1 || !strings.Contains(result.Problems[0], "Remote Desktop") {
 		t.Errorf("problems: %v", result.Problems)
 	}

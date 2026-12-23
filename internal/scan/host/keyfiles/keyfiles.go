@@ -17,7 +17,9 @@
 //     version, so not even its length is read. The curve is known from
 //     the length of the whole structure, which differs by curve (P-256
 //     keys are 119 bytes, P-384 164...), or from an "EC PARAMETERS" block
-//     before the key;
+//     before the key, which names it. OpenSSL labels a key on China's SM2
+//     curve "SM2 PRIVATE KEY". Without a label or a block (a DER file) it
+//     cannot be told from P-256, whose keys are as long;
 //   - OpenSSH's own format and PuTTY's .ppk keep the public key in clear
 //     before the private part, even when the private part is encrypted.
 //
@@ -202,13 +204,15 @@ func readPEMKey(f *fileBytes, line string) (Key, error) {
 	}
 
 	// "openssl ecparam -genkey" writes the curve in a block of its own
-	// before the key.
-	paramsCurve := ""
-	if label == "EC PARAMETERS" {
+	// before the key ("SM2 PARAMETERS" for that curve), and "openssl
+	// dsaparam -genkey" DSA's public numbers.
+	named, paramsCurve := false, "" // whether a block named the curve, and its name if known here
+	switch label {
+	case "EC PARAMETERS", "SM2 PARAMETERS", "DSA PARAMETERS", "DH PARAMETERS":
 		block := &pemBytes{text: f}
 		if length, err := expect(block, tagOID); err == nil {
 			if oid, err := readN(block, length); err == nil {
-				paramsCurve = curves[oidText(oid)].name
+				named, paramsCurve = true, curves[oidText(oid)].name
 			}
 		}
 		for i := 0; ; i++ { // the rest of the block (public parameters)
@@ -231,10 +235,14 @@ func readPEMKey(f *fileBytes, line string) (Key, error) {
 	}
 
 	switch label {
-	case "RSA PRIVATE KEY", "DSA PRIVATE KEY", "EC PRIVATE KEY", "PRIVATE KEY",
+	case "RSA PRIVATE KEY", "DSA PRIVATE KEY", "EC PRIVATE KEY", "SM2 PRIVATE KEY", "PRIVATE KEY",
 		"ENCRYPTED PRIVATE KEY", "OPENSSH PRIVATE KEY":
 	default:
 		return Key{}, ErrNotKey // a certificate, a public key...
+	}
+
+	if label == "SM2 PRIVATE KEY" { // SEC1's form; the label names the curve
+		label, named, paramsCurve = "EC PRIVATE KEY", true, "SM2"
 	}
 
 	carry, encrypted, err := pemHeaders(f)
@@ -259,7 +267,9 @@ func readPEMKey(f *fileBytes, line string) (Key, error) {
 		return parseOpenSSH(block)
 	}
 	key, err := parseDER(block, label)
-	if err == nil && key.Format == "SEC1" && paramsCurve != "" {
+	if err == nil && key.Format == "SEC1" && named {
+		// Also when the curve has no name here: its length would then be
+		// taken for another curve's.
 		key.Curve, key.Bits = paramsCurve, curveBits(paramsCurve)
 	}
 	return key, err
@@ -424,7 +434,9 @@ func parsePKCS1(s source, label string) (Key, error) {
 // sec1 describes a SEC1 EC key from its total length alone (see the
 // package comment): each curve's keys, written the usual way with the
 // curve and the public key, have a length of their own. These were
-// measured from keys OpenSSL makes.
+// measured from keys OpenSSL makes. Two lengths are shared: SM2's keys are as
+// long as P-256's, and brainpool's "t1" curves as their "r1" ones; the usual
+// one is named.
 func sec1(length int) Key {
 	key := Key{Format: "SEC1", Algorithm: "ECDSA", Encrypted: No}
 	curve := map[int]string{
@@ -437,7 +449,7 @@ func sec1(length int) Key {
 
 // parsePKCS8 reads a PKCS #8 key from just after the algorithm
 // identifier's SEQUENCE tag: the algorithm's OID, then its parameters
-// (the curve; DSA's p), and for RSA the start of the RSA key inside, whose
+// (the curve; DSA's or Diffie-Hellman's p), and for RSA the start of the RSA key inside, whose
 // modulus comes first. It stops there.
 func parsePKCS8(s source) (Key, error) {
 	idLength, err := readLength(s)
@@ -471,7 +483,8 @@ func parsePKCS8(s source) (Key, error) {
 				}
 			}
 		}
-	case "DSA":
+	case "DSA", "DH":
+		// Both start with the prime p, which is public and gives the size.
 		if params > 0 {
 			if _, err := expect(s, tagSequence); err != nil {
 				return key, nil
@@ -549,9 +562,14 @@ var curves = map[string]curve{
 	"1.3.132.0.34":          {"P-384", 384},
 	"1.3.132.0.35":          {"P-521", 521},
 	"1.3.132.0.10":          {"secp256k1", 256},
+	"1.3.36.3.3.2.8.1.1.5":  {"brainpoolP224r1", 224},
 	"1.3.36.3.3.2.8.1.1.7":  {"brainpoolP256r1", 256},
+	"1.3.36.3.3.2.8.1.1.8":  {"brainpoolP256t1", 256},
+	"1.3.36.3.3.2.8.1.1.9":  {"brainpoolP320r1", 320},
 	"1.3.36.3.3.2.8.1.1.11": {"brainpoolP384r1", 384},
+	"1.3.36.3.3.2.8.1.1.12": {"brainpoolP384t1", 384},
 	"1.3.36.3.3.2.8.1.1.13": {"brainpoolP512r1", 512},
+	"1.3.36.3.3.2.8.1.1.14": {"brainpoolP512t1", 512},
 	"1.2.156.10197.1.301":   {"SM2", 256},
 }
 

@@ -91,7 +91,9 @@ func keystoreNames(root, file string, passwords []string) []string {
 func namesIn(data []byte, passwords []string) []string {
 	for _, password := range append(passwords, "") {
 		keystore, err := certread.ReadKeystoreWithPassword(data, password)
-		if err != nil {
+		// With an error there may still be certificates: one of the others
+		// could not be read, or an entry of another kind ended the reading.
+		if err != nil && len(keystore.Certificates) == 0 {
 			continue
 		}
 		return certificateNames(keystore.Certificates)

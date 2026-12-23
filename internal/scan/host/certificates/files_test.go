@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,6 +48,7 @@ func TestReadFiles(t *testing.T) {
 	write(t, root, "/etc/pki/tls/certs/web.crt", web)
 	write(t, root, "/etc/pki/tls/private/web.key", []byte("not read"))
 	write(t, root, "/etc/pki/tls/certs/mail.pem", other) // no key file
+	write(t, root, "/etc/pki/tls/certs/alone.pem", certPEM(t, "alone.example.test", false))
 	write(t, root, "/etc/pki/tls/certs/private-ca.crt", ca)
 	// A self-signed server certificate marked as a CA, with its key beside it.
 	selfSigned := certPEM(t, "self.example.test", true)
@@ -68,15 +70,19 @@ func TestReadFiles(t *testing.T) {
 	for _, own := range result.Certificates {
 		got[own.Certificate.Subject.CommonName] = own
 	}
-	if len(got) != 3 || len(result.Certificates) != 3 {
+	if m := got["alone.example.test"]; m.Key != KeyMissing || m.Provider != "" {
+		t.Errorf("no key file: %+v", m)
+	}
+	if len(got) != 4 || len(result.Certificates) != 4 {
 		t.Fatalf("%d certificates: %v (problems %v)", len(result.Certificates), got, result.Problems)
 	}
 	if w := got["web.example.test"]; w.Key != KeyFile || w.Provider != "/etc/pki/tls/private/web.key" || w.Store != "/etc/pki/tls/certs/web.crt" {
 		t.Errorf("web: %+v", w)
 	}
 	// mail.example.test is found first in /etc/pki/tls/certs, with no key
-	// file there; its copy under letsencrypt is the same certificate.
-	if m := got["mail.example.test"]; m.Key != KeyMissing {
+	// file there; its copy under letsencrypt has the key, and is the one listed.
+	if m := got["mail.example.test"]; m.Key != KeyFile || m.Provider != "/etc/letsencrypt/live/site/privkey.pem" ||
+		m.Store != "/etc/letsencrypt/live/site/cert.pem" {
 		t.Errorf("mail: %+v", m)
 	}
 	if s := got["self.example.test"]; s.Key != KeyFile {
@@ -131,5 +137,52 @@ func TestKubernetesNodeFolders(t *testing.T) {
 		if got, found := keys[name]; !found || got != key {
 			t.Errorf("%s: key %q (found %v), want %q", name, got, found, key)
 		}
+	}
+}
+
+// What is said of files that cannot be read, and of keys a service names.
+func TestFilesAndKeysProblems(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/ssl/certs/bad.crt", []byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"))
+	write(t, root, "/etc/ssl/certs/plain.cer", certPEM(t, "plain.example.test", false))
+	write(t, root, "/etc/ssl/private/plain.pem", []byte("not read")) // a key by the certificate's name in the key folder
+	// A chain whose issuer is not marked as a CA: it is still an issuer.
+	write(t, root, "/etc/ssl/certs/chain.pem", append(certPEM(t, "leaf.example.test", false), certPEM(t, "Old CA", false)...))
+	if err := os.MkdirAll(filepath.Join(root, "/etc/ssl/certs/folder.pem"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The key nginx names is not there. Apache names the right one for the same
+	// certificate, and that is the one shown.
+	write(t, root, "/srv/web.pem", certPEM(t, "web.example.test", false))
+	write(t, root, "/etc/nginx/nginx.conf", []byte("ssl_certificate /srv/web.pem;\nssl_certificate_key /srv/gone.key;\n"))
+	write(t, root, "/etc/httpd/conf/httpd.conf", []byte("SSLCertificateFile /srv/web.pem\nSSLCertificateKeyFile /srv/web.key\n"))
+	write(t, root, "/srv/web.key", []byte("not read"))
+
+	result := ReadFiles(root, nil)
+	problems := strings.Join(result.Problems, "\n")
+	for _, want := range []string{"a certificate in /etc/ssl/certs/bad.crt could not be read", "names the key file /srv/gone.key, which does not exist"} {
+		if !strings.Contains(problems, want) {
+			t.Errorf("not said: %q in %q", want, problems)
+		}
+	}
+	if len(result.Problems) != 2 {
+		t.Errorf("problems: %q", problems)
+	}
+	got := map[string]Own{}
+	for _, own := range result.Certificates {
+		got[own.Certificate.Subject.CommonName] = own
+	}
+	if p := got["plain.example.test"]; p.Key != KeyFile || p.Provider != "/etc/ssl/private/plain.pem" {
+		t.Errorf("a key in the key folder: %+v", p)
+	}
+	if w := got["web.example.test"]; w.Key != KeyFile || w.Provider != "/srv/web.key" || len(w.Services) != 2 {
+		t.Errorf("one certificate, two services: %+v", w)
+	}
+	issuers := []string{}
+	for _, c := range result.Pool {
+		issuers = append(issuers, c.Subject.CommonName)
+	}
+	if !strings.Contains(strings.Join(issuers, ","), "Old CA") || strings.Contains(strings.Join(issuers, ","), "plain") {
+		t.Errorf("issuers: %v", issuers)
 	}
 }

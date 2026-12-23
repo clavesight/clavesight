@@ -222,7 +222,7 @@ func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace,
 		}
 
 		file, err := certificates.ReadDiskFile(full)
-		if key != nil && (err != nil || len(file.Certificates) == 0) && !file.Bundle {
+		if key != nil && (err != nil || len(file.Certificates) == 0 && file.Unread == "") && !file.Bundle {
 			// No certificate after the key.
 			report.KeyFiles = append(report.KeyFiles, keyFileFrom(path, owner, *key))
 			return
@@ -254,6 +254,11 @@ func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace,
 			keyText = "key file next to it: " + filepath.Base(pairs.certificateKey[path])
 		}
 		listed, reasons := 0, map[string]bool{}
+		if file.Unread != "" {
+			report.CertificateFiles = append(report.CertificateFiles, certreport.CertificateFile{
+				Path: path, Owner: owner, Format: file.Format, NotRead: file.Unread, PrivateKey: keyText})
+			listed++
+		}
 		for _, c := range file.Certificates {
 			fingerprint := certread.Fingerprint(c)
 			if why := known[fingerprint]; why != "" {

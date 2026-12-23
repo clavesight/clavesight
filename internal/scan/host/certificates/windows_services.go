@@ -39,7 +39,7 @@ type ServiceRegistry interface {
 type WindowsBinding struct {
 	Service    string // "Remote Desktop", "IIS (HTTP.sys)"...
 	Where      string // the registry key that says so
-	Thumbprint string // SHA-1, upper case hex
+	Thumbprint string // SHA-1, upper case hex; "" for Remote Desktop with no certificate chosen
 	Port       int    // the port it listens on, if known
 	// Host is the host name of an SNI binding ("www.example.com" for
 	// "www.example.com:443"): the binding answers only to that name.
@@ -47,6 +47,8 @@ type WindowsBinding struct {
 }
 
 const (
+	remoteDesktop = "Remote Desktop" // the service's name in the report
+
 	rdpKey       = `SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp`
 	httpKey      = `SYSTEM\CurrentControlSet\Services\HTTP\Parameters`
 	iisAppID     = "4dc3e181-e14b-4a21-b022-59fc669b0914"
@@ -59,13 +61,20 @@ const (
 func ReadWindowsServices(registry ServiceRegistry) []WindowsBinding {
 	bindings := []WindowsBinding{}
 
-	if hash, found := registry.Binary(rdpKey, "SSLCertificateSHA1Hash"); found && len(hash) == sha1HashSize {
-		port, ok := registry.Number(rdpKey, "PortNumber")
-		if !ok {
-			port = defaultRDP
+	// Windows sets the port on every machine, but the hash only where someone
+	// chose a certificate.
+	hash, chosen := registry.Binary(rdpKey, "SSLCertificateSHA1Hash")
+	chosen = chosen && len(hash) == sha1HashSize
+	port, portSet := registry.Number(rdpKey, "PortNumber")
+	if chosen || portSet {
+		rdp := WindowsBinding{Service: remoteDesktop, Where: `HKLM\` + rdpKey, Port: defaultRDP}
+		if portSet {
+			rdp.Port = int(port)
 		}
-		bindings = append(bindings, WindowsBinding{Service: "Remote Desktop", Where: `HKLM\` + rdpKey,
-			Thumbprint: strings.ToUpper(hex.EncodeToString(hash)), Port: int(port)})
+		if chosen {
+			rdp.Thumbprint = strings.ToUpper(hex.EncodeToString(hash))
+		}
+		bindings = append(bindings, rdp)
 	}
 
 	for _, folder := range []string{"SslBindingInfo", "SslSniBindingInfo"} {
@@ -134,22 +143,25 @@ func hostOf(name string) string {
 func (r *Result) AttachWindowsServices(bindings []WindowsBinding) {
 	// With no thumbprint set, Remote Desktop uses the certificate in its own
 	// store (the self-signed one it makes for itself).
-	rdpSet, rdpPort := false, defaultRDP
+	rdpChosen, rdpPort := false, defaultRDP
 	for _, binding := range bindings {
-		if binding.Service == "Remote Desktop" {
-			rdpSet, rdpPort = true, binding.Port
+		if binding.Service == remoteDesktop {
+			rdpChosen, rdpPort = binding.Thumbprint != "", binding.Port
 		}
 	}
-	if !rdpSet {
+	if !rdpChosen {
 		for i := range r.Certificates {
 			own := &r.Certificates[i]
 			if own.Owner == "machine" && strings.HasSuffix(own.Store, `\Remote Desktop`) {
-				own.Services = addService(own.Services, ServiceUse{Service: "Remote Desktop", Port: rdpPort,
+				own.Services = addService(own.Services, ServiceUse{Service: remoteDesktop, Port: rdpPort,
 					Config: own.Store + " (no certificate is chosen, so Remote Desktop uses the one in this store)"})
 			}
 		}
 	}
 	for _, binding := range bindings {
+		if binding.Thumbprint == "" {
+			continue // done above
+		}
 		attached := false
 		for i := range r.Certificates {
 			own := &r.Certificates[i]
