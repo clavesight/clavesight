@@ -15,8 +15,10 @@
 .overview .total b { display: block; margin-bottom: 4px; }
 .overview .total span { margin-right: 12px; white-space: nowrap; }
 .overview .scroll { overflow-x: auto; }
-/* A fixed layout, so that opening a list does not change the columns. */
-.overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
+/* A fixed layout, so that opening a list does not change the columns. The answer
+   columns (overview.html) are wide enough at this least width for "exchange",
+   "preferred" and "Certificate" in bold: a long name may be split, not a word. */
+.overview table { border-collapse: collapse; width: 100%; min-width: 1060px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
 .overview td, .overview th { overflow-wrap: anywhere; }
 .overview .ref { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .overview table.inner { min-width: 0; margin-top: 6px; }
@@ -34,3 +36,5 @@
 .overview summary { cursor: pointer; }
 .overview .date { white-space: nowrap; }
 .overview td a { color: inherit; }
+/* Paper is narrower than most windows: the same small type as the other tables. */
+@media print { .overview table { font-size: 8.5pt; min-width: 0; } }
