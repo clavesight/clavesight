@@ -46,7 +46,7 @@ Get the file for your system from the
 | --- | --- |
 | `clavesight-linux-amd64`, `clavesight-linux-arm64` | Linux |
 | `clavesight-windows-amd64.exe` | Windows |
-| `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel). The Intel one is tested on macOS 26; the Apple silicon one has not been run |
+| `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel). The Intel one is tested on macOS 26. The automated tests pass on Apple silicon, but no real scan has been tried there |
 | `clavesight-freebsd-amd64` | FreeBSD |
 
 The page also has `clavesight-licences.txt`: the licences of Clavesight and of
