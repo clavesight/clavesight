@@ -22,8 +22,11 @@ listening mode reads what a client offers. It is part of
 
 ## Choosing the protocol
 
-The name is looked up once, so every probe reaches the same address. Many
-services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so Clavesight
+The name is looked up once, so every probe reaches the same address. If the name
+has several, Clavesight scans the first that accepts a TCP connection, trying up
+to four. A protocol over UDP always uses the first address.
+
+Many services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so Clavesight
 waits two seconds for a greeting and recognises it. A silent service is
 judged by its port number, and otherwise treated as TLS. Labels such as
 "LDAPS" that come only from the port number are guesses, and the report

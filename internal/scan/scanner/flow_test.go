@@ -161,7 +161,7 @@ func TestProtocolChosen(t *testing.T) {
 		{"", "4500", "ike", "", "guessed from the port number (IKE uses UDP)", "IKE"},
 	} {
 		report := &netreport.Server{}
-		if err := chooseProtocol(report, Options{Protocol: c.protocol, Port: c.port, Timeout: time.Second}, "127.0.0.1:1"); err != nil {
+		if err := chooseProtocol(report, Options{Protocol: c.protocol, Port: c.port, Timeout: time.Second, addresses: []string{"127.0.0.1"}}); err != nil {
 			t.Fatalf("%q on %s: %v", c.protocol, c.port, err)
 		}
 		if report.Protocol != c.want || report.StartTLS != c.startTLS || !strings.HasPrefix(report.ProtocolDetection, c.how) || !strings.HasPrefix(report.Service, c.service) {
@@ -413,12 +413,23 @@ func TestMailServerGetsNoWebRequest(t *testing.T) {
 	}
 }
 
+// leadsTo is a way of connecting that leads to one address, whichever is asked
+// for, so that a test can give a server any port number without listening on it.
+type leadsTo string
+
+func (to leadsTo) Dial(network, _ string, timeout time.Duration) (net.Conn, error) {
+	return net.DialTimeout(network, string(to), timeout)
+}
+
+func (leadsTo) ListenPacket() (net.PacketConn, error) { return nil, errors.New("not used here") }
+
 // TestNothingOverTCP: a port usually used over UDP (DTLS) is tried that way if
 // nothing listens on it over TCP, and only then.
 func TestNothingOverTCP(t *testing.T) {
 	choose := func(port, address string) (*netreport.Server, error) {
-		report := &netreport.Server{}
-		return report, chooseProtocol(report, Options{Host: "127.0.0.1", Port: port, Timeout: 300 * time.Millisecond}, address)
+		report := &netreport.Server{Target: netreport.Target{IPAddress: "127.0.0.1"}}
+		return report, chooseProtocol(report, Options{Host: "127.0.0.1", Port: port, Timeout: 300 * time.Millisecond,
+			Via: leadsTo(address), addresses: []string{"127.0.0.1"}})
 	}
 	const closed = "127.0.0.1:1"
 	report, err := choose("5684", closed)
