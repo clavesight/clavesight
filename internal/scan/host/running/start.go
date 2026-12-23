@@ -77,6 +77,9 @@ func JavaOptions(arguments []string) []string {
 			return options
 		case valueOptions[argument]: // javaname.go
 			i++
+		case strings.HasPrefix(argument, "@"):
+			// A file with more options, which is not read: it can hold the
+			// program's own arguments too, passwords among them.
 		case !strings.HasPrefix(argument, "-"):
 			return options
 		default:

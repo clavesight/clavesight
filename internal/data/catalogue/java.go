@@ -191,6 +191,14 @@ func parseJavaVersion(text string) (javaVersion, bool) {
 	return javaVersion{major: major, update: update}, true
 }
 
+// JavaFollowsIncludes says whether a Java follows the "include <file>" lines
+// of its security files: from 24 on, and one whose version is not known is
+// taken to be new. An older one takes "include" for a setting.
+func JavaFollowsIncludes(version string) bool {
+	v, known := parseJavaVersion(version)
+	return !known || v.major >= 24
+}
+
 // abilities gives what a version can do. Only facts that are certain from
 // the version are given.
 func (v javaVersion) abilities() Abilities {

@@ -65,25 +65,10 @@ func worked(i Installation) javareport.Installation {
 	return j
 }
 
-func TestPropertyLines(t *testing.T) {
-	text := "# comment\n! also a comment\n\nkey = one, \\\n    two\npath=C:\\\\temp\\\\\nnext: value\ninclude other.properties\ninclude = a property\n"
-	got := strings.Join(propertyLines(text), "|")
-	want := `key = one, two|path=C:\\temp\\|next: value|include other.properties|include = a property`
-	if got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
-	}
-	if target, ok := includeTarget("include other.properties"); !ok || target != "other.properties" {
-		t.Error("include line not recognised")
-	}
-	if _, ok := includeTarget("include = a property"); ok {
-		t.Error("a property called include taken as an include line")
-	}
-}
-
 func TestChecksTemurin(t *testing.T) {
 	values := map[string]string{}
-	for _, line := range propertyLines(temurinSettings) {
-		key, value := splitProperty(line)
+	for _, p := range readProperties(temurinSettings) {
+		key, value := p.key, p.value
 		values[key] = value
 	}
 	got := statuses(runChecks(inForce(values, tlsSetting), inForce(values, certPathSetting)))

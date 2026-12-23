@@ -150,7 +150,7 @@ func collectServers(report *hostreport.Report, root string) {
 		server.MACs = symmetricNames(server.MACsSetting, sshreport.MACPrimitives)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
-		if config.TrustedUserCAKeys != "" {
+		if config.TrustedUserCAKeys != "" && !strings.EqualFold(config.TrustedUserCAKeys, "none") {
 			server.UserCAKeys = readAuthorityKeys(root, config.TrustedUserCAKeys, false)
 		}
 		for i := range server.HostKeys {
@@ -169,12 +169,12 @@ func collectServers(report *hostreport.Report, root string) {
 // hostKeyOffered says whether a HostKeyAlgorithms setting lets sshd present
 // a host key of this type. The setting is one of:
 //
-//   - none: sshd's default, which offers every key type;
+//   - none: sshd's default, which offers every key type but the old ones that
+//     it has dropped (inDefaultHostKeys);
 //   - a plain list: the key is offered if one of its algorithms matches a
 //     name or wildcard in the list (or, when the key has a certificate, one of
 //     the certificate's);
-//   - "+list" or "^list": the default, with names added or put first, so
-//     every key type is still offered;
+//   - "+list" or "^list": the default, with names added or put first;
 //   - "-list": the default with the matching names taken out. The key is
 //     offered if one of its algorithms is left.
 //
@@ -184,11 +184,11 @@ func collectServers(report *hostreport.Report, root string) {
 // uses. A key with no certificate cannot be offered in that form, so those
 // names count only when hasCertificate says it has one.
 func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool {
-	if setting == "" || setting[0] == '+' || setting[0] == '^' {
-		return true
+	operator := byte(0)
+	if setting != "" && strings.IndexByte("+-^", setting[0]) >= 0 {
+		operator, setting = setting[0], setting[1:]
 	}
-	removing := setting[0] == '-'
-	patterns := strings.Split(strings.TrimLeft(setting, "-"), ",")
+	patterns := strings.Split(setting, ",")
 
 	for _, name := range hostKeyAlgorithmsFor(keyType) {
 		forms := []string{name}
@@ -196,19 +196,31 @@ func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool 
 			forms = append(forms, certificateForm(name))
 		}
 		for _, form := range forms {
-			if removing {
-				// In the default list unless it is ssh-rsa on a release
-				// that no longer offers it.
-				inDefault := name != "ssh-rsa" || !vercmp.AtLeast(version, 8, 8)
-				if inDefault && !matchesAny(patterns, form) {
-					return true
-				}
-			} else if matchesAny(patterns, form) {
+			offered, inDefault := matchesAny(patterns, form), inDefaultHostKeys(name, version)
+			switch {
+			case operator == '-':
+				offered = inDefault && !offered
+			case operator != 0 || setting == "":
+				offered = inDefault || offered
+			}
+			if offered {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// inDefaultHostKeys says whether sshd's default list has a host key algorithm:
+// all of them but DSA from OpenSSH 7.0 and RSA with SHA-1 from 8.8.
+func inDefaultHostKeys(name, version string) bool {
+	switch name {
+	case "ssh-dss":
+		return !vercmp.AtLeast(version, 7, 0)
+	case "ssh-rsa":
+		return !vercmp.AtLeast(version, 8, 8)
+	}
+	return true
 }
 
 // hasCertificate says whether one of the HostCertificate files is for a key
@@ -242,14 +254,20 @@ func certificateForm(name string) string {
 }
 
 // matchesAny says whether a name matches any of the patterns (which may use
-// "*" and "?").
+// "*" and "?"). One that starts with "!" is an exception: a name that matches
+// it matches none of them.
 func matchesAny(patterns []string, name string) bool {
+	matches := false
 	for _, pattern := range patterns {
-		if ok, _ := path.Match(strings.TrimSpace(pattern), name); ok {
-			return true
+		pattern, except := strings.CutPrefix(strings.TrimSpace(pattern), "!")
+		if ok, _ := path.Match(pattern, name); ok {
+			if except {
+				return false
+			}
+			matches = true
 		}
 	}
-	return false
+	return matches
 }
 
 // readSSHHostCertificates describes the certificates the HostCertificate
@@ -294,7 +312,8 @@ var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ss
 
 // readSSHHostKeys describes the server's host keys. configFolder is where
 // sshd_config is, which is also where the default key files are. Only the
-// public halves (.pub) are read.
+// public halves (.pub) are read. A HostKey line can name the public half
+// itself, when an agent holds the private one (HostKeyAgent).
 func readSSHHostKeys(root, configFolder string, named []string) []opensshreport.HostKey {
 	keys := []opensshreport.HostKey{}
 	explicit := len(named) > 0
@@ -304,7 +323,8 @@ func readSSHHostKeys(root, configFolder string, named []string) []opensshreport.
 		}
 	}
 	for _, path := range named {
-		data, err := regularfile.Read(filepath.Join(root, path+".pub"))
+		public := strings.TrimSuffix(path, ".pub") + ".pub"
+		data, err := regularfile.Read(filepath.Join(root, public))
 		if err != nil {
 			// A default file that is not there is normal (a server
 			// may make only some key types), but one named in the
@@ -313,14 +333,14 @@ func readSSHHostKeys(root, configFolder string, named []string) []opensshreport.
 			_, statErr := os.Stat(filepath.Join(root, path))
 			if explicit || statErr == nil {
 				keys = append(keys, opensshreport.HostKey{Path: path, Algorithm: settingreport.Algorithm{Primitives: []string{}},
-					Note: "public key file " + path + ".pub could not be read"})
+					Note: "public key file " + public + " could not be read"})
 			}
 			continue
 		}
 		report, ok := sshkey.ParseFile(data)
 		if !ok {
 			keys = append(keys, opensshreport.HostKey{Path: path, Algorithm: settingreport.Algorithm{Primitives: []string{}},
-				Note: path + ".pub holds no key Clavesight understands"})
+				Note: public + " holds no key Clavesight understands"})
 			continue
 		}
 		keys = append(keys, opensshreport.HostKey{

@@ -2,6 +2,7 @@ package java
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -29,6 +30,16 @@ func TestStartSettings(t *testing.T) {
 		{name: "a security file", values: map[string]string{"JDK_JAVA_OPTIONS": "-Djava.security.properties=my.security -Djavax.net.ssl.keyStorePassword=hunter2"},
 			file: "/srv/my.security"},
 		{name: "a replacing one", arguments: []string{"java", "-Djava.security.properties==/etc/s", "Main"}, file: "/etc/s", replaces: true},
+		// The rest as Java 27 took them.
+		{name: "quotes inside an option", values: map[string]string{"JAVA_TOOL_OPTIONS": `-Da='b c'  -Djdk.tls.namedGroups="x25519, X25519MLKEM768"`}, groups: "x25519, X25519MLKEM768"},
+		{name: "JDK_JAVA_OPTIONS beats JAVA_TOOL_OPTIONS", values: map[string]string{"JAVA_TOOL_OPTIONS": "-Djdk.tls.namedGroups=a", "JDK_JAVA_OPTIONS": "-Djdk.tls.namedGroups=b"}, groups: "b"},
+		{name: "the last of two", arguments: []string{"java", "-Djdk.tls.namedGroups=a", "-Djdk.tls.namedGroups=b", "Main"}, groups: "b"},
+		{name: "unset again", arguments: []string{"java", "-Djdk.tls.namedGroups=a", "-Djdk.tls.namedGroups", "Main"}},
+		{name: "another property", arguments: []string{"java", "-Djdk.tls.namedGroupsX=a", "Main"}},
+		{name: "after a file of options", arguments: []string{"java", "@options", "-Djdk.tls.namedGroups=a", "Main"}, groups: "a"},
+		{name: "a file's URL", arguments: []string{"java", "-Djava.security.properties=file:///etc/my%20security", "Main"}, file: "/etc/my security"},
+		{name: "a replacing URL", arguments: []string{"java", "-Djava.security.properties==file:/etc/s", "Main"}, file: "/etc/s", replaces: true},
+		{name: "a replacing nothing", arguments: []string{"java", "-Djava.security.properties==", "Main"}},
 	}
 	for _, c := range cases {
 		file := c.file
@@ -85,5 +96,57 @@ func TestMarkStarted(t *testing.T) {
 	}
 	if told := (InstallationFinder{}).MarkStarted(&hostreport.Report{}, subject.StartedPrograms{}); len(told) != 0 {
 		t.Errorf("no Java, and no list of programs: %v", told)
+	}
+}
+
+func TestSplitOptions(t *testing.T) {
+	for text, want := range map[string][]string{
+		"": {}, "  a\t b\n": {"a", "b"}, `"a b" c`: {"a b", "c"}, `a"b c"'d "e'`: {`ab cd "e`}, `''`: {""}, `"open end`: {"open end"},
+	} {
+		if got := splitOptions(text); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+}
+
+func TestFileOfURL(t *testing.T) {
+	for name, want := range map[string]string{
+		"plain": "plain", "/a%20b": "/a%20b", "file:/a%20b": "/a b", "file:rel": "rel", "file:///a": "/a", "file:100%": "100%",
+		"file:///C:/a": "C:/a", "file:/C:/a": "C:/a", "file:C:/a": "C:/a", "file:/": "/", "file:": "",
+		"file://server/share": "//server/share",
+	} {
+		if got := fileOfURL(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// Programs are told apart by name, path and Java, and those with nothing to
+// say are left out. An option reaches only the Java its program runs on.
+func TestMarkStartedApart(t *testing.T) {
+	native := filepath.FromSlash
+	report := &hostreport.Report{Java: []javareport.Installation{{Path: native("/opt/a")}, {Path: native("/opt/ab")}}, Running: &hostreport.RunningPrograms{}}
+	on := func(folder, name, path string, settings map[string]string, ports ...int) processreport.Process {
+		return processreport.Process{Program: native(folder + "/bin/java"), JavaName: name, JavaPath: path, JavaNameFrom: "jar", Ports: ports, Settings: settings}
+	}
+	groups := map[string]string{namedGroupsProperty: "x25519"}
+	processes := []processreport.Process{
+		on("/opt/a", "pay", "/a.jar", nil, 9, 8), on("/opt/a", "pay", "/a.jar", nil, 8, 7), on("/opt/a", "pay", "/b.jar", nil),
+		on("/opt/ab", "pay", "/a.jar", nil), on("/opt/a", "bill", "/a.jar", nil),
+		on("/opt/ab", "", "", groups), // no name, but an option
+		on("/opt/ab", "", "", nil),    // nothing to say
+		on("/opt/a", "", "", map[string]string{securityFileProperty: "/etc/s"}), // a file alone
+	}
+	InstallationFinder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, Same: func(path string) string { return path }})
+	programs := report.Running.JavaPrograms
+	if len(programs) != 4 || programs[0].Processes != 2 || !slices.Equal(programs[0].Ports, []int{7, 8, 9}) || programs[0].NameFrom != "jar" ||
+		programs[1].Path != "/b.jar" || programs[2].Installation != native("/opt/ab") || programs[3].Name != "bill" {
+		t.Errorf("programs: %+v", programs)
+	}
+	if a := report.Java[0].Running; len(a) != 1 || a[0].SecurityFile != "/etc/s" || a[0].SecurityReplaces || a[0].NamedGroups != "" {
+		t.Errorf("runs of the first: %+v", a)
+	}
+	if ab := report.Java[1].Running; len(ab) != 1 || ab[0].NamedGroups != "x25519" || ab[0].Program == "" {
+		t.Errorf("runs of the second: %+v", ab)
 	}
 }

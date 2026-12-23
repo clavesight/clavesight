@@ -15,9 +15,8 @@ func FuzzJavaText(f *testing.F) {
 	f.Add("Manifest-Version: 1.0\r\nImplementation-Version: 1.81\r\n continued\r\n")
 	f.Add("1.8.0_402")
 	f.Fuzz(func(t *testing.T, text string) {
-		for _, line := range propertyLines(text) {
-			_, value := splitProperty(line)
-			parseList(splitList(value))
+		for _, p := range readProperties(text) {
+			parseList(splitList(p.value))
 		}
 		releaseValues(text)
 		manifestValues(strings.NewReader(text))

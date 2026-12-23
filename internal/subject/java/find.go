@@ -187,7 +187,7 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	}
 
 	installation.SecurityFile = findSecurityFile(locate, home)
-	s, err := readSettings(locate, home, installation.SecurityFile, fipsOn)
+	s, err := readSettings(locate, home, installation.Version, installation.SecurityFile, fipsOn)
 	if err != nil {
 		return installation, "could not read the Java settings in " + home + ": " + err.Error()
 	}

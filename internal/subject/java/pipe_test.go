@@ -28,7 +28,7 @@ func TestNamedPipesDoNotStopTheScan(t *testing.T) {
 			t.Error("a version was read from a named pipe")
 		}
 		s := &settings{values: map[string]string{}}
-		if err := s.load(toPipe, "java.security", nil, 0); err == nil {
+		if err := s.load(toPipe, "java.security", 0); err == nil {
 			t.Error("want an error for settings that are a named pipe")
 		}
 	}()

@@ -3,12 +3,12 @@ package java
 // This file reads a Java installation's security settings, java.security,
 // the way Java itself does, to find the settings that are really in force.
 //
-// java.security is a Java "properties" file: key=value lines, "#" or "!"
-// comments, and a "\" at the end of a line to carry on to the next. Two
-// things can add more files on top (later values win):
+// java.security is a Java "properties" file (see properties.go). Two things can
+// add more files on top (later values win):
 //
-//   - Java 24 and later allow "include <file>" lines. Red Hat's Java 25
-//     uses this to bring in the crypto policy:
+//   - Java 24 and later allow "include <file>" lines (before, "include" was a
+//     setting like any other). Red Hat's Java 25 uses this to bring in the
+//     crypto policy:
 //
 //     include redhat/${redhat.crypto-policies}/crypto-policies.properties
 //
@@ -17,7 +17,8 @@ package java
 //     settings if the system is in FIPS mode.
 //   - Red Hat's older Java (8, 11, 17, 21) has its own switch,
 //     security.useSystemPropertiesFile=true, which loads java.config after
-//     java.security.
+//     java.security, and after the file a program was started with, so that
+//     the crypto policy wins over both (checked with Red Hat's Java 21).
 //
 // What a program changes when it starts (-Djava.security.properties=…,
 // -Dredhat.crypto-policies=false) cannot be seen from the files.
@@ -30,6 +31,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -44,6 +46,11 @@ var securityFiles = []string{"conf/security/java.security", "lib/security/java.s
 type settings struct {
 	values map[string]string
 	files  []string // every file read, in order
+
+	// variables are what "${name}" stands for in an include line, and
+	// includes says whether this Java follows such lines.
+	variables map[string]string
+	includes  bool
 
 	// followsPolicy: "yes", "no", or "not applicable" (no crypto policy on
 	// this machine). policyHow says how java.config is reached.
@@ -70,26 +77,15 @@ func findSecurityFile(locate locator, home string) string {
 }
 
 // readSettings reads home's java.security and everything it brings in.
-// fipsOn says whether the system is in FIPS mode, which Red Hat's Java
-// follows.
-func readSettings(locate locator, home, securityFile string, fipsOn bool) (*settings, error) {
-	s := &settings{values: map[string]string{}, files: []string{}}
-	variables := map[string]string{
-		"java.home":       home,
-		"__redhat_fips__": strconv.FormatBool(fipsOn),
-	}
-	if err := s.load(locate, securityFile, variables, 0); err != nil {
+// version is the Java's, and fipsOn says whether the system is in FIPS mode,
+// which Red Hat's Java follows.
+func readSettings(locate locator, home, version, securityFile string, fipsOn bool) (*settings, error) {
+	s, err := readSecurityFile(locate, home, version, securityFile, fipsOn)
+	if err != nil {
 		return nil, err
 	}
-
-	// Red Hat's older switch for the crypto policy.
-	if s.values["security.useSystemPropertiesFile"] == "true" && !s.read(cryptoPolicyFile) {
-		if _, err := os.Stat(locate(cryptoPolicyFile)); err == nil {
-			if err := s.load(locate, cryptoPolicyFile, variables, 0); err != nil {
-				return nil, err
-			}
-			s.policyHow = "`security.useSystemPropertiesFile=true` in `java.security`"
-		}
+	if err := s.addCryptoPolicy(locate); err != nil {
+		return nil, err
 	}
 
 	_, policyErr := os.Stat(locate(cryptoPolicyFile))
@@ -135,6 +131,37 @@ func readSettings(locate locator, home, securityFile string, fipsOn bool) (*sett
 	return s, nil
 }
 
+// readSecurityFile reads home's java.security and what it includes, without
+// what Red Hat's older switch adds (addCryptoPolicy).
+func readSecurityFile(locate locator, home, version, securityFile string, fipsOn bool) (*settings, error) {
+	s := &settings{values: map[string]string{}, files: []string{}, includes: catalogue.JavaFollowsIncludes(version),
+		variables: map[string]string{
+			"java.home":       home,
+			"__redhat_fips__": strconv.FormatBool(fipsOn),
+			"/":               string(filepath.Separator), // Java's own short name for it
+		}}
+	return s, s.load(locate, securityFile, 0)
+}
+
+// addCryptoPolicy follows Red Hat's older switch for the crypto policy, if it
+// is on. It is the last step, so the policy wins over everything before it.
+func (s *settings) addCryptoPolicy(locate locator) error {
+	if !s.isTrue("security.useSystemPropertiesFile") || s.read(cryptoPolicyFile) {
+		return nil
+	}
+	if _, err := os.Stat(locate(cryptoPolicyFile)); err != nil {
+		return nil // no crypto policy on this machine
+	}
+	s.policyHow = "`security.useSystemPropertiesFile=true` in `java.security`"
+	return s.load(locate, cryptoPolicyFile, 0)
+}
+
+// isTrue says whether a setting is "true", in any capitals, as Java asks.
+// Anything else, or no setting, is no.
+func (s *settings) isTrue(name string) bool {
+	return strings.EqualFold(s.values[name], "true")
+}
+
 // read says whether a file was read.
 func (s *settings) read(path string) bool {
 	for _, file := range s.files {
@@ -146,7 +173,7 @@ func (s *settings) read(path string) bool {
 }
 
 // load reads one properties file into s, following include lines.
-func (s *settings) load(locate locator, path string, variables map[string]string, depth int) error {
+func (s *settings) load(locate locator, path string, depth int) error {
 	if depth > 10 {
 		return fmt.Errorf("%s: too many nested include lines", path)
 	}
@@ -155,80 +182,20 @@ func (s *settings) load(locate locator, path string, variables map[string]string
 		return err
 	}
 	s.files = append(s.files, path)
-	for _, line := range propertyLines(string(data)) {
-		if target, isInclude := includeTarget(line); isInclude {
-			target = filepath.FromSlash(expand(target, variables))
-			if !filepath.IsAbs(target) && !strings.HasPrefix(target, `\`) {
-				target = filepath.Join(filepath.Dir(path), target)
-			}
-			if err := s.load(locate, filepath.Clean(target), variables, depth+1); err != nil {
-				return err
-			}
+	for _, p := range readProperties(string(data)) {
+		if p.key != "include" || !s.includes {
+			s.values[p.key] = p.value
 			continue
 		}
-		key, value := splitProperty(line)
-		if key != "" {
-			s.values[key] = value
+		target := filepath.FromSlash(expand(strings.TrimSpace(p.value), s.variables))
+		if !filepath.IsAbs(target) && !strings.HasPrefix(target, `\`) {
+			target = filepath.Join(filepath.Dir(path), target)
+		}
+		if err := s.load(locate, filepath.Clean(target), depth+1); err != nil {
+			return err
 		}
 	}
 	return nil
-}
-
-// propertyLines splits a properties file into logical lines: comments and
-// blank lines removed, and lines ending in "\" joined to the next.
-func propertyLines(text string) []string {
-	lines := []string{}
-	current := ""
-	continuing := false
-	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		line := strings.TrimSpace(raw)
-		if !continuing && (line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "!")) {
-			continue
-		}
-		// An odd number of "\" at the end means "continued on the next
-		// line" ("\\" is an escaped backslash).
-		trailing := len(line) - len(strings.TrimRight(line, `\`))
-		continuing = trailing%2 == 1
-		if continuing {
-			line = line[:len(line)-1]
-		}
-		current += line
-		if !continuing {
-			lines = append(lines, current)
-			current = ""
-		}
-	}
-	if current != "" {
-		lines = append(lines, current)
-	}
-	return lines
-}
-
-// includeTarget recognises "include <file>" (Java 24 and later).
-func includeTarget(line string) (string, bool) {
-	rest, found := strings.CutPrefix(line, "include")
-	if !found || rest == "" || (rest[0] != ' ' && rest[0] != '\t') {
-		return "", false
-	}
-	rest = strings.TrimSpace(rest)
-	if rest == "" || rest[0] == '=' || rest[0] == ':' {
-		return "", false // a property called "include"
-	}
-	return rest, true
-}
-
-// splitProperty splits "key=value", "key: value" or "key value".
-func splitProperty(line string) (key, value string) {
-	cut := strings.IndexAny(line, "=: \t")
-	if cut < 0 {
-		return line, ""
-	}
-	key = strings.TrimSpace(line[:cut])
-	value = strings.TrimSpace(line[cut:])
-	if value != "" && (value[0] == '=' || value[0] == ':') {
-		value = strings.TrimSpace(value[1:])
-	}
-	return key, value
 }
 
 // expand replaces ${name} with its value; unknown names become empty, as

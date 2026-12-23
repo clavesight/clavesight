@@ -6,7 +6,6 @@ package openssh
 
 import (
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -87,13 +86,6 @@ func kexAnswer(setting, version string) (answer, why string, restsOn []string) {
 			names = append(names, name)
 		}
 	}
-	matches := func(kex string) bool {
-		return slices.ContainsFunc(names, func(pattern string) bool {
-			ok, _ := path.Match(pattern, kex)
-			return ok
-		})
-	}
-
 	// A list, or an addition, that names a post-quantum one: no need to
 	// know the default.
 	if operator != "-" {
@@ -104,7 +96,7 @@ func kexAnswer(setting, version string) (answer, why string, restsOn []string) {
 			}
 		}
 		for _, kex := range catalogue.OpenSSHKeyExchanges { // wildcards
-			if matches(kex.Name) && !slices.Contains(allowed, kex.Name) {
+			if matchesAny(names, kex.Name) && !slices.Contains(allowed, kex.Name) {
 				allowed = append(allowed, kex.Name)
 			}
 		}
@@ -121,7 +113,7 @@ func kexAnswer(setting, version string) (answer, why string, restsOn []string) {
 	}
 	left := []string{}
 	for _, kex := range catalogue.OpenSSHKeyExchanges {
-		if kex.In(version) && !(operator == "-" && matches(kex.Name)) {
+		if kex.In(version) && !(operator == "-" && matchesAny(names, kex.Name)) {
 			left = append(left, kex.Name)
 		}
 	}

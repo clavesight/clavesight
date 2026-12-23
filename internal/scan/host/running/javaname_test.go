@@ -80,6 +80,8 @@ func TestMainClass(t *testing.T) {
 	for args, want := range map[string]string{
 		"java -cp a:b Main":                    "Main",
 		"java -Xmx1g -Dx=y p.Main arg":         "p.Main",
+		"java @options -Dx=y p.Main @arg":      "p.Main",
+		"java @options":                        "",
 		"java --class-path=a p.Main":           "p.Main",
 		"java -jar app.jar":                    "",
 		"java --add-opens java.base/x=ALL p.M": "p.M",
