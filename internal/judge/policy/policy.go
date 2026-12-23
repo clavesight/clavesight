@@ -25,8 +25,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
@@ -380,6 +382,11 @@ func looseName(name string) string {
 
 // parse reads and checks policy JSON.
 func parse(data []byte, subjects subject.Set) (*Policy, error) {
+	// Before anything reads it, as Go's reader would let both of these pass.
+	if err := checkWritten(data); err != nil {
+		return nil, fmt.Errorf("not valid policy JSON: %w", err)
+	}
+
 	// The format comes first: a file of a later one can have fields this
 	// version does not know, and "unknown field" would not say why.
 	var layout struct {
@@ -436,6 +443,58 @@ func parse(data []byte, subjects subject.Set) (*Policy, error) {
 		}
 	}
 	return p, nil
+}
+
+// checkWritten finds two mistakes that Go's JSON reader accepts silently, and
+// that leave a policy other than the one its author sees: a name written twice
+// in one section, of which only the last would count (so that a ban could be
+// undone further down the file), and text after the end of the policy.
+func checkWritten(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if err := checkNamesOnce(decoder, "the policy"); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("there is more text after the end of the policy")
+	}
+	return nil
+}
+
+// checkNamesOnce reads one JSON value, and gives an error if an object in it
+// has the same name twice. where says what the value is, for the message.
+func checkNamesOnce(decoder *json.Decoder, where string) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	switch token {
+	case json.Delim('['):
+		for decoder.More() {
+			if err := checkNamesOnce(decoder, where); err != nil {
+				return err
+			}
+		}
+	case json.Delim('{'):
+		seen := map[string]bool{}
+		for decoder.More() {
+			token, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			name, _ := token.(string) // always one: the decoder checks it
+			if seen[name] {
+				return fmt.Errorf("%s has %q twice: keep one", where, name)
+			}
+			seen[name] = true
+			if err := checkNamesOnce(decoder, strconv.Quote(name)); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil // a text, a number, true, false or null
+	}
+	_, err = decoder.Token() // the closing bracket
+	return err
 }
 
 // isPolicyUse says whether a policy file may use this name under "uses".

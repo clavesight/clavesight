@@ -250,6 +250,8 @@ list is in `internal/judge/policy/aliases.go`). Reports use the standard's own n
 | Mistake | What happens |
 | --- | --- |
 | a misspelt setting | the file is refused |
+| the same name twice in one section | the file is refused |
+| text after the end of the policy | the file is refused |
 | one primitive named twice in a section, such as `P-256` and `p256` | the file is refused |
 | a primitive Clavesight never reports, such as `P-257` | a warning; the scan goes ahead |
 | `Kyber768`, `Dilithium3` or SPHINCS+ (pre-standard versions) | a warning with a hint |

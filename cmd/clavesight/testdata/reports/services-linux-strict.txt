@@ -365,10 +365,10 @@ PROBLEMS
   ],
   "compliant": null,
   "non_compliant": [
-    "Library: OpenSSL 3.0.2 (/lib/OpenSSL-3.0.2) (OpenSSL-3.0-to-3.4: no post-quantum key exchange)",
     "setting of nginx `ssl_protocols` at /etc/nginx/nginx.conf line 5: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange)",
     "setting of HAProxy `bind ssl-min-ver` at /etc/haproxy/haproxy.cfg line 8: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996)",
     "service on port 1002 (old): Protocol version TLS 1.0 (deprecated by RFC 8996); Protocol version TLS 1.2 (no post-quantum key exchange); TLS 1.2 cipher suite TLS_RSA_WITH_3DES_EDE_CBC_SHA (RSA-key-transport: no forward secrecy; 3DES: 64-bit block size; deprecated; HMAC-SHA-1: deprecated)",
+    "Library: OpenSSL 3.0.2 (/lib/OpenSSL-3.0.2) (OpenSSL-3.0-to-3.4: no post-quantum key exchange)",
     "service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key exchange)",
     "service on port 1001 (haproxy): Protocol version TLS 1.2 (no post-quantum key exchange)"
   ],
