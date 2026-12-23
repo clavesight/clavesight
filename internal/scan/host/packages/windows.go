@@ -21,7 +21,7 @@ const ManagerWindows = "windows"
 // Node.js and Git carry OpenSSL; Chromium browsers BoringSSL; Firefox NSS).
 var cryptoProgramWords = map[string]bool{
 	"openssl": true, "libressl": true, "wolfssl": true,
-	"gnupg": true, "gpg4win": true, "openssh": true, "putty": true, "winscp": true,
+	"gnupg": true, "gpg4win": true, "openssh": true, "putty": true, "winscp": true, "filezilla": true, "mobaxterm": true,
 	"openvpn": true, "wireguard": true, "strongswan": true, "stunnel": true,
 	"java": true, "jdk": true, "jre": true, "openjdk": true, "temurin": true, "corretto": true, "zulu": true,
 	"python": true, "node.js": true, "git": true, "curl": true,

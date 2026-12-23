@@ -42,6 +42,8 @@
     "wolfSSL-with-ML-KEM":          { "classification": "compliant" },
     "BoringSSL-without-ML-KEM": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "BoringSSL-with-ML-KEM":    { "classification": "compliant" },
+    "AWS-LC-without-ML-KEM":    { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
+    "AWS-LC-with-ML-KEM":       { "classification": "compliant" },
     "SSH-client-no-post-quantum": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "SSH-client-post-quantum":    { "classification": "compliant" },
     "SSH-server-no-post-quantum": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },

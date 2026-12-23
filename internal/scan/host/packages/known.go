@@ -28,9 +28,9 @@ var cryptoPackages = map[string]bool{
 	// older programs show up as packages of their own. Debian 13 and
 	// Ubuntu 24.04 renamed many to end in "t64" (libssl3t64), for 64-bit
 	// time; IsCrypto ignores that ending.
-	"libssl3": true, "libssl1.1": true, "libssl1.0.2": true, "libssl1.0.0": true, "openssl-provider-legacy": true,
+	"libssl3": true, "libssl1.1": true, "libssl1.0.2": true, "libssl1.0.0": true, "libssl4": true, "openssl-provider-legacy": true,
 	"libgnutls30": true, "gnutls-bin": true, "libnss3": true, "libgcrypt20": true,
-	"libnettle8": true, "libnettle6": true, "libhogweed6": true,
+	"libnettle8": true, "libnettle9": true, "libnettle6": true, "libhogweed6": true, "libhogweed7": true,
 	"libssh-4": true, "libssh-gcrypt-4": true, "libkrb5-3": true,
 	"openssh-client": true, "libbcprov-java": true,
 
@@ -38,7 +38,7 @@ var cryptoPackages = map[string]bool{
 	// libssl3), and so is OpenSSH's client. LibreSSL's packages are named
 	// after its version ("libressl3.8-libcrypto"), so IsCrypto matches
 	// them by their start.
-	"libcrypto3": true, "libcrypto1.1": true, "openssh-client-default": true, "openssh-client-common": true,
+	"libcrypto3": true, "libcrypto1.1": true, "aws-lc": true, "openssh-client-default": true, "openssh-client-common": true,
 	"openssh-keygen": true,
 
 	// FreeBSD ports (the base system's own OpenSSL and OpenSSH are not

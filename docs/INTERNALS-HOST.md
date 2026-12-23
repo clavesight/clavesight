@@ -59,7 +59,9 @@ finds:
 
 - **bundled copies** of the libraries above, under any system's file names;
 - **OpenSSL built into programs**, such as Node.js and Python's
-  `cryptography` package, found by the build text OpenSSL leaves inside;
+  `cryptography` package, found by the build text OpenSSL leaves inside.
+  **LibreSSL** is found the same way, and **AWS-LC** by its version text and
+  the name of a TLS cipher suite;
 - **BoringSSL** in Chromium, Chrome and Electron apps, **rustls** in Rust
   programs, and **wolfSSL** and **Mbed TLS**, found by text their code
   leaves in the program (source paths, cipher suite names). For rustls,

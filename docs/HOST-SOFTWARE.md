@@ -1,6 +1,6 @@
 # Host scan: TLS libraries, Java and Windows
 
-Encrypted connections are only as ready as the software that makes them. This page explains how `clavesight host` judges that software, and helps you decide what to upgrade or change.
+Encrypted connections are only as ready as the software that makes them. This page explains how `clavesight host` judges it, and helps you decide what to change.
 
 SSH has [its own page](HOST-SSH.md).
 
@@ -26,7 +26,7 @@ clavesight host
 clavesight report --name web01 --format html > web01.html
 ```
 
-For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
+For more, [run it as administrator](HOST.md#run-it-as-administrator).
 
 Look for **Software** in the **TLS** section and the **SSH** section. They list
 each library and program that makes TLS (the encryption behind HTTPS) or SSH
@@ -39,14 +39,13 @@ Java, services, settings), best first:
 | BoringSSL in chrome | ready | Supports ML-KEM | Not seen running |
 | Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | Not seen running |
 
-In the web page, a "?" beside a reason explains it. The full tables add its purpose, the verdict and the
-path.
+In the web page, a "?" beside a reason explains it.
 
 ## What is found
 
 | Kind | Examples |
 | --- | --- |
-| System libraries | OpenSSL and its providers, LibreSSL, GnuTLS, NSS, libssh |
+| System libraries | OpenSSL and its providers, LibreSSL, AWS-LC, GnuTLS, NSS, libssh |
 | Building blocks | Libgcrypt, Nettle, liboqs |
 | Java | each installation, and libraries inside Java archives |
 | Windows | SChannel, .NET, WinHTTP, installed programs |
@@ -55,8 +54,7 @@ path.
 | Built into programs | Go, Rust, Chrome, Electron, Node.js |
 | Settings | crypto policy, FIPS mode, `openssl.cnf`, `java.security` |
 
-Nothing found is ever run. Versions and abilities are read from the
-files.
+Nothing found is ever run, only read.
 
 ## Reading the results
 
@@ -108,7 +106,7 @@ says what else is allowed, such as old SHA-1 signatures.
 | `(not from a package)` | installed by hand or by other software; system updates miss it |
 | `(and 148 more names)` | one file with several names (hard links), listed once |
 
-One program can have many names. FreeBSD's recovery tools in `/rescue` are a
+FreeBSD's recovery tools in `/rescue`, for example, are a
 single file, so Clavesight lists it once. The JSON report has every name, in
 `other_paths`. Files inside containers and images are listed by each name.
 
@@ -122,8 +120,7 @@ libraries inside Java archives. They are still judged by the policy.
 
 Botan and Mbed TLS hold both ordinary cryptography and TLS, and many programs
 use only the first. KeePassXC, for example, encrypts its database with Botan.
-Clavesight lists such a copy here, so you are not asked to fix a connection that
-does not exist. It does this only when it can show it:
+Clavesight lists such a copy here, but only when it can show that:
 
 | Library | Shown to be unused for TLS when |
 | --- | --- |
@@ -176,10 +173,10 @@ choose the groups itself.
 
 ### Botan and wolfSSL
 
-These read **unknown** even when they have ML-KEM. The reason matters for any software, and it takes only a moment to explain.
+These read **unknown** even when they have ML-KEM. The reason matters for any software.
 
 A connection starts with the client listing the **groups** (methods of key
-exchange) it can use. It also guesses which one the server will choose, and
+exchange) it can use. It also guesses the server's choice, and
 sends its half of that exchange at once, called a **key share**.
 
 A library can list ML-KEM but guess an older, classical group. Many servers
@@ -194,12 +191,21 @@ could have used ML-KEM.
 | wolfSSL without ML-KEM, or 5.7 and earlier | cannot use standard ML-KEM | not ready |
 
 To be safe with every server, the program or its settings must ask the library
-to guess ML-KEM first. These results come from real handshakes with an OpenSSL
-3.5 server (December 2026).
+to guess ML-KEM first. (Tried with an OpenSSL 3.5 server, December 2026.)
 
 ### LibreSSL
 
 4.3 and later is ready. 4.2 and earlier is not.
+
+### AWS-LC
+
+Amazon's library can use OpenSSL's file name, `libcrypto.so`.
+
+| AWS-LC | Answer |
+| --- | --- |
+| 1.68 and later | ready |
+| 1.36 to 1.67, and FIPS 3 | unknown: offers ML-KEM only if asked |
+| earlier, and FIPS 2 | not ready |
 
 ## Java
 
@@ -327,8 +333,8 @@ The disk search looks for software that does not use the system's libraries:
 
 | Looked for | Notes |
 | --- | --- |
-| Bundled libraries | OpenSSL, LibreSSL, GnuTLS, wolfSSL, Mbed TLS, BoringSSL |
-| OpenSSL built into programs | Node.js, Python's `cryptography` package and others |
+| Bundled libraries | OpenSSL, LibreSSL, AWS-LC, GnuTLS, wolfSSL, Mbed TLS |
+| OpenSSL, LibreSSL or AWS-LC built into programs | Node.js, Python's `cryptography` package and others |
 | Rust programs (rustls) | ready depends on how it was built |
 | Chrome, Edge and Electron apps | BoringSSL |
 | Go programs | version, whether they use TLS, and their TLS defaults |

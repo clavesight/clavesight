@@ -100,6 +100,11 @@ func TestStacks(t *testing.T) {
 		{"NSS, its own list forbids", system("NSS", "3.110", catalogue.MLKEM), hostreport.Report{CryptoPolicy: own}, no, "allows NSS no post-quantum", ""},
 		{"Botan 3.6", system("Botan", "3.6.1", catalogue.MLKEM), hostreport.Report{}, unknown, "only if the program using it asks", ""},
 		{"Botan 3.7", system("Botan", "3.7.0", catalogue.MLKEM), hostreport.Report{}, unknown, "classical key share first", ""},
+		{"Botan, where the crypto policy forbids it", system("Botan", "3.11.1", catalogue.MLKEM), hostreport.Report{CryptoPolicy: noPQ}, unknown, "classical key share first", ""},
+		{"new AWS-LC", system("AWS-LC", "5.14.0", catalogue.MLKEM), hostreport.Report{}, yes, "supports ML-KEM", ""},
+		{"AWS-LC, no crypto policy of its own", system("AWS-LC", "5.14.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: noPQ}, yes, policyIgnoredPhrase, ""},
+		{"AWS-LC that waits to be asked", system("AWS-LC", "1.40.0", catalogue.MLKEM), hostreport.Report{}, unknown, "only from 1.68", ""},
+		{"old AWS-LC", system("AWS-LC", "1.20.0"), hostreport.Report{}, no, "no ML-KEM before AWS-LC 1.36", ""},
 		{"wolfSSL", system("wolfSSL", "5.8.4", catalogue.MLKEM), hostreport.Report{}, unknown, "", ""},
 
 		{"libssh, no version", system("libssh", ""), hostreport.Report{}, unknown, "version not known", ""},

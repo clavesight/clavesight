@@ -98,12 +98,12 @@ func TestMergedUsrAlternative(t *testing.T) {
 }
 
 func TestDebianCryptoPackages(t *testing.T) {
-	for _, name := range []string{"libssl3", "libssl3t64", "libgnutls30t64", "libnss3", "openssh-server", "libssl1.1"} {
+	for _, name := range []string{"libssl3", "libssl3t64", "libgnutls30t64", "libnss3", "openssh-server", "libssl1.1", "bouncycastle-pkix", "openssl35", "libressl4.4-libcrypto", "aws-lc"} {
 		if !IsCrypto(name) {
 			t.Errorf("%s should be a cryptography package", name)
 		}
 	}
-	for _, name := range []string{"bash", "libssl-dev", "t64"} {
+	for _, name := range []string{"bash", "libssl-dev", "t64", "openssl-doc", "openssl3a", "openssl3.5", "xopenssl35"} {
 		if IsCrypto(name) {
 			t.Errorf("%s should not be a cryptography package", name)
 		}

@@ -4,6 +4,7 @@ package libraries
 // and what the package says about it.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -60,18 +61,26 @@ func isOpenSSLProvider(name string) bool {
 	return strings.HasPrefix(name, "OpenSSL") && strings.Contains(name, "provider")
 }
 
+// packageNames are what the name of a library's own package holds, in small
+// letters. A distribution can change the name's start and end ("libgnutls30",
+// "mozilla-nss", "libssl3t64", Alpine's "libcrypto3").
+var packageNames = map[string][]string{
+	"OpenSSL": {"ssl", "libcrypto"}, "LibreSSL": {"libressl"}, "AWS-LC": {"aws-lc", "awslc"},
+	"GnuTLS": {"gnutls"}, "NSS": {"nss"}, "Nettle": {"nettle"}, "Libgcrypt": {"gcrypt"}, "libssh": {"libssh"},
+	"liboqs": {"liboqs"}, "Mbed TLS": {"mbed"}, "Botan": {"botan"}, "wolfSSL": {"wolfssl"},
+}
+
 // packageVersionIsLibrarys says whether a package's version can stand for
-// the library's own. For NSS, Nettle and liboqs the package must be named
-// after the library (libnss3, nettle, liboqs): Firefox and Thunderbird ship
-// their own NSS, and "firefox-esr 153" says nothing about which NSS that is.
+// the library's own: only if the package is named after the library. Firefox
+// and Thunderbird ship their own NSS, and "firefox-esr 153" says nothing
+// about which NSS that is; nor is "chromium 150" a version of BoringSSL,
+// which has none.
 func packageVersionIsLibrarys(library, packageName string) bool {
-	switch library {
-	case "BoringSSL":
-		return false // "chromium 150" is not a version of BoringSSL
-	case "NSS", "Nettle", "liboqs":
-		return strings.Contains(strings.ToLower(packageName), strings.ToLower(library))
-	case "Mbed TLS":
-		return strings.Contains(strings.ToLower(packageName), "mbed")
+	names, listed := packageNames[library]
+	if !listed {
+		return library != "BoringSSL"
 	}
-	return true
+	return slices.ContainsFunc(names, func(name string) bool {
+		return strings.Contains(strings.ToLower(packageName), name)
+	})
 }
