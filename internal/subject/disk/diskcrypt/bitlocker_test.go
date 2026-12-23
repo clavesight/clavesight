@@ -2,12 +2,15 @@ package diskcrypt
 
 import (
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"testing"
@@ -75,11 +78,21 @@ func TestBitLockerCertificateProtector(t *testing.T) {
 	ecKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	rsaDER, _ := x509.MarshalPKIXPublicKey(&rsaKey.PublicKey)
 	ecDER, _ := x509.MarshalPKIXPublicKey(&ecKey.PublicKey)
+	edKey, edPrivate, _ := ed25519.GenerateKey(rand.Reader)
+	edDER, _ := x509.MarshalPKIXPublicKey(edKey)
+	template := &x509.Certificate{SerialNumber: big.NewInt(1)}
+	certificate, _ := x509.CreateCertificate(rand.Reader, template, template, edKey, edPrivate)
+	signed, _ := x509.CreateCertificate(rand.Reader, template, template, &rsaKey.PublicKey, rsaKey)
 	for _, test := range []struct {
 		name, key, primitive string
 	}{
 		{"RSA", base64.StdEncoding.EncodeToString(rsaDER), "RSA-2048"},
 		{"EC", base64.StdEncoding.EncodeToString(ecDER), "P-256"},
+		{"a certificate", base64.StdEncoding.EncodeToString(signed), "RSA-2048"},
+		{"PKCS #1", base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&rsaKey.PublicKey)), "RSA-2048"},
+		{"another algorithm", base64.StdEncoding.EncodeToString(edDER), ""},
+		{"a certificate of another algorithm", base64.StdEncoding.EncodeToString(certificate), ""},
+		{"not Base64", "*", ""},
 		{"unreadable", "AAAA", ""},
 		{"none", "", ""},
 	} {
@@ -112,5 +125,64 @@ func TestPowerShellLoadsOnlyWindowsModules(t *testing.T) {
 		"CORECLR_PROFILER=x", "APPDOMAIN_MANAGER_TYPE=x", "TEMP=C:\\Temp"})
 	if want := []string{"SystemRoot=C:\\Windows", "TEMP=C:\\Temp"}; !slices.Equal(got, want) {
 		t.Errorf("environment %q, want %q", got, want)
+	}
+}
+
+// What is said of each protector and state.
+func TestBitLockerDetails(t *testing.T) {
+	const old = "TPM 1.2 seals the key with its RSA-2048 root key, whose private half stays in the chip"
+	const oldAndMore = "TPM 1.2 uses RSA; whether the PIN or startup key also protects the key has not been established"
+	const unread = "the TPM's version could not be read, and a TPM 1.2 would use RSA"
+	for _, test := range []struct {
+		tpm       string
+		protector int
+		want      string // type/detail/primitive/public key/unknown
+	}{
+		{"2.0", 1, "TPM///false/false"},
+		{"2.0", 5, "TPM/with a startup key file//false/false"},
+		{"1.2", 1, "TPM/" + old + "/RSA-2048/true/false"},
+		{"1.2", 6, "TPM/with a PIN and a startup key file; " + oldAndMore + "/RSA-2048/false/true"},
+		{"", 1, "TPM/" + unread + "//false/true"},
+		{"", 4, "TPM/with a PIN; " + unread + "//false/true"},
+		{"1.2", 2, "external key file (USB stick)///false/false"},
+		{"", 3, "recovery password///false/false"},
+		{"", 7, "certificate/smart card or data recovery agent: RSA or elliptic curve//true/false"},
+		{"", 9, "Network Unlock/a server's certificate (RSA)//true/false"},
+		{"", 10, "Active Directory account or group/whether this uses public-key cryptography has not been established//false/true"},
+		{"", 11, "other/a kind of key protector not known to Clavesight//false/true"},
+	} {
+		result, err := parseBitLocker(fmt.Appendf(nil, `{"tpm":%q,"volumes":[{"drive":"C:","protection":1,"conversion":1,"method":7,"protectors":[{"type":%d}]}]}`, test.tpm, test.protector))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := result.Volumes[0].Unlock[0]
+		if got := fmt.Sprintf("%s/%s/%s/%v/%v", m.Type, m.Detail, m.Primitive, m.PublicKey, m.Unknown); got != test.want {
+			t.Errorf("TPM %q, protector %d:\ngot  %s\nwant %s", test.tpm, test.protector, got, test.want)
+		}
+	}
+	for _, test := range []struct {
+		protection, conversion, method int
+		want                           string
+	}{
+		{0, 0, 0, ""}, // not encrypted
+		{1, 1, 7, "C: aes-xts/512 false"},
+		{0, 1, 7, "C: aes-xts/512 true"},  // suspended
+		{0, 0, 6, "C: aes-xts/256 false"}, // about to be encrypted
+		{2, 1, 0, "C: /0 false"},          // locked: nothing is said of the cipher
+	} {
+		result, err := parseBitLocker(fmt.Appendf(nil, `{"volumes":[{"drive":"C:","device":"x","protection":%d,"conversion":%d,"method":%d}]}`, test.protection, test.conversion, test.method))
+		got := ""
+		for _, v := range result.Volumes {
+			got += fmt.Sprintf("%s %s/%d %v", v.Device, v.Cipher, v.KeyBits, v.Unprotected)
+		}
+		if err != nil || got != test.want {
+			t.Errorf("%+v: %v %q", test, err, got)
+		}
+	}
+	if _, err := parseBitLocker([]byte("PowerShell is not here")); err == nil || !strings.Contains(err.Error(), "could not be read") {
+		t.Errorf("no answer: %v", err)
+	}
+	if _, err := parseBitLocker([]byte(`{"failed":"Other","message":" why "}`)); err == nil || err.Error() != "asking about BitLocker failed: why" {
+		t.Errorf("another failure: %v", err)
 	}
 }

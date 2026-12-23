@@ -56,6 +56,7 @@ func findRunning(proc, own string, self int) []Running {
 	ownRoot, rootErr := os.Stat(own)
 	seen := map[string]bool{ownMount: true}
 	found := []Running{}
+	names := &runningNames{root: own}
 	for _, pid := range pids {
 		folder := proc + "/" + strconv.Itoa(pid)
 		mount, err := os.Readlink(folder + "/ns/mnt")
@@ -67,7 +68,7 @@ func findRunning(proc, own string, self int) []Running {
 		if err != nil || rootErr != nil || os.SameFile(ownRoot, root) {
 			continue // the same root as ours: not a container
 		}
-		found = append(found, Running{Name: runningName(folder, own, pid), Pid: pid, Root: folder + "/root"})
+		found = append(found, Running{Name: names.of(folder, pid), Pid: pid, Root: folder + "/root"})
 	}
 	return found
 }
@@ -83,19 +84,26 @@ var (
 	kubernetesGroup = regexp.MustCompile(`/kubepods/(?:[^/\n]+/)*([0-9a-f]{64})`)
 )
 
-// runningName says what a container is, from its control group. root is "/"
-// except in tests.
-func runningName(folder, root string, pid int) string {
+// runningNames names the running containers, reading containerd's records once
+// for all of them. root is "/" except in tests.
+type runningNames struct {
+	root string
+	pods map[string]string // container -> pod, from containerd; nil until read
+}
+
+// of says what the container of the process in a /proc folder is, from its
+// control group and the records of what runs it.
+func (n *runningNames) of(folder string, pid int) string {
 	data, _ := os.ReadFile(folder + "/cgroup")
 	group := string(data)
 	if match := dockerGroup.FindStringSubmatch(group); match != nil {
-		if name := dockerContainerName(root, match[1]); name != "" {
+		if name := dockerContainerName(n.root, match[1]); name != "" {
 			return "Docker container " + name
 		}
 		return "Docker container " + short(match[1])
 	}
 	if match := podmanGroup.FindStringSubmatch(group); match != nil {
-		return "Podman container " + podmanContainerName(root, match[1])
+		return "Podman container " + podmanContainerName(n.root, match[1])
 	}
 	if match := incusGroup.FindStringSubmatch(group); match != nil {
 		return "Incus container " + match[1]
@@ -105,12 +113,28 @@ func runningName(folder, root string, pid int) string {
 		match = kubernetesGroup.FindStringSubmatch(group)
 	}
 	if match != nil {
-		if pod := kubernetesPod(folder + "/root"); pod != "" && strings.Contains(group, "kubepods") {
+		if pod := n.pod(match[1], folder, group); pod != "" {
 			return "Kubernetes pod " + pod + " (container " + short(match[1]) + ")"
 		}
 		return "container " + short(match[1])
 	}
 	return "container (process " + strconv.Itoa(pid) + ")"
+}
+
+// pod names the Kubernetes pod of a container, "" if it is not in one or the
+// name is not known. containerd's records have every pod. Without them (CRI-O),
+// the container's own files usually say.
+func (n *runningNames) pod(id, folder, group string) string {
+	if n.pods == nil {
+		n.pods = containerdPods(n.root)
+	}
+	if pod := n.pods[id]; pod != "" {
+		return pod
+	}
+	if strings.Contains(group, "kubepods") {
+		return kubernetesPod(folder + "/root")
+	}
+	return ""
 }
 
 // searchDomain finds the namespace in a pod's resolv.conf: Kubernetes puts
@@ -119,7 +143,8 @@ var searchDomain = regexp.MustCompile(`(?m)^search\s+([a-z0-9-]+)\.svc\.`)
 
 // kubernetesPod names a Kubernetes pod from inside a container of it, with no
 // call to the cluster: the pod's host name is the pod's name, and its
-// namespace is in its DNS search list. "" if either is not there.
+// namespace is in its DNS search list. "" if either is not there, as in a pod
+// on the machine's own network or with DNS settings of its own.
 func kubernetesPod(root string) string {
 	hostname := readFromRunning(root, "etc/hostname")
 	match := searchDomain.FindSubmatch(readFromRunning(root, "etc/resolv.conf"))

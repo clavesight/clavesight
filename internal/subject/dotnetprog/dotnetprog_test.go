@@ -2,7 +2,10 @@ package dotnetprog
 
 import (
 	"encoding/binary"
+	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 )
 
 func TestFramework(t *testing.T) {
@@ -23,31 +26,87 @@ func TestFramework(t *testing.T) {
 	}
 }
 
-func TestOld(t *testing.T) {
-	for target, want := range map[string]bool{"3.5 or older": true, "4.0": true, "4.5": true, "4.6.2": true, "4.7": false, "4.7.2": false, "4.8": false, "4.8.1": false, "": false} {
-		if Old(target) != want {
-			t.Errorf("Old(%q) = %v", target, !want)
+func TestConfigSwitches(t *testing.T) {
+	const system, strong = "Switch.System.Net.DontEnableSystemDefaultTlsVersions", "Switch.System.Net.DontEnableSchUseStrongCrypto"
+	for value, want := range map[string]string{
+		"Switch.Other=1;" + system + "=false": "1/", system + "=true": "0/", strong + "=false": "/1",
+		" " + strings.ToUpper(system) + " = TRUE ; " + strong + "=true": "0/0", system + "=maybe": "/", system: "/", "": "/",
+	} {
+		config := `<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup><runtime><AppContextSwitchOverrides value="` + value + `"/></runtime></configuration>`
+		if a, b := configSwitches([]byte(config)); a+"/"+b != want {
+			t.Errorf("%q: %s/%s, want %s", value, a, b, want)
+		}
+	}
+	if a, b := configSwitches([]byte("<configuration>")); a+b != "" {
+		t.Errorf("damaged: %q %q", a, b)
+	}
+}
+
+// What programs really did (2026-12-23): each was built for a version, run with
+// these switches, and connected to Clavesight, which saw whether it offered TLS
+// 1.3. The machines had .NET Framework 4.8.1 (Server 2028), 4.8 (Server 2022)
+// and 4.7.2 (Server 2019), and neither registry value.
+func TestAsWindowsDoes(t *testing.T) {
+	for _, test := range []struct {
+		builtFor, systemDefault, strong string
+		tls13, tls13With472             bool // as offered, or listed by ServicePointManager
+	}{
+		{"4.0", "", "", false, false},
+		{"4.5", "", "", false, false},
+		{"4.5.2", "", "", false, false},
+		{"4.5", "", "1", true, false},
+		{"4.5", "0", "", false, false},
+		{"4.5", "1", "", true, true},
+		{"4.6", "", "", true, false},
+		{"4.6.2", "", "", true, false},
+		{"4.6.2", "", "0", false, false},
+		{"4.7", "", "", true, true},
+		{"4.8", "", "", true, true},
+		{"4.8", "", "0", true, true},
+		{"4.8", "0", "", true, false},
+		{"4.8", "0", "0", false, false},
+	} {
+		p := Program{Target: test.builtFor, SystemDefault: test.systemDefault, StrongCrypto: test.strong}
+		for installed, want := range map[string]bool{"4.8.1": test.tls13, "4.8": test.tls13, "4.7.2": test.tls13With472} {
+			machine := &dotnetreport.Framework{Version: installed, Settings: []dotnetreport.Setting{{Runtime: "v4.0.30319"}, {Runtime: "v2.0.50727"}}}
+			if below, why := p.StaysBelowTLS13(machine); below == want || (why != "") != below {
+				t.Errorf("%+v with %s: below TLS 1.3 %v (%s)", p, installed, below, why)
+			}
 		}
 	}
 }
 
-func TestConfig(t *testing.T) {
-	config := []byte(`<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.5"/></startup>
-<runtime><AppContextSwitchOverrides value="Switch.Other=1;Switch.System.Net.DontEnableSystemDefaultTlsVersions=false"/></runtime></configuration>`)
-	if configTarget(config) != "4.5" || configSwitch(config) != "on" {
-		t.Errorf("config read as %q %q", configTarget(config), configSwitch(config))
+// The machine's settings count where the program has none, and the words say
+// what to change.
+func TestMachineSettings(t *testing.T) {
+	const neither = ", and neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1"
+	setting := func(systemDefault, strong string) dotnetreport.Setting {
+		return dotnetreport.Setting{Runtime: "v4.0.30319", SystemDefaultTLSVersions: systemDefault, SchUseStrongCrypto: strong}
 	}
-	p := Program{Target: "4.5", ConfigSwitch: configSwitch(config)}
-	if below, _ := p.StaysBelowTLS13(false); below {
-		t.Errorf("a .config that turns the system's versions on was ignored")
-	}
-	if below, _ := (Program{Target: "4.6.2"}).StaysBelowTLS13(false); !below {
-		t.Errorf("4.6.2 with no registry value should stay below TLS 1.3")
-	}
-	if below, _ := (Program{Target: "4.6.2"}).StaysBelowTLS13(true); below {
-		t.Errorf("the registry value 1 was ignored")
-	}
-	if below, _ := (Program{Target: "4.8", ConfigSwitch: "off"}).StaysBelowTLS13(true); !below {
-		t.Errorf("a .config that turns the system's versions off was ignored")
+	for name, test := range map[string]struct {
+		program   Program
+		installed string
+		settings  []dotnetreport.Setting
+		want      string
+	}{
+		"not set":                   {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "")}, "built for .NET Framework 4.5" + neither},
+		"no .NET read":              {Program{Target: "4.6"}, "", nil, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
+		"before 4.8":                {Program{Target: "4.6"}, "4.7.2", []dotnetreport.Setting{setting("", "1")}, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
+		"Windows chooses":           {Program{Target: "3.5 or older"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("1", "")}, ""},
+		"strong":                    {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "1")}, ""},
+		"only for 64-bit":           {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("", "")}, "built for .NET Framework 4.5" + neither},
+		"both off":                  {Program{Target: "4.6"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, "built for .NET Framework 4.6" + neither},
+		"both off, a new program":   {Program{Target: "4.8"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, ""}, // the framework's own part says so
+		"switched off by .config":   {Program{Target: "4.8", SystemDefault: "0"}, "4.8", []dotnetreport.Setting{setting("", "0")}, "its .config switches TLS 1.3 off"},
+		".config against a machine": {Program{Target: "4.5", SystemDefault: "1"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, ""},
+		"a version not read":        {Program{Target: "x"}, "4.8", nil, ""},
+	} {
+		machine := &dotnetreport.Framework{Version: test.installed, Settings: test.settings}
+		if test.installed == "" {
+			machine = nil
+		}
+		if _, why := test.program.StaysBelowTLS13(machine); why != test.want {
+			t.Errorf("%s: %q, want %q", name, why, test.want)
+		}
 	}
 }

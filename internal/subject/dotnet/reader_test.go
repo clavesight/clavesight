@@ -31,6 +31,15 @@ func TestRead(t *testing.T) {
 	if d.Settings[0].SchUseStrongCrypto != "1" || d.Settings[0].SystemDefaultTLSVersions != "" || d.Settings[1].SystemDefaultTLSVersions != "0" {
 		t.Errorf("%+v", d.Settings)
 	}
+	// Both runtimes, on 32-bit Windows; and 3.5 alone.
+	r.integers[dotNetSetupKey+`\v3.5|Install`] = 1
+	if d := Read(r, false); !d.Has35 || len(d.Settings) != 2 || d.Settings[0].Programs != "32-bit" || d.Settings[0].Runtime != "v4.0.30319" || d.Settings[1].Runtime != "v2.0.50727" {
+		t.Errorf("both, 32-bit: %+v", d)
+	}
+	delete(r.integers, dotNetSetupKey+`\v4\Full|Release`)
+	if d := Read(r, true); d == nil || d.Version != "" || len(d.Settings) != 2 || d.Settings[0].Runtime != "v2.0.50727" {
+		t.Errorf("3.5 alone: %+v", d)
+	}
 	if Read(fakeRegistry{}, true) != nil {
 		t.Error("nothing installed should give nil")
 	}

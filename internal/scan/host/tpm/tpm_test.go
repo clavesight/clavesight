@@ -61,3 +61,49 @@ func TestDevinfoListsTPM(t *testing.T) {
 		t.Error("a keyboard was taken for a TPM")
 	}
 }
+
+// reply20 is a TPM 2.0's answer that says it holds so many properties.
+func reply20(count byte) []byte {
+	reply := []byte{0x80, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, count}
+	for i, value := range []string{"IFX\x00", "SLB9", "670\x00", "\x00\x00\x00\x00", "\x00\x00\x00\x00", "\x00\x00\x00\x00", "\x00\x07\x00\x55", "\x00\x11\xcb\x00"} {
+		reply = binary.BigEndian.AppendUint32(reply, uint32(0x105+i))
+		reply = append(reply, value...)
+	}
+	return reply
+}
+
+// Only the properties the chip counts are read, the firmware needs both of
+// its halves, and an answer that says it failed is not read.
+func TestParsePartOfAnAnswer(t *testing.T) {
+	for count, want := range map[byte]string{0: "TPM 2.0", 1: "TPM 2.0, IFX", 2: "TPM 2.0, IFX SLB9", 7: "TPM 2.0, IFX SLB9670"} {
+		info := Info{Version: "2.0"}
+		if err := parse20(reply20(count), &info); err != nil || info.String() != want {
+			t.Errorf("%d properties: %v %q, want %q", count, err, info.String(), want)
+		}
+	}
+	noFirst := append(reply20(6)[:19+6*8], reply20(8)[19+7*8:]...) // the second half alone
+	noFirst[18] = 7
+	info := Info{Version: "2.0"}
+	if err := parse20(noFirst, &info); err != nil || info.Firmware != "" {
+		t.Errorf("half a firmware version: %v %+v", err, info)
+	}
+	failed := reply20(8)
+	failed[9] = 1
+	if parse20(failed, &Info{}) == nil {
+		t.Error("a TPM 2.0's failure was read")
+	}
+	old := []byte{0, 0xc4, 0, 0, 0, 29, 0, 0, 0, 0, 0, 0, 0, 15, 0, 0x30, 1, 2, 18, 158, 0, 2, 3, 'I', 'B', 'M', 0x7f}
+	if err := parse12(old, &info); err != nil || info.Manufacturer != "IBM" {
+		t.Errorf("a TPM 1.2: %v %+v", err, info)
+	}
+	if parse12(old[:26], &Info{}) == nil {
+		t.Error("a short answer was read")
+	}
+	old[9] = 1
+	if parse12(old, &Info{}) == nil {
+		t.Error("a TPM 1.2's failure was read")
+	}
+	if !devinfoListsTPM("unknown pnpinfo _HID=ACME0001 _UID=1 _CID=MSFT0101 at handle=x") {
+		t.Error("a TPM known by its second name was not seen")
+	}
+}

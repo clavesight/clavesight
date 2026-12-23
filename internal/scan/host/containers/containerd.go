@@ -41,11 +41,14 @@ var containerdBases = []string{
 	"/var/lib/docker/containerd/daemon",
 }
 
+// metaDatabase is containerd's main database, under a base.
+const metaDatabase = "io.containerd.metadata.v1.bolt/meta.db"
+
 const maxBlob = 4 << 20 // manifests and configurations are small
 
 // containerd reads one containerd folder.
 func (n *Names) containerd(root, base string) {
-	meta, err := openBolt(filepath.Join(root, base, "io.containerd.metadata.v1.bolt", "meta.db"))
+	meta, err := openBolt(filepath.Join(root, base, metaDatabase))
 	if err != nil {
 		return
 	}
@@ -62,11 +65,7 @@ func (n *Names) containerd(root, base string) {
 			records.buckets(func(id string, record bucket) {
 				key, _ := record.value("snapshotKey")
 				image, _ := record.value("image")
-				labels := map[string]string{}
-				if l, ok := record.path("labels"); ok {
-					l.each(func(k, v []byte, isBucket bool) { labels[string(k)] = string(v) })
-				}
-				containerOf[namespace+"/"+key] = describeContainerdContainer(id, image, labels)
+				containerOf[namespace+"/"+key] = describeContainerdContainer(id, image, labelsOf(record))
 			})
 		}
 		if images, ok := inside.path("images"); ok {
@@ -147,12 +146,51 @@ func (n *Names) containerd(root, base string) {
 	}
 }
 
+// containerdPods gives the Kubernetes pod ("namespace/name") of each container
+// in containerd's databases, by the container's number.
+func containerdPods(root string) map[string]string {
+	pods := map[string]string{}
+	for _, base := range containerdBases {
+		meta, err := openBolt(filepath.Join(root, base, metaDatabase))
+		if err != nil {
+			continue
+		}
+		v1, ok := meta.root.path("v1")
+		if !ok {
+			continue
+		}
+		v1.buckets(func(_ string, inside bucket) {
+			records, _ := inside.path("containers")
+			records.buckets(func(id string, record bucket) {
+				if pod := podOf(labelsOf(record)); pod != "" {
+					pods[id] = pod
+				}
+			})
+		})
+	}
+	return pods
+}
+
+// labelsOf reads the labels of a container's record.
+func labelsOf(record bucket) map[string]string {
+	labels := map[string]string{}
+	if l, ok := record.path("labels"); ok {
+		l.each(func(k, v []byte, isBucket bool) { labels[string(k)] = string(v) })
+	}
+	return labels
+}
+
+// podOf gives the Kubernetes pod a container's labels name, "" if none.
+func podOf(labels map[string]string) string {
+	if labels["io.kubernetes.pod.name"] == "" {
+		return ""
+	}
+	return labels["io.kubernetes.pod.namespace"] + "/" + labels["io.kubernetes.pod.name"]
+}
+
 // describeContainerdContainer says what a container's own files belong to.
 func describeContainerdContainer(id, image string, labels map[string]string) string {
-	pod := labels["io.kubernetes.pod.name"]
-	if pod != "" {
-		pod = labels["io.kubernetes.pod.namespace"] + "/" + pod
-	}
+	pod := podOf(labels)
 	text := "container " + short(id)
 	switch {
 	case labels["io.cri-containerd.kind"] == "sandbox":

@@ -64,7 +64,7 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 	if !isDotNet {
 		return false
 	}
-	if below, why := program.StaysBelowTLS13(systemDefault(report.DotNet)); below && !underSystemRoot(full) {
+	if below, why := program.StaysBelowTLS13(report.DotNet); below && !underSystemRoot(full) {
 		report.DotNetPrograms = append(report.DotNetPrograms, dotnetreport.Program{
 			Path: path, Target: program.Target, Config: program.Config, Why: why,
 			Primitives: []string{PrimitiveBelowTLS13}})
@@ -76,26 +76,6 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 func underSystemRoot(path string) bool {
 	root := os.Getenv("SystemRoot")
 	return root != "" && strings.HasPrefix(strings.ToLower(path), strings.ToLower(root)+string(filepath.Separator))
-}
-
-// systemDefault says whether the registry makes every .NET Framework
-// program use the system's TLS versions (SystemDefaultTlsVersions is 1 for
-// 64-bit and 32-bit programs alike).
-func systemDefault(d *dotnetreport.Framework) bool {
-	if d == nil {
-		return false
-	}
-	seen := false
-	for _, s := range d.Settings {
-		if s.Runtime != "v4.0.30319" {
-			continue
-		}
-		seen = true
-		if s.SystemDefaultTLSVersions != "1" {
-			return false
-		}
-	}
-	return seen
 }
 
 func (Finder) Files(report *hostreport.Report) []string {

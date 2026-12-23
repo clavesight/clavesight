@@ -106,7 +106,7 @@ var hostSamples = []hostSample{
 	}},
 	{"dotnet-framework", "v4.0.30319", func(r *hostreport.Report) {
 		r.DotNet = &dotnetreport.Framework{Version: "4.8", Settings: []dotnetreport.Setting{
-			{Runtime: "v4.0.30319", Programs: "64-bit", SystemDefaultTLSVersions: "0"}}}
+			{Runtime: "v4.0.30319", Programs: "64-bit", SystemDefaultTLSVersions: "0", SchUseStrongCrypto: "0"}}}
 	}},
 	{"windows-crypto", "bcryptprimitives.dll", func(r *hostreport.Report) {
 		r.WindowsCrypto = &windowsreport.Crypto{

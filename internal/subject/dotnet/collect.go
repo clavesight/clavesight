@@ -27,22 +27,31 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 
 // dotNetNotes says what the settings mean for old programs.
 func dotNetNotes(d *dotnetreport.Framework) []string {
-	notSet, weak := []string{}, []string{}
+	weak := []string{}
+	below := map[Limit][]string{}
 	for _, s := range d.Settings {
 		if s.Runtime != "v4.0.30319" {
 			continue
 		}
-		if s.SystemDefaultTLSVersions == "" {
-			notSet = append(notSet, s.Programs)
-		}
+		limit := LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		below[limit] = append(below[limit], s.Programs)
 		if s.SchUseStrongCrypto == "0" {
 			weak = append(weak, s.Programs)
 		}
 	}
 	notes := []string{}
-	if len(notSet) > 0 {
-		notes = append(notes, ".NET Framework: `SystemDefaultTlsVersions` is not set for "+strings.Join(notSet, " and ")+
-			" programs, so those built for 4.6.2 or older stay below TLS 1.3 and cannot use ML-KEM. Which programs those are is not known from the registry.")
+	// Where it is all programs, the readiness part says so.
+	for _, old := range []struct {
+		limit        Limit
+		what, newest string
+	}{
+		{BuiltBefore46, "neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1", "4.5.2"},
+		{BuiltBefore47, "`SystemDefaultTlsVersions` is not set", "4.6.2"},
+	} {
+		if programs := below[old.limit]; len(programs) > 0 {
+			notes = append(notes, ".NET Framework: "+old.what+" for "+strings.Join(programs, " and ")+
+				" programs, so those built for "+old.newest+" or older stay below TLS 1.3 and cannot use ML-KEM. Which programs those are is not known from the registry.")
+		}
 	}
 	if len(weak) > 0 {
 		notes = append(notes, ".NET Framework: `SchUseStrongCrypto` is 0 for "+strings.Join(weak, " and ")+

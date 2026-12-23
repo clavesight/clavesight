@@ -79,7 +79,14 @@ func Read(path string) (program Program, isGo bool) {
 		return Program{}, false
 	}
 
-	program = Program{
+	program = describe(path, build)
+	program.UsesTLS = containsText(path, []byte("crypto/tls.(*Conn)"))
+	return program, true
+}
+
+// describe gives what a program's build information says of it.
+func describe(path string, build *buildinfo.BuildInfo) Program {
+	program := Program{
 		Path: path, GoVersion: build.GoVersion, MainModule: build.Main.Path, Version: build.Main.Version,
 		CryptoModules: []string{},
 	}
@@ -105,9 +112,7 @@ func Read(path string) (program Program, isGo bool) {
 	if strings.Contains(settings["GOEXPERIMENT"], "boringcrypto") || strings.Contains(build.GoVersion, "X:boringcrypto") {
 		program.BoringCrypto = true
 	}
-
-	program.UsesTLS = containsText(path, []byte("crypto/tls.(*Conn)"))
-	return program, true
+	return program
 }
 
 // allowed is the status of a behaviour the program has.
@@ -115,20 +120,22 @@ const allowed = "allowed"
 
 // weakness is one older behaviour a GODEBUG setting can bring back.
 type weakness struct {
-	name       string
-	key        string // the GODEBUG setting
-	weakValue  string // the value that allows it
-	fixedIn    int    // the Go version that stopped allowing it by default
-	removedIn  int    // the Go version that removed the setting (0: not removed)
+	name      string
+	key       string // the GODEBUG setting
+	weakValue string // the value that allows it
+	fixedIn   int    // the Go version that stopped allowing it by default
+	// removedIn is the Go version that removed the setting (0: not removed).
+	// From Go 1.27 a program does not even start with one set to its old value.
+	removedIn  int
 	primitives []string
 }
 
 // weaknesses are the crypto/tls and crypto/x509 defaults checked, from
 // Go's GODEBUG history (go.dev/doc/godebug).
 var weaknesses = []weakness{
-	{name: "TLS 1.0 and 1.1 as a server", key: "tls10server", weakValue: "1", fixedIn: 22, primitives: []string{"TLS-1.0"}},
-	{name: "RSA key exchange (TLS_RSA cipher suites)", key: "tlsrsakex", weakValue: "1", fixedIn: 22, primitives: []string{"RSA-key-transport"}},
-	{name: "3DES cipher suites", key: "tls3des", weakValue: "1", fixedIn: 23, primitives: []string{"3DES"}},
+	{name: "TLS 1.0 and 1.1 as a server", key: "tls10server", weakValue: "1", fixedIn: 22, removedIn: 27, primitives: []string{"TLS-1.0"}},
+	{name: "RSA key exchange (TLS_RSA cipher suites)", key: "tlsrsakex", weakValue: "1", fixedIn: 22, removedIn: 27, primitives: []string{"RSA-key-transport"}},
+	{name: "3DES cipher suites", key: "tls3des", weakValue: "1", fixedIn: 23, removedIn: 27, primitives: []string{"3DES"}},
 	{name: "SHA-1 certificate signatures", key: "x509sha1", weakValue: "1", fixedIn: 18, removedIn: 24, primitives: []string{"SHA-1"}},
 	{name: "RSA keys under 1024 bits", key: "rsa1024min", weakValue: "0", fixedIn: 24, primitives: []string{"RSA-below-1024"}},
 }
