@@ -60,4 +60,9 @@ func TestFaultDoesNotStopListening(t *testing.T) {
 	if err != nil || len(reports) != 2 || !strings.Contains(strings.Join(reports[1].Problems, " "), "made up") {
 		t.Errorf("error %v, reports %d", err, len(reports))
 	}
+	for _, r := range reports {
+		if r.Protocol != "faulty" || r.ProtocolDetection != "chosen by user" || r.Coverage == nil || r.Coverage.Complete {
+			t.Errorf("%+v, coverage %+v", r, r.Coverage)
+		}
+	}
 }

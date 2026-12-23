@@ -88,6 +88,7 @@ func TestRequestedURL(t *testing.T) {
 		{"192.0.2.1", "443"}:    "https://192.0.2.1/",
 		{"2001:db8::1", "443"}:  "https://[2001:db8::1]/",
 		{"2001:db8::1", "4433"}: "https://[2001:db8::1]:4433/",
+		{"fe80::1%eth0", "443"}: "https://[fe80::1]/",
 	}
 	for input, want := range tests {
 		if got := requestedURL(input[0], input[1]); got != want {

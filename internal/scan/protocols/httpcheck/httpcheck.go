@@ -29,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/util/connect"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // Checker says which server to check.
@@ -67,9 +68,7 @@ func (c Checker) Check() *httpreport.Report {
 		NextProtos:         []string{"http/1.1"},
 		CipherSuites:       tlsscan.EveryGoCipherSuite(), // for old equipment
 	}
-	if net.ParseIP(c.Name) == nil {
-		tlsConfig.ServerName = c.Name
-	}
+	tlsConfig.ServerName = hostname.ToAskFor(c.Name)
 
 	client := &http.Client{
 		Timeout: c.Timeout,
@@ -151,9 +150,9 @@ func absolute(base string, target string) string {
 // requestedURL writes the address to ask for: "https://name/", with the
 // port added unless it is 443, the usual HTTPS port.
 func requestedURL(name string, port string) string {
-	host := name
-	if net.ParseIP(name) != nil && net.ParseIP(name).To4() == nil {
-		host = "[" + name + "]" // IPv6 addresses go in brackets
+	host := hostname.WithoutZone(name)
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]" // IPv6 addresses go in brackets
 	}
 	if port != "443" {
 		host = host + ":" + port

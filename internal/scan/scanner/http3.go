@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/util/hostname"
 )
 
 // The values of Options.QUICCheck.
@@ -65,15 +66,7 @@ func checkHTTP3(report *netreport.Server, options Options) {
 		return
 	}
 
-	next := options
-	next.Protocol = ProtocolQUIC
-	next.advertisedQUIC = true
-	next.Port = port
-	if host != options.Host {
-		next.Host = host
-		next.ServerName = "" // the advert names the server, so use that name
-	}
-	scanned, scanErr := Scan(next)
+	scanned, scanErr := Scan(http3Options(options, host, port))
 	if scanErr != nil {
 		check.HTTP3Note = fmt.Sprintf("tried to scan it, but could not: %v", scanErr)
 		return
@@ -82,6 +75,23 @@ func checkHTTP3(report *netreport.Server, options Options) {
 	scanned.ProtocolDetection = "advertised by the HTTPS server on " + report.Target.Host + " port " + report.Target.Port.String() + " (Alt-Svc)"
 	check.HTTP3Note = "scanned: see the QUIC report"
 	report.QUICScan = scanned
+}
+
+// http3Options is how to scan an advertised service: as the web server was
+// scanned, except where it is.
+func http3Options(options Options, host, port string) Options {
+	next := options
+	next.Protocol = ProtocolQUIC
+	next.advertisedQUIC = true
+	next.Port = port
+	if host != options.Host {
+		// An advert says where the same site can also be reached. A browser
+		// goes there but asks for the site it wanted, and the certificate must
+		// be for that (RFC 7838, section 2.1).
+		next.Host = host
+		next.ServerName = hostname.ToAskFor(scannedName(options))
+	}
+	return next
 }
 
 // http3Target reads the host and UDP port from an Alt-Svc h3 entry, such
