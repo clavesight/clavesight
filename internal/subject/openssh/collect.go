@@ -99,10 +99,13 @@ func collectClients(report *hostreport.Report, root string) {
 				File: other.File, Condition: other.Condition, Value: other.Value,
 			})
 		}
-		// The authorities the machine's known hosts file trusts to sign host
-		// certificates. (Users' own known_hosts files are not read, as
-		// with their ssh config.)
-		client.HostAuthorities = readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
+		// The authorities the machine's known hosts files (ssh reads both)
+		// trust to sign host certificates. (Users' own known_hosts files are
+		// not read, as with their ssh config.)
+		for _, name := range []string{"ssh_known_hosts", "ssh_known_hosts2"} {
+			client.HostAuthorities = append(client.HostAuthorities,
+				readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), name), true)...)
+		}
 		if client.Unreadable != "" {
 			report.Notes = append(report.Notes, "Could not read "+client.Unreadable+
 				", so the SSH client's key exchange settings are not known; run as administrator (root).")
@@ -111,15 +114,27 @@ func collectClients(report *hostreport.Report, root string) {
 	}
 }
 
-// namesPostQuantum says whether a KexAlgorithms value names a post-quantum
-// key exchange.
-func namesPostQuantum(setting string) bool {
-	for _, name := range strings.Split(strings.TrimLeft(setting, "+^-"), ",") {
-		if isPQKex(strings.TrimSpace(name)) {
-			return true
-		}
+// clientKexAnswer judges a KexAlgorithms value of a client's settings: the one
+// for every connection, or one for some hosts only.
+func clientKexAnswer(client opensshreport.Client, setting string) (answer, why string, restsOn []string) {
+	if client.WindowsBuild {
+		answer, why, restsOn = windowsKexAnswer(setting, client.Version)
+	} else {
+		answer, why, restsOn = kexAnswer(setting, client.Version)
 	}
-	return false
+	return answer, strings.ReplaceAll(why, "sshd's", "ssh's"), restsOn
+}
+
+// overrideAnswer says in the report whether the hosts that a setting is for
+// get a post-quantum key exchange.
+func overrideAnswer(client opensshreport.Client, setting string) string {
+	switch answer, _, _ := clientKexAnswer(client, setting); answer {
+	case hostreport.ReadyYes:
+		return "post-quantum key exchange offered"
+	case hostreport.ReadyNo:
+		return "no post-quantum key exchange"
+	}
+	return "not known, as ssh's version is not"
 }
 
 // clientParts gives the readiness of each OpenSSH client whose settings
@@ -131,12 +146,10 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 			continue
 		}
 		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH client", Version: client.Version, What: softwarereport.VersionText("OpenSSH client", client.Version), Path: client.Path}
-		part.PostQuantum, part.Why, part.RestsOn = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
 			part.Name, part.What = "Windows OpenSSH client", softwarereport.VersionText("Windows OpenSSH client", client.Version)
-			part.PostQuantum, part.Why, part.RestsOn = windowsKexAnswer(client.KexSetting, client.Version)
 		}
-		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
+		part.PostQuantum, part.Why, part.RestsOn = clientKexAnswer(client, client.KexSetting)
 		if client.KexSetIn != "" {
 			part.Why += " (set in " + client.KexSetIn + ")"
 		}

@@ -883,7 +883,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 	if g := byRef["go:/usr/bin/docker@go1.24.4"]; g.Type != "application" || g.Name != "docker" || property(g, "clavesight:check") != "3DES cipher suites: allowed (tls3des=1)" {
 		t.Errorf("Go program: %+v", g)
 	}
-	if j := byRef["jar:/opt/shop.war!WEB-INF/lib/bcprov.jar@1.87"]; j.Type != "library" || j.Purl != "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87" {
+	if j := byRef["jar:/opt/shop.war!WEB-INF/lib/bcprov.jar#Bouncy Castle@1.87"]; j.Type != "library" || j.Purl != "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87" {
 		t.Errorf("Java library: %+v", j)
 	}
 	if !strings.HasPrefix(property(*bom.Metadata.Component, "clavesight:disk-search"), "searched /; 10 folders, 100 files") {

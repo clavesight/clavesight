@@ -4,8 +4,8 @@ saving.
 CLAVESIGHT HOST REPORT
 ======================
 Machine:        box.example
-System:         
-Architecture:   
+System:
+Architecture:
 Addresses:      (none)
 Administrator:  no
 FIPS mode:      unknown

@@ -4,8 +4,8 @@ saving.
 CLAVESIGHT REPORT
 =================
 Target:     host.example port 1 (IP address 192.0.2.1)
-Service:    
-Detection:  
+Service:
+Detection:
 Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
 Policy:     Clavesight standard policy, version (date) (built-in)
 

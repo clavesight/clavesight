@@ -44,8 +44,8 @@ type authorizedKey struct {
 	authority  bool
 }
 
-// userHome is a user and their home folder.
-type userHome struct{ name, home string }
+// userHome is a user, their home folder and their number ("" if not known).
+type userHome struct{ name, home, id string }
 
 // defaultAuthorizedKeysFile is sshd's default AuthorizedKeysFile.
 const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
@@ -80,9 +80,9 @@ func readAuthorizedKeys(root, setting, command string) (*opensshreport.Authorize
 			all = append(all, keys...)
 		}
 	}
-	if !strings.EqualFold(result.Files, "none") {
-		for _, u := range machineUsers(root) {
-			for _, pattern := range strings.Fields(result.Files) {
+	for _, u := range machineUsers(root) {
+		for _, pattern := range strings.Fields(result.Files) {
+			if !strings.EqualFold(pattern, "none") { // no file, as sshd reads it
 				readFile(u.name, authorizedKeysPath(pattern, u))
 			}
 		}
@@ -97,41 +97,57 @@ func readAuthorizedKeys(root, setting, command string) (*opensshreport.Authorize
 }
 
 // authorizedKeysPath turns one AuthorizedKeysFile entry into a user's
-// file: %h is the home folder, %u the user name, %% a percent sign, and a
-// relative path is under the home folder.
+// file: %h is the home folder, %u the user name, %U the user's number, %% a
+// percent sign, and a relative path is under the home folder.
 func authorizedKeysPath(pattern string, u userHome) string {
-	path := strings.NewReplacer("%%", "%", "%h", u.home, "%u", u.name).Replace(pattern)
+	path := strings.NewReplacer("%%", "%", "%h", u.home, "%u", u.name, "%U", u.id).Replace(pattern)
 	if !filepath.IsAbs(path) && !strings.HasPrefix(path, "/") {
 		path = filepath.Join(u.home, path)
 	}
 	return path
 }
 
-// machineUsers lists the users and their home folders: /etc/passwd, or on
-// Windows the folders in C:\Users. Accounts that share a home folder (or
-// have none, "/") are read once.
+// machineUsers lists the users and their home folders. Several can share one
+// (FreeBSD's root, toor and daemon have /root): all are listed, as their keys
+// may be kept by name, and a file they share is read once.
 func machineUsers(root string) []userHome {
-	users := []userHome{}
-	if runtime.GOOS == "windows" && root == "" {
-		folder := filepath.Join(os.Getenv("SystemDrive")+`\`, "Users")
-		entries, _ := os.ReadDir(folder)
-		for _, entry := range entries {
-			switch strings.ToLower(entry.Name()) {
-			case "public", "default", "default user", "all users":
-				continue
-			}
-			if entry.IsDir() {
-				users = append(users, userHome{entry.Name(), filepath.Join(folder, entry.Name())})
-			}
-		}
-		return users
+	switch {
+	case runtime.GOOS == "windows" && root == "":
+		return homeFolders("", filepath.Join(os.Getenv("SystemDrive")+`\`, "Users"))
+	case runtime.GOOS == "darwin":
+		// A Mac's /etc/passwd has only the system's own accounts: people's
+		// are in its directory service, and their homes in /Users.
+		return append(passwdUsers(root), homeFolders(root, "/Users")...)
 	}
+	return passwdUsers(root)
+}
+
+// homeFolders gives a user for each folder in the one that holds the homes, but
+// for those that Windows and macOS keep there for everyone. Their numbers are
+// not known.
+func homeFolders(root, folder string) []userHome {
+	users := []userHome{}
+	entries, _ := os.ReadDir(filepath.Join(root, folder))
+	for _, entry := range entries {
+		switch strings.ToLower(entry.Name()) {
+		case "public", "default", "default user", "all users", "shared":
+			continue
+		}
+		if entry.IsDir() {
+			users = append(users, userHome{name: entry.Name(), home: filepath.Join(folder, entry.Name())})
+		}
+	}
+	return users
+}
+
+// passwdUsers reads the users in /etc/passwd.
+func passwdUsers(root string) []userHome {
+	users := []userHome{}
 	file, err := regularfile.Open(filepath.Join(root, "etc/passwd"))
 	if err != nil {
 		return users
 	}
 	defer file.Close()
-	homes := map[string]bool{}
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		// name:password:uid:gid:full name:home:shell
@@ -140,11 +156,10 @@ func machineUsers(root string) []userHome {
 			continue
 		}
 		home := fields[5]
-		if home == "" || home == "/" || homes[home] {
-			continue
+		if home == "" {
+			home = "/"
 		}
-		homes[home] = true
-		users = append(users, userHome{fields[0], home})
+		users = append(users, userHome{name: fields[0], home: home, id: fields[2]})
 	}
 	return users
 }
@@ -170,25 +185,12 @@ func readAuthorizedKeysFile(root, user, path string) ([]authorizedKey, error) {
 		key := authorizedKey{user: user, file: path, line: number + 1}
 		publicKey, _, options, _, err := ssh.ParseAuthorizedKey([]byte(line))
 		if err != nil {
-			// A type Go's ssh package does not know: the post-quantum one.
-			if described, options, found := sshkey.ParseLine(line); found {
-				key.algorithm, key.bits, key.curve = described.Algorithm, int(described.Bits), described.Curve
-				key.authority = strings.Contains(strings.ToLower(options), "cert-authority")
-			} else {
-				key.algorithm = keyTypeWord(line)
-			}
+			key.algorithm = keyTypeWord(line)
 			keys = append(keys, key)
 			continue
 		}
-		described, ok := sshkey.ParseBlob(publicKey.Marshal())
-		if !ok {
-			key.algorithm = "not understood"
-		} else {
-			key.algorithm, key.bits, key.curve = described.Algorithm, int(described.Bits), described.Curve
-			if key.algorithm == "ssh-dss" {
-				key.algorithm = "DSA"
-			}
-		}
+		described := sshkey.Describe(publicKey)
+		key.algorithm, key.bits, key.curve = described.Algorithm, int(described.Bits), described.Curve
 		for _, option := range options {
 			if strings.EqualFold(option, "cert-authority") {
 				key.authority = true

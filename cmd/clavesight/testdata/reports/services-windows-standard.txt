@@ -4,8 +4,8 @@ saving.
 CLAVESIGHT HOST REPORT
 ======================
 Machine:        box.example
-System:         
-Architecture:   
+System:
+Architecture:
 Addresses:      (none)
 Administrator:  yes
 FIPS mode:      unknown
@@ -70,7 +70,7 @@ PLATFORMS
   SCHANNEL
     Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.
     Defaults for:  Windows build 20348
-    Read from:     
+    Read from:
 
     Protocol versions (server / client)
       (none found)
@@ -80,7 +80,7 @@ PLATFORMS
 
     Groups (key exchange), in order (from )
       NAME        COMPLIANCE                                  STATUS
-      curve25519  non-compliant (X25519: quantum-vulnerable)  
+      curve25519  non-compliant (X25519: quantum-vulnerable)
 
     Signature schemes (from )
       (none found)

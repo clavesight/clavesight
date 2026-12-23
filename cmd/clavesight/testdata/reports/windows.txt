@@ -72,18 +72,18 @@ PLATFORMS
 
     Cipher suites, in order (from group policy)
       NAME                      COMPLIANCE    STATUS
-      TLS_AES_256_GCM_SHA384    compliant     
+      TLS_AES_256_GCM_SHA384    compliant
       TLS_RSA_WITH_NULL_SHA256  not assessed  disabled
       TLS_RSA_WITH_RC4_128_SHA  not assessed  disabled: Enabled=0 in SCHANNEL\TLS_RSA_WITH_RC4_128_SHA
 
     Groups (key exchange), in order (from Windows default)
       NAME                          COMPLIANCE                                                    STATUS
-      X25519MLKEM768                compliant                                                     
-      secp256r1 (P-256) [NistP256]  compliant (P-256: fallback for clients without post-quantum)  
+      X25519MLKEM768                compliant
+      secp256r1 (P-256) [NistP256]  compliant (P-256: fallback for clients without post-quantum)
 
     Signature schemes (from Windows default)
       NAME                 COMPLIANCE         STATUS
-      rsa_pss_rsae_sha256  not covered (PSS)  
+      rsa_pss_rsae_sha256  not covered (PSS)
 
     Smallest keys accepted
       ALGORITHM                      SMALLEST   COMPLIANCE
@@ -146,7 +146,7 @@ DISK AND BOOT
                    its strength, so AES-256 is preferred)]
       Unlocked by:
         METHOD     PUBLIC-KEY?  COMPLIANCE  DETAIL
-        clear key  no                       
+        clear key  no
 
   SECURE BOOT
     The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK

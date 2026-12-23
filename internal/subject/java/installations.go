@@ -269,6 +269,8 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 			} else {
 				part.NotReady(j.CapabilitiesNote)
 			}
+		case j.Version == "":
+			part.NotKnown("neither this Java's version nor its TLS code could be read")
 		default:
 			part.NotReady("no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)")
 		}

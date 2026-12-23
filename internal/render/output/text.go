@@ -411,11 +411,22 @@ func plainTable(text *document, indent int, rows [][]string, headed bool, brief 
 	// tabwriter lines up columns separated by tab characters. The
 	// numbers say: no minimum width, tab width 0, at least 2 spaces
 	// between columns, pad with spaces.
-	columns := tabwriter.NewWriter(text, 0, 0, 2, ' ', 0)
+	// A row with fewer cells than the others (a key that could not be read,
+	// with a note in place of its details) gets empty ones, as a column ends
+	// at the first row that lacks it, and those below would not line up.
+	most := 0
 	for _, cells := range safe {
-		fmt.Fprintf(columns, "%s%s\n", padding, strings.Join(cells, "\t"))
+		most = max(most, len(cells))
+	}
+	var lines strings.Builder
+	columns := tabwriter.NewWriter(&lines, 0, 0, 2, ' ', 0)
+	for _, cells := range safe {
+		fmt.Fprintf(columns, "%s%s%s\n", padding, strings.Join(cells, "\t"), strings.Repeat("\t", most-len(cells)))
 	}
 	columns.Flush()
+	for line := range strings.Lines(lines.String()) {
+		fmt.Fprintln(text, strings.TrimRight(line, " \n"))
+	}
 }
 
 // headedTable is table for rows whose first row is a heading line (the

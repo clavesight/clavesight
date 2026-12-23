@@ -1,0 +1,936 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:
+Architecture:
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight strict policy, version (date) (built-in)
+
+Key exchange:  PQ in some software (TLS partly, SSH none found, VPN none found)
+Certificates:  None found
+Overall:       Key exchange not ready
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
+    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+    Note: the IN USE BY column covers only 0 of the 0 processes that were running during the scan.
+          Clavesight could not look into the other 0, because it was not run as root or administrator, so
+          it cannot tell which software is unused. To be safe, all the software listed counts towards the
+          overall answer at the top of the report. Scan as root or administrator to see every process.
+    Note: where "(not from a package)" is shown after a path, that file was not installed by the system's
+          package manager, so system updates will not change it. It may have come with another program or
+          from another installer (such as pip or a vendor's setup program), or been installed manually.
+
+    Libraries (2 of 4 ready)
+      NAME                                   FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      Bouncy Castle TLS 1.87 (bctls)         TLS  ready         compliant      Not seen running
+      Bouncy Castle TLS 1.85 (bctls)         TLS  ready         compliant      Not seen running
+          Compliance:  (only a server that prefers ML-KEM uses it)
+      Bouncy Castle TLS 1.70 (bctls)         TLS  not ready     non-compliant  Not seen running
+          Reason:      No X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)
+          Path:        /opt/without.jar
+      Bouncy Castle TLS 2.1.25 (bctls-fips)  TLS  not ready     non-compliant  Not seen running
+          Reason: The FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM   Path: /opt/fips.jar
+
+    Programs (4, answered by the Java they run on)
+      NAME                                        FOR  POST-QUANTUM  COMPLIANCE  PATH
+      Java program shop (on Java 21.0.13)         TLS  not ready                 /opt/shop.war
+          Reason:      Runs on Java 21.0.13, so its post-quantum answer is that Java's (see Runtimes),
+                       and is not counted again. The name is from the manifest of its jar.
+          In use by:   Running, listening on 8080, 8443
+      Java program Apache Kafka (on Java 27.0.1)  TLS  ready                     /opt/jdk27
+      Java program tool                           TLS  unknown                   /opt/tool.jar
+          Reason:      The Java installation it runs on was not found, so its answer is not known. The
+                       name is from the file name of its jar.
+          In use by:   Running
+      Java program com.example.Main (on Java 28)  TLS  not ready                 /opt/jdk28-off
+          Reason:      Runs on Java 28, so its post-quantum answer is that Java's (see Runtimes), and is
+                       not counted again. The name is the class it starts from.
+          In use by:   Running
+
+    Runtimes (2 of 9 ready)
+      Each runtime's own settings, trust store and security providers are in Platforms.
+      NAME            FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      Java 27.0.1     TLS  ready         compliant      Not seen running
+          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+      Java 27.0.2     TLS  ready         compliant      Not seen running
+          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+      Java 17.0.22    TLS  unknown       non-compliant  Not seen running
+          Reason:      X25519MLKEM768 backported into this Java; whether it is on by default is not known
+          Compliance:  (post-quantum key exchange backported, but not known to be on by default; to see,
+                       scan a server that runs on this Java, or point a client at clavesight listen);
+                       also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+          Path:        /opt/jdk17-new
+      Java            TLS  unknown       not assessed   Not seen running
+          Reason: Neither this Java's version nor its TLS code could be read   Path: /opt/unknown
+      Java 17.0.12    TLS  not ready     non-compliant  Not seen running
+          Reason:      X25519MLKEM768 is not in this Java's TLS code
+          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+          Path:        /opt/jdk17 (not from a package)
+      Java 1.8.0_202  TLS  not ready     non-compliant  Not seen running
+          Reason:      X25519MLKEM768 is not in this Java's TLS code
+          Compliance:  also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange (TLS_RSA_* cipher
+                       suites), Static ECDH key exchange, Anonymous key exchange, Diffie-Hellman groups
+                       under 2048 bits, SHA-1 handshake signatures, SHA-1 certificate signatures, MD5
+                       certificate signatures, RSA certificate keys under 2048 bits, EC certificate keys
+                       under 256 bits
+          Path:        /opt/jre8
+      Java 17.0.12    TLS  not ready     non-compliant  Not seen running
+          Reason:      No X25519MLKEM768 before Java 27 (going by the version: the Java's files could not
+                       be searched)
+          Path:        /opt/jlinked
+      Java 28         TLS  not ready     non-compliant  Not seen running
+          Reason:      `jdk.tls.disabledAlgorithms` refuses X25519MLKEM768, so TLS offers no ML-KEM
+          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+          Path:        /opt/jdk28-off
+      Java 21.0.13    TLS  not ready     non-compliant  Not seen running
+          Reason:      X25519MLKEM768 is not in this Java's TLS code
+          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
+                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
+                       keys under 256 bits
+          Path:        /usr/lib/jvm/java-21
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    JAVA                                    COMPLIANCE     PATH                  SECURITY PROVIDERS
+    Java 27.0.2 (JDK)                       compliant      /opt/jdk27-newer      (none)
+        Post-quantum:                  ready (TLS offers X25519MLKEM768)
+        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+                                       handshake signatures, SHA-1 certificate signatures, RSA
+                                       certificate keys under 2048 bits, EC certificate keys under 256
+                                       bits
+        Package:                       (none)
+        Follows system crypto policy:  no
+        Trust store:                   (none)
+    Java 27.0.1 (Oracle Corporation, JDK)   compliant      /opt/jdk27            SUN, SunJSSE
+        Post-quantum:                  ready (TLS offers X25519MLKEM768)
+        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+                                       handshake signatures, SHA-1 certificate signatures, RSA
+                                       certificate keys under 2048 bits, EC certificate keys under 256
+                                       bits
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   /opt/jdk27/lib/security/cacerts
+    Java 17.0.22 (Oracle Corporation, JDK)  non-compliant  /opt/jdk17-new        (none)
+        Post-quantum:                  unknown (X25519MLKEM768 backported into this Java; whether it is
+                                       on by default is not known)
+        Compliance:                    (post-quantum key exchange backported, but not known to be on by
+                                       default; to see, scan a server that runs on this Java, or point a
+                                       client at clavesight listen); also allows: Diffie-Hellman groups
+                                       under 2048 bits, SHA-1 handshake signatures, SHA-1 certificate
+                                       signatures, RSA certificate keys under 2048 bits, EC certificate
+                                       keys under 256 bits
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+    Java                                    not assessed   /opt/unknown          (none)
+        Post-quantum:                  unknown (neither this Java's version nor its TLS code could be
+                                       read)
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+    Java 28 (JDK)                           non-compliant  /opt/jdk28-off        (none)
+        Post-quantum:                  not ready (`jdk.tls.disabledAlgorithms` refuses X25519MLKEM768, so
+                                       TLS offers no ML-KEM)
+        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+                                       handshake signatures, SHA-1 certificate signatures, RSA
+                                       certificate keys under 2048 bits, EC certificate keys under 256
+                                       bits
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+    Java 21.0.13 (Red Hat, Inc., JDK)       non-compliant  /usr/lib/jvm/java-21  SUN (in FIPS mode)
+        Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
+        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+                                       handshake signatures, SHA-1 certificate signatures, RSA
+                                       certificate keys under 2048 bits, EC certificate keys under 256
+                                       bits
+        Package:                       java-21-openjdk 1:21.0.13
+        Follows system crypto policy:  yes, through an include line
+        Trust store:                   (none)
+    Java 17.0.12 (JDK)                      non-compliant  /opt/jdk17            (none)
+        Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
+        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+                                       handshake signatures, SHA-1 certificate signatures, RSA
+                                       certificate keys under 2048 bits, EC certificate keys under 256
+                                       bits
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+    Java 17.0.12                            non-compliant  /opt/jlinked          (none)
+        Post-quantum:                  not ready (no X25519MLKEM768 before Java 27 (going by the version:
+                                       the Java's files could not be searched))
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+    Java 1.8.0_202 (JRE)                    non-compliant  /opt/jre8             (none)
+        Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
+        Compliance:                    also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange
+                                       (TLS_RSA_* cipher suites), Static ECDH key exchange, Anonymous key
+                                       exchange, Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                                       signatures, SHA-1 certificate signatures, MD5 certificate
+                                       signatures, RSA certificate keys under 2048 bits, EC certificate
+                                       keys under 256 bits
+        Package:                       (none)
+        Follows system crypto policy:  not applicable
+        Trust store:                   (none)
+
+OTHER CRYPTOGRAPHY LIBRARIES
+----------------------------
+  Not used for TLS or SSH, therefore not part of the "Key exchange" answer.
+  NAME                         COMPLIANCE
+  Bouncy Castle 1.87 (bcprov)  compliant
+      What it is:  inside a Java archive; the algorithms; can do: ML-KEM
+      Path:        /opt/shop.war!WEB-INF/lib/bcprov.jar
+  Bouncy Castle                not assessed
+      What it is: inside a Java archive   Path: /opt/packed.jar
+  Tink                         not assessed
+      What it is: inside a Java archive   Path: /opt/packed.jar
+  Tink 1.15                    not assessed
+      What it is: inside a Java archive   Path: /opt/tink.jar
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "java",
+      "item": "/opt/jdk17",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-9-to-23"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jre8",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-8"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: SSL 3.0",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SSL-3.0"
+          ],
+          "text": "broken by the POODLE attack; prohibited by RFC 7568"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: TLS 1.0",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.0"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: TLS 1.1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.1"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: RSA key exchange (TLS_RSA_* cipher suites)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-key-transport"
+          ],
+          "text": "no forward secrecy"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: Static ECDH key exchange",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDH-static"
+          ],
+          "text": "no forward secrecy"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: Anonymous key exchange",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "anonymous"
+          ],
+          "text": "no server authentication"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: MD5 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "MD5"
+          ],
+          "text": "broken"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jre8: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jlinked",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-9-to-23"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jdk17-new",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-TLS-ML-KEM-backported"
+          ],
+          "text": "post-quantum key exchange backported, but not known to be on by default; to see, scan a server that runs on this Java, or point a client at clavesight listen"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17-new: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17-new: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17-new: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17-new: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk17-new: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jdk27",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jdk28-off",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-TLS-ML-KEM-disabled"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk28-off: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk28-off: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk28-off: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk28-off: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk28-off: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/usr/lib/jvm/java-21",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-9-to-23"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/usr/lib/jvm/java-21: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/usr/lib/jvm/java-21: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/usr/lib/jvm/java-21: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/usr/lib/jvm/java-21: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/usr/lib/jvm/java-21: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java",
+      "item": "/opt/jdk27-newer",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27-newer: Diffie-Hellman groups under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27-newer: SHA-1 handshake signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27-newer: SHA-1 certificate signatures",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27-newer: RSA certificate keys under 2048 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-1024"
+          ],
+          "text": "RSA key too small"
+        }
+      ]
+    },
+    {
+      "part": "java_check",
+      "item": "/opt/jdk27-newer: EC certificate keys under 256 bits",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "P-224"
+          ],
+          "text": "curve too small"
+        }
+      ]
+    },
+    {
+      "part": "java_library",
+      "item": "Bouncy Castle 1.87 (bcprov, /opt/shop.war!WEB-INF/lib/bcprov.jar)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "java_library",
+      "item": "Bouncy Castle 1.87 (bctls, /opt/first.jar)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "java_library",
+      "item": "Bouncy Castle 1.85 (bctls, /opt/later.jar)",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Bouncy-Castle-TLS-ML-KEM-after-classical"
+          ],
+          "text": "only a server that prefers ML-KEM uses it"
+        }
+      ]
+    },
+    {
+      "part": "java_library",
+      "item": "Bouncy Castle 1.70 (bctls, /opt/without.jar)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Bouncy-Castle-TLS-without-ML-KEM"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "java_library",
+      "item": "Bouncy Castle 2.1.25 (bctls-fips, /opt/fips.jar)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Bouncy-Castle-TLS-without-ML-KEM"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Java 17.0.12 (/opt/jdk17) (Java-9-to-23: no post-quantum key exchange): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 1.8.0_202 (/opt/jre8) (Java-8: no post-quantum key exchange): allows SSL 3.0 (SSL-3.0: broken by the POODLE attack; prohibited by RFC 7568); TLS 1.0 (TLS-1.0: deprecated by RFC 8996); TLS 1.1 (TLS-1.1: deprecated by RFC 8996); RSA key exchange (TLS_RSA_* cipher suites) (RSA-key-transport: no forward secrecy); Static ECDH key exchange (ECDH-static: no forward secrecy); Anonymous key exchange (anonymous: no server authentication); Diffie-Hellman groups under 2048 bits (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); MD5 certificate signatures (MD5: broken); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (P-224: curve too small)",
+    "Java 17.0.22 (/opt/jdk17-new) (Java-TLS-ML-KEM-backported: post-quantum key exchange backported, but not known to be on by default; to see, scan a server that runs on this Java, or point a client at clavesight listen): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 27.0.1 (/opt/jdk27): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 28 (/opt/jdk28-off) (Java-TLS-ML-KEM-disabled: no post-quantum key exchange): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 21.0.13 (/usr/lib/jvm/java-21) (Java-9-to-23: no post-quantum key exchange): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 27.0.2 (/opt/jdk27-newer): allows Diffie-Hellman groups under 2048 bits (only keys under 1024 bits are refused) (FFDH-1024: Diffie-Hellman group too small); SHA-1 handshake signatures (SHA-1: deprecated); SHA-1 certificate signatures (SHA-1: deprecated); RSA certificate keys under 2048 bits (RSA-1024: RSA key too small); EC certificate keys under 256 bits (only keys under 224 bits are refused) (P-224: curve too small)",
+    "Java 17.0.12 (/opt/jlinked) (Java-9-to-23: no post-quantum key exchange)",
+    "Bouncy Castle 1.70 (bctls, /opt/without.jar) (Bouncy-Castle-TLS-without-ML-KEM: no post-quantum key exchange)",
+    "Bouncy Castle 2.1.25 (bctls-fips, /opt/fips.jar) (Bouncy-Castle-TLS-without-ML-KEM: no post-quantum key exchange)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": null
+}

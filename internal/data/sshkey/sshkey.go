@@ -23,25 +23,9 @@ import (
 func ParseFile(data []byte) (report sshreport.HostKeyReport, ok bool) {
 	key, _, _, _, err := ssh.ParseAuthorizedKey(data)
 	if err != nil {
-		// Go's ssh package does not know the post-quantum key type.
-		if composite, _, found := parseCompositeLine(string(data)); found {
-			return Describe(composite), true
-		}
 		return sshreport.HostKeyReport{}, false
 	}
 	return Describe(key), true
-}
-
-// ParseLine is ParseFile for one line of an authorized_keys file, which may
-// begin with options. options is the text before the key type, and found says
-// whether the line holds a key this package describes. It only reads the keys
-// that Go's ssh package does not, so a caller tries that package first.
-func ParseLine(line string) (report sshreport.HostKeyReport, options string, found bool) {
-	key, options, found := parseCompositeLine(line)
-	if !found {
-		return sshreport.HostKeyReport{}, "", false
-	}
-	return Describe(key), options, true
 }
 
 // ParseBlob describes a public key in SSH's binary form, as OpenSSH and
@@ -50,9 +34,6 @@ func ParseLine(line string) (report sshreport.HostKeyReport, options string, fou
 func ParseBlob(blob []byte) (report sshreport.HostKeyReport, ok bool) {
 	key, err := ssh.ParsePublicKey(blob)
 	if err != nil {
-		if composite, found := parseComposite(blob); found {
-			return Describe(composite), true
-		}
 		return sshreport.HostKeyReport{}, false
 	}
 	return Describe(key), true

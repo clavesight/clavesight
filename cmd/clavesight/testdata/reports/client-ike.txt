@@ -4,9 +4,9 @@ saving.
 CLAVESIGHT CLIENT REPORT
 ========================
 Client:        192.0.2.2 port 1
-Listening on:  
+Listening on:
 Protocol:      (none)
-Detection:     
+Detection:
 Connected:     2026-01-02 03:04:05 UTC
 Policy:        Clavesight standard policy, version (date) (built-in)
 

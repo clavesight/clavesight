@@ -83,24 +83,23 @@ func Find(root string, fipsOn bool) ([]Installation, []string) {
 			continue
 		}
 		seen[real] = true
-		installation, problem := read(onHost(root), real, home.foundBy, fipsOn)
+		foundBy := home.foundBy
+		if insideJDK(onHost(root), real) {
+			// The JDK is read instead, as JAVA_HOME may name only its JRE.
+			if real = filepath.Dir(real); seen[real] {
+				continue
+			}
+			seen[real] = true
+		}
+		installation, problem := read(onHost(root), real, foundBy, fipsOn)
 		if problem != "" {
 			problems = append(problems, problem)
 		}
 		installations = append(installations, installation)
 	}
 
-	// A Java 8 JDK holds a JRE in its jre folder; both pass isJavaHome.
-	// Keep only the JDK, which reads the same java.security.
-	kept := []Installation{}
-	for _, installation := range installations {
-		if strings.EqualFold(filepath.Base(installation.Path), "jre") && seen[filepath.Dir(installation.Path)] {
-			continue
-		}
-		kept = append(kept, installation)
-	}
-	sort.Slice(kept, func(i, j int) bool { return kept[i].Path < kept[j].Path })
-	return kept, problems
+	sort.Slice(installations, func(i, j int) bool { return installations[i].Path < installations[j].Path })
+	return installations, problems
 }
 
 // candidates lists every folder that might be a Java installation, from
@@ -149,11 +148,17 @@ func ReadHome(root, home string, fipsOn bool, locate func(path string) string) (
 		locate = onHost(root)
 		real = realPath(root, home)
 	}
-	if !isJavaHome(locate, real) {
+	if !isJavaHome(locate, real) || insideJDK(locate, real) {
 		return Installation{}, false, ""
 	}
 	installation, problem = read(locate, real, "disk search", fipsOn)
 	return installation, true, problem
+}
+
+// insideJDK says whether a Java installation is the JRE that a Java 8 JDK holds
+// in its "jre" folder. Only the JDK is listed: both read the same settings.
+func insideJDK(locate locator, home string) bool {
+	return strings.EqualFold(filepath.Base(home), "jre") && isJavaHome(locate, filepath.Dir(home))
 }
 
 // isJavaHome says whether a folder is a Java installation.

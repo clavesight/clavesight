@@ -827,7 +827,7 @@
     "/etc/ssh/sshd_config allows SSH server host key algorithm: ssh-rsa (RSA-1024: RSA key too small)",
     "/etc/ssh/sshd_config allows SSH server cipher: aes256-ctr (CTR: a weak MAC can be chosen with it)",
     "/etc/ssh/sshd_config allows SSH server cipher: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)",
-    "SSH server host key /etc/ssh/ssh_host_rsa_key: RSA 1024 (RSA-1024: RSA key too small)",
+    "SSH server host key /etc/ssh/ssh_host_rsa_key: RSA 1024 bits (RSA-1024: RSA key too small)",
     "SSH authorized keys of ben in /home/ben/.ssh/authorized_keys: key RSA 1024 bits (RSA-1024: RSA key too small)",
     " allows Libreswan key exchange: MODP-1024 (FFDH-1024: Diffie-Hellman group too small)",
     "Machine certificate CN=web.example (/etc/ssl/web.pem): intermediate CA certificate CN=Example Issuing signature RSA with SHA-1 (SHA-1: deprecated)",
