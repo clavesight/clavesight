@@ -56,7 +56,7 @@ func guide(of guideFor) []guidePart {
 	unknown := guideAnswer(judgement.Unknown, "the scan could not tell")
 	return []guidePart{
 		{heading: "Key exchange",
-			text: "How two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. " +
+			text: "Key exchange is how two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. " +
 				"Traffic protected only by classical key exchange can be recorded today and decrypted later (\"harvest now, decrypt later\").",
 			tables: of.tables([]guideWord{
 				guideAnswer(judgement.PQOnly, "nothing but post-quantum key exchange is accepted"),
@@ -72,7 +72,7 @@ func guide(of guideFor) []guidePart {
 				unknown,
 			})},
 		{heading: "Certificate or host key",
-			text: "What proves who the other end is. A classical one could be forged once there is a quantum computer, " +
+			text: "A certificate or host key proves who the other end is. A classical one could be forged once there is a quantum computer, " +
 				"but does not put traffic recorded today at risk.",
 			// The readiness report draws "Not checked" and "None found" in grey.
 			tables: of.tables([]guideWord{
@@ -89,7 +89,7 @@ func guide(of guideFor) []guidePart {
 				unknown,
 			})},
 		{heading: "Overall",
-			text: "The two together, judged by the policy named at the top of the report.",
+			text: "Overall puts the two together, judged by the policy named at the top of the report.",
 			tables: []guideTable{{"", []guideWord{
 				guideAnswer(judgement.Ready, "there is nothing to do under that policy"),
 				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for a post-quantum certificate"),
@@ -98,7 +98,7 @@ func guide(of guideFor) []guidePart {
 				guideAnswer(judgement.Unknown, "one of the two is not known, and the answer depends on it"),
 			}}}},
 		{heading: "Policy",
-			text: "The rules that decide what is good enough. Clavesight's standard policy accepts classical certificates, " +
+			text: "A policy is the set of rules that decides what is good enough. Clavesight's standard policy accepts classical certificates, " +
 				"as post-quantum ones are not yet widely available. Its strict policy does not. An organisation can also write its own."},
 	}
 }
