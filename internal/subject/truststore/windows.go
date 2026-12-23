@@ -203,6 +203,9 @@ func describeProperties(properties map[int][]byte) WindowsDetails {
 	details := WindowsDetails{TrustedFor: usages(properties[propEnhancedKeyUsage])}
 	details.FriendlyName = certread.FriendlyName(properties)
 	details.Limits = describeLimits(properties)
+	if allowsNoUse(properties[propEnhancedKeyUsage]) {
+		details.Limits = append(details.Limits, "every purpose is switched off, so it is trusted for nothing")
+	}
 	return details
 }
 
@@ -251,6 +254,16 @@ var usageNames = map[string]string{
 	"1.3.6.1.4.1.311.10.3.4":  "encrypting file system",
 	"1.3.6.1.4.1.311.10.3.12": "document signing",
 	"1.3.6.1.4.1.311.20.2.2":  "smart card logon",
+}
+
+// allowsNoUse says whether a list of usages is there and empty. Windows keeps
+// one when an administrator chooses "Disable all purposes for this
+// certificate"; with no list at all, every use is allowed
+// (CertGetEnhancedKeyUsage).
+func allowsNoUse(data []byte) bool {
+	var oids []asn1.ObjectIdentifier
+	_, err := asn1.Unmarshal(data, &oids)
+	return err == nil && len(oids) == 0
 }
 
 // usages reads a list of usages (a DER SEQUENCE OF OBJECT IDENTIFIER),

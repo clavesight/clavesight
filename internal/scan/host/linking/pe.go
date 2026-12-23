@@ -48,9 +48,9 @@ func readPE(path string) *object {
 	var imageBase uint64
 	switch header := f.OptionalHeader.(type) {
 	case *pe.OptionalHeader32:
-		directories, imageBase = header.DataDirectory[:header.NumberOfRvaAndSizes], uint64(header.ImageBase)
+		directories, imageBase = tablesOf(header.DataDirectory[:], header.NumberOfRvaAndSizes), uint64(header.ImageBase)
 	case *pe.OptionalHeader64:
-		directories, imageBase = header.DataDirectory[:header.NumberOfRvaAndSizes], header.ImageBase
+		directories, imageBase = tablesOf(header.DataDirectory[:], header.NumberOfRvaAndSizes), header.ImageBase
 	default:
 		return nil
 	}
@@ -76,6 +76,13 @@ func readPE(path string) *object {
 		}
 	}
 	return o
+}
+
+// tablesOf gives the tables that a file says it has. The number is the file's
+// own and can be more than the format allows, which a damaged or hostile file
+// may use: those past the end are not there.
+func tablesOf(tables []pe.DataDirectory, count uint32) []pe.DataDirectory {
+	return tables[:min(uint64(count), uint64(len(tables)))]
 }
 
 // tableNames reads the library names in one import table. Each entry is
@@ -118,8 +125,9 @@ func nameAt(f *pe.File, address uint32) string {
 // section holds the address.
 func readAt(f *pe.File, address uint32, n int) []byte {
 	for _, section := range f.Sections {
+		// (Not start+length, which can be past what 32 bits hold.)
 		start, length := section.VirtualAddress, max(section.VirtualSize, section.Size)
-		if address < start || address >= start+length {
+		if address < start || address-start >= length {
 			continue
 		}
 		data := make([]byte, n)

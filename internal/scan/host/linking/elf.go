@@ -10,7 +10,6 @@ import (
 	"io"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
@@ -42,9 +41,9 @@ func readELF(path string) *object {
 
 	// A program names the loader that starts it (its "interpreter"). Some
 	// libraries do too (glibc's libc.so.6 can be run to print its
-	// version), so a name with ".so" in it stays a library.
+	// version), so one that is named like a library stays a library.
 	for _, prog := range f.Progs {
-		if prog.Type == elf.PT_INTERP && !strings.Contains(filepath.Base(path), ".so") {
+		if prog.Type == elf.PT_INTERP && !namedLikeLibrary(filepath.Base(path)) {
 			o.program = true
 		}
 	}
