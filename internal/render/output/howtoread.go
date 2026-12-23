@@ -119,10 +119,11 @@ func writeHowToRead(text *document, of guideFor) {
 	fmt.Fprintln(text, `<details class="facts guide"><summary>How to read this report</summary>`)
 	parts := append(guide(of),
 		guidePart{heading: "Colours",
-			text: "Green means that there is nothing more to do. Amber means that it could be better, though the policy may accept it for now. " +
+			text: "Colours show how good an answer is. Green means that there is nothing more to do. Amber means that it could be better, though the policy may accept it for now. " +
 				"Red means that it needs changing. Grey means that the scan could not tell, or found nothing to judge."},
-		guidePart{heading: "Finding things",
-			text: "The search box and the menus beside it choose which rows are shown. The contents list jumps to a section."})
+		guidePart{heading: "Search",
+			text: "Search shows only the rows that hold the words you type. The menus beside it choose rows by their answers, " +
+				"and the contents list jumps to a section."})
 	for _, part := range parts {
 		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n<p>%s</p>\n", html.EscapeString(part.heading), htmlText(part.text))
 		for _, answers := range part.tables {

@@ -64,7 +64,7 @@ func checkGuideTable(t *testing.T, name string, answers guideTable, want []strin
 func TestHowToReadLayout(t *testing.T) {
 	page := drawn(document{html: true}, func(d *document) { writeHowToRead(d, guideFor{servers: true}) })
 	wantInOrder(t, page, "<strong>Key exchange</strong>", `<th scope="row"><span class="good">PQ only</span></th><td>nothing but`,
-		"</table>", "<strong>Certificate or host key</strong>", `<span class="fair">Classical</span></th>`, "<strong>Overall</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Finding things</strong>", "</details>")
+		"</table>", "<strong>Certificate or host key</strong>", `<span class="fair">Classical</span></th>`, "<strong>Overall</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Search</strong>", "</details>")
 	if strings.Contains(page, judgement.PQInSome) {
 		t.Error("a server's page explains a machine's answers")
 	}
