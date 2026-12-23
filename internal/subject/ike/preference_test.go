@@ -8,6 +8,7 @@ import (
 // TestPrefersMLKEM: what a client that prefers ML-KEM gets from each kind of
 // server.
 func TestPrefersMLKEM(t *testing.T) {
+	t.Parallel()
 	yes, no := true, false
 	base := serverPolicy{
 		encryption: []transform{{transformEncryption, 20, 256}, {transformEncryption, 12, 256}},
@@ -54,6 +55,7 @@ func show(answer *bool) string {
 // TestChoseMLKEM: NONE in the server's answer is not a post-quantum exchange.
 // FortiOS answers so.
 func TestChoseMLKEM(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		chosen []transform
 		want   bool

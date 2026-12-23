@@ -92,6 +92,16 @@ const addedLostLimit = 2
 // errNoAnswer means the server did not answer at all.
 var errNoAnswer = errors.New("no answer")
 
+// errKeptAsking means the server never went past asking for a cookie, so it
+// did not say what it thinks of the offer.
+var errKeptAsking = errors.New("the server kept asking for a cookie")
+
+// cookieTries is how many times one offer is sent to a server that asks for a
+// cookie each time. Two is the usual number. A third is for a server that has
+// just changed the secret its cookies are made from, or for several servers
+// behind one address, each with its own.
+const cookieTries = 3
+
 // Scan scans the server and returns the report. Problems along the way are
 // listed in the report's "problems" field rather than stopping the scan.
 func (s *Scanner) Scan() *ikereport.Report {
@@ -134,6 +144,10 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	response, err := s.send(allProposals(allGroupIDs(), nil), groupForKey(nil))
 	if err != nil {
 		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
+		if errors.Is(err, errKeptAsking) {
+			s.addProblem("the server answered in IKEv2, but only to ask for a cookie again and again, so nothing about it could be tested")
+			return
+		}
 		s.addProblem("no IKEv2 answer: the port may be closed or filtered, or the server may ignore unknown peers (" + err.Error() + ")")
 		return
 	}
@@ -212,19 +226,30 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 			unanswered = append(unanswered, pq.Name)
 		}
 	}
-	if len(unanswered) > 0 {
-		// Without this, silence would look like "no" (see Readiness).
-		s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(unanswered, ", ") + "), so they may or may not be supported")
-	}
 	// Some servers (Windows is one) ignore the post-quantum part of an
 	// offer and accept it whatever it says. So offer an exchange that does
 	// not exist: if that is accepted too, the results above mean nothing.
 	if len(report.PostQuantumKeyExchange) > 0 {
 		madeUp := []transform{{Type: transformAdditional1, ID: madeUpExchange}}
+		s.lost = false
 		if s.accepts(proposalsWith(supportedGroups, ikereport.PRFAlgorithms, ikereport.IntegrityAlgorithms, madeUp), supportedGroups) {
 			report.PostQuantumKeyExchange = []ikereport.AlgorithmReport{}
 			report.Notes = append(report.Notes, "The server ignores the post-quantum part of an offer (it also accepted a key exchange that does not exist), so no post-quantum support is counted.")
+		} else if s.lost {
+			// Not known which kind of server this is. A lost packet must
+			// never make a server look protected.
+			for _, pq := range report.PostQuantumKeyExchange {
+				if !slices.Contains(unanswered, pq.Name) {
+					unanswered = append(unanswered, pq.Name)
+				}
+			}
+			report.PostQuantumKeyExchange = []ikereport.AlgorithmReport{}
+			report.Notes = append(report.Notes, "The server accepted offers of post-quantum key exchange, but did not answer the check that it reads that part of an offer (some servers ignore it), so none is counted. Another scan may settle it.")
 		}
+	}
+	if len(unanswered) > 0 {
+		// Without this, silence would look like "no" (see Readiness).
+		s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(unanswered, ", ") + "), so they may or may not be supported")
 	}
 	if !acceptsMLKEM(report) && len(unanswered) == 0 {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
@@ -330,7 +355,7 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 		key := keyExchangeChoice{group, keyData}
 		proposals := allProposals([]uint16{group}, nil)
 		answer, err := s.send(proposals, key)
-		if err == nil && answer.Chosen == nil {
+		if err == nil && answer.Chosen == nil && !s.dropsAdded() {
 			// The server may insist on a post-quantum key exchange as well.
 			answer, err = s.send(withPostQuantum(proposals), key)
 		}
@@ -587,7 +612,7 @@ func (s *Scanner) accepts(proposals []proposal, offeredGroups []uint16) bool {
 	if hasPostQuantum(proposals) {
 		return false
 	}
-	if !s.addedAnswered && s.addedLost >= addedLostLimit {
+	if s.dropsAdded() {
 		s.lost = true
 		return false
 	}
@@ -601,6 +626,12 @@ func (s *Scanner) accepts(proposals []proposal, offeredGroups []uint16) bool {
 	}
 	s.lost = s.lost || lostBefore
 	return accepted
+}
+
+// dropsAdded says whether the server seems to drop every offer with ML-KEM
+// added, so that sending another would only cost the wait.
+func (s *Scanner) dropsAdded() bool {
+	return !s.addedAnswered && s.addedLost >= addedLostLimit
 }
 
 // hasPostQuantum reports whether the proposals already offer a post-quantum
@@ -655,16 +686,19 @@ func (s *Scanner) acceptsAsGiven(proposals []proposal, offeredGroups []uint16) b
 }
 
 // send sends one IKE_SA_INIT request and returns the parsed answer. If the
-// server asks for a cookie, it sends the request again with the cookie.
+// server asks for a cookie, it sends the request again with the cookie and
+// everything else, the nonce included, unchanged (RFC 7296, section 2.6).
+// Libreswan makes its cookies from the nonce, and asks for ever if it changes.
 func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeResponse, error) {
 	request := ikeRequest{
 		InitiatorSPI:     newSPI(),
 		Proposals:        proposals,
 		KeyExchangeGroup: key.Group,
 		KeyExchangeData:  key.Data,
+		Nonce:            newNonce(),
 	}
 
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 0; attempt < cookieTries; attempt++ {
 		reply, err := s.exchange(buildIKEv2Request(request), request.InitiatorSPI)
 		if err != nil {
 			return nil, err
@@ -675,12 +709,12 @@ func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeRespons
 		}
 
 		cookie, found := response.findNotify(notifyCookie)
-		if !found || request.Cookie != nil {
+		if !found {
 			return response, nil
 		}
 		request.Cookie = cookie.Data // try again with the cookie
 	}
-	return nil, errors.New("the server kept asking for a cookie")
+	return nil, errKeptAsking
 }
 
 // checkIKEv1 sends the IKEv1 probes and describes the answer. The
@@ -715,6 +749,7 @@ func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 	}
 	defer conn.Close()
 
+	sent := message
 	if s.NATTraversal {
 		message = append([]byte{0, 0, 0, 0}, message...)
 	}
@@ -748,12 +783,21 @@ func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 				}
 				reply = reply[4:]
 			}
-			if len(reply) >= 8 && bytes.Equal(reply[:8], spi) {
+			if len(reply) >= 8 && bytes.Equal(reply[:8], spi) && !isRequest(reply, sent) {
 				return append([]byte{}, reply...), nil
 			}
 		}
 	}
 	return nil, errNoAnswer
+}
+
+// isRequest says whether what came back is a request and not a reply: our own
+// message, returned by something that echoes whatever it is sent, or any other
+// IKEv2 message without the response flag. Read as a reply, our own offer would
+// look like a server that accepts everything, ML-KEM included. IKEv1 has no
+// such flag, so there only our own message is known for what it is.
+func isRequest(reply, sent []byte) bool {
+	return bytes.Equal(reply, sent) || len(reply) >= 28 && reply[17]>>4 == 2 && reply[19]&flagResponse == 0
 }
 
 // ---------------------------------------------------------------------------

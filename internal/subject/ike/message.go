@@ -80,6 +80,7 @@ type ikeRequest struct {
 	Proposals        []proposal
 	KeyExchangeGroup uint16
 	KeyExchangeData  []byte
+	Nonce            []byte // 32 random bytes, or nil for buildIKEv2Request to choose them
 	Cookie           []byte // set when the server asked for a cookie
 }
 
@@ -127,6 +128,13 @@ func newSPI() []byte {
 	return spi
 }
 
+// newNonce returns the 32 random bytes that a request carries.
+func newNonce() []byte {
+	nonce := make([]byte, 32)
+	_, _ = rand.Read(nonce)
+	return nonce
+}
+
 // ---------------------------------------------------------------------------
 // Building the request
 // ---------------------------------------------------------------------------
@@ -153,8 +161,10 @@ func buildIKEv2Request(r ikeRequest) []byte {
 	keyExchange = append(keyExchange, r.KeyExchangeData...)
 	payloads = append(payloads, payload{payloadKeyExchange, keyExchange})
 
-	nonce := make([]byte, 32)
-	_, _ = rand.Read(nonce)
+	nonce := r.Nonce
+	if nonce == nil {
+		nonce = newNonce()
+	}
 	payloads = append(payloads, payload{payloadNonce, nonce})
 
 	// Announce features, so the server tells us about its own:

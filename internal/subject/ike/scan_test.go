@@ -60,6 +60,10 @@ type serverPolicy struct {
 	// them is sent (NO_PROPOSAL_CHOSEN), as strongSwan in FIPS mode does
 	// with Curve25519.
 	unusableGroups []uint16
+
+	// alter, if set, changes a reply (nil for silence) before it is sent, or
+	// makes up another: for servers that answer oddly.
+	alter func(request, reply []byte) []byte
 }
 
 // supports reports whether the policy includes a transform.
@@ -107,6 +111,9 @@ func startServer(t *testing.T, policy serverPolicy) string {
 				request = request[4:]
 			}
 			reply := policy.answer(request)
+			if policy.alter != nil {
+				reply = policy.alter(request, reply)
+			}
 			if reply == nil {
 				continue // stay silent
 			}
@@ -287,6 +294,7 @@ func checkNames(t *testing.T, what string, got []ikereport.AlgorithmReport, want
 }
 
 func TestModernServer(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:      []transform{{transformEncryption, 20, 256}, {transformEncryption, 12, 256}},
 		prf:             []uint16{5, 6},
@@ -327,6 +335,7 @@ func TestModernServer(t *testing.T) {
 }
 
 func TestLegacyServer(t *testing.T) {
+	t.Parallel()
 	// Similar to an old VPN gateway: 3DES, SHA-1, MODP-1024, and IKEv1.
 	address := startServer(t, serverPolicy{
 		encryption:      []transform{{transformEncryption, 3, 0}, {transformEncryption, 12, 128}},
@@ -361,6 +370,7 @@ func TestLegacyServer(t *testing.T) {
 // A server may allow an algorithm with some groups only. All of them must
 // still be found.
 func TestAlgorithmsTiedToGroups(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption: []transform{{transformEncryption, 20, 256}, {transformEncryption, 12, 256}},
 		prf:        []uint16{5},
@@ -376,6 +386,7 @@ func TestAlgorithmsTiedToGroups(t *testing.T) {
 
 // A hardened server may refuse any offer without ML-KEM.
 func TestServerRequiringPostQuantum(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:        []transform{{transformEncryption, 20, 256}},
 		prf:               []uint16{6},
@@ -398,6 +409,7 @@ func TestServerRequiringPostQuantum(t *testing.T) {
 
 // A lost answer to the offer without ML-KEM must not count as a refusal.
 func TestRequirementNotKnown(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:    []transform{{transformEncryption, 20, 256}},
 		prf:           []uint16{6},
@@ -420,6 +432,7 @@ func TestRequirementNotKnown(t *testing.T) {
 // ML-KEM can be the first exchange, with no Diffie-Hellman group at all, or
 // offered beside one, which leaves it optional.
 func TestMLKEMAsFirstExchange(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name     string
 		groups   []uint16
@@ -453,6 +466,7 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 
 // Every real key must be the size the table gives, or a server refuses it.
 func TestRealKeySizes(t *testing.T) {
+	t.Parallel()
 	for _, group := range ikereport.FirstExchanges() {
 		if key := realKey(group.ID); key != nil && len(key) != group.KeyExchangeBytes {
 			t.Errorf("%s: key of %d bytes, want %d", group.Name, len(key), group.KeyExchangeBytes)
@@ -462,6 +476,7 @@ func TestRealKeySizes(t *testing.T) {
 
 // A refusal in IKEv1 does not show that IKEv1 is switched on.
 func TestIKEv1Refusal(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:  []transform{{transformEncryption, 20, 256}},
 		prf:         []uint16{5},
@@ -478,6 +493,7 @@ func TestIKEv1Refusal(t *testing.T) {
 // A server that ignores the post-quantum part of an offer must not be
 // reported as supporting it.
 func TestServerIgnoringPostQuantum(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:       []transform{{transformEncryption, 12, 128}},
 		prf:              []uint16{2},
@@ -491,9 +507,13 @@ func TestServerIgnoringPostQuantum(t *testing.T) {
 	if len(report.Problems) != 0 || report.ServerChoice == nil {
 		t.Errorf("problems = %v, server choice = %+v", report.Problems, report.ServerChoice)
 	}
+	if !strings.Contains(strings.Join(report.Notes, "\n"), "ignores the post-quantum part") {
+		t.Errorf("notes %q", report.Notes)
+	}
 }
 
 func TestNATTraversalPort(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:   []transform{{transformEncryption, 20, 256}},
 		prf:          []uint16{5},
@@ -509,6 +529,7 @@ func TestNATTraversalPort(t *testing.T) {
 }
 
 func TestSilentServer(t *testing.T) {
+	t.Parallel()
 	// A server that never answers.
 	address := startServer(t, serverPolicy{silent: true})
 
@@ -524,6 +545,7 @@ func TestSilentServer(t *testing.T) {
 // A server set up for IKEv1 only still answers IKEv2, refusing every offer
 // (strongSwan, as in OPNsense, does this).
 func TestIKEv1OnlyServer(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{speaksIKEv1: true, acceptsIKEv1: true})
 
 	report := (&Scanner{Address: address, Timeout: time.Second}).Scan()
@@ -540,6 +562,7 @@ func TestIKEv1OnlyServer(t *testing.T) {
 // it. The scan then tries the next group, so the server's choice is still
 // found, and a note says which group failed.
 func TestServerRefusingItsFirstGroup(t *testing.T) {
+	t.Parallel()
 	address := startServer(t, serverPolicy{
 		encryption:      []transform{{transformEncryption, 20, 256}},
 		prf:             []uint16{6},

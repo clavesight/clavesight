@@ -12,6 +12,7 @@ import (
 // TestOldServerInFull checks everything the scan reports of an old server
 // that goes by its own order.
 func TestOldServerInFull(t *testing.T) {
+	t.Parallel()
 	report := oldServer(t).scan(t)
 
 	versions := []string{}
@@ -88,6 +89,7 @@ func TestOldServerInFull(t *testing.T) {
 // TestServerThatFollowsTheClient: the same servers, going by the client's
 // order. The lists of groups are then in Clavesight's usual order.
 func TestServerThatFollowsTheClient(t *testing.T) {
+	t.Parallel()
 	old := oldServer(t)
 	old.clientOrder = true
 	report := old.scan(t)
@@ -112,6 +114,7 @@ func TestServerThatFollowsTheClient(t *testing.T) {
 
 // TestModernServerInFull: TLS 1.3 only, by the server's own order.
 func TestModernServerInFull(t *testing.T) {
+	t.Parallel()
 	report := modernServer().scan(t)
 	names, preference := suiteNames(report, "TLS 1.3")
 	same(t, "suites", names, "TLS_CHACHA20_POLY1305_SHA256", "TLS_AES_128_GCM_SHA256")
@@ -133,6 +136,7 @@ func TestModernServerInFull(t *testing.T) {
 // of the scan, with the reason where there is one to give, and never goes on
 // for ever.
 func TestServersThatAnswerWrongly(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		name    string
 		modern  bool
@@ -177,6 +181,7 @@ func TestServersThatAnswerWrongly(t *testing.T) {
 // TestServerAnsweringWithAnotherVersion: a server that answers TLS 1.0 to
 // every offer supports only that.
 func TestServerAnsweringWithAnotherVersion(t *testing.T) {
+	t.Parallel()
 	server := oldServer(t)
 	server.versions = tlsreport.AllVersions
 	server.suites13, server.groups = server.suites, server.curves
@@ -192,6 +197,7 @@ func TestServerAnsweringWithAnotherVersion(t *testing.T) {
 // certificate's curve and refuses offers without it (as OpenSSL does) cannot
 // be made to name the others, and the report says so.
 func TestCurvesHiddenBehindTheCertificate(t *testing.T) {
+	t.Parallel()
 	for _, insists := range []bool{true, false} {
 		server := oldServer(t)
 		if insists {

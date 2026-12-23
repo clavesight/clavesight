@@ -376,6 +376,11 @@ func (c *conn) handlePacket(packet []byte) error {
 		}
 		payload := packet[dtlsRecordHeader : dtlsRecordHeader+length]
 		packet = packet[dtlsRecordHeader+length:]
+		if kind == recordHandshake && epoch == 0 && length > 0 && payload[0] == handshakeClientHello {
+			// Our own ClientHello, sent back by something that echoes what
+			// it is sent. No server sends one, so this is no answer.
+			continue
+		}
 		if c.answered != nil {
 			c.answered.Store(true)
 		}
@@ -548,6 +553,9 @@ func addExtension(after, extension []byte) ([]byte, bool) {
 		return nil, false
 	}
 	at += 1 + int(after[at])
+	if len(after) < at+2 {
+		return nil, false // no extensions at all
+	}
 	if len(after) != at+2+(int(after[at])<<8|int(after[at+1])) {
 		return nil, false
 	}
@@ -565,7 +573,17 @@ func (c *conn) passOn() {
 		// the HelloRetryRequest), whatever number the server gave it.
 		for seq, m := range c.pieces {
 			if m.kind == 2 && m.count >= m.length {
-				if cookie, found := cookieRequest(m.body); found && !c.retried {
+				if cookie, found := cookieRequest(m.body); found {
+					if c.retried {
+						// A repeat of the request, because our first
+						// ClientHello was sent twice or the network
+						// doubled a packet. A server asks only once
+						// (RFC 8446, section 4.1.4), so the real
+						// ServerHello is still to come.
+						delete(c.pieces, seq)
+						c.got = len(c.pieces) > 0
+						continue
+					}
 					// Only a request for a cookie: answer it, and the
 					// scanner gets the real ServerHello.
 					c.answerCookieRequest(cookie)
