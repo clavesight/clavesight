@@ -67,6 +67,10 @@ var errRefused = errors.New("server refused the handshake")
 // server name (SNI) it knows, as nginx does with ssl_reject_handshake.
 const alertUnrecognizedName = 112
 
+// alertLevelWarning is the first byte of an alert that does not end the
+// handshake.
+const alertLevelWarning = 1
+
 // alertError is errRefused with the description of the alert the server sent.
 type alertError struct{ description byte }
 
@@ -146,11 +150,21 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 	// off the front as they become complete.
 	pending := []byte{}
 
+	// A server that does not know the name we sent may only warn, then go on
+	// (RFC 6066, section 3; OpenSSL's s_server and some web servers do). The
+	// warning is kept in case it turns out to be all the server says.
+	var warning *alertError
+
 	for {
 		recordType, payload, err := readRecord(conn)
 		if err != nil {
-			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				return nil, errRefused // the server hung up on us
+			switch {
+			case errors.Is(err, errNotTLS):
+				return nil, err
+			case warning != nil:
+				return nil, warning
+			case hungUp(err):
+				return nil, errHungUp
 			}
 			return nil, err
 		}
@@ -160,6 +174,10 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 			description := byte(0)
 			if len(payload) >= 2 {
 				description = payload[1]
+				if payload[0] == alertLevelWarning && description == alertUnrecognizedName && warning == nil {
+					warning = &alertError{description: description}
+					continue
+				}
 			}
 			return nil, &alertError{description: description}
 		case recordChangeCipherSpec:
@@ -193,6 +211,14 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 			}
 		}
 	}
+}
+
+// hungUp says whether reading failed because the server ended the connection:
+// it closed it, or reset it, which is how Windows refuses an offer (it sends
+// no alert). A reply that did not come in time is not that.
+func hungUp(err error) bool {
+	var network net.Error
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || (errors.As(err, &network) && !network.Timeout())
 }
 
 // handleMessage stores what we need from one handshake message. It returns

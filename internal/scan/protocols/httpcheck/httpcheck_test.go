@@ -95,3 +95,21 @@ func TestRequestedURL(t *testing.T) {
 		}
 	}
 }
+
+// The HTTP/3 offer is found wherever it is: in a list, or in a second header
+// (a proxy may add one to the server's own).
+func TestHTTP3Offer(t *testing.T) {
+	for want, headers := range map[string][]string{
+		`h3=":443"; ma=86400`: {`h2=":443"`, `h3-29=":443", h3=":443"; ma=86400`},
+		`h3=":8443"`:          {`h3=":8443"`},
+		"":                    {`h2=":443"`, "clear"},
+	} {
+		server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header()["Alt-Svc"] = headers
+		}))
+		if got := checkerFor(t, server.Listener.Addr().String()).Check().HTTP3; got != want {
+			t.Errorf("%q: %q, want %q", headers, got, want)
+		}
+		server.Close()
+	}
+}

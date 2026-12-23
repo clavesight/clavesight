@@ -29,11 +29,16 @@ const alertProtocolVersion = 70
 // server's answer is returned.
 //
 // It sends no keys with the offer, as the group scan does, so the offer stays
-// small and the server names the group it wants. Over UDP (DTLS) it does
-// nothing: a refusal there is silence, which says nothing about the reason.
+// small and the server names the group it wants. A server that hangs up without
+// saying why is asked too: Windows does that when it accepts none of the groups.
+// Over UDP (DTLS) it does nothing: a refusal there is silence, which says
+// nothing about the reason.
 func (s *Scanner) tryOtherGroups(refusal error) *serverResponse {
+	if s.Datagram || !errors.Is(refusal, errRefused) {
+		return nil
+	}
 	var alert *alertError
-	if s.Datagram || !errors.As(refusal, &alert) || alert.description == alertProtocolVersion || alert.description == alertUnrecognizedName {
+	if errors.As(refusal, &alert) && (alert.description == alertProtocolVersion || alert.description == alertUnrecognizedName) {
 		return nil
 	}
 	options := s.tls13Options()

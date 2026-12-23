@@ -43,6 +43,10 @@ thorough scan.
 - **Versions, cipher suites, groups and signature schemes** are found by
   offering a list, noting what the server picks, removing that and asking
   again. This finds everything with few connections.
+- **Refused, or turned away?** Some servers refuse an offer by hanging up;
+  others hang up on an address that connects too quickly. When a server hangs up,
+  Clavesight waits a second and asks again. If it hangs up again, an offer it
+  has already answered shows which of the two it is.
 - **TLS 1.3 groups, including ML-KEM:** Clavesight sends no key, so the
   server has to name the group it wants. This means no post-quantum keys
   have to be made to find out whether ML-KEM is accepted.

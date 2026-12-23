@@ -74,7 +74,7 @@ type Scanner struct {
 	Via connect.Way
 
 	// Dial, if set, opens each connection instead of a TCP one made by Via
-	// (OpenVPN, see protocols/openvpn). It chooses its own way to connect.
+	// (OpenVPN, see subject/openvpn). It chooses its own way to connect.
 	Dial func() (net.Conn, error)
 
 	// Datagram is set for DTLS (TLS over UDP, see dtls.go). The ordinary
@@ -121,6 +121,17 @@ type Scanner struct {
 	// usual ones, 0 for every other server (see tryOtherGroups).
 	otherGroup uint16
 
+	// The rest is for a server that turns us away (see turnedaway.go).
+	// answeredOffer is the first offer the server answered, and sawHangUp is
+	// set when it hung up on a version check. refusesByHangingUp is set once
+	// that is known to be its way of refusing, turnedAway once it is known not
+	// to be. pace is the least time between connections (0: none), and
+	// lastConnection when the last one was made.
+	answeredOffer                             *clientHelloOptions
+	sawHangUp, refusesByHangingUp, turnedAway bool
+	pace                                      time.Duration
+	lastConnection                            time.Time
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -160,6 +171,11 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	// Step 1: protocol versions. Each check's answer is kept, because the
 	// cipher suite scan starts with exactly the same offer (see step 2).
 	supported, versionAnswers := s.scanVersions()
+	if len(supported) == 0 && s.sawHangUp && !s.sawAlert && s.slowNote == "" && !s.Datagram && !s.plainText {
+		// Turned away from the start? One that takes seconds to hang up is
+		// not that.
+		supported, versionAnswers = s.versionsAfterRest()
+	}
 	if len(supported) == 0 && s.blocked == nil && !s.Datagram && !s.plainText {
 		// Perhaps the server needs an application protocol name.
 		problemsBefore := len(s.problems)
@@ -235,6 +251,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	// Step 3: key exchange groups.
 	if supported[tlsreport.VersionTLS13] {
 		report.KeyExchange.TLS13Groups, report.KeyExchange.TLS13GroupsPreference = s.scanTLS13Groups()
+		report.KeyExchange.TLS13Groups = s.addAnsweredGroup(report.KeyExchange.TLS13Groups, versionAnswers[tlsreport.VersionTLS13])
 	}
 	newestLegacy := newestLegacyVersion(supported)
 	if newestLegacy != 0 {
@@ -263,6 +280,10 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	// Step 6: session features (JSON and CBOM only).
 	if s.blocked == nil {
 		report.SessionFeatures = s.scanSessionFeatures(newestLegacy, versionAnswers[newestLegacy], report.CipherSuites, standard, standardWorked)
+	}
+
+	if s.turnedAway {
+		report.Notes = append(report.Notes, turnedAwayNote)
 	}
 
 	// General notes about what this tool can and cannot see.
@@ -322,7 +343,11 @@ func (s *Scanner) noHandshakeProblem() string {
 			"(a mail server looking up this address, for example), so try a longer wait, such as --timeout 30s. If it is a service " +
 			"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)"
 	}
-	return "the server did not accept any TLS handshake. If it is a service that starts in plain text " +
+	hint := ""
+	if s.sawHangUp && !s.sawAlert {
+		hint = " It hung up without saying why: it may be turning this address away for connecting too often, so scan it again in a few minutes."
+	}
+	return "the server did not accept any TLS handshake." + hint + " If it is a service that starts in plain text " +
 		"(mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)"
 }
 
@@ -343,7 +368,7 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 		}
 		err = errSkipped
 	} else {
-		standard, err = s.fetchCertificatesWithStandardTLS()
+		standard, err = s.standardTLSTwice()
 		chain, version, standardWorked = standard.PeerCertificates, standard.Version, err == nil
 	}
 	if err == nil {
@@ -391,7 +416,7 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		// Over UDP a server that refuses an offer stays silent, and the
 		// wait for it is short only once an answer has shown how far away
 		// the server is. DTLS 1.2 is the likeliest to be answered, so it
-		// goes first (see dtlsscan/conn.go).
+		// goes first (see subject/dtls/conn.go).
 		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
 	slowChecked := false
@@ -487,6 +512,7 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 	}
 	if err != nil {
 		s.sawSilence = s.sawSilence || isSilence(err)
+		s.sawHangUp = s.sawHangUp || errors.Is(err, errHungUp)
 		s.notePlainText(err)
 		var alert *alertError
 		if errors.As(err, &alert) {
@@ -1148,6 +1174,9 @@ func (s *Scanner) probe(options clientHelloOptions) (*serverResponse, error) {
 		// refusal.
 		response, err = s.probeOnce(options)
 	}
+	if s.mayBeTurnedAway(err) {
+		return s.askAgain(options)
+	}
 	return response, err
 }
 
@@ -1193,6 +1222,9 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 		return nil, errRefused
 	}
 	s.answered = true
+	if s.answeredOffer == nil {
+		s.answeredOffer = &options
+	}
 	return response, nil
 }
 
@@ -1249,6 +1281,7 @@ func (s *Scanner) connect() (net.Conn, error) {
 	}
 
 	for attempt := 0; ; attempt++ {
+		s.keepPace()
 		dial := s.Dial
 		if dial == nil {
 			dial = func() (net.Conn, error) { return connect.Dial(s.Via, "tcp", s.Address, s.Timeout) }
