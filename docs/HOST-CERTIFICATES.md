@@ -196,13 +196,20 @@ These findings are the ones most worth a few minutes of your time:
   `update-ca-trust`, `update-ca-certificates` or `certctl rehash`.
 
 Every public root today uses a classical key, which a quantum computer could
-break. Clavesight marks each one "non-compliant", with the reason that only the
-CA can replace the key, so you can tell it from a key you can change. A
-machine trusts well over a hundred of them, so the findings count the ones that
-come with the system in a single line. A root you added yourself has a line of
-its own, since that one you can replace. Root certificates found in files, or
-in Windows certificate stores, are counted in one finding each in the same way.
-The tables still list every one. You can change any of this with a
+break, and only the CA can replace it.
+
+- **The standard policy** accepts these keys for now, as there are no
+  post-quantum roots to move to yet.
+- **The strict policy** marks each one "non-compliant", with the reason that only
+  the CA can replace the key, so you can tell it from a key you can change.
+
+A machine trusts well over a hundred roots, so under the strict policy the
+findings count the ones that come with the system in a single line. A root that
+you or your organisation added has a line of its own, since that one you can
+replace. Root certificates found in files, or in Windows certificate stores, are
+counted in one finding each in the same way, and their tables list every one.
+
+You can change any of this with a
 [rule for root authorities](POLICIES.md#rules-for-one-use).
 
 On Windows, the report also shows what each root is trusted for and any limits
