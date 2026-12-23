@@ -1,0 +1,380 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  no
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight strict policy, version (date) (built-in)
+
+Key exchange:  PQ in some software (TLS partly, SSH none found, VPN none found)
+Certificates:  None found
+Overall:       Key exchange not ready
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
+    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+
+    Libraries (1 of 4 ready)
+      NAME           FOR  POST-QUANTUM  COMPLIANCE     IN USE BY  PATH
+      OpenSSL 3.5.1  TLS  ready         compliant                 /lib/OpenSSL-3.5.1
+      Botan 3.7.1    TLS  unknown       compliant                 /lib/Botan-3.7.1
+          Reason:      Has ML-KEM and lists it, but sends a classical key share first, so a server that
+                       accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only with a
+                       server that insists, or a program that asks
+      GnuTLS 3.8.14  TLS  not ready     compliant                 /lib/GnuTLS-3.8.14
+          Reason:      Has ML-KEM, but offers it only when a setting asks for it (its own config file is
+                       not read)
+      OpenSSL 3.0.2  TLS  not ready     non-compliant             /lib/OpenSSL-3.0.2
+          Reason:      No ML-KEM before OpenSSL 3.5
+
+    Services (2 of 13 ready)
+      NAME                                                  FOR  POST-QUANTUM  COMPLIANCE     PATH
+      service on port 443 (nginx)                           TLS  ready         not assessed
+      service on port 1008 (strict)                         TLS  ready         not assessed
+      service on port 443 (nginx) for old.example           TLS  not ready     non-compliant
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
+                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
+                       other ports): `ssl_protocols` at /etc/nginx/nginx.conf line 5: to fix, allow
+                       `TLSv1.3`, or remove the line; `ssl_ecdh_curve` at /etc/nginx/sites/new line 7: to
+                       fix, remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if
+                       its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and
+                       the server may not start)
+          In use by:   nginx; listening on 443
+      service on port 1001 (haproxy)                        TLS  not ready     non-compliant
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
+                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
+                       other ports): `bind no-tlsv13` at /etc/haproxy/haproxy.cfg line 8: to fix, remove
+                       it
+          In use by:   haproxy; listening on 1001
+      service on port 1002 (old)                            TLS  not ready     non-compliant
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause: the library (OpenSSL 3.0.2 cannot do ML-KEM here)
+          In use by:   old; listening on 1002
+      service on port 8080 (nginx) in Podman container web  TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the service is in a
+                       container, whose libraries and settings are not compared
+          In use by:   nginx; listening on 8080
+      service on port 1003 (gnu)                            TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause: the library's settings (GnuTLS
+                       3.8.14 does not offer ML-KEM as set up)
+          In use by:   gnu; listening on 1003
+      service on port 1004 (botan)                          TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded Botan 3.7.1,
+                       which may not offer ML-KEM as it is used here
+          In use by:   botan; listening on 1004
+      service on port 1005 (two-unknown)                    TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL 3.5.1,
+                       Botan 3.7.1, and not all of them are sure to offer ML-KEM as they are used here
+          In use by:   two-unknown; listening on 1005
+      service on port 1006 (mixed)                          TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL 3.5.1,
+                       OpenSSL 3.0.2, and not all of them can do ML-KEM
+          In use by:   mixed; listening on 1006
+      service on port 1007 (nothing-known)                  TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
+                       not identified
+          In use by:   nothing-known; listening on 1007
+      service on port 3306 (mysqld)                         TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
+                       not identified. Settings of this program that rule ML-KEM out (some may belong to
+                       its other ports): its built-in key exchange groups at /usr/sbin/mysqld: to fix,
+                       use a release that can (not MySQL 8)
+          In use by:   mysqld; listening on 3306
+      service on port 5432 (postgres)                       TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
+                       not identified. Settings of this program that rule ML-KEM out (some may belong to
+                       its other ports): `ssl_ecdh_curve` (not set) at /etc/postgresql/16/main: to fix,
+                       upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and set `ssl_groups =
+                       'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
+          In use by:   postgres; listening on 5432
+
+    Settings (5 holding back post-quantum key exchange, 6 with no effect seen)
+      Every setting read from the configuration of an installed service. A setting that is not listed is
+      left to the TLS library, unless a row says the service has its own default.
+      NAME                                    FOR  POST-QUANTUM
+      nginx setting `ssl_protocols`           TLS  not ready
+          Reason:  Line 5 (`ssl_protocols TLSv1 TLSv1.2`) switches TLS 1.3 off, which post-quantum key
+                   exchange needs. Non-compliant by the policy: protocol version TLS 1.0 (TLS-1.0:
+                   deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange).
+                   To fix: allow `TLSv1.3`, or remove the line
+          Path:    /etc/nginx/nginx.conf
+      nginx setting `ssl_ecdh_curve`          TLS  not ready
+          Reason:  Line 7 (`ssl_ecdh_curve (empty)`) allows no ML-KEM group.
+                   To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its
+                   TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
+                   server may not start)
+          Path:    /etc/nginx/sites/new
+      HAProxy setting `bind no-tlsv13`        TLS  not ready
+          Reason:  Line 8 (`bind no-tlsv13 (on)`) switches TLS 1.3 off, which post-quantum key exchange
+                   needs.
+                   To fix: remove it
+          Path:    /etc/haproxy/haproxy.cfg
+      PostgreSQL 16 setting `ssl_ecdh_curve`  TLS  not ready
+          Reason:  `ssl_ecdh_curve` is not set, and its default (`prime256v1`) is one classical curve,
+                   and PostgreSQL before 18 can be given no more.
+                   To fix: upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and set
+                   `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
+          Path:    /etc/postgresql/16/main
+      MySQL 8.0.40 key exchange groups        TLS  not ready
+          Reason:  Its own list (`X25519:P-256`) has classical groups only, and MySQL 8 has no setting
+                   for them.
+                   To fix: use a release that can (not MySQL 8)
+          Path:    /usr/sbin/mysqld
+      nginx setting `ssl_protocols`           TLS  no effect seen
+          Reason:  Line 6 (`ssl_protocols TLSv1.2 TLSv1.3`): nothing seen that holds it back
+          Path:    /etc/nginx/sites/new
+      HAProxy setting `bind curves`           TLS  no effect seen
+          Reason:  Line 8 (`bind curves X25519MLKEM768:X25519`): nothing seen that holds it back
+          Path:    /etc/haproxy/haproxy.cfg
+      HAProxy setting `bind ssl-min-ver`      TLS  no effect seen
+          Reason:  Line 8 (`bind ssl-min-ver TLSv1.0`): nothing seen that holds it back. Non-compliant by
+                   the policy: protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996).
+          Path:    /etc/haproxy/haproxy.cfg
+      HAProxy setting `bind curves`           TLS  no effect seen
+          Reason:  Line 9 (`bind curves prime256v1`) allows no ML-KEM group (local connections only, so
+                   not counted)
+          Path:    /etc/haproxy/haproxy.cfg
+      HAProxy setting `bind ssl-min-ver`      TLS  no effect seen
+          Reason:  Line 10 (`bind ssl-min-ver TLSv1.1`): nothing seen that holds it back
+          Path:    /etc/haproxy/haproxy.cfg
+      PostgreSQL 17 setting `ssl_ecdh_curve`  TLS  no effect seen
+          Reason:  `ssl_ecdh_curve` is not set, and its default (`prime256v1`) is one classical curve,
+                   and PostgreSQL before 18 can be given no more (local connections only, so not counted)
+          Path:    /etc/postgresql/17/main
+
+  LISTENING SERVICES
+    What each service on this machine accepted when connected to from the machine itself.
+    Not tried as site names on port 443: *.example: a wildcard; more: too many names.
+    Not checked: 8081 in Podman container web (nginx), 9000 (unknown program): no answer.
+    Run as root to name the unknown programs: without a name, only well-known port numbers are connected
+    to.
+    PORT                          PROGRAM        SERVICE  TLS VERSIONS      POST-QUANTUM
+    443                           nginx          HTTPS    TLS 1.3           yes
+        TLS 1.3 key exchange:  X25519MLKEM768, x25519
+    443 for old.example           nginx          HTTPS    TLS 1.2           no
+    8080 in Podman container web  nginx          HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1001                          haproxy        HTTPS    TLS 1.2           no
+    1002                          old            HTTPS    TLS 1.0, TLS 1.2  no
+    1003                          gnu            HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1004                          botan          HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1005                          two-unknown    HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1006                          mixed          HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1007                          nothing-known  HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    3306                          mysqld         HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    5432                          postgres       HTTPS    TLS 1.3           no
+        TLS 1.3 key exchange:  x25519
+    1008                          strict         HTTPS    TLS 1.3           yes
+        TLS 1.3 key exchange:  X25519MLKEM768
+
+    Non-compliant:
+      * service on port 1002 (old): Protocol version TLS 1.0 (deprecated by RFC 8996); Protocol version
+        TLS 1.2 (no post-quantum key exchange); TLS 1.2 cipher suite TLS_RSA_WITH_3DES_EDE_CBC_SHA
+        (RSA-key-transport: no forward secrecy; 3DES: 64-bit block size; deprecated; HMAC-SHA-1:
+        deprecated)
+      * service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key
+        exchange)
+      * service on port 1001 (haproxy): Protocol version TLS 1.2 (no post-quantum key exchange)
+
+    Not covered by the policy:
+      * service on port 1002 (old): TLS 1.2 cipher suite MADE_UP (not covered by the policy:
+        Made-up-cipher)
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "library",
+      "item": "/lib/OpenSSL-3.5.1",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "library",
+      "item": "/lib/OpenSSL-3.0.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "OpenSSL-3.0-to-3.4"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "library",
+      "item": "/lib/GnuTLS-3.8.14",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "library",
+      "item": "/lib/Botan-3.7.1",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.0",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.0"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.2"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "service_setting_version",
+      "item": "TLS 1.1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.1"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.0",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "cipher_suite",
+      "item": "TLS 1.2: TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA-key-transport"
+          ],
+          "text": "no forward secrecy"
+        },
+        {
+          "primitives": [
+            "3DES"
+          ],
+          "text": "64-bit block size; deprecated"
+        },
+        {
+          "primitives": [
+            "HMAC-SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
+      "part": "cipher_suite",
+      "item": "TLS 1.2: MADE_UP",
+      "classification": "not-covered",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "not covered by the policy: Made-up-cipher"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Library: OpenSSL 3.0.2 (/lib/OpenSSL-3.0.2) (OpenSSL-3.0-to-3.4: no post-quantum key exchange)",
+    "setting of nginx `ssl_protocols` at /etc/nginx/nginx.conf line 5: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange)",
+    "setting of HAProxy `bind ssl-min-ver` at /etc/haproxy/haproxy.cfg line 8: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996)",
+    "service on port 1002 (old): Protocol version TLS 1.0 (deprecated by RFC 8996); Protocol version TLS 1.2 (no post-quantum key exchange); TLS 1.2 cipher suite TLS_RSA_WITH_3DES_EDE_CBC_SHA (RSA-key-transport: no forward secrecy; 3DES: 64-bit block size; deprecated; HMAC-SHA-1: deprecated)",
+    "service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key exchange)",
+    "service on port 1001 (haproxy): Protocol version TLS 1.2 (no post-quantum key exchange)"
+  ],
+  "not_covered": [
+    "service on port 1002 (old): TLS 1.2 cipher suite MADE_UP (not covered by the policy: Made-up-cipher)"
+  ],
+  "not_judged": [],
+  "notes": null
+}

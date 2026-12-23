@@ -63,7 +63,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !r.Counts() {
 			continue
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File,
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File, Item: settingKey(r.Setting),
 			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + subject.ToFix(report.Trust, r.Fix)})
 	}
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
@@ -95,7 +95,7 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		case restricted:
 			reason = settingWhere(s) + " " + r.Why + " (local connections only, so not counted)"
 		}
-		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File})
+		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: settingKey(s)})
 	}
 	return rows
 }
@@ -119,13 +119,19 @@ func settingWhere(s servicereport.Setting) string {
 	case isBuiltIn(s):
 		return "its own list (`" + s.Value + "`)"
 	case s.Default:
-		return "`" + s.Name + "` is not set (`" + s.Value + "`)"
+		return "`" + s.Name + "` is not set, and its default (`" + s.Value + "`)"
 	}
 	return "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
 }
 
 // titleStart is how the findings about a setting begin.
 const titleStart = "setting of "
+
+// findingTitle names a setting in the findings. It has the setting's name as
+// well as its place, as one line can hold several (HAProxy's bind).
+func findingTitle(s servicereport.Setting) string {
+	return titleStart + s.Service + " " + SettingName(s) + " at " + Where(s)
+}
 
 // Shown says those findings are in the rows of the Settings table (policyReasons).
 func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
@@ -144,7 +150,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			verdict := fallback.Classify(c, subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
 			if !s.LocalOnly {
-				f.NoteAbout(titleStart+s.Service+" at "+Where(s), "Protocol version "+version, verdict)
+				f.NoteAbout(findingTitle(s), "Protocol version "+version, verdict)
 			}
 		}
 	}
@@ -188,10 +194,10 @@ const partVersion = "service_setting_version"
 func (Subject) policyReasons(report *hostreport.Report, v *judgement.Report) map[string]string {
 	reasons := map[string]string{}
 	for _, s := range report.ServiceSettings {
-		start := titleStart + s.Service + " at " + Where(s) + ": "
+		start := findingTitle(s) + ": "
 		for _, line := range v.NonCompliant {
 			if finding, found := strings.CutPrefix(line, start); found {
-				key := subject.RowKey(rowName(s), s.File)
+				key := subject.RowKey(rowName(s), s.File, settingKey(s))
 				reasons[key] = strings.TrimSpace(reasons[key] + " Non-compliant by the policy: " + lowerFirst(finding) + ".")
 			}
 		}

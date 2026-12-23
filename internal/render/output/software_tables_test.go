@@ -211,11 +211,11 @@ func TestSettingsTableListsEverySetting(t *testing.T) {
 			{Service: "Dovecot", Name: "ssl_cipher_list", Value: "PROFILE=SYSTEM", File: "/etc/dovecot/10-ssl.conf", Line: 3},
 			{Service: "nginx", Name: "ssl_protocols", Value: "TLSv1.2", File: "/etc/nginx/nginx.conf", Line: 19}},
 		Verdicts: &judgement.Report{NonCompliant: []string{
-			"setting of nginx at /etc/nginx/nginx.conf line 19: Protocol version TLS 1.2 (TLS-1.2: no post-quantum key exchange)"}},
+			"setting of nginx `ssl_protocols` at /etc/nginx/nginx.conf line 19: Protocol version TLS 1.2 (TLS-1.2: no post-quantum key exchange)"}},
 		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
 	report.PQReadiness = &hostreport.PQReadiness{Parts: []hostreport.PQPart{{Protocol: "TLS", Kind: hostreport.KindSetting,
 		What: "nginx setting `ssl_protocols`", PostQuantum: hostreport.ReadyNo,
-		Why: "line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off. To fix: allow TLSv1.3", Path: "/etc/nginx/nginx.conf"}}}
+		Why: "line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off. To fix: allow TLSv1.3", Path: "/etc/nginx/nginx.conf", Item: "/etc/nginx/nginx.conf line 19 ssl_protocols"}}}
 
 	var page strings.Builder
 	if err := WriteHostHTML(list.All(), &page, report); err != nil {

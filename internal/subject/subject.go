@@ -823,6 +823,10 @@ type TableRows struct {
 	// Compliance is the COMPLIANCE cell of each item's row, by its path.
 	Compliance map[string]string
 
+	// RowCompliance is the same by RowKey, for rows that have no path of their
+	// own (a listening service).
+	RowCompliance map[string]string
+
 	// Reasons are sentences to add to a row's REASON cell, by RowKey, for
 	// what the policy finds (the readiness parts, which the reasons come
 	// from, do not depend on the policy).
@@ -853,6 +857,9 @@ type ExtraRow struct {
 	// ...), Reason what was seen and Path the file.
 	Name, Kind, Reason, Path string
 
+	// Item says which of the file's rows it is, as hostreport.PQPart.Item.
+	Item string
+
 	// Ready, if not "", is a readiness answer the row shows
 	// (hostreport.ReadyYes...) because it is another row's: a Java program
 	// has the answer of the Java it runs on. The row is still not counted.
@@ -861,8 +868,10 @@ type ExtraRow struct {
 	Ready, Use string
 }
 
-// RowKey names a row of the software tables by what it is and its file.
-func RowKey(what, path string) string { return what + "\x1f" + path }
+// RowKey names a row of the software tables by what it is, its file and, where
+// one file has several such rows (a configuration file's settings), which of
+// them it is (hostreport.PQPart.Item).
+func RowKey(what, path, item string) string { return what + "\x1f" + path + "\x1f" + item }
 
 // Replacing is implemented by a finder that knows TLS or SSH libraries by
 // their file names, so that the scan can report an old copy that programs

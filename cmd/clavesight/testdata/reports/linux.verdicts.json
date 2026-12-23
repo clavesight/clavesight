@@ -842,8 +842,8 @@
     "Certificate file /srv/issuing.crt (File Issuing): signature RSA with SHA-1 (SHA-1: deprecated)",
     "Certificate file /srv/leaf.crt (O=No common name): key RSA 1024 bits (RSA-1024: RSA key too small); signature RSA with MD5 (MD5: broken)",
     "Private key file /srv/leaf.key: key RSA 1024 bits (RSA-1024: RSA key too small)",
-    "setting of nginx at /etc/nginx/nginx.conf line 3: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange)",
-    "setting of Apache at /etc/httpd/ssl.conf line 9: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.1 (TLS-1.1: deprecated by RFC 8996)",
+    "setting of nginx `ssl_protocols` at /etc/nginx/nginx.conf line 3: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange)",
+    "setting of Apache `sslprotocol` at /etc/httpd/ssl.conf line 9: Protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS 1.1 (TLS-1.1: deprecated by RFC 8996)",
     "Crypto policy DEFAULT: allows NSS group secp384r1, SSH client key exchange curve25519-sha256 (quantum-vulnerable)",
     "service on port 443 (nginx) for old.example: Protocol version TLS 1.2 (no post-quantum key exchange)",
     "service on port 8443 (java: Tomcat) in web: Protocol version TLS 1.2 (no post-quantum key exchange)"

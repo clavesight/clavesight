@@ -203,7 +203,13 @@ func cause(report *hostreport.Report, s servicereport.Service, parts []hostrepor
 	case notReady == len(used):
 		return "Cause: the library (" + list + " cannot do ML-KEM here)"
 	}
-	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM"
+	switch {
+	case notReady > 0:
+		return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM"
+	case len(used) == 1:
+		return "Cause unknown: it has loaded " + list + ", which may not offer ML-KEM as it is used here"
+	}
+	return "Cause unknown: it has loaded " + list + ", and not all of them are sure to offer ML-KEM as they are used here"
 }
 
 // javaParts are the readiness parts of Java installations among parts.
@@ -291,6 +297,23 @@ func (f findings) Note(category, name string, verdict judgement.Verdict) {
 
 func (f findings) NoteLine(_, _, line string) {
 	f.host.NoteAbout(f.service, line, judgement.Verdict{Classification: judgement.NonCompliant})
+}
+
+// Rows is what the services add to the software tables: that a service has
+// something non-compliant, which the LISTENING SERVICES section lists. One
+// that has nothing is left as not assessed, since the groups it accepted are
+// not judged (see Judge).
+func (Subject) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	compliance := map[string]string{}
+	if report.ServiceCheck != nil {
+		for _, s := range entries(report.ServiceCheck) {
+			about := func(line string) bool { return strings.HasPrefix(line, title(s)+": ") }
+			if slices.ContainsFunc(v.NonCompliant, about) {
+				compliance[subject.RowKey(title(s), "", "")] = d.ClassCell(judgement.NonCompliant, "")
+			}
+		}
+	}
+	return subject.TableRows{RowCompliance: compliance}
 }
 
 // Draw writes a row for each service that answered, and lists the ports

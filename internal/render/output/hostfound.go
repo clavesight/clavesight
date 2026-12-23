@@ -26,6 +26,7 @@ package output
 // shows with its verdict (shownInItsSection).
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -72,7 +73,7 @@ type softwareRow struct {
 	answer string
 	group  int // which table: an index into stackGroups
 	cells  []string
-	key    string // subject.RowKey: what the row is and its file
+	key    string // subject.RowKey
 }
 
 // software is the TLS and SSH software found, gathered once and written in
@@ -101,13 +102,15 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 	notFromPackage := map[string]bool{}
 	// Each thing's verdict, found by its path, for the COMPLIANCE column.
 	verdicts := map[string]string{}
-	added := []subject.TableRows{} // what the Go programs, the OpenSSH server and client ... have to add
+	rowVerdicts := map[string]string{} // the same by subject.RowKey
+	added := []subject.TableRows{}     // what the Go programs, the OpenSSH server and client ... have to add
 	findings := []string{}
 	v := report.Verdicts
 	for _, tabled := range tabledSubjects(text.subjects) {
 		more := tabled.Rows(report, orNotJudged(v), drawing{text})
 		added = append(added, more)
 		maps.Copy(verdicts, more.Compliance)
+		maps.Copy(rowVerdicts, more.RowCompliance)
 		findings = append(findings, more.Findings...)
 		for _, path := range more.NotFromPackage {
 			notFromPackage[path] = true
@@ -120,8 +123,8 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		return path
 	}
 
-	classification := func(path string) string {
-		if verdict := verdicts[path]; verdict != "" {
+	classification := func(path, key string) string {
+		if verdict := cmp.Or(rowVerdicts[key], verdicts[path]); verdict != "" {
 			return verdict
 		}
 		return notAssessed("")
@@ -142,9 +145,9 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
+			key := subject.RowKey(part.Title(), part.Path, part.Item)
 			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.Title(), part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
-				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
-				subject.RowKey(part.Title(), part.Path)})
+				classification(part.Path, key), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}, key})
 		}
 	}
 
@@ -154,13 +157,14 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 	for _, more := range added {
 		for _, row := range more.Extra {
 			group := stackGroupOf(hostreport.PQPart{Protocol: hostreport.AnswerTLS, Kind: row.Kind})
-			answer, shown, verdict := noEffect, noEffect, classification(row.Path)
+			key := subject.RowKey(row.Name, row.Path, row.Item)
+			answer, shown, verdict := noEffect, noEffect, classification(row.Path, key)
 			if row.Ready != "" {
 				// The runtime's row has the verdict, and says it once.
 				answer, shown, verdict = sharesAnswer, answerText(row.Ready), ""
 			}
 			rows = append(rows, softwareRow{answer, group, []string{row.Name, "TLS", shown, capitalReason(row.Reason),
-				verdict, row.Use, pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+				verdict, row.Use, pathText(row.Path)}, key})
 		}
 		for _, other := range more.Others {
 			if counted[other.Where] {

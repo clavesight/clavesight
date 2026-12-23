@@ -60,8 +60,8 @@ type PQPart struct {
 	Version string `json:"version"`
 
 	// Item says which entry of the report the part is, where its path does
-	// not: a certificate's SHA-256 fingerprint, or the name of a VPN
-	// connection or tunnel.
+	// not: a certificate's SHA-256 fingerprint, the name of a VPN connection
+	// or tunnel, or a service setting's place and name.
 	Item string `json:"item,omitempty"`
 
 	// What describes the part for people, and may say more than the name:
