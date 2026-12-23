@@ -135,6 +135,9 @@ encrypted is listed as not read. The one exception is a password found in a
 [Java server's own settings](HOST-SERVICES.md), used for that server's
 keystore.
 
+A damaged certificate or keystore is listed as not read too, with the reason. If
+only part of a file could be read, that part is listed as usual.
+
 For a key you see its kind, its size or curve, and whether a password protects
 it. For an encrypted PKCS #8 file, only that it is encrypted can be told. SSH
 servers' host keys appear with [the SSH server](HOST-SSH.md).

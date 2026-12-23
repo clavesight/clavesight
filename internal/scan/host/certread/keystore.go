@@ -26,7 +26,9 @@ type Keystore struct {
 }
 
 // ReadKeystore reads a JKS or PKCS #12 file for the inventory. A PKCS #12
-// file whose certificates are encrypted gives ErrEncrypted.
+// file whose certificates are encrypted gives ErrEncrypted. With any other
+// error the Keystore holds what was read before it (a PartError means all but
+// the certificates it names), and Format is "" only if it is no keystore.
 func ReadKeystore(data []byte) (Keystore, error) {
 	return ReadKeystoreWithPassword(data, "")
 }
@@ -50,8 +52,12 @@ func ReadKeystoreWithPassword(data []byte, password string) (Keystore, error) {
 	case len(data) > 0 && data[0] == 0x30:
 		format = "PKCS #12"
 		contents, err = readPKCS12(data, password)
-		if err == nil && len(contents.trusted)+len(contents.others) == 0 && contents.encrypted {
+		switch {
+		case err != nil:
+		case len(contents.trusted)+len(contents.others) == 0 && contents.encrypted:
 			err = ErrEncrypted
+		case len(contents.unreadable) > 0:
+			err = &PartError{contents.unreadable}
 		}
 	default:
 		return Keystore{}, fmt.Errorf("neither JKS nor PKCS #12")
@@ -165,9 +171,15 @@ func readJKS(data []byte) (keystoreContents, error) {
 			j.take(int(j.uint32()))
 			for chain := j.uint32(); chain > 0 && j.err == nil; chain-- {
 				der := certificate()
-				if parsed, err := x509.ParseCertificate(der); j.err == nil && err == nil {
-					contents.others = append(contents.others, parsed)
+				if j.err != nil {
+					break
 				}
+				parsed, err := x509.ParseCertificate(der)
+				if err != nil {
+					unreadable = append(unreadable, fmt.Sprintf("%s (%v)", alias, err))
+					continue
+				}
+				contents.others = append(contents.others, parsed)
 			}
 		case 2:
 			der := certificate()
@@ -181,7 +193,11 @@ func readJKS(data []byte) (keystoreContents, error) {
 			}
 			contents.trusted = append(contents.trusted, parsed)
 		default: // a JCEKS secret key is a serialised Java object, which cannot be skipped
-			return contents, fmt.Errorf("entry %d is not a certificate (type %d); the rest was not read", i+1, tag)
+			what := "a secret key"
+			if tag != 3 {
+				what = fmt.Sprintf("of an unknown kind (%d)", tag)
+			}
+			return contents, fmt.Errorf("entry %d is %s, which cannot be passed over; the rest was not read", i+1, what)
 		}
 	}
 	if j.err == nil && len(unreadable) > 0 {

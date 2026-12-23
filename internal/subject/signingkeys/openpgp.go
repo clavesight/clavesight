@@ -87,6 +87,8 @@ const (
 	sigDirectKey          = 0x1f
 	sigKeyRevocation      = 0x20
 	sigSubkeyRevocation   = 0x28
+
+	sigCertificationRevocation = 0x30 // withdraws a certification: from the key itself, that user ID
 )
 
 // ErrKeybox is returned for a GnuPG "keybox" file (pubring.kbx), a
@@ -206,6 +208,7 @@ func readPackets(data []byte) ([]OpenPGPKey, error) {
 			}
 			key, err := readKeyPacket(body, tagSubkey)
 			if err != nil {
+				finish() // the primary key before it was read
 				return keys, err
 			}
 			key.Subkey, key.Primary = true, primary.key.Fingerprint
@@ -216,8 +219,12 @@ func readPackets(data []byte) ([]OpenPGPKey, error) {
 			if primary == nil {
 				continue
 			}
-			if primary.key.UserID == "" {
+			// The key goes by its first name that has not been withdrawn.
+			if primary.key.UserID == "" || primary.nameRevoked {
 				primary.key.UserID = strings.ToValidUTF8(string(body), "?")
+				primary.nameRevoked, primary.nameCurrent = false, true
+			} else {
+				primary.nameCurrent = false
 			}
 			current = primary // signatures after a user ID are about the primary key
 		case tagSignature:
@@ -238,6 +245,11 @@ type keyState struct {
 	key        OpenPGPKey
 	subkeys    []*keyState
 	newestSelf time.Time // the creation time of the self-signature used
+
+	// For a primary key: whether the user ID last read is the one the key
+	// goes by, and whether that one was withdrawn (its owner's revocation
+	// follows it).
+	nameCurrent, nameRevoked bool
 }
 
 // nextPacket splits off the first packet: its type, its body and what
@@ -391,8 +403,9 @@ var curveOIDs = map[string]struct {
 	"2b240303020801010d":   {"brainpoolP512r1", 512},
 	"2b06010401da470f01":   {"Ed25519", 256}, // for EdDSALegacy
 	"2b060104019755010501": {"Curve25519", 256},
-	"2b0665":               {"X25519", 256},
-	"2b0671":               {"Ed448", 448},
+	"2b656e":               {"X25519", 256},
+	"2b656f":               {"X448", 448},
+	"2b6571":               {"Ed448", 448}, // also for EdDSALegacy: gpg writes it so
 }
 
 // describeKey fills in the algorithm and its size or curve from the
@@ -450,6 +463,8 @@ func (primary *keyState) applySignature(about *keyState, body []byte) {
 	switch {
 	case signature.kind == sigKeyRevocation && about == primary:
 		primary.key.Revoked = true
+	case signature.kind == sigCertificationRevocation && about == primary && primary.nameCurrent:
+		primary.nameRevoked = true
 	case signature.kind == sigSubkeyRevocation && about != primary:
 		about.key.Revoked = true
 	case signature.kind == sigDirectKey && about == primary:

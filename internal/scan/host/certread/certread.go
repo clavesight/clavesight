@@ -56,6 +56,29 @@ func ParseOne(der []byte) (*x509.Certificate, error) {
 	return x509.ParseCertificate(first.FullBytes)
 }
 
+// LooksLikeCertificate says whether DER data starts as an X.509 certificate
+// does: a SEQUENCE holding a SEQUENCE that starts with the version, marked [0].
+// It tells a damaged certificate from the other things kept in files named
+// .der or .cer (requests, public keys, PKCS #7), which hold something else
+// there. Certificates of version 1, long out of use, have no version field
+// and are not recognised.
+func LooksLikeCertificate(der []byte) bool {
+	for range 2 {
+		if len(der) < 2 || der[0] != 0x30 {
+			return false
+		}
+		header := 2 // the tag and a length of one byte
+		if der[1] >= 0x80 {
+			header += int(der[1] & 0x7f) // or the number of length bytes after it
+		}
+		if len(der) < header {
+			return false
+		}
+		der = der[header:]
+	}
+	return len(der) > 0 && der[0] == 0xa0
+}
+
 // Fingerprint is a certificate's SHA-256 fingerprint in lower-case hex,
 // as the network scan gives it.
 func Fingerprint(certificate *x509.Certificate) string {

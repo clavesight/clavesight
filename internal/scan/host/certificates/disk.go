@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/x509"
+	"encoding/asn1"
 	"errors"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // diskExtensions are the file name endings of certificate files:
@@ -63,6 +65,10 @@ type DiskFile struct {
 	// Encrypted is true when the certificates are encrypted with a
 	// password (a PKCS #12 file), which is not guessed.
 	Encrypted bool
+
+	// Unread says why a certificate in the file, or the rest of the file,
+	// could not be read, "" if all of it was. Certificates holds the others.
+	Unread string
 }
 
 // ErrNotCertificateFile means the file holds no certificate.
@@ -95,11 +101,15 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		switch {
 		case errors.Is(err, certread.ErrEncrypted):
 			return DiskFile{Format: store.Format, Encrypted: true, PrivateKeys: store.PrivateKeys}, nil
-		case len(store.Certificates) == 0:
+		case store.Format == "" || err == nil && len(store.Certificates) == 0:
 			return DiskFile{}, ErrNotCertificateFile
 		}
-		return DiskFile{Format: store.Format, Certificates: store.Certificates, PrivateKeys: store.PrivateKeys,
-			Bundle: len(store.Certificates) > MaxCertificatesInFile}, nil
+		result := DiskFile{Format: store.Format, Certificates: store.Certificates, PrivateKeys: store.PrivateKeys,
+			Bundle: len(store.Certificates) > MaxCertificatesInFile}
+		if err != nil {
+			result.Unread = plainReason(err)
+		}
+		return result, nil
 	}
 
 	file, err := regularfile.Open(path)
@@ -117,13 +127,32 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		if err != nil {
 			return DiskFile{}, err
 		}
-		certificates, _ := certread.ParseCertificates(data)
-		if len(certificates) == 0 {
-			return DiskFile{}, ErrNotCertificateFile
+		certificate, err := certread.ParseOne(data)
+		switch {
+		case err == nil:
+			return DiskFile{Format: "DER", Certificates: []*x509.Certificate{certificate}}, nil
+		case certread.LooksLikeCertificate(data):
+			return DiskFile{Format: "DER", Unread: "the certificate" + damagedText}, nil
 		}
-		return DiskFile{Format: "DER", Certificates: certificates}, nil
+		return DiskFile{}, ErrNotCertificateFile // a request, a public key...
 	}
 	return readPEMFile(reader)
+}
+
+// damagedText is said of a certificate Go's reader refuses: its bytes are
+// damaged, or it breaks a rule of the standard (a negative serial number, say).
+const damagedText = " (damaged, or in a form that is not allowed)"
+
+// plainReason words why a keystore could not be read in full. An error of
+// Go's DER reader ("asn1: syntax error: data truncated") says nothing to most
+// readers beyond this.
+func plainReason(err error) string {
+	var syntax asn1.SyntaxError
+	var structure asn1.StructuralError
+	if errors.As(err, &syntax) || errors.As(err, &structure) {
+		return "the file is damaged"
+	}
+	return err.Error()
 }
 
 // readPEMFile reads a PEM file's certificates, a line at a time.
@@ -157,9 +186,14 @@ func readPEMFile(reader *bufio.Reader) (DiskFile, error) {
 		}
 	}
 	found, _ := certread.ParseCertificates(kept.Bytes())
-	if len(found) == 0 {
+	if certificates == 0 {
 		return DiskFile{}, ErrNotCertificateFile
 	}
 	result.Certificates = found
+	// Counted from the BEGIN lines, as a block with broken base64 text or no
+	// END line is not a PEM block at all to the parser.
+	if unread := certificates - len(found); unread > 0 {
+		result.Unread = wording.Count(unread, "certificate") + " in it" + damagedText
+	}
 	return result, nil
 }

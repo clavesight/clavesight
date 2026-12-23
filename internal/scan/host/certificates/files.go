@@ -132,7 +132,13 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 				}
 				fingerprint := certread.Fingerprint(certificate)
 				if seen[fingerprint] {
-					continue // the same certificate under another name (links, fullchain.pem and cert.pem)
+					// The same certificate under another name (links,
+					// fullchain.pem and cert.pem). The copy with the key
+					// beside it is the one listed, wherever it comes.
+					if own := &result.Certificates[position[fingerprint]]; own.Key != KeyFile && key == KeyFile {
+						own.Store, own.Key, own.Provider = file, key, keyFile
+					}
+					continue
 				}
 				seen[fingerprint] = true
 				position[fingerprint] = len(result.Certificates)
