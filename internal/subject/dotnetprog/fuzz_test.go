@@ -30,7 +30,6 @@ func FuzzConfig(f *testing.F) {
 	f.Add([]byte(`<configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.5"/></startup>
 <runtime><AppContextSwitchOverrides value="Switch.Other=1;Switch.System.Net.DontEnableSystemDefaultTlsVersions=false"/></runtime></configuration>`))
 	f.Fuzz(func(t *testing.T, config []byte) {
-		configTarget(config)
-		configSwitch(config)
+		configSwitches(config)
 	})
 }

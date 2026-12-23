@@ -300,18 +300,17 @@ SChannel uses them only if its groups name them and TLS 1.3 is on.
 
 ### .NET Framework
 
-Programs built for .NET Framework 4.6.2 or older choose their own TLS version
-and never use TLS 1.3, where ML-KEM is.
+Programs built for .NET Framework 4.5.2 or older (4.6.2, before 4.8 is
+installed) choose their own TLS version and never use TLS 1.3, where ML-KEM is.
 
 | Found | Effect |
 | --- | --- |
-| `SystemDefaultTlsVersions` is 0, or .NET 3.5 is installed | counts as "no" |
-| the value is not set | a note only |
-| an old program, and the value is not 1 for both 64-bit and 32-bit | listed as staying below TLS 1.3 |
-| a program whose `.config` turns the system's versions off | the same |
+| `SystemDefaultTlsVersions` and `SchUseStrongCrypto` are 0, or .NET 3.5 is installed | counts as "no" |
+| neither is set | a note only |
+| an old program, and neither is 1 | listed as staying below TLS 1.3 |
+| a program whose `.config` turns both off | the same |
 
-To fix it, set `SystemDefaultTlsVersions` to 1 for both, and check any
-program's `.config`. Newer .NET (formerly .NET Core) follows the machine's
+To fix it, set `SystemDefaultTlsVersions` to 1 for 64-bit and 32-bit. Newer .NET (formerly .NET Core) follows the machine's
 settings.
 
 ### WinHTTP

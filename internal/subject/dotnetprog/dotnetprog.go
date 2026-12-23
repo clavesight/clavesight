@@ -1,11 +1,10 @@
 // Package dotnetprog reads .NET Framework programs found by the disk search,
 // for one question: can the program use TLS 1.3, where ML-KEM is?
 //
-// A .NET Framework program uses Windows' SChannel for TLS, but one built for
-// 4.6.2 or older picks the TLS versions itself and never uses TLS 1.3, unless
-// the machine's registry value SystemDefaultTlsVersions is 1 (package
-// sysconfig reads it), or the program's own .config file says so. The
-// program records what it was built for in a TargetFrameworkAttribute, which
+// A .NET Framework program uses Windows' SChannel for TLS, but an old one picks
+// the TLS versions itself and never uses TLS 1.3, unless the machine's registry
+// or the program's own .config file says otherwise (package dotnet, limit.go).
+// The program records what it was built for in a TargetFrameworkAttribute, which
 // is plain text inside the file, so the program is never run.
 //
 // What is not seen: a program can set its TLS versions in its own code
@@ -19,14 +18,16 @@ package dotnetprog
 
 import (
 	"bytes"
+	"cmp"
 	"debug/pe"
 	"encoding/binary"
 	"encoding/xml"
 	"os"
-	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/subject/dotnet"
 )
 
 // Primitives for the policy.
@@ -46,10 +47,11 @@ type Program struct {
 	Runtime string // the runtime it asks for: "v4.0.30319" or "v2.0.50727"
 
 	// Config is the .config file that was read, "" if there is none.
-	// ConfigSwitch is what it says about the system's TLS versions:
-	// "on" (use them), "off" (do not) or "" (nothing).
-	Config       string
-	ConfigSwitch string
+	// SystemDefault and StrongCrypto are what it says in place of the
+	// machine's settings: "1" (on), "0" (off) or "" (nothing).
+	Config        string
+	SystemDefault string
+	StrongCrypto  string
 }
 
 // maximumSize leaves out files too large to read whole.
@@ -80,10 +82,7 @@ func Read(path string) (program Program, found bool) {
 		program.Config = ""
 		return program, true
 	}
-	if sku := configTarget(config); sku != "" {
-		program.Target = sku
-	}
-	program.ConfigSwitch = configSwitch(config)
+	program.SystemDefault, program.StrongCrypto = configSwitches(config)
 	return program, true
 }
 
@@ -151,32 +150,9 @@ func metadataVersion(contents []byte) string {
 	return strings.TrimRight(string(contents[i+16:i+16+length]), "\x00")
 }
 
-// Old says whether a program built for this version stays below TLS 1.3 when
-// the machine's registry does not say SystemDefaultTlsVersions is 1: it is
-// built for 4.6.2 or older.
-func Old(target string) bool {
-	if target == "3.5 or older" {
-		return true
-	}
-	parts := strings.Split(target, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	major, err1 := strconv.Atoi(parts[0])
-	minor, err2 := strconv.Atoi(parts[1])
-	if err1 != nil || err2 != nil {
-		return false
-	}
-	return major < 4 || (major == 4 && minor < 7)
-}
-
-// The parts of a .config file that matter.
+// configFile is the part of a .config file that matters. (The version named by
+// supportedRuntime is only the one that must be installed.)
 type configFile struct {
-	Startup struct {
-		Runtimes []struct {
-			SKU string `xml:"sku,attr"`
-		} `xml:"supportedRuntime"`
-	} `xml:"startup"`
 	Runtime struct {
 		Overrides struct {
 			Value string `xml:"value,attr"`
@@ -184,56 +160,60 @@ type configFile struct {
 	} `xml:"runtime"`
 }
 
-// configTarget gives the framework version a .config file asks for, from
-// supportedRuntime's sku=".NETFramework,Version=v4.5".
-func configTarget(config []byte) string {
+// configSwitches reads the two switches of the program's
+// AppContextSwitchOverrides ("name=value;name=value") that stand in for the
+// machine's settings. Each says "don't", so true means off.
+func configSwitches(config []byte) (systemDefault, strongCrypto string) {
 	var parsed configFile
 	if xml.Unmarshal(config, &parsed) != nil {
-		return ""
-	}
-	for _, r := range parsed.Startup.Runtimes {
-		if _, version, ok := strings.Cut(r.SKU, "Version=v"); ok {
-			return version
-		}
-	}
-	return ""
-}
-
-// configSwitch reads the switch Switch.System.Net.DontEnableSystemDefaultTlsVersions
-// from the program's AppContextSwitchOverrides ("name=value;name=value"):
-// true means the program does not use the system's TLS versions.
-func configSwitch(config []byte) string {
-	var parsed configFile
-	if xml.Unmarshal(config, &parsed) != nil {
-		return ""
+		return "", ""
 	}
 	for _, pair := range strings.Split(parsed.Runtime.Overrides.Value, ";") {
 		name, value, _ := strings.Cut(strings.TrimSpace(pair), "=")
-		if strings.EqualFold(name, "Switch.System.Net.DontEnableSystemDefaultTlsVersions") {
-			switch strings.ToLower(strings.TrimSpace(value)) {
-			case "true":
-				return "off"
-			case "false":
-				return "on"
+		setting := map[string]string{"true": "0", "false": "1"}[strings.ToLower(strings.TrimSpace(value))]
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "switch.system.net.dontenablesystemdefaulttlsversions":
+			systemDefault = setting
+		case "switch.system.net.dontenableschusestrongcrypto":
+			strongCrypto = setting
+		}
+	}
+	return systemDefault, strongCrypto
+}
+
+// StaysBelowTLS13 says whether the program will not use TLS 1.3 with the
+// machine's .NET Framework (nil if it is not known), and why. The program's own
+// .config goes before the machine's settings. Those can differ for 64-bit and
+// 32-bit programs; which of them this one is is not known, so either counts.
+//
+// Where the machine's settings keep every program below, only the old ones are
+// named: the framework has a readiness part of its own for the others.
+func (p Program) StaysBelowTLS13(machine *dotnetreport.Framework) (bool, string) {
+	installed, settings := "", []dotnetreport.Setting{}
+	if machine != nil {
+		installed = machine.Version
+		for _, s := range machine.Settings {
+			if s.Runtime == "v4.0.30319" {
+				settings = append(settings, s)
 			}
 		}
 	}
-	return ""
-}
-
-// StaysBelowTLS13 says whether the program will not use TLS 1.3, given
-// whether the machine's registry sets SystemDefaultTlsVersions to 1 for it.
-// The program's own .config decides first; then what it was built for.
-func (p Program) StaysBelowTLS13(registryOn bool) (bool, string) {
-	switch {
-	case p.ConfigSwitch == "off":
-		return true, "its .config sets DontEnableSystemDefaultTlsVersions to true"
-	case p.ConfigSwitch == "on":
-		return false, ""
-	case registryOn:
-		return false, ""
-	case Old(p.Target):
-		return true, "built for .NET Framework " + p.Target + ", and `SystemDefaultTlsVersions` is not 1"
+	if len(settings) == 0 {
+		settings = []dotnetreport.Setting{{}}
+	}
+	for _, s := range settings {
+		machines := dotnet.LimitOf(installed, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		limit := dotnet.LimitOf(installed, cmp.Or(p.SystemDefault, s.SystemDefaultTLSVersions), cmp.Or(p.StrongCrypto, s.SchUseStrongCrypto))
+		switch {
+		case !limit.Covers(p.Target):
+		case !machines.Covers(p.Target):
+			return true, "its .config switches TLS 1.3 off"
+		case !dotnet.Older(p.Target, 7):
+		case installed == "" || dotnet.Older(installed, 8):
+			return true, "built for .NET Framework " + p.Target + ", and `SystemDefaultTlsVersions` is not 1"
+		default:
+			return true, "built for .NET Framework " + p.Target + ", and neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1"
+		}
 	}
 	return false, ""
 }

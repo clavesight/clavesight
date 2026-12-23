@@ -1,9 +1,8 @@
 // Package dotnet is the .NET Framework settings subject (see package
 // subject): the two registry values that decide which TLS versions .NET
-// Framework programs use. Programs use SChannel, but one built for 4.6.2 or
-// older picks the TLS versions itself, and so never uses TLS 1.3, where
-// ML-KEM is, unless the machine says otherwise. (The programs themselves,
-// found by the disk search, are in package dotnetprog.)
+// Framework programs use. Programs use SChannel, but an old one picks the
+// TLS versions itself, and so never uses TLS 1.3, where ML-KEM is, unless the
+// machine says otherwise (limit.go). (The programs themselves, found by the disk search, are in package dotnetprog.)
 //
 // Everything about it is here: reading the registry (reader.go), putting it
 // in the report with its notes (collect.go), the readiness parts, the
@@ -15,6 +14,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -61,19 +61,28 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	off := []string{}
 	for _, s := range d.Settings {
-		if s.Runtime == "v4.0.30319" && s.SystemDefaultTLSVersions == "0" {
+		if s.Runtime == "v4.0.30319" && LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto) == AllPrograms {
 			off = append(off, s.Programs)
 		}
 	}
 	if len(off) > 0 {
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework", Version: d.Version, What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, BySettings: true,
-			Why: "`SystemDefaultTlsVersions` is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
+			Why: offReason(d) + " for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
 	}
 	if d.Version35 {
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework", Version: "3.5", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
 			Why: "its programs have no TLS 1.3"})
 	}
 	return subject.OfKind(hostreport.KindRuntime, subject.Settings(parts))
+}
+
+// offReason names the values that keep every program below TLS 1.3: before
+// 4.8 the first is enough.
+func offReason(d *dotnetreport.Framework) string {
+	if Older(d.Version, 8) {
+		return "`SystemDefaultTlsVersions` is 0"
+	}
+	return "`SystemDefaultTlsVersions` and `SchUseStrongCrypto` are 0"
 }
 
 // Draw shows the .NET Framework's TLS settings.

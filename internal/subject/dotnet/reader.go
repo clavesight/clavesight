@@ -1,9 +1,9 @@
 package dotnet
 
 // This file reads the .NET Framework's TLS settings. .NET Framework
-// programs use SChannel, but one built for 4.6.2 or older picks the TLS
-// versions itself, and so never uses TLS 1.3, where ML-KEM is. Two registry
-// values change that for every program
+// programs use SChannel, but an old one picks the TLS versions itself, and so
+// never uses TLS 1.3, where ML-KEM is (limit.go). Two registry values change
+// that for every program
 // (learn.microsoft.com/dotnet/framework/network-programming/tls):
 //
 //   - SystemDefaultTlsVersions: 1 lets Windows choose the version; 0 makes
