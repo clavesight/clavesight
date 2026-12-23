@@ -173,6 +173,20 @@ var bracketed = regexp.MustCompile(`\[[^\]]*\]`)
 // certListNames reads the names a crt-list file gives, one line each:
 // "/etc/haproxy/a.pem [alpn h2] shop.example.com !old.example.com".
 func certListNames(root, file string) []string {
+	names := []string{}
+	for _, fields := range certListLines(root, file) {
+		for _, name := range fields[1:] { // the first is the certificate
+			if !strings.HasPrefix(name, "!") { // "!name" is a name it is not for
+				names = append(names, name)
+			}
+		}
+	}
+	return names
+}
+
+// certListLines gives the words of each line of a crt-list file, without its
+// options and comments. nil if it cannot be read, or its path is not absolute.
+func certListLines(root, file string) [][]string {
 	if !strings.HasPrefix(file, "/") {
 		return nil
 	}
@@ -180,15 +194,21 @@ func certListNames(root, file string) []string {
 	if err != nil {
 		return nil
 	}
-	names := []string{}
+	lines := [][]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		line, _, _ = strings.Cut(line, "#")
-		fields := strings.Fields(bracketed.ReplaceAllString(line, " "))
-		for _, name := range fields[min(1, len(fields)):] { // the first is the certificate
-			if !strings.HasPrefix(name, "!") { // "!name" is a name it is not for
-				names = append(names, name)
-			}
+		if fields := strings.Fields(bracketed.ReplaceAllString(line, " ")); len(fields) > 0 {
+			lines = append(lines, fields)
 		}
 	}
-	return names
+	return lines
+}
+
+// CertListFiles gives the certificates a crt-list file names, as it writes them.
+func CertListFiles(root, file string) []string {
+	files := []string{}
+	for _, fields := range certListLines(root, file) {
+		files = append(files, fields[0])
+	}
+	return files
 }

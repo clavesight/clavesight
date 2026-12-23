@@ -167,6 +167,10 @@ It never uses the title of a library on the class path: `ant-jsch.jar` is
 titled "Apache Ant", which names the library, not the program. Reading other
 users' programs needs root, as for every running program.
 
+**Certificate files.** These servers can also take their certificate from a PEM
+file, as Keycloak's `https-certificate-file` does. Clavesight reads the site names
+in it. No password is needed for that.
+
 **Keystore passwords.** To read the site names in a server's certificates,
 Clavesight opens the keystore with the password written in that server's own
 settings. It never guesses one. The password stays in memory and is not saved.

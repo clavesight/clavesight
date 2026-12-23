@@ -49,6 +49,7 @@ func TestReadDiskFile(t *testing.T) {
 		{name: "DER", file: "a.der", data: block.Bytes, format: "DER", certificates: 1},
 		{name: "broken DER", file: "a.cer", data: block.Bytes[:len(block.Bytes)-1], format: "DER", unread: "the certificate (damaged"},
 		{name: "DER, not a certificate", file: "a.der", data: []byte{0x30, 3, 2, 1, 0}},
+		{name: "text that starts with 0", file: "a.pem", data: join([]byte("0 s:CN=one\n"), one), format: "PEM", certificates: 1},
 		{name: "a key alone", file: "a.pem", data: key},
 		{name: "text", file: "a.pem", data: []byte("hello\n")},
 		{name: "empty", file: "a.pem"},

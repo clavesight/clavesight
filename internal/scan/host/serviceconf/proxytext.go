@@ -17,7 +17,7 @@ package serviceconf
 // report, so the cost is a few more connections. A port that is not TLS
 // (Traefik's port 80) is never connected to.
 //
-// Not read: settings made by Docker labels, Kubernetes resources or an
+// Not read: settings made by Docker labels, Kubernetes resources or a
 // control plane, which are not files; and files inside a container, whose
 // ports a probe from the host cannot reach unless they are published.
 
@@ -82,7 +82,8 @@ func traefikSites(root string) []site {
 		}
 		for _, rule := range traefikRule.FindAllStringSubmatch(text, -1) {
 			for _, name := range quoted.FindAllStringSubmatch(rule[1], -1) {
-				entry.names = append(entry.names, name[1])
+				// In a TOML string the quotes are themselves escaped (\").
+				entry.names = append(entry.names, strings.TrimSuffix(name[1], `\`))
 			}
 		}
 	}
@@ -162,7 +163,7 @@ func envoyBlockNames(text string) []string {
 			}
 			continue
 		}
-		names = append(names, strings.Trim(strings.TrimSpace(item), `"'`))
+		names = append(names, strings.Trim(strings.TrimSpace(withoutComment(item)), `"'`))
 	}
 	return names
 }

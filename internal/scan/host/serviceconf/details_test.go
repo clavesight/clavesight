@@ -188,6 +188,8 @@ func TestCaddySites(t *testing.T) {
 		"a path":             {"a.test/api {\n}\n", []string{"443: a.test"}},
 		"odd ports":          {"a.test:0 {\n}\nb.test:65536 {\n}\nc.test:x {\n}\n", []string{}},
 		"https_port":         {"{\nhttps_port\nhttps_port 0\nhttps_port 65536\nhttps_port x\n}\na.test {\nx\nhttps_port 5\n}\nb.test {\n}", []string{"443: a.test b.test"}},
+		"plain HTTP":         {"{\nhttp_port 8080\n}\na.test:8080 {\n}\nb.test:80 {\n}\nhttps://c.test:8080 {\n}\n", []string{"80: b.test", "8080: c.test"}},
+		"port 80":            {"a.test:80, a.test:81 {\n}\n:80 {\n}\n", []string{"81: a.test"}},
 		"https_port deeper":  {"{\nservers {\nhttps_port 5\n}\n}\na.test {\n}\n", []string{"443: a.test"}},
 	} {
 		root := t.TempDir()
@@ -227,12 +229,12 @@ func TestHAProxySites(t *testing.T) {
 func TestTraefikAndEnvoyDetails(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "/etc/traefik/traefik.toml", "address = \"0.0.0.0:8443/tcp\"\n  address = \":8443\"\naddress = \"8444\"\naddress = \":0\"\naddress = \":65536\"\naddress = \":x\"\nfilename = \"/srv/one.toml\"\nfilename = \"/srv/none\"\n")
-	write(t, root, "/srv/one.toml", "Host(`one.test`)")
+	write(t, root, "/srv/one.toml", "Host(`one.test`)\nrule = \"Host(\\\"two.test\\\")\"")
 	write(t, root, "/etc/traefik/conf.d/a.JSON", "Host(`a.test`)")
 	write(t, root, "/etc/traefik/conf.d/a.bak", "Host(`old.test`)")
 	write(t, root, "/etc/traefik/conf.d/folder.yml/x", "")
-	write(t, root, "/etc/envoy/envoy.yaml", "port_value: 9443\nport_value: 9443\nport_value: 0\nport_value: 65536\nport_value: 99999999999999999999\n  server_names:\n  # note\n\n  - a.test\n  - b.test\n  other:\n  - no.test\n  server_names:\n- no.test\n")
-	want := []string{"8443: one.test a.test", "9443: a.test b.test"}
+	write(t, root, "/etc/envoy/envoy.yaml", "port_value: 9443\nport_value: 9443\nport_value: 0\nport_value: 65536\nport_value: 99999999999999999999\n  server_names:\n  # note\n\n  - a.test\n  - \"b.test\" # note\n  other:\n  - no.test\n  server_names:\n- no.test\n")
+	want := []string{"8443: one.test two.test a.test", "9443: a.test b.test"}
 	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
@@ -385,7 +387,8 @@ func TestSpringBootStore(t *testing.T) {
 		"the key's password":   {"server.ssl.key-store=file:a b.p12\nserver.ssl.key-store-password=x\nserver.ssl.key-password=changeit\n", "8080:" + javaNames},
 		"a file not there":     {"server.ssl.key-store=none\n", "8080: "},
 		"not in the jar":       {"server.ssl.key-store=classpath:/none\n", "8080: "},
-		"a store and a bundle": {"server.ssl.key-store=a b.p12\nserver.ssl.key-store-password=changeit\nserver.ssl.bundle=b\nspring.ssl.bundle.jks.b.keystore.location=none\n", "8080:" + javaNames},
+		"a store and a bundle": {"server.ssl.key-store=a b.p12\nserver.ssl.key-store-password=changeit\nserver.ssl.bundle=b\nspring.ssl.bundle.jks.b.keystore.location=none\n", "8080: "},
+		"an unknown bundle":    {"server.ssl.bundle=${B}\n", "8080: "},
 		"odd ports":            {"server.port=0\nserver.ssl.key-store=x\n", ""}, "a port too high": {"server.port=65536\nserver.ssl.key-store=x\n", ""}, "no port": {"server.port=x\nserver.ssl.key-store=x\n", ""},
 	} {
 		root := springJar(t, nil)

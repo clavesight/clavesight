@@ -134,7 +134,8 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		case certread.LooksLikeCertificate(data):
 			return DiskFile{Format: "DER", Unread: "the certificate" + damagedText}, nil
 		}
-		return DiskFile{}, ErrNotCertificateFile // a request, a public key...
+		// A request, a public key... or text that starts with "0", which is
+		// the same byte.
 	}
 	return readPEMFile(reader)
 }

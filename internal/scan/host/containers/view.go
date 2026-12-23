@@ -71,7 +71,8 @@ func (n *Names) View(root, path string) *View {
 // file's place on this machine (inside the container's folder) or a path as
 // the container sees it, such as /etc/java. Symbolic links are followed
 // without ever leaving the container. A file that is not there gives a path
-// that does not exist, so reading it fails in the usual way.
+// that does not exist, so reading it fails in the usual way. One in a folder
+// that this user may not open gives a path that is refused, as it may be there.
 func (v *View) Locate(path string) string {
 	inside := filepath.ToSlash(path)
 	for _, layer := range v.layers {
@@ -100,6 +101,9 @@ func (v *View) Locate(path string) string {
 		}
 		layer, info := v.lookup(done, name)
 		if info == nil {
+			if refused := v.refused(done, name); refused != "" {
+				return refused
+			}
 			return missing
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
@@ -119,6 +123,18 @@ func (v *View) Locate(path string) string {
 		done, found = append(done, name), layer
 	}
 	return filepath.Join(v.root, found, filepath.Join(done...))
+}
+
+// refused gives the place of name in the folder done if this user may not look
+// for it there, and "" otherwise.
+func (v *View) refused(done []string, name string) string {
+	for _, layer := range v.layers {
+		place := filepath.Join(v.root, layer, filepath.Join(done...), name)
+		if _, err := os.Lstat(place); os.IsPermission(err) {
+			return place
+		}
+	}
+	return ""
 }
 
 // lookup finds name in the folder done, in the highest layer that has it.

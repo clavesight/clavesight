@@ -66,9 +66,12 @@ type serviceSpec struct {
 	// word: the file follows this word anywhere in the line (HAProxy's
 	// "bind :443 ssl crt /etc/haproxy/site.pem"), and may be a folder.
 	word string
+	// listWord: the word before a file that lists certificates, one on each
+	// line (HAProxy's "crt-list /etc/haproxy/crt.list").
+	listWord string
 
 	// folder: a word that sets the folder relative names are under from
-	// there on (PostgreSQL's data_directory).
+	// there on (PostgreSQL's data_directory, HAProxy's crt-base).
 	folder []string
 	// enable and defaults: a setting that switches TLS on, and the file
 	// names the service then uses when no certificate is named
@@ -78,8 +81,11 @@ type serviceSpec struct {
 	defaults [2]string // certificate, key
 	// requireEnable: certificates are used only when the enable setting is
 	// on (vsftpd's ssl_enable, which is off by default even with a
-	// certificate named).
+	// certificate named, and PostgreSQL's ssl).
 	requireEnable bool
+	// overrides: a file in the folder of the certificates that is read last
+	// (what PostgreSQL's ALTER SYSTEM writes).
+	overrides string
 	// existing: the files (certificate, key) the service makes for itself
 	// and uses when none is named, tried in order; the first whose
 	// certificate is there is listed (MySQL 8's server-cert.pem in its data
@@ -120,7 +126,7 @@ var serviceSpecs = []serviceSpec{
 		layout: serviceconf.Dovecot,
 		cert:   []string{"ssl_cert", "ssl_server_cert_file"}, key: []string{"ssl_key", "ssl_server_key_file"},
 	},
-	{layout: serviceconf.HAProxy, word: "crt"},
+	{layout: serviceconf.HAProxy, word: "crt", listWord: "crt-list", folder: []string{"crt-base"}},
 	{
 		// Settings per listener; certfile and keyfile come in pairs.
 		layout: serviceconf.Mosquitto,
@@ -164,7 +170,7 @@ var serviceSpecs = []serviceSpec{
 		// Relative names are under the data folder, which Debian keeps apart
 		// from the configuration (data_directory).
 		layout: serviceconf.PostgreSQL, folder: []string{"data_directory"}, lastWins: true,
-		enable: "ssl", defaults: [2]string{"server.crt", "server.key"},
+		enable: "ssl", requireEnable: true, overrides: "postgresql.auto.conf", defaults: [2]string{"server.crt", "server.key"},
 		cert: []string{"ssl_cert_file"}, key: []string{"ssl_key_file"},
 	},
 	{
@@ -206,8 +212,10 @@ func ReadServices(root string) []ServiceUse {
 			reader := &serviceReader{root: root, spec: spec, config: config}
 			if spec.lastWins {
 				// Line by line, as which is last goes across the files.
-				for _, line := range config.InOrder() {
-					reader.readFile(line.Path, []serviceconf.Line{line.Line})
+				lines := config.InOrder()
+				reader.readLines(lines)
+				if spec.overrides != "" {
+					reader.readLines(spec.layout.File(root, reader.folder()+"/"+spec.overrides).InOrder())
 				}
 			} else {
 				config.Read(reader.readFile)
@@ -341,20 +349,38 @@ func (r *serviceReader) result() []ServiceUse {
 	}
 	if len(r.uses) == 0 && r.enabled && r.spec.defaults[0] != "" {
 		// TLS is on and no certificate is named: the default files.
-		folder := r.certBase
-		if folder == "" {
-			folder = r.config.Base
+		folder := r.folder()
+		key := r.lastKey
+		if key == "" {
+			key = filepath.ToSlash(filepath.Join(folder, r.spec.defaults[1]))
 		}
 		return []ServiceUse{{Service: r.spec.layout.Name, Config: r.enabledIn, Programs: r.spec.layout.Programs, Port: r.spec.layout.Port,
 			Certificate: filepath.ToSlash(filepath.Join(folder, r.spec.defaults[0])),
-			Key:         filepath.ToSlash(filepath.Join(folder, r.spec.defaults[1]))}}
+			Key:         key}}
 	}
 	if !r.spec.lastWins || len(r.uses) == 0 {
 		return r.uses
 	}
 	last := r.uses[len(r.uses)-1]
-	last.Key = r.lastKey
+	if last.Key = r.lastKey; last.Key == "" && r.spec.defaults[1] != "" {
+		last.Key = filepath.ToSlash(filepath.Join(r.folder(), r.spec.defaults[1]))
+	}
 	return []ServiceUse{last}
+}
+
+// readLines reads lines one by one, in the order the service does.
+func (r *serviceReader) readLines(lines []serviceconf.PlacedLine) {
+	for _, line := range lines {
+		r.readFile(line.Path, []serviceconf.Line{line.Line})
+	}
+}
+
+// folder is the one the names of certificates and keys are under.
+func (r *serviceReader) folder() string {
+	if r.certBase != "" {
+		return r.certBase
+	}
+	return r.config.Base
 }
 
 // use is a certificate named in the file config.
@@ -412,12 +438,22 @@ func (r *serviceReader) readFile(path string, lines []serviceconf.Line) {
 		}
 		if r.spec.word != "" {
 			for i, token := range append([]string{word}, values...) {
-				if token == r.spec.word && i+1 <= len(values) {
-					for _, file := range r.config.Expand(values[i]) {
-						// No port: HAProxy is known by its program.
-						use := r.use(path, file)
-						use.Port = 0
-						certs = append(certs, use)
+				if i+1 > len(values) {
+					break
+				}
+				named := []string{}
+				switch token {
+				case r.spec.word:
+					named = []string{values[i]}
+				case r.spec.listWord:
+					named = serviceconf.CertListFiles(r.root, values[i])
+				}
+				for _, name := range named {
+					if name = r.certName(name); name == "" {
+						continue // it holds a variable
+					}
+					for _, file := range r.config.Expand(name) {
+						certs = append(certs, r.use(path, file))
 					}
 				}
 			}

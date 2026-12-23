@@ -186,3 +186,10 @@ func TestFilesAndKeysProblems(t *testing.T) {
 		t.Errorf("issuers: %v", issuers)
 	}
 }
+
+// certDER is certPEM's certificate in DER.
+func certDER(t testing.TB, name string) []byte {
+	t.Helper()
+	block, _ := pem.Decode(certPEM(t, name, true))
+	return block.Bytes
+}
