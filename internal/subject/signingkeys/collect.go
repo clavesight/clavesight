@@ -38,7 +38,9 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 		root = "/"
 	}
 	keyrings := []Keyring{}
-	keyrings = append(keyrings, AptKeyrings(root)...)
+	apt, unsigned := AptKeyrings(root)
+	keyrings = append(keyrings, apt...)
+	report.UnsignedRepositories = append(report.UnsignedRepositories, unsigned...)
 	if report.PackageManager == packages.ManagerRPM && root == "/" {
 		if rpm := packages.FindRPM(report.Machine.OSID); rpm != nil {
 			imported, err := rpm.ImportedKeys()
@@ -49,7 +51,9 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 			}
 		}
 	}
-	keyrings = append(keyrings, RPMKeyrings(root)...)
+	rpm, unsigned := RPMKeyrings(root)
+	keyrings = append(keyrings, rpm...)
+	report.UnsignedRepositories = append(report.UnsignedRepositories, unsigned...)
 	if report.Machine.OS == "freebsd" || root != "/" {
 		pkg := PkgKeyrings(root, report.Machine.OSVersion)
 		keyrings = append(keyrings, pkg.Keyrings...)
@@ -76,6 +80,13 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []signingre
 			id = key.Manager + " file " + source.File
 		}
 		if i, seen := at[id]; seen {
+			// Of two copies, one may be older than the key's renewal: the
+			// machine accepts the key if either copy is still good.
+			if keys[i].Expired && !key.Expired && !keys[i].Revoked {
+				trustedBy := keys[i].TrustedBy
+				keys[i] = key
+				keys[i].TrustedBy = trustedBy
+			}
 			keys[i].TrustedBy = append(keys[i].TrustedBy, source)
 			return
 		}

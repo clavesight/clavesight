@@ -10,6 +10,9 @@ package signingkeys
 //   - otherwise, every keyring in /etc/apt/trusted.gpg and
 //     /etc/apt/trusted.gpg.d/ (the older, global way).
 //
+// A repository marked as trusted ("[trusted=yes]", or "Trusted: yes" in a
+// .sources file) is used whatever its signature, or with none at all.
+//
 // The other files in /usr/share/keyrings are not trusted unless a
 // repository names them: Debian keeps there, for example, the keys it no
 // longer uses (debian-archive-removed-keys.gpg).
@@ -50,27 +53,29 @@ type aptSource struct {
 	name     string   // URI and suite
 	signedBy []string // keyring files named
 	inline   []byte   // a key written in the file
+	trusted  bool     // used without its signature being checked
 	file     string
 }
 
 // AptKeyrings lists the keyrings apt trusts and the repositories each is
-// used for. root is "/" (or a folder of test files).
-func AptKeyrings(root string) []Keyring {
+// used for, and the repositories whose signature does not matter to it
+// ("trusted=yes"). root is "/" (or a folder of test files).
+func AptKeyrings(root string) (keyrings []Keyring, unsigned []string) {
 	sources := []aptSource{}
 	sources = append(sources, readOneLineSources(root, "/etc/apt/sources.list")...)
-	listFiles, _ := filepath.Glob(filepath.Join(root, "etc/apt/sources.list.d/*.list"))
-	for _, file := range listFiles {
+	for _, file := range aptFiles(filepath.Join(root, "etc/apt/sources.list.d/*.list")) {
 		sources = append(sources, readOneLineSources(root, machinePath(root, file))...)
 	}
-	stanzaFiles, _ := filepath.Glob(filepath.Join(root, "etc/apt/sources.list.d/*.sources"))
-	for _, file := range stanzaFiles {
+	for _, file := range aptFiles(filepath.Join(root, "etc/apt/sources.list.d/*.sources")) {
 		sources = append(sources, readStanzaSources(root, machinePath(root, file))...)
 	}
 
-	keyrings := []Keyring{}
 	named := map[string]int{} // a keyring file's place in keyrings
 	withoutKeyring := []string{}
 	for _, source := range sources {
+		if source.trusted {
+			unsigned = appendNew(unsigned, source.name)
+		}
 		switch {
 		case source.inline != nil:
 			keyrings = append(keyrings, Keyring{Manager: "apt", Path: "key written in " + source.file,
@@ -95,8 +100,7 @@ func AptKeyrings(root string) []Keyring {
 		global = append(global, "/etc/apt/trusted.gpg")
 	}
 	for _, pattern := range []string{"*.gpg", "*.asc"} {
-		files, _ := filepath.Glob(filepath.Join(root, "etc/apt/trusted.gpg.d", pattern))
-		for _, file := range files {
+		for _, file := range aptFiles(filepath.Join(root, "etc/apt/trusted.gpg.d", pattern)) {
 			global = append(global, machinePath(root, file))
 		}
 	}
@@ -104,7 +108,37 @@ func AptKeyrings(root string) []Keyring {
 	for _, path := range global {
 		keyrings = append(keyrings, Keyring{Manager: "apt", Path: path, Repositories: withoutKeyring, AllRepositories: true})
 	}
-	return keyrings
+	return keyrings, unsigned
+}
+
+// aptFiles lists the files matching a pattern that apt itself reads: it
+// passes over a name that starts with a dot or has any character but
+// letters, digits, "_", "-" and ".", such as an editor's copy.
+func aptFiles(pattern string) []string {
+	matches, _ := filepath.Glob(pattern)
+	files := []string{}
+	for _, match := range matches {
+		name := filepath.Base(match)
+		odd := strings.ContainsFunc(name, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_-.", r))
+		})
+		if !odd && !strings.HasPrefix(name, ".") {
+			files = append(files, match)
+		}
+	}
+	return files
+}
+
+// aptSwitch reads one of apt's yes-or-no values. known is false for a word
+// that is neither, which apt passes over.
+func aptSwitch(value string) (on, known bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "yes", "true", "with", "on", "enable", "1":
+		return true, true
+	case "no", "false", "without", "off", "disable", "0":
+		return false, true
+	}
+	return false, false
 }
 
 // readOneLineSources reads a one-line source file:
@@ -140,10 +174,14 @@ func readOneLineSources(root, path string) []aptSource {
 			}
 			for _, option := range options {
 				if value, found := strings.CutPrefix(option, "signed-by="); found {
-					source.signedBy = keyringPaths(value)
+					source.signedBy = keyringPaths(strings.Trim(value, `"`))
+				}
+				if value, found := strings.CutPrefix(option, "trusted="); found {
+					source.trusted, _ = aptSwitch(strings.Trim(value, `"`))
 				}
 			}
 		}
+		fields = joinDiscName(fields)
 		if len(fields) < 2 {
 			continue
 		}
@@ -151,6 +189,20 @@ func readOneLineSources(root, path string) []aptSource {
 		sources = append(sources, source)
 	}
 	return sources
+}
+
+// joinDiscName puts a CD's address back together. It holds the disc's name,
+// spaces and all, in brackets: "cdrom:[Debian GNU/Linux 13 _Trixie_]/".
+func joinDiscName(fields []string) []string {
+	if len(fields) == 0 || !strings.HasPrefix(fields[0], "cdrom:[") {
+		return fields
+	}
+	for i, field := range fields {
+		if strings.Contains(field, "]") {
+			return append([]string{strings.Join(fields[:i+1], " ")}, fields[i+1:]...)
+		}
+	}
+	return fields
 }
 
 // readStanzaSources reads a .sources file: stanzas of "Field: value"
@@ -166,10 +218,12 @@ func readStanzaSources(root, path string) []aptSource {
 	fields := map[string]string{}
 	last := ""
 	finish := func() {
-		if len(fields) > 0 && !strings.EqualFold(fields["enabled"], "no") && fields["uris"] != "" {
+		on, known := aptSwitch(fields["enabled"])
+		if (on || !known) && fields["uris"] != "" {
 			suites := strings.Fields(fields["suites"])
 			for _, uri := range strings.Fields(fields["uris"]) {
 				source := aptSource{file: path, name: uri}
+				source.trusted, _ = aptSwitch(fields["trusted"])
 				if len(suites) > 0 {
 					source.name += " " + suites[0]
 				}

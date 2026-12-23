@@ -2491,7 +2491,7 @@
           "type": "array"
         },
         "unsigned_repositories": {
-          "description": "Package repositories whose packages are not checked at all.",
+          "description": "Package repositories whose packages are not checked at all (trusted=yes for apt, gpgcheck=0 for rpm, no signature_type for pkg).",
           "items": {
             "type": "string"
           },

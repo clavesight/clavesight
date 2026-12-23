@@ -280,7 +280,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 	}
 	// What the table leaves out is said above it, to be read before it.
 	if len(report.UnsignedRepositories) > 0 {
-		d.Note("Repositories whose packages are not checked at all (no `signature_type`): " +
+		d.Note("Repositories whose packages are not checked at all (their settings turn the check off, or do not ask for it): " +
 			strings.Join(report.UnsignedRepositories, ", ") + ".")
 	}
 	d.NamedTable(2, []string{"MANAGER", "KEY", "NAME", "KEY ID", "EXPIRES", "FOUND IN", d.VerdictColumn()}, rows)

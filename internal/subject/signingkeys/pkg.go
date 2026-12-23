@@ -68,10 +68,11 @@ func PkgKeyrings(root, version string) PkgRepositories {
 	variables := map[string]string{"VERSION_MAJOR": major, "VERSION_MINOR": minor}
 
 	result := PkgRepositories{}
-	byPath := map[string][]string{} // a fingerprint file or key file: the repositories using it
+	byPath := map[string][]string{}     // a fingerprint file or key file: the repositories using it
+	fingerprints := map[string]string{} // what a fingerprint file holds
 	for _, name := range order {
 		values := settings[name]
-		if enabled := strings.ToLower(values["enabled"]); enabled == "no" || enabled == "false" {
+		if enabled := strings.ToLower(values["enabled"]); enabled == "no" || enabled == "false" || enabled == "off" || enabled == "0" {
 			continue
 		}
 		switch strings.ToLower(values["signature_type"]) {
@@ -85,6 +86,7 @@ func PkgKeyrings(root, version string) PkgRepositories {
 				if fingerprint := readFingerprint(file); fingerprint != "" && !revoked[fingerprint] {
 					path := machinePath(root, file)
 					byPath[path] = appendNew(byPath[path], name)
+					fingerprints[path] = fingerprint
 				}
 			}
 		case "pubkey":
@@ -100,17 +102,16 @@ func PkgKeyrings(root, version string) PkgRepositories {
 	}
 	sort.Strings(paths)
 	for _, path := range paths {
-		keyring := Keyring{Manager: "pkg", Path: path, Repositories: byPath[path]}
-		if strings.Contains(path, "/trusted/") {
-			keyring.Fingerprint = readFingerprint(filepath.Join(root, path))
-		}
-		result.Keyrings = append(result.Keyrings, keyring)
+		result.Keyrings = append(result.Keyrings,
+			Keyring{Manager: "pkg", Path: path, Repositories: byPath[path], Fingerprint: fingerprints[path]})
 	}
 	return result
 }
 
-// readPkgConf reads a pkg settings file. They are in UCL, of which only
-// the simple forms pkg's own files and its manual use are read:
+// readPkgConf reads a pkg settings file. They are in UCL, a loose relative of
+// JSON, of which this reads what a repository needs: names with settings in
+// braces, "key: value" or "key = value", with or without quotes, ended by a
+// comma, a semicolon or the line, and comments:
 //
 //	FreeBSD: {
 //	  url: "pkg+https://pkg.FreeBSD.org/${ABI}/quarterly",
@@ -118,56 +119,105 @@ func PkgKeyrings(root, version string) PkgRepositories {
 //	  fingerprints: "/usr/share/keys/pkg",
 //	  enabled: yes
 //	}
-//	FreeBSD: { enabled: no }
+//	FreeBSD { enabled = no; }   # another way to write it
 func readPkgConf(file string) map[string]map[string]string {
 	data, err := regularfile.Read(file)
 	if err != nil {
 		return nil
 	}
 	repositories := map[string]map[string]string{}
-	current := ""
-	setting := func(text string) {
-		key, value, found := strings.Cut(text, ":")
-		if !found {
-			key, value, found = strings.Cut(text, "=")
-		}
-		if found && current != "" {
-			value = strings.Trim(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ",")), `"`)
-			repositories[current][strings.ToLower(strings.TrimSpace(key))] = value
-		}
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		// A repository starts with its name, a plain word, and "{":
-		// "FreeBSD: {", or all on one line. (A "{" after anything else
-		// is part of a value, as in "${ABI}".)
-		name, inside, found := strings.Cut(line, "{")
-		if name = strings.Trim(name, ` :"`); found && name != "" && !strings.ContainsAny(name, ` :"$`) {
-			current = name
-			if repositories[current] == nil {
-				repositories[current] = map[string]string{}
-			}
-			inside, closed := strings.CutSuffix(strings.TrimSpace(inside), "}")
-			for _, part := range strings.Split(inside, ",") {
-				if strings.TrimSpace(part) != "" {
-					setting(part)
+	repository, key := "", ""
+	depth := 0 // how many braces are open
+	inValue := false
+	for text := string(data); ; {
+		var word string
+		var mark byte
+		word, mark, text = nextUCL(text, inValue)
+		switch {
+		case mark == 0 && word == "": // the end
+			return repositories
+		case mark == '{':
+			if depth == 0 && key != "" {
+				repository = key
+				if repositories[repository] == nil {
+					repositories[repository] = map[string]string{}
 				}
 			}
-			if closed {
-				current = ""
+			depth++
+			key, inValue = "", false
+		case mark == '}':
+			depth = max(0, depth-1)
+			if depth == 0 {
+				repository = ""
 			}
-			continue
+			key, inValue = "", false
+		case mark == ':' || mark == '=':
+			inValue = true
+		case mark == ',' || mark == ';' || mark == '\n':
+			// The end of a setting, but not of one whose value has yet to
+			// come: "name:" can have its brace on the next line.
+			if mark != '\n' {
+				key, inValue = "", false
+			}
+		case inValue:
+			if depth == 1 && repository != "" {
+				repositories[repository][strings.ToLower(key)] = word
+			}
+			key, inValue = "", false
+		default:
+			key = word
 		}
-		if strings.HasPrefix(line, "}") {
-			current = ""
-			continue
-		}
-		setting(line)
 	}
-	return repositories
+}
+
+// nextUCL takes the next word or mark ("{", "}", ":", "=", ",", ";" or the
+// line's end) from the front of a UCL text, passing over spaces and comments.
+// A word in quotes is given without them, with a quote as its mark, as it can
+// be empty. inValue says a value is expected,
+// which may hold a ":" or "=" ("https://..."); a "${NAME}" is part of a word.
+// At the end of the text there is neither.
+func nextUCL(text string, inValue bool) (word string, mark byte, rest string) {
+	for text != "" {
+		switch {
+		case text[0] == ' ' || text[0] == '\t' || text[0] == '\r':
+			text = text[1:]
+		case text[0] == '#':
+			end := strings.IndexByte(text, '\n')
+			if end < 0 {
+				return "", 0, ""
+			}
+			text = text[end:]
+		case strings.HasPrefix(text, "/*"):
+			_, after, found := strings.Cut(text[2:], "*/")
+			if !found {
+				return "", 0, ""
+			}
+			text = after
+		case text[0] == '"' || text[0] == '\'':
+			quoted, after, _ := strings.Cut(text[1:], text[:1])
+			return quoted, '"', after
+		case strings.IndexByte("{},;\n", text[0]) >= 0, !inValue && (text[0] == ':' || text[0] == '='):
+			return "", text[0], text[1:]
+		default:
+			end := 0
+			for end < len(text) {
+				if strings.HasPrefix(text[end:], "${") {
+					if close := strings.IndexByte(text[end:], '}'); close > 0 {
+						end += close + 1
+						continue
+					}
+				}
+				if strings.IndexByte(" \t\r\n,;{}", text[end]) >= 0 || !inValue && (text[end] == ':' || text[end] == '=') {
+					break
+				}
+				end++
+			}
+			// A lone "$" before a brace cannot leave the word empty.
+			end = max(end, 1)
+			return text[:end], 0, text[end:]
+		}
+	}
+	return "", 0, ""
 }
 
 // readFingerprint reads a pkg fingerprint file:
@@ -181,7 +231,7 @@ func readFingerprint(file string) string {
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		if value, found := strings.CutPrefix(strings.TrimSpace(line), "fingerprint:"); found {
-			return strings.Trim(strings.TrimSpace(value), `",`)
+			return strings.Trim(strings.TrimSpace(value), `"',;`)
 		}
 	}
 	return ""

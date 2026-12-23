@@ -6,4 +6,5 @@ var (
 	SecureBootFrom   = secureBootFrom
 	KernelKeysReport = kernelKeysReport
 	HashName         = hashName
+	Missing2023      = missing2023
 )
