@@ -199,6 +199,8 @@ These are read on Linux and FreeBSD, whether or not the service is running:
 | ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
 | vsftpd | `ssl_ciphers`, `ssl_ciphersuites` and the version switches |
 | OpenLDAP | `TLSECName`, `TLSProtocolMin`, `TLSCipherSuite` |
+| OpenVPN, servers and clients | `tls-groups`, `tls-version-min`, `tls-version-max`, `tls-cipher`, `tls-ciphersuites` |
+| stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
 the machine. The report names the file and line, and what to change.
@@ -225,6 +227,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Postfix before 3.10 | upgrade to 3.10 or later |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
+| stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards may also work with
 `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` set to nothing. This comes

@@ -96,7 +96,7 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 func everyKind() []servicereport.Setting {
 	found := []servicereport.Setting{}
 	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
-		"olctlsecname", "ssl-default-bind-curves", "bind curves", postfixCurves} {
+		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", postfixCurves} {
 		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
 			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
 		}
@@ -104,5 +104,5 @@ func everyKind() []servicereport.Setting {
 	for _, command := range []string{"ssl_conf_command", "sslopensslconfcmd"} {
 		found = append(found, servicereport.Setting{Name: command, Value: "Groups prime256v1"})
 	}
-	return found
+	return append(found, servicereport.Setting{Name: "curves", Value: "prime256v1", Default: true})
 }

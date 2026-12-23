@@ -135,8 +135,9 @@ It is for information only and changes no answer.
 ## Limits
 
 - **VPN on Windows** is not looked at.
-- **OpenVPN and mesh VPNs** (such as Tailscale) are not looked for on the
-  machine.
+- **OpenVPN** is not in the VPN section, as it uses TLS: its settings are under
+  [Services' TLS settings](HOST-SERVICES.md#services-tls-settings).
+- **Mesh VPNs** (such as Tailscale) are not looked for on the machine.
 - **Without root on Linux**, only unlocked disks are listed, as "unknown".
 - **BitLocker is read with PowerShell.** Where PowerShell is restricted, the
   answer is "unknown".
