@@ -22,7 +22,7 @@ var mySQL = service{
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case builtInGroups:
-			return "are classical only, and MySQL 8 has no setting for them", "use a release that can (not MySQL 8)"
+			return "has classical groups only, and MySQL 8 has no setting for them", "use a release that can (not MySQL 8)"
 		case "tls_version":
 			if !slices.ContainsFunc(strings.Split(s.Value, ","), func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "TLSv1.3") }) {
 				return noTLS13, "add `TLSv1.3` to it, or remove the line"

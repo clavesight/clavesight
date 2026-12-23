@@ -264,3 +264,35 @@ func TestTargetsJavaApplication(t *testing.T) {
 		t.Errorf("title %q", title(entry{service: got[0].ReportService}))
 	}
 }
+
+// A service that is ready has nothing to explain, in a container or not.
+func TestNoCauseWhenReady(t *testing.T) {
+	report := &hostreport.Report{ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
+		{Port: 443, Programs: []string{"nginx"}, TLS: accepting("X25519MLKEM768", "X25519", "ML-KEM-768")},
+		{Port: 444, Programs: []string{"nginx"}, Container: "web", TLS: accepting("X25519MLKEM768", "X25519", "ML-KEM-768")},
+	}}}
+	got := Subject{}.Conclude(report, nil)
+	if len(got) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	for _, part := range got {
+		if part.PostQuantum != hostreport.ReadyYes || strings.Contains(part.Why, "Cause") {
+			t.Errorf("%s: %s (%s), want ready with no cause", part.What, part.PostQuantum, part.Why)
+		}
+	}
+}
+
+// On Windows, a program that has loaded a library of its own is not blamed on
+// SChannel.
+func TestOwnLibraryOnWindows(t *testing.T) {
+	report := &hostreport.Report{Machine: hostreport.Machine{OS: "windows"},
+		ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: `C:\web\libssl.dll`, Programs: []string{"httpd.exe"}}}},
+		ServiceCheck:   &servicereport.Check{Services: []servicereport.Service{{Port: 443, Programs: []string{"httpd.exe"}, TLS: accepting("x25519", "X25519")}}}}
+	parts := []hostreport.PQPart{
+		{Protocol: "TLS", Name: windowsreport.NameSChannel, What: "Windows SChannel", PostQuantum: hostreport.ReadyYes},
+		{Protocol: "TLS", Name: "OpenSSL", What: "OpenSSL 3.0.2", Path: `C:\web\libssl.dll`, PostQuantum: hostreport.ReadyNo}}
+	got := Subject{}.Conclude(report, parts)
+	if len(got) != 1 || !strings.Contains(got[0].Why, "Cause: the library (OpenSSL 3.0.2 cannot") {
+		t.Errorf("got %+v", got)
+	}
+}

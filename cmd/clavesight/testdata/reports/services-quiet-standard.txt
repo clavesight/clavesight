@@ -1,0 +1,110 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  no
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  Unknown (no TLS, SSH or VPN software found)
+Certificates:  None found
+Overall:       Unknown
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  LISTENING SERVICES
+    What each service on this machine accepted when connected to from the machine itself.
+    Not checked: 80 (nginx): no TLS.
+    (no service answered with TLS)
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": null,
+  "compliant": null,
+  "non_compliant": [],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": null
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "0001-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "box.example",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "linux"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": ""
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "no"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:listening-port-not-checked",
+          "value": "80 (nginx): no TLS"
+        }
+      ]
+    }
+  },
+  "components": []
+}

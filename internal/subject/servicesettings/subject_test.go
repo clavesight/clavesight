@@ -96,3 +96,22 @@ func TestReadFreeBSDApache(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// TestCommonVersion has the settings of a service's installations: one version
+// is the service's, two are said with each setting.
+func TestCommonVersion(t *testing.T) {
+	for _, test := range []struct {
+		versions []string
+		want     string
+	}{
+		{nil, ""}, {[]string{"", ""}, ""}, {[]string{"", "16", "", "16"}, "16"}, {[]string{"16", "17"}, ""}, {[]string{"16", "17", "16"}, ""},
+	} {
+		settings := []servicereport.Setting{}
+		for _, version := range test.versions {
+			settings = append(settings, servicereport.Setting{Version: version})
+		}
+		if got := commonVersion(settings); got != test.want {
+			t.Errorf("%q: %q, want %q", test.versions, got, test.want)
+		}
+	}
+}

@@ -1,0 +1,314 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:         
+Architecture:   
+Addresses:      (none)
+Administrator:  yes
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  No PQ (TLS not ready, SSH none found, VPN none found)
+Certificates:  None found
+Overall:       Key exchange not ready
+
+TLS
+---
+  Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
+    prove who a server is, are judged separately in CERTIFICATES AND KEYS.
+
+    Libraries (0 of 1 ready)
+      NAME                            FOR  POST-QUANTUM  COMPLIANCE    IN USE BY  PATH
+      Windows SChannel (build 20348)  TLS  not ready     not assessed
+          Reason:      SChannel's group list has no ML-KEM group
+
+    Runtimes (0 of 1 ready)
+      Each runtime's own settings, trust store and security providers are in Platforms.
+      NAME         FOR  POST-QUANTUM  COMPLIANCE     IN USE BY  PATH
+      Java 17.0.1  TLS  not ready     non-compliant             C:\jdk
+          Reason:      No X25519MLKEM768 before Java 27 (going by the version: the Java's files could not
+                       be searched)
+
+    Services (0 of 2 ready)
+      NAME                                     FOR  POST-QUANTUM  COMPLIANCE     PATH
+      service on port 8443 (java.exe: Tomcat)  TLS  not ready     non-compliant
+          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
+                       Cause: the Java installation (Java 17.0.1): no X25519MLKEM768 before Java 27
+                       (going by the version: the Java's files could not be searched)
+          In use by:   java.exe; listening on 8443
+      service on port 443 (System)             TLS  not ready     not assessed
+          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause: the library (Windows SChannel (build
+                       20348) cannot do ML-KEM here)
+          In use by:   System; listening on 443
+
+  LISTENING SERVICES
+    What each service on this machine accepted when connected to from the machine itself.
+    PORT  PROGRAM           SERVICE  TLS VERSIONS  TLS 1.3 KEY EXCHANGE  POST-QUANTUM
+    443   System            HTTPS    TLS 1.3       x25519                no
+    8443  java.exe: Tomcat  HTTPS    TLS 1.2                             no
+
+    Non-compliant:
+      * service on port 8443 (java.exe: Tomcat): Protocol version TLS 1.2 (no post-quantum key exchange)
+
+PLATFORMS
+---------
+  What is particular to a runtime or an operating system's cryptography, whatever the programs using it
+  do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an
+  answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its
+  programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and
+  VPN tables as usual.
+
+  SCHANNEL
+    Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.
+    Defaults for:  Windows build 20348
+    Read from:     
+
+    Protocol versions (server / client)
+      (none found)
+
+    Cipher suites, in order (from )
+      (none found)
+
+    Groups (key exchange), in order (from )
+      NAME        COMPLIANCE                                  STATUS
+      curve25519  non-compliant (X25519: quantum-vulnerable)  
+
+    Signature schemes (from )
+      (none found)
+
+    Smallest keys accepted
+      (none found)
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    JAVA                   COMPLIANCE     PATH    PACKAGE  TRUST STORE  SECURITY PROVIDERS
+    Java 17.0.1 (Example)  non-compliant  C:\jdk  (none)   (none)       (none)
+        Post-quantum:  not ready (no X25519MLKEM768 before Java 27 (going by the version: the Java's
+                       files could not be searched))
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "java",
+      "item": "C:\\jdk",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Java-9-to-23"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "schannel_group",
+      "item": "curve25519",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "X25519"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "protocol_version",
+      "item": "TLS 1.2",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "Java 17.0.1 (C:\\jdk) (Java-9-to-23: no post-quantum key exchange)",
+    "SChannel: allows group curve25519 (quantum-vulnerable)",
+    "service on port 8443 (java.exe: Tomcat): Protocol version TLS 1.2 (no post-quantum key exchange)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": [
+    "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+  ]
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "0001-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "box.example",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "windows"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": ""
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "yes"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "unknown"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "framework",
+      "bom-ref": "java:C:\\jdk@17.0.1",
+      "name": "Java",
+      "version": "17.0.1",
+      "description": "Example",
+      "properties": [
+        {
+          "name": "clavesight:path",
+          "value": "C:\\jdk"
+        },
+        {
+          "name": "clavesight:found-by",
+          "value": ""
+        },
+        {
+          "name": "clavesight:image-type",
+          "value": ""
+        },
+        {
+          "name": "clavesight:follows-crypto-policy",
+          "value": "not applicable"
+        },
+        {
+          "name": "clavesight:capability",
+          "value": "TLS 1.3"
+        },
+        {
+          "name": "clavesight:capability",
+          "value": "EdDSA"
+        },
+        {
+          "name": "clavesight:primitives",
+          "value": "Java-9-to-23"
+        },
+        {
+          "name": "clavesight:tls-disabled-algorithms",
+          "value": ""
+        },
+        {
+          "name": "clavesight:certpath-disabled-algorithms",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:x25519",
+      "name": "x25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:service:443:TLS 1.3",
+      "name": "TLS 1.3 (System on port 443)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:x25519"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:service:8443:TLS 1.2",
+      "name": "TLS 1.2 (java.exe: Tomcat on port 8443)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2"
+        }
+      }
+    }
+  ]
+}

@@ -29,7 +29,10 @@ The **listening services** table has a row for each service that answered:
 | 443 | httpd | HTTPS (TLS) | TLS 1.2, TLS 1.3 | yes |
 | 3389 | unknown program | RDP (TLS) | TLS 1.2, TLS 1.3 | yes |
 
-The full table also lists the key exchange groups each accepted.
+The full table also lists the key exchange groups each accepted. If a service
+accepted something the policy does not allow, such as TLS 1.0, a list under the
+table says what, and the service is marked "non-compliant" in the software
+tables.
 
 ## Two ways of checking
 

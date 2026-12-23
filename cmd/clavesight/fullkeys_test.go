@@ -167,20 +167,26 @@ func windowsKeys() *hostreport.Report {
 }
 
 func TestFullKeys(t *testing.T) {
-	for name, make := range map[string]func() *hostreport.Report{"linux": linuxKeys, "windows": windowsKeys} {
+	for name, machine := range map[string]func() *hostreport.Report{"linux": linuxKeys, "windows": windowsKeys} {
 		for _, use := range []string{policy.Standard, policy.Strict} {
-			report := make()
-			report.PQReadiness = readiness.Assess(list.All(), report)
-			judge.Host(list.All(), policy.BuiltIn(use, list.All()), report)
-			var text bytes.Buffer
-			if err := output.WriteHostText(list.All(), &text, report); err != nil {
-				t.Fatal(err)
-			}
-			parts := []string{text.String(), "=== VERDICTS ===", indented(t, report.Verdicts)}
-			if use == policy.Standard { // the CBOM does not depend on the policy
-				parts = append(parts, "=== CBOM ===", indented(t, cbom.BuildHost(list.All(), report)))
-			}
-			compareWithCopy(t, fmt.Sprintf("keys-%s-%s.txt", name, use), strings.Join(parts, "\n"))
+			compareUnderPolicy(t, fmt.Sprintf("keys-%s-%s.txt", name, use), machine(), use)
 		}
 	}
+}
+
+// compareUnderPolicy judges a machine with a built-in policy, and compares its
+// text, verdicts and CBOM with one stored copy.
+func compareUnderPolicy(t *testing.T, copyName string, report *hostreport.Report, use string) {
+	t.Helper()
+	report.PQReadiness = readiness.Assess(list.All(), report)
+	judge.Host(list.All(), policy.BuiltIn(use, list.All()), report)
+	var text bytes.Buffer
+	if err := output.WriteHostText(list.All(), &text, report); err != nil {
+		t.Fatal(err)
+	}
+	parts := []string{text.String(), "=== VERDICTS ===", indented(t, report.Verdicts)}
+	if use == policy.Standard { // the CBOM does not depend on the policy
+		parts = append(parts, "=== CBOM ===", indented(t, cbom.BuildHost(list.All(), report)))
+	}
+	compareWithCopy(t, copyName, strings.Join(parts, "\n"))
 }
