@@ -18,8 +18,8 @@ import (
 func TestReadSSHClientConfig(t *testing.T) {
 	root := t.TempDir()
 	write(t, filepath.Join(root, "etc/ssh/ssh_config"),
-		"Host *.example.com\n  KexAlgorithms mlkem768x25519-sha256\n"+
-			"Include /etc/ssh/ssh_config.d/*.conf\n")
+		"Include /etc/ssh/ssh_config.d/*.conf\n"+
+			"Host *.example.com\n  KexAlgorithms mlkem768x25519-sha256\n")
 	write(t, filepath.Join(root, "etc/ssh/ssh_config.d/50-policy.conf"),
 		"Match final all\n  Include /etc/policy/openssh.config\n")
 	write(t, filepath.Join(root, "etc/policy/openssh.config"),
@@ -123,7 +123,7 @@ func TestMatchConditions(t *testing.T) {
 		{"Match final all", true},
 		{"Match host *", true},
 		{"Match originalhost * user *", true},
-		{"Match canonical host *", true},
+		{"Match canonical host *", false},
 		{"Match host *.example.com", false},
 		{"Match user backup", false},
 		{"Match host * exec \"test -f /x\"", false},

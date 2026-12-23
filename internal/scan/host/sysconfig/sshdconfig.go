@@ -208,9 +208,10 @@ func sshdLine(line string) (keyword, value string) {
 	keyword = line[:end]
 	value = strings.TrimSpace(line[end:])
 	value = strings.TrimSpace(strings.TrimPrefix(value, "="))
-	if comment := strings.Index(value, " #"); comment >= 0 {
-		value = strings.TrimSpace(value[:comment])
+	for _, comment := range []string{" #", "\t#"} {
+		value, _, _ = strings.Cut(value, comment)
 	}
+	value = strings.TrimSpace(value)
 	if !strings.EqualFold(keyword, "include") {
 		value = strings.Trim(value, `"`)
 	}

@@ -74,7 +74,7 @@ func TestSwanctl(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "/etc/swanctl/swanctl.conf", `# main file
 connections {
-    template {
+    template { # it says no version, so both
         proposals = aes256gcm16-prfsha384-ecp256-ke1_mlkem768
     }
 }
@@ -85,6 +85,7 @@ secrets {
 `)
 	write(t, root, "/etc/swanctl/conf.d/b.conf", `connections {
     site-b : connections.template {
+        version = 2
         remote_addrs = 192.0.2.1
         children {
             net {
@@ -116,6 +117,9 @@ secrets {
 	}
 	if !reflect.DeepEqual(siteB.ESPProposals, []string{"aes256gcm16-ecp256"}) || siteB.IKEVersion != "IKEv2" {
 		t.Errorf("site-b: %+v", siteB)
+	}
+	if got["template"].IKEVersion != "IKEv1 or IKEv2" {
+		t.Errorf("no version: %+v", got["template"])
 	}
 	if got["old-peer"].IKEVersion != "IKEv1" || got["old-peer"].Proposals != "" {
 		t.Errorf("old-peer: %+v", got["old-peer"])

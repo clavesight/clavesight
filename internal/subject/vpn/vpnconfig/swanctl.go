@@ -16,8 +16,9 @@ package vpnconfig
 // "#" starts a comment, "include PATTERN" reads other files where it
 // stands (the default file has "include conf.d/*.conf"), and a section can
 // copy the settings of others: "site-b : connections.template { ... }".
-// Each connection's IKE version (default 2) and proposals (default
-// "default", strongSwan's built-in list) are what matter here.
+// Each connection's IKE version and proposals (default "default", strongSwan's
+// built-in list) are what matter here. Without a version, a connection starts
+// IKEv2 but accepts IKEv1 too (strongSwan 6.0.6 lists it as "IKEv1/2").
 
 import (
 	"errors"
@@ -113,12 +114,12 @@ func ReadSwanctl(root, path string) *SwanctlResult {
 	}
 	connections := tree.child("connections")
 	for _, c := range connections.children {
-		connection := IKEConnection{Software: "strongSwan", Name: c.name, IKEVersion: "IKEv2"}
+		connection := IKEConnection{Software: "strongSwan", Name: c.name, IKEVersion: "IKEv1 or IKEv2"}
 		connection.File = c.files["@"]
 		if version, _ := lookup(tree, c, "version"); version == "1" {
 			connection.IKEVersion = "IKEv1"
-		} else if version == "0" {
-			connection.IKEVersion = "IKEv1 or IKEv2"
+		} else if version == "2" {
+			connection.IKEVersion = "IKEv2"
 		}
 		connection.Proposals, connection.ProposalsFile = lookup(tree, c, "proposals")
 		connection.Parsed = ParseStrongSwan(connection.Proposals)
@@ -139,15 +140,16 @@ func ReadSwanctl(root, path string) *SwanctlResult {
 // lookup gives a section's setting, or else that of the sections it copies
 // (in order, and theirs in turn), with the file it was set in.
 func lookup(tree, s *swanSection, key string) (value, file string) {
-	return lookupDepth(tree, s, key, 0)
+	return lookupCopied(tree, s, key, map[*swanSection]bool{})
 }
 
-func lookupDepth(tree, s *swanSection, key string, depth int) (string, string) {
+func lookupCopied(tree, s *swanSection, key string, seen map[*swanSection]bool) (string, string) {
+	if seen[s] { // sections may name each other
+		return "", ""
+	}
+	seen[s] = true
 	if value, set := s.settings[key]; set {
 		return value, s.files[key]
-	}
-	if depth > 8 { // a template naming itself would never end
-		return "", ""
 	}
 	for _, template := range s.templates {
 		section := tree
@@ -159,7 +161,7 @@ func lookupDepth(tree, s *swanSection, key string, depth int) (string, string) {
 		if section == nil {
 			continue
 		}
-		if value, file := lookupDepth(tree, section, key, depth+1); value != "" {
+		if value, file := lookupCopied(tree, section, key, seen); value != "" {
 			return value, file
 		}
 	}
