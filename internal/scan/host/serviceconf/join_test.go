@@ -15,19 +15,40 @@ func TestJoinBackslashed(t *testing.T) {
 	}
 }
 
-func TestJoinStatements(t *testing.T) {
-	lines := strings.Split(`server
-{
-    ssl_protocols # the versions
-        TLSv1.2
-        TLSv1.3; # both
-    content_by_lua_block {
-        local x = 1
-    }
-}`, "\n")
-	joinStatements(lines)
-	want := []string{"server {", "", "ssl_protocols TLSv1.2 TLSv1.3;", "", "", "content_by_lua_block {", "local x = 1", "}", "}"}
+func TestJoinCommas(t *testing.T) {
+	lines := strings.Split("a.test, # first\n\n# between\n  b.test,\nc.test {\nx\nlast,", "\n")
+	joinCommas(lines)
+	want := []string{"a.test, b.test, c.test {", "", "# between", "", "", "x", "last,"}
 	if !slices.Equal(lines, want) {
 		t.Errorf("got %q, want %q", lines, want)
+	}
+}
+
+func TestJoinContinued(t *testing.T) {
+	lines := strings.Split(" starts\na = b,\n# note\n\n c\n\td\ne", "\n")
+	joinContinued(lines)
+	want := []string{" starts", "a = b, c d", "# note", "", "", "", "e"}
+	if !slices.Equal(lines, want) {
+		t.Errorf("got %q, want %q", lines, want)
+	}
+}
+
+func TestJoinFolded(t *testing.T) {
+	lines := strings.Split(" starts\nname: a\r\n b\n  c\nother: d", "\n")
+	joinFolded(lines)
+	want := []string{" starts", "name: ab c", "", "", "other: d"}
+	if !slices.Equal(lines, want) {
+		t.Errorf("got %q, want %q", lines, want)
+	}
+}
+
+func TestJoinFirstWords(t *testing.T) {
+	for line, want := range map[string]string{
+		"tls certfile = /a b": "tls_certfile = /a b", "workgroup = A B": "workgroup = A B", "a=b c d": "a=b c d",
+		"# tls certfile = /a": "# tls certfile = /a", "; tls certfile = /a": "; tls certfile = /a", "one two": "one two",
+	} {
+		if got := joinFirstWords(line); got != want {
+			t.Errorf("%q: %q, want %q", line, got, want)
+		}
 	}
 }

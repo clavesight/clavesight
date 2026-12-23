@@ -43,15 +43,10 @@ func (s webServer) read(root string) []servicereport.Setting {
 
 // setting makes a report's setting of a line, if it is one that is kept.
 func (s webServer) setting(line serviceconf.Line) (servicereport.Setting, bool) {
-	// nginx allows more than one directive on a line: stop at the first ";".
 	values := []string{}
 	for _, value := range line.Values {
-		before, _, ended := strings.Cut(value, ";")
-		if before = strings.Trim(before, `"'`); before != "" {
-			values = append(values, before)
-		}
-		if ended {
-			break
+		if value = strings.Trim(value, `"'`); value != "" {
+			values = append(values, value)
 		}
 	}
 	kept := slices.Contains(s.settings, line.Word) ||

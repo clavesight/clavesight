@@ -48,9 +48,16 @@ type Layout struct {
 	// Backslash: a line that ends in "\" carries on onto the next one
 	// (Apache).
 	Backslash bool
-	// Semicolons: a setting ends at ";", "{" or "}", so may be written over
-	// several lines (nginx).
+	// Commas: a line that ends in "," carries on onto the next one (Caddy's
+	// site addresses).
+	Commas bool
+	// Semicolons: a setting ends at ";", "{" or "}", whatever its lines
+	// (nginx; see nginxtext.go).
 	Semicolons bool
+	// FolderFiles is how the names end of the files that count when a folder
+	// is included (".cnf" for MySQL), so that a "tls.cnf.bak" does not. Empty
+	// means every file.
+	FolderFiles string
 	// Several: one value may name several things, separated by commas or
 	// spaces (Postfix's lists).
 	Several bool
@@ -203,8 +210,8 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	if c.layout.Backslash {
 		joinBackslashed(lines)
 	}
-	if c.layout.Semicolons {
-		joinStatements(lines)
+	if c.layout.Commas {
+		joinCommas(lines)
 	}
 	if c.layout.LDIF {
 		joinFolded(lines)
@@ -215,17 +222,8 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	var found []Line
 	var later []string // included files to read after this one
 	section := ""
-	for number, line := range lines {
-		if c.layout.LDIF {
-			line = strings.Replace(line, ": ", " ", 1)
-		}
-		if c.layout.JoinWords {
-			line = joinFirstWords(line)
-		}
-		word, values := splitLine(line, c.layout.Several)
-		if word == "" {
-			continue
-		}
+	for _, entry := range c.settings(string(data), lines) {
+		word, values := entry.word, entry.values
 		include := slices.Contains(c.layout.Include, word)
 		if len(c.layout.Sections) > 0 {
 			if strings.HasPrefix(word, "[") {
@@ -240,7 +238,7 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			values = c.replaceMacros(values)
 		}
 		if !include {
-			line := Line{Word: word, Values: values, Number: number + 1, Block: block}
+			line := Line{Word: word, Values: values, Number: entry.number, Block: block}
 			if c.layout.Blocks != BlocksNone {
 				block = c.trackBlocks(&line, block)
 			}
@@ -261,6 +259,27 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	for _, match := range later {
 		c.read(match, depth+1, nil, visit)
 	}
+}
+
+// settings splits a file into its settings. text is the file, and lines the
+// same with the lines that carry on already joined.
+func (c *Config) settings(text string, lines []string) []setting {
+	if c.layout.Semicolons {
+		return nginxSettings(text)
+	}
+	settings := []setting{}
+	for number, line := range lines {
+		if c.layout.LDIF {
+			line = strings.Replace(line, ": ", " ", 1)
+		}
+		if c.layout.JoinWords {
+			line = joinFirstWords(line)
+		}
+		if word, values := splitLine(line, c.layout.Several); word != "" {
+			settings = append(settings, setting{word: word, values: values, number: number + 1})
+		}
+	}
+	return settings
 }
 
 // trackBlocks looks at a line for the start or end of a block, and gives the
@@ -342,8 +361,10 @@ func (c *Config) Absolute(name string) string {
 }
 
 // Expand turns an include value or a file value into the files it names:
-// wildcards are expanded and a folder is read as every file in it. A name
-// that matches nothing is given as it is, so it can be reported as missing.
+// wildcards are expanded and a folder is read as every file in it (those of
+// the layout's FolderFiles). As in a shell, a wildcard does not match a hidden
+// file. A name that matches nothing is given as it is, so it can be reported as
+// missing.
 func (c *Config) Expand(value string) []string {
 	name := c.Absolute(value)
 	if name == "" {
@@ -351,7 +372,11 @@ func (c *Config) Expand(value string) []string {
 	}
 	matches := rootfs.Glob(c.root, name)
 	files := []string{}
+	hidden := strings.HasPrefix(filepath.Base(name), ".")
 	for _, match := range matches {
+		if !hidden && strings.HasPrefix(filepath.Base(match), ".") {
+			continue
+		}
 		info, err := rootfs.Stat(c.root, match)
 		if err != nil {
 			continue
@@ -359,7 +384,7 @@ func (c *Config) Expand(value string) []string {
 		if info.IsDir() {
 			entries, _ := rootfs.ReadDir(c.root, match)
 			for _, entry := range entries {
-				if !entry.IsDir() {
+				if !entry.IsDir() && strings.HasSuffix(entry.Name(), c.layout.FolderFiles) {
 					files = append(files, match+"/"+entry.Name())
 				}
 			}
@@ -412,30 +437,37 @@ func joinBackslashed(lines []string) {
 	}
 }
 
-// joinStatements puts a setting written over several lines onto its first
-// line: it carries on until a line that ends in ";", "{" or "}". Comments are
-// taken off first. A line that starts with "}" always begins anew, so that
-// text which is not nginx's (a Lua block's) cannot swallow a block's end.
-func joinStatements(lines []string) {
-	open := -1 // the line whose setting is not finished
+// joinCommas puts a line that ends in "," and the ones that carry it on
+// together, and leaves those empty, so that line numbers stay as they were.
+func joinCommas(lines []string) {
+	first := -1
 	for i, line := range lines {
-		text := strings.TrimSpace(line)
-		if comment := strings.Index(text, " #"); comment >= 0 {
-			text = strings.TrimSpace(text[:comment])
-		}
+		text := strings.TrimSpace(withoutComment(line))
 		switch {
-		case text == "" || strings.HasPrefix(text, "#"):
+		case text == "":
 			continue
-		case open >= 0 && !strings.HasPrefix(text, "}"):
-			lines[open] += " " + text
+		case first >= 0:
+			lines[first] += " " + text
 			lines[i] = ""
-		default:
-			open, lines[i] = i, text
+		case strings.HasSuffix(text, ","):
+			first = i
+			lines[i] = text
 		}
-		if strings.HasSuffix(text, ";") || strings.HasSuffix(text, "{") || strings.HasSuffix(text, "}") {
-			open = -1
+		if !strings.HasSuffix(text, ",") {
+			first = -1
 		}
 	}
+}
+
+// withoutComment takes off a comment: a "#" that starts the line or follows a
+// space or tab, and what comes after it.
+func withoutComment(line string) string {
+	for i := range line {
+		if line[i] == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
+			return line[:i]
+		}
+	}
+	return line
 }
 
 // joinFolded undoes LDIF's folding of long lines: a line that starts with one
@@ -469,14 +501,7 @@ func joinFirstWords(line string) string {
 // "=" between the two and the "<" Dovecot puts before a file name are
 // removed. several: a value may be a list separated by commas or spaces.
 func splitLine(line string, several bool) (word string, values []string) {
-	line = strings.TrimSpace(line)
-	if line == "" || strings.HasPrefix(line, "#") {
-		return "", nil
-	}
-	if comment := strings.Index(line, " #"); comment >= 0 {
-		line = line[:comment]
-	}
-	line = strings.TrimSuffix(strings.TrimSpace(line), ";")
+	line = strings.TrimSuffix(strings.TrimSpace(withoutComment(line)), ";")
 	end := strings.IndexAny(line, " \t=")
 	if end < 0 {
 		return strings.ToLower(line), nil
