@@ -81,7 +81,10 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 		managers  = map[string]string{}       // key manager -> key store
 		contexts  = map[string]string{}       // SSL context -> key manager
 		bindings  = map[string]int{}          // socket binding -> port
+		fixed     = map[string]bool{}         // socket bindings that the offset does not move
+		sites     = map[string][]string{}     // SNI context -> the host names it maps
 		offset    int
+		sni       string // the SNI context being read
 		store     string // the key store or realm being read
 	)
 	decoder := xmltext.NewDecoder(bytes.NewReader(data))
@@ -103,6 +106,12 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 				managers[attribute(element, "name")] = attribute(element, "key-store")
 			case "server-ssl-context":
 				contexts[attribute(element, "name")] = attribute(element, "key-manager")
+			case "server-ssl-sni-context":
+				// It chooses another context by the name the client sends.
+				sni = attribute(element, "name")
+				contexts[sni] = contexts[attribute(element, "default-ssl-context")]
+			case "sni-mapping":
+				sites[sni] = append(sites[sni], sniHost(attribute(element, "host")))
 			case "https-listener":
 				listeners = append(listeners, wildFlyListener{
 					binding: attribute(element, "socket-binding"), sslContext: attribute(element, "ssl-context"),
@@ -112,6 +121,7 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 			case "socket-binding":
 				if port, err := strconv.Atoi(propertyDefault(attribute(element, "port"))); err == nil {
 					bindings[attribute(element, "name")] = port
+					fixed[attribute(element, "name")] = attribute(element, "fixed-port") == "true"
 				}
 			case "file": // inside a key-store
 				if store != "" {
@@ -142,10 +152,13 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 	result := []WebPort{}
 	for _, listener := range listeners {
 		port, found := bindings[listener.binding]
-		if !found || port+offset < 1 || port+offset > 65535 {
+		if !fixed[listener.binding] {
+			port += offset
+		}
+		if !found || port < 1 || port > 65535 {
 			continue
 		}
-		entry := WebPort{Port: port + offset, Names: []string{}, Skipped: []string{}}
+		entry := WebPort{Port: port, Names: []string{}, Skipped: []string{}}
 		key := "realm:" + listener.realm
 		if listener.sslContext != "" {
 			key = managers[contexts[listener.sslContext]]
@@ -159,6 +172,7 @@ func wildFlyPorts(root, base string, data []byte) []WebPort {
 				entry.Add(keystoreNames(root, file, passwords))
 			}
 		}
+		entry.Add(sites[listener.sslContext])
 		result = append(result, entry)
 	}
 	return result
@@ -173,7 +187,14 @@ func wildFlyFile(base string, s wildFlyStore) string {
 		"jboss.server.data.dir":   path.Join(base, "data"),
 		"jboss.home.dir":          path.Dir(base), // the base is "<home>/standalone"
 	}
+	// The folder may be written in the path itself: "${jboss.home.dir}/x.p12".
+	for name, folder := range folders {
+		s.file = strings.ReplaceAll(s.file, "${"+name+"}", folder)
+	}
+	s.file = propertyDefault(s.file)
 	switch {
+	case s.file == "", strings.Contains(s.file, "${"):
+		return ""
 	case path.IsAbs(s.file):
 		return path.Clean(s.file)
 	case s.relativeTo == "":
@@ -184,6 +205,17 @@ func wildFlyFile(base string, s wildFlyStore) string {
 		return path.Join(s.relativeTo, s.file)
 	}
 	return ""
+}
+
+// sniHost gives the host name of an SNI mapping, which is written as a regular
+// expression: "shop\\.example\\.com" is that one name, and any other pattern is
+// marked with "~", as nginx's are, so that it is said to be skipped.
+func sniHost(pattern string) string {
+	name := strings.ReplaceAll(pattern, `\.`, ".")
+	if strings.ContainsAny(name, `\^$*+?()[]{}|`) {
+		return "~" + pattern
+	}
+	return name
 }
 
 // propertyDefault turns "${name:default}" into "default", and leaves other

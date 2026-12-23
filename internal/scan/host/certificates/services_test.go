@@ -207,7 +207,7 @@ func TestMoreServices(t *testing.T) {
 func TestLastCertificateWins(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "/etc/postgresql/17/main/postgresql.conf", []byte(
-		"ssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\ninclude_dir = 'conf.d'\n"))
+		"ssl = on\nssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\ninclude_dir = 'conf.d'\n"))
 	write(t, root, "/etc/postgresql/17/main/conf.d/ssl.conf", []byte("ssl_cert_file = '/srv/tls/own.pem'\n"))
 	write(t, root, "/srv/tls/default.pem", certPEM(t, "default.example.test", false))
 	write(t, root, "/srv/tls/own.pem", certPEM(t, "own.example.test", false))
@@ -218,7 +218,7 @@ func TestLastCertificateWins(t *testing.T) {
 
 	// What follows the include line wins over the file it names.
 	write(t, root, "/etc/postgresql/17/main/postgresql.conf", []byte(
-		"include_dir = 'conf.d'\nssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\n"))
+		"ssl = on\ninclude_dir = 'conf.d'\nssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\n"))
 	uses = ReadServices(root)
 	if len(uses) != 1 || uses[0].Certificate != "/srv/tls/default.pem" || uses[0].Key != "/srv/tls/default.key" {
 		t.Errorf("want only default.pem, got %+v", uses)

@@ -59,6 +59,7 @@ func JettyPorts(root, base string) []WebPort {
 	if store == "" {
 		store = "etc/keystore.p12" // Jetty's own default
 	}
+	store = strings.ReplaceAll(store, "${jetty.base}", base)
 	if !path.IsAbs(store) {
 		store = path.Join(base, store)
 	}
@@ -101,6 +102,26 @@ func namesIn(data []byte, passwords []string) []string {
 	return nil
 }
 
+// pemNames gives the DNS names of a server's certificate in PEM (or DER): the
+// first in the data, as those after it are the CAs that signed it. nil if there
+// is none.
+func pemNames(data []byte) []string {
+	found, _ := certread.ParseCertificates(data)
+	if len(found) == 0 {
+		return nil
+	}
+	return found[0].DNSNames
+}
+
+// pemFileNames is pemNames for a file.
+func pemFileNames(root, file string) []string {
+	data, err := rootfs.ReadFile(root, file, maxKeystore)
+	if err != nil {
+		return nil
+	}
+	return pemNames(data)
+}
+
 func contains(list []string, item string) bool {
 	for _, s := range list {
 		if s == item {
@@ -125,7 +146,8 @@ func certificateNames(certificates []*x509.Certificate) []string {
 
 // jettySettings reads the "name=value" lines of the base folder's start.ini
 // and start.d/*.ini (in name order), and the modules they turn on
-// ("--module=ssl,http2" or "--add-modules=ssl"). A later file's value stands.
+// ("--module=ssl,http2" or "--add-modules=ssl"). A later file's value stands,
+// but one written "name?=value" counts only if there is none yet.
 func jettySettings(root, base string) (settings map[string]string, modules map[string]bool) {
 	settings, modules = map[string]string{}, map[string]bool{}
 	files := []string{path.Join(base, "start.ini")}
@@ -162,6 +184,11 @@ func jettySettings(root, base string) (settings map[string]string, modules map[s
 					modules[strings.TrimSpace(module)] = true
 				}
 			default:
+				if plain, isDefault := strings.CutSuffix(name, "?"); isDefault {
+					if name = strings.TrimSpace(plain); settings[name] != "" {
+						continue
+					}
+				}
 				settings[name] = value
 			}
 		}

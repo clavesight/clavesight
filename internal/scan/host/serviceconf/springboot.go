@@ -13,6 +13,10 @@ package serviceconf
 //	spring.ssl.bundle.jks.web.keystore.location=file:/etc/app/web.p12
 //	spring.ssl.bundle.jks.web.keystore.password=secret
 //
+// A PEM certificate is named by server.ssl.certificate, or by
+// spring.ssl.bundle.pem.web.keystore.certificate, which may also hold the
+// certificate itself. A bundle is used in place of the settings under server.ssl.
+//
 // The settings are looked for in the jar (BOOT-INF/classes) and next to it
 // (the folder holding the jar, and its config folder); a later one wins, as
 // Spring Boot's own order has it. The folder a program was started in is not
@@ -75,19 +79,17 @@ func SpringBootPorts(root, jar string) []WebPort {
 		}
 	}
 
-	// A store given directly, or by an SSL bundle.
-	location := settings["server.ssl.keystore"]
+	// A keystore or a PEM certificate, given directly or by an SSL bundle.
+	location, certificate := settings["server.ssl.keystore"], settings["server.ssl.certificate"]
 	passwords := []string{settings["server.ssl.keystorepassword"], settings["server.ssl.keypassword"]}
-	if bundle := normalKey(settings["server.ssl.bundle"]); bundle != "" && location == "" {
-		for _, kind := range []string{"jks", "pem"} {
-			prefix := "spring.ssl.bundle." + kind + "." + bundle + "."
-			if l := settings[prefix+"keystore.location"]; l != "" {
-				location = l
-				passwords = []string{settings[prefix+"keystore.password"], settings[prefix+"key.password"]}
-			}
-		}
+	bundle := settings["server.ssl.bundle"]
+	if bundle != "" {
+		name := normalKey(settingValue(bundle, ""))
+		jks := "spring.ssl.bundle.jks." + name + "."
+		location, certificate = settings[jks+"keystore.location"], settings["spring.ssl.bundle.pem."+name+".keystore.certificate"]
+		passwords = []string{settings[jks+"keystore.password"], settings[jks+"key.password"]}
 	}
-	if location == "" || strings.EqualFold(settings["server.ssl.enabled"], "false") {
+	if location == "" && certificate == "" && bundle == "" || strings.EqualFold(settings["server.ssl.enabled"], "false") {
 		return nil
 	}
 	portText := "8080" // Spring Boot's own default
@@ -99,8 +101,29 @@ func SpringBootPorts(root, jar string) []WebPort {
 		return nil
 	}
 	result := WebPort{Port: port, Names: []string{}, Skipped: []string{}}
-	if location = settingValue(location, ""); location == "" {
-		return []WebPort{result} // named by something that is not known
+	// read gives what a location names: a file in the jar, or on the disk.
+	read := func(location string) []byte {
+		location = settingValue(location, "")
+		if location == "" {
+			return nil // named by something that is not known
+		}
+		if name, found := strings.CutPrefix(location, "classpath:"); found {
+			return inJar(strings.TrimPrefix(name, "/"))
+		}
+		file := strings.TrimPrefix(location, "file:")
+		if !path.IsAbs(file) {
+			file = path.Join(folder, file)
+		}
+		data, err := rootfs.ReadFile(root, file, maxKeystore)
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	if strings.Contains(certificate, "-----BEGIN") {
+		result.Add(pemNames([]byte(certificate)))
+	} else if certificate != "" {
+		result.Add(pemNames(read(certificate)))
 	}
 
 	var known []string
@@ -109,20 +132,7 @@ func SpringBootPorts(root, jar string) []WebPort {
 			known = append(known, password)
 		}
 	}
-	var data []byte
-	switch name, found := strings.CutPrefix(location, "classpath:"); {
-	case found:
-		data = inJar(strings.TrimPrefix(name, "/"))
-	default:
-		file := strings.TrimPrefix(location, "file:")
-		if !path.IsAbs(file) {
-			file = path.Join(folder, file)
-		}
-		if loaded, err := rootfs.ReadFile(root, file, maxKeystore); err == nil {
-			data = loaded
-		}
-	}
-	if data != nil {
+	if data := read(location); data != nil {
 		result.Add(namesIn(data, known))
 	}
 	return []WebPort{result}
@@ -199,13 +209,9 @@ func settingValue(value, fallback string) string {
 // keys normalised, later values replacing earlier ones.
 func readSettings(into map[string]string, name, text string) {
 	if strings.HasSuffix(name, ".properties") {
-		for _, line := range strings.Split(text, "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" || line[0] == '#' || line[0] == '!' {
-				continue
-			}
-			if i := strings.IndexAny(line, "=:"); i > 0 {
-				into[normalKey(strings.TrimSpace(line[:i]))] = strings.TrimSpace(line[i+1:])
+		for _, line := range propertyLines(text) {
+			if key, value := splitProperty(line); key != "" {
+				into[normalKey(key)] = value
 			}
 		}
 		return
@@ -253,6 +259,9 @@ func readSettings(into map[string]string, name, text string) {
 			continue
 		}
 		started = true
-		into[normalKey(strings.Join(append(parts, key), "."))] = strings.Trim(value, `"'`)
+		if value[0] == '"' || value[0] == '\'' { // its own quotes only: the value may hold the other kind
+			value = value[1:]
+		}
+		into[normalKey(strings.Join(append(parts, key), "."))] = value
 	}
 }

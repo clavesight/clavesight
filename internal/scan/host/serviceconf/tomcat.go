@@ -22,12 +22,12 @@ package serviceconf
 // password written beside it (certificateKeystorePassword,
 // certificateKeyPassword or keystorePass) opens that keystore, as in
 // jetty.go; it is not kept. A password given as ${property} is not known, so
-// that keystore stays closed.
+// that keystore stays closed. A PEM certificate (certificateFile, or the older
+// SSLCertificateFile on the Connector) gives its names as well.
 
 import (
 	"bytes"
 	"encoding/xml"
-	"io"
 	"path"
 	"strconv"
 	"strings"
@@ -61,38 +61,40 @@ func tomcatPorts(root, home string, data []byte) []WebPort {
 	decoder.Entity = xml.HTMLEntity
 	result := []WebPort{}
 	var current *WebPort
+	offset := 0 // what the Server adds to each port
 	for {
 		token, err := decoder.Token()
 		if err != nil {
-			if err != io.EOF {
-				return result // what was read before the fault stands
-			}
-			return result
+			return result // the end, or a fault: what was read before it stands
 		}
 		switch element := token.(type) {
 		case xml.StartElement:
 			switch element.Name.Local {
+			case "Server":
+				offset, _ = strconv.Atoi(attribute(element, "portOffset"))
 			case "Connector":
 				current = nil
 				port, err := strconv.Atoi(attribute(element, "port"))
+				port += offset
 				if err == nil && port > 0 && port < 65536 && strings.EqualFold(attribute(element, "SSLEnabled"), "true") {
 					result = append(result, WebPort{Port: port, Names: []string{}, Skipped: []string{}})
 					current = &result[len(result)-1]
 					// The older way: the keystore is set on the Connector.
 					current.Add(tomcatKeystore(root, home, attribute(element, "keystoreFile"),
 						attribute(element, "keystorePass"), attribute(element, "keyPass")))
+					current.Add(tomcatPEM(root, home, attribute(element, "SSLCertificateFile")))
 				}
-			case "Certificate":
-				if current != nil {
-					current.Add(tomcatKeystore(root, home, attribute(element, "certificateKeystoreFile"),
-						attribute(element, "certificateKeystorePassword"), attribute(element, "certificateKeyPassword")))
+			case "Certificate", "SSLHostConfig":
+				// An SSLHostConfig may name its one certificate itself.
+				if current == nil {
+					break
 				}
-			case "SSLHostConfig":
-				if current != nil {
-					if name := attribute(element, "hostName"); name != "" && name != "_default_" {
-						current.Add([]string{name})
-					}
+				if name := attribute(element, "hostName"); name != "" && name != "_default_" {
+					current.Add([]string{name})
 				}
+				current.Add(tomcatKeystore(root, home, attribute(element, "certificateKeystoreFile"),
+					attribute(element, "certificateKeystorePassword"), attribute(element, "certificateKeyPassword")))
+				current.Add(tomcatPEM(root, home, attribute(element, "certificateFile")))
 			}
 		case xml.EndElement:
 			if element.Name.Local == "Connector" {
@@ -116,14 +118,8 @@ func attribute(element xml.StartElement, name string) string {
 // names, nil if it names none. The two passwords are the ones written for
 // it; one given as ${property} is left out.
 func tomcatKeystore(root, home, file, storePassword, keyPassword string) []string {
-	file = strings.TrimPrefix(strings.TrimSpace(file), "file:")
-	// Usually the same folder, and the one that is known.
-	file = strings.NewReplacer("${catalina.base}", home, "${catalina.home}", home).Replace(file)
-	if file == "" || strings.Contains(file, "${") {
+	if file = tomcatFile(home, file); file == "" {
 		return nil
-	}
-	if !path.IsAbs(file) {
-		file = path.Join(home, file)
 	}
 	var passwords []string
 	for _, password := range []string{storePassword, keyPassword} {
@@ -132,4 +128,28 @@ func tomcatKeystore(root, home, file, storePassword, keyPassword string) []strin
 		}
 	}
 	return keystoreNames(root, file, passwords)
+}
+
+// tomcatPEM gives the names in the PEM certificate a Certificate or Connector
+// names, nil if it names none.
+func tomcatPEM(root, home, file string) []string {
+	if file = tomcatFile(home, file); file == "" {
+		return nil
+	}
+	return pemFileNames(root, file)
+}
+
+// tomcatFile gives the path of a file as server.xml names it, "" if it names
+// none or it cannot be told.
+func tomcatFile(home, file string) string {
+	file = strings.TrimPrefix(strings.TrimSpace(file), "file:")
+	// Usually the same folder, and the one that is known.
+	file = strings.NewReplacer("${catalina.base}", home, "${catalina.home}", home).Replace(file)
+	if file == "" || strings.Contains(file, "${") {
+		return ""
+	}
+	if !path.IsAbs(file) {
+		file = path.Join(home, file)
+	}
+	return file
 }

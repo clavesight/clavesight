@@ -17,6 +17,10 @@ package serviceconf
 //	https-key-store-file=/etc/keycloak/server.p12
 //	https-key-store-password=secret
 //
+// A PEM certificate is named by quarkus.http.ssl.certificate.files, by
+// quarkus.tls.key-store.pem.<name>.cert, or, for Keycloak, by
+// https-certificate-file.
+//
 // The settings are looked for in the jar the program started from
 // (quarkus-run.jar), in the jars of the application beside it (app/), and in
 // the config folder next to it or the one above, and (for Keycloak) the conf
@@ -31,8 +35,9 @@ package serviceconf
 // in jetty.go; it is not kept.
 
 import (
+	"maps"
 	"path"
-	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,6 +86,7 @@ func QuarkusPorts(root, jar string) []WebPort {
 		readSettings(keycloak, "keycloak.properties", string(data))
 		for key, to := range map[string]string{
 			"httpsport":             "quarkus.http.sslport",
+			"httpscertificatefile":  "quarkus.http.ssl.certificate.files",
 			"httpskeystorefile":     "quarkus.http.ssl.certificate.keystorefile",
 			"httpskeystorepassword": "quarkus.http.ssl.certificate.keystorepassword",
 		} {
@@ -93,7 +99,9 @@ func QuarkusPorts(root, jar string) []WebPort {
 	// The keystore the settings name, and the passwords written for it.
 	file := settings["quarkus.http.ssl.certificate.keystorefile"]
 	passwords := []string{settings["quarkus.http.ssl.certificate.keystorepassword"], settings["quarkus.http.ssl.certificate.keystorekeypassword"]}
-	if file == "" {
+	pems := strings.Split(settings["quarkus.http.ssl.certificate.files"]+","+settings["quarkus.http.ssl.certificate.file"], ",")
+	pems = slices.DeleteFunc(pems, func(name string) bool { return strings.TrimSpace(name) == "" })
+	if file == "" && len(pems) == 0 {
 		prefix := "quarkus.tls."
 		if name := normalKey(settings["quarkus.http.tlsconfigurationname"]); name != "" {
 			prefix += name + "."
@@ -104,8 +112,13 @@ func QuarkusPorts(root, jar string) []WebPort {
 				passwords = []string{settings[prefix+"keystore."+kind+".password"], settings[prefix+"keystore."+kind+".keypassword"]}
 			}
 		}
+		for _, key := range slices.Sorted(maps.Keys(settings)) {
+			if name, found := strings.CutPrefix(key, prefix+"keystore.pem."); found && strings.HasSuffix(name, ".cert") {
+				pems = append(pems, settings[key])
+			}
+		}
 	}
-	if file == "" {
+	if file == "" && len(pems) == 0 {
 		return nil
 	}
 	portText := "8443" // Quarkus's own default
@@ -124,19 +137,26 @@ func QuarkusPorts(root, jar string) []WebPort {
 			known = append(known, password)
 		}
 	}
-	file = strings.TrimPrefix(settingValue(file, ""), "file:")
-	if strings.HasPrefix(file, "classpath:") || file == "" {
-		return []WebPort{result} // inside the application, not read
-	}
-	candidates := []string{file}
-	if !path.IsAbs(file) {
-		candidates = []string{path.Join(folder, file), path.Join(above, file)}
-	}
-	for _, candidate := range candidates {
-		if names := keystoreNames(root, filepath.ToSlash(candidate), known); names != nil {
-			result.Add(names)
-			break
+	// add takes the names of the first file of that name that can be read.
+	add := func(file string, read func(file string) []string) {
+		file = strings.TrimPrefix(settingValue(file, ""), "file:")
+		if strings.HasPrefix(file, "classpath:") || file == "" {
+			return // inside the application, not read
 		}
+		candidates := []string{file}
+		if !path.IsAbs(file) {
+			candidates = []string{path.Join(folder, file), path.Join(above, file)}
+		}
+		for _, candidate := range candidates {
+			if names := read(candidate); names != nil {
+				result.Add(names)
+				return
+			}
+		}
+	}
+	add(file, func(file string) []string { return keystoreNames(root, file, known) })
+	for _, pem := range pems {
+		add(pem, func(file string) []string { return pemFileNames(root, file) })
 	}
 	return []WebPort{result}
 }
