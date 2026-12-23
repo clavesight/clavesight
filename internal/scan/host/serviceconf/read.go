@@ -50,6 +50,8 @@ type Layout struct {
 	// Semicolons: a setting ends at ";", "{" or "}", whatever its lines
 	// (nginx; see nginxtext.go).
 	Semicolons bool
+	// Lighttpd: the file is in lighttpd's own language (see lighttpdtext.go).
+	Lighttpd bool
 	// FolderFiles is how the names end of the files that count when a folder
 	// is included (".cnf" for MySQL), so that a "tls.cnf.bak" does not. Empty
 	// means every file.
@@ -285,6 +287,12 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 func (c *Config) settings(text string, lines []string) []setting {
 	if c.layout.Semicolons {
 		return nginxSettings(text)
+	}
+	if c.layout.Lighttpd {
+		if c.macros == nil {
+			c.macros = map[string]string{}
+		}
+		return lighttpdSettings(text, c.macros)
 	}
 	settings := []setting{}
 	for number, line := range lines {

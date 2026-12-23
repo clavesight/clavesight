@@ -14,12 +14,16 @@ func FuzzRead(f *testing.F) {
 	f.Add("frontend w\n bind :1,[::1]:2 ssl curves\n}\n{\nremote x {\n ssl = no\n")
 	f.Add("smtpd_tls_security_level = may\ntls_eecdh_auto_curves =\n  X\ninet_interfaces = <; ,\nlocal_interfaces = <;\n")
 	f.Add("curves = X\n[a]\naccept = :1\noptions = -NO_\n[\nconfig = MaxProtocol:\nclient = yes\ntls-version-max\n")
+	f.Add("ssl.engine=\"enable\"\nssl.openssl.ssl-conf-cmd=(\"Protocol\"=>\"-\",\"x\"\nserver.bind=\"\"\n")
+	f.Add("https_port\nhttps_port : options tls-dh=:\ntls-port 1\nbind -\ntls-protocols\ncert\nec-curve-name\nlistening-ip\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
 		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",
-		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf"}
+		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf", "/etc/lighttpd/lighttpd.conf", "/etc/squid/squid.conf",
+		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf"}
 	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
-		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel"}
+		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel",
+		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver"}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		for _, program := range programs {
@@ -44,6 +48,8 @@ func FuzzJudge(f *testing.F) {
 	f.Add("Exim", "tls_eccurve", "<;", "-1")
 	f.Add("stunnel", "options", "-NO_", "")
 	f.Add("OpenVPN", "tls-version-min", "", "")
+	f.Add("lighttpd", "ssl.openssl.ssl-conf-cmd", "Protocol", "")
+	f.Add("Squid", "https_port tls-dh", ":", "")
 	f.Fuzz(func(t *testing.T, service, name, value, version string) {
 		s := servicereport.Setting{Service: service, Name: name, Value: value, Version: version}
 		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{s}}
