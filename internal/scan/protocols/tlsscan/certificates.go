@@ -25,6 +25,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"time"
 )
 
 // certificateCollection remembers each distinct certificate chain we see.
@@ -287,4 +288,18 @@ func (s *Scanner) fetchCertificatesWithStandardTLS() (tls.ConnectionState, error
 		return tls.ConnectionState{}, err
 	}
 	return tlsConn.ConnectionState(), nil
+}
+
+// standardTLSTwice makes the connection again, after a wait, if the server
+// hung up on it: it may be turning us away (see turnedaway.go).
+func (s *Scanner) standardTLSTwice() (tls.ConnectionState, error) {
+	state, err := s.fetchCertificatesWithStandardTLS()
+	if err != nil && hungUp(err) && s.answered && s.blocked == nil {
+		time.Sleep(turnedAwayWaits[0])
+		if again, errAgain := s.fetchCertificatesWithStandardTLS(); errAgain == nil {
+			s.turnedAway = true
+			return again, nil
+		}
+	}
+	return state, err
 }

@@ -106,7 +106,7 @@ func (c Checker) Check() *httpreport.Report {
 	page, _ := io.ReadAll(io.LimitReader(response.Body, maxPageBytes))
 
 	report.Status = response.Status
-	for _, service := range strings.Split(response.Header.Get("Alt-Svc"), ",") {
+	for _, service := range strings.Split(strings.Join(response.Header.Values("Alt-Svc"), ","), ",") {
 		if service = strings.TrimSpace(service); strings.HasPrefix(service, "h3=") {
 			report.HTTP3 = service
 			break
