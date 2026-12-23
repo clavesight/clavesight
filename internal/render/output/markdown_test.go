@@ -35,6 +35,31 @@ const hostile = "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.e
 // are: each is dangerous only without the backslash that escapes it.
 var unescaped = []string{"\x1b", "](javascript", "![pic]", "<script>", "`code", "*bold*", "_it_", "~~gone~~", "&amp;", "| cell"}
 
+// The patterns of checkMarkdownIsSafe, made once: it looks at every line of
+// long reports.
+var (
+	ownLink      = regexp.MustCompile(`^\]\(#[\p{L}\p{N}_-]+\)`)
+	linkMiddle   = regexp.MustCompile(`(^|[^\\])\]\(`)
+	emptyRow     = regexp.MustCompile(`^\|( +\|)+$`)
+	headingStart = regexp.MustCompile(`^#{1,4} `)
+)
+
+// isUnescaped says whether a piece is in a text with no backslash before it.
+// (A pattern would do, but takes a second over the longest reports.)
+func isUnescaped(text, piece string) bool {
+	for at := 0; ; {
+		next := strings.Index(text[at:], piece)
+		if next < 0 {
+			return false
+		}
+		at += next
+		if at == 0 || text[at-1] != '\\' {
+			return true
+		}
+		at++
+	}
+}
+
 // checkMarkdownIsSafe fails the test if any hostile piece got through, or
 // if any line is not one that clavesight itself writes.
 func checkMarkdownIsSafe(t *testing.T, markdown string) {
@@ -42,15 +67,14 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 	for _, bad := range unescaped {
 		// An escaped character has a backslash in front, so only a match
 		// with no backslash before it is a problem.
-		if regexp.MustCompile(`(^|[^\\])` + regexp.QuoteMeta(bad)).MatchString(markdown) {
+		if isUnescaped(markdown, bad) {
 			t.Errorf("the Markdown contains %q unescaped:\n%s", bad, markdown)
 		}
 	}
 	// The only links clavesight writes are the host report's contents,
 	// to a heading of the same page: "](#" and letters, digits and
 	// hyphens. Hostile text has its brackets escaped, so it makes none.
-	ownLink := regexp.MustCompile(`^\]\(#[\p{L}\p{N}_-]+\)`)
-	for _, at := range regexp.MustCompile(`(^|[^\\])\]\(`).FindAllStringIndex(markdown, -1) {
+	for _, at := range linkMiddle.FindAllStringIndex(markdown, -1) {
 		start := at[1] - 2 // the "](" itself
 		if !ownLink.MatchString(markdown[start:]) {
 			t.Errorf("a link that is not to a heading of the page: %q", markdown[start:min(start+40, len(markdown))])
@@ -60,14 +84,14 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 	for i := 1; i < len(lines); i++ {
 		// Every table has column names, so the row above a table's
 		// separator line (|---|) is never empty.
-		if strings.HasPrefix(lines[i], "|---") && regexp.MustCompile(`^\|( +\|)+$`).MatchString(lines[i-1]) {
+		if strings.HasPrefix(lines[i], "|---") && emptyRow.MatchString(lines[i-1]) {
 			t.Errorf("a table without column names: %q", lines[i-1])
 		}
 	}
 	for _, line := range lines {
 		// A heading must be one of ours: a hash, a space, and no more than
 		// four hashes. Hostile text has its hashes escaped.
-		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,4} `).MatchString(line) {
+		if strings.HasPrefix(line, "#") && !headingStart.MatchString(line) {
 			t.Errorf("a heading that is not ours: %q", line)
 		}
 	}

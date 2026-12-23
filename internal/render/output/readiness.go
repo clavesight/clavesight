@@ -67,13 +67,8 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	fmt.Fprintln(text)
 	noteAt(text, 0, howToRead)
 
-	// On a web page, the letters the references of its rows start with (see
-	// document.refLetter): T for the totals, then one for each section.
-	defer func() { text.refLetter = "" }()
-	text.refLetter = "T"
 	writeReadinessCounts(text, report)
 
-	text.refLetter = "S"
 	heading(text, "SERVERS")
 	explain(text, "Every server in the results file, with the answers of its own summary.")
 	rows = [][]string{{"SERVER", "SERVICE", "KEY EXCHANGE", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
@@ -83,7 +78,6 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	}
 	readinessTable(text, rows, "No server scans in the results file.")
 
-	text.refLetter = "M"
 	heading(text, "MACHINES")
 	explain(text, "Every machine scanned with \"clavesight host\", with the answers of its own summary.")
 	if len(report.Machines) == 0 {
@@ -95,7 +89,6 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	}
 
 	if len(report.Images) > 0 {
-		text.refLetter = "I"
 		heading(text, "CONTAINER IMAGES")
 		explain(text, "The container images found on the machines, each judged on its own software.")
 		rows = [][]string{{"IMAGE", "MACHINE", "KEY EXCHANGE", "REASON"}}
@@ -107,7 +100,6 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	}
 
 	if len(report.Clients) > 0 {
-		text.refLetter = "C"
 		heading(text, "CLIENTS")
 		explain(text, "The clients recorded in listening mode, with the answers of their own summaries.")
 		rows = [][]string{{"CLIENT", "PROTOCOL", "KEY EXCHANGE", "CERTIFICATES ACCEPTED", "OVERALL", "REASON", "MACHINE"}}
@@ -118,7 +110,6 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 		readinessTable(text, rows, "")
 	}
 
-	text.refLetter = "N"
 	writeList(text, "NOT SCANNED", "The targets whose latest scan failed, so they have no answer.", report.NotScanned)
 }
 
@@ -234,7 +225,7 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 		}
 	}
 	if item.TPM != "" {
-		rows = append(rows, []string{"TPM:", item.TPM})
+		rows = append(rows, []string{"TPM:", strings.TrimPrefix(item.TPM, "TPM ")})
 	}
 	if len(item.Serves) > 0 {
 		rows = append(rows, []string{"Serves:", strings.Join(item.Serves, ", ")})
@@ -262,7 +253,7 @@ const maxCertificateLines = 5
 // firstFewCertificates keeps the first few certificates, and says how many
 // were left out.
 func firstFewCertificates(lines []string) []string {
-	if len(lines) <= maxCertificateLines {
+	if len(lines) <= maxCertificateLines+1 { // "1 more" would take as much room as the line
 		return lines
 	}
 	kept := slices.Clone(lines[:maxCertificateLines])
@@ -285,10 +276,20 @@ func shortenedReasons(subjects subject.Set, reasons []string) []string {
 // how many more there are where the last kept one was.
 func shortenCrowd(reasons []string, crowded subject.Crowded) []string {
 	prefix, limit, plural := crowded.Crowd()
+	starts := func(reason string) bool { return strings.HasPrefix(reason, prefix) }
+	all := 0
+	for _, reason := range reasons {
+		if starts(reason) {
+			all++
+		}
+	}
+	if all <= limit+1 { // "1 more" would take as much room as the reason
+		return reasons
+	}
 	kept := []string{}
 	count, after := 0, 0 // after: where the "and more" line goes
 	for _, reason := range reasons {
-		if strings.HasPrefix(reason, prefix) {
+		if starts(reason) {
 			count++
 			if count > limit {
 				continue
@@ -297,8 +298,5 @@ func shortenCrowd(reasons []string, crowded subject.Crowded) []string {
 		}
 		kept = append(kept, reason)
 	}
-	if more := count - limit; more > 0 {
-		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with `--format` csv, html or json)", more, plural))
-	}
-	return kept
+	return slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with `--format` csv, html or json)", all-limit, plural))
 }

@@ -29,12 +29,14 @@ func WriteMarkdown(subjects subject.Set, w io.Writer, report *netreport.Server) 
 	return writeOut(w, &text)
 }
 
-// mdHeading writes a heading of the given level (1 is the largest). The
-// text report's headings are in capitals, which is how plain text marks a
-// heading; Markdown has its own mark (#), so there they are in sentence
-// case: "KEY EXCHANGE" becomes "Key exchange" (see sentenceCase).
+// mdHeading writes a heading of the given level (1 is the largest), as it is
+// given. The text report's own headings are in capitals, which is how plain
+// text marks a heading; Markdown has its own mark (#), so whoever writes one
+// of those puts it in sentence case first ("KEY EXCHANGE" becomes "Key
+// exchange", see sentenceCase). A heading that is a name must not be: a
+// Windows machine's is in capitals.
 func mdHeading(text *document, level int, title string) {
-	anchor := mdAnchor(text, sentenceCase(title))
+	anchor := mdAnchor(text, title)
 	if text.contents && level == 2 {
 		// A section of a report with a table of contents (the host
 		// report): remember it, and where the first one starts, which is
@@ -45,7 +47,7 @@ func mdHeading(text *document, level int, title string) {
 		text.sections = append(text.sections, title)
 		text.anchors = append(text.anchors, anchor)
 	}
-	fmt.Fprintf(text, "\n%s %s\n\n", strings.Repeat("#", level), mdtext.Escape(sentenceCase(title)))
+	fmt.Fprintf(text, "\n%s %s\n\n", strings.Repeat("#", level), mdtext.Escape(title))
 }
 
 // mdAnchor gives the link target that GitHub, GitLab and most other
@@ -78,12 +80,12 @@ func mdAnchor(text *document, heading string) string {
 }
 
 // mdContents is the table of contents of a Markdown report: a list of
-// links to its sections, in sentence case as the headings are.
+// links to its sections, named as the headings are.
 func mdContents(sections, anchors []string) string {
 	var list strings.Builder
 	list.WriteString("\n**Contents**\n\n")
 	for i, title := range sections {
-		fmt.Fprintf(&list, "- [%s](#%s)\n", mdtext.Escape(sentenceCase(title)), anchors[i])
+		fmt.Fprintf(&list, "- [%s](#%s)\n", mdtext.Escape(title), anchors[i])
 	}
 	list.WriteString("\n")
 	return list.String()
@@ -121,7 +123,7 @@ func sentenceCase(title string) string {
 		}
 		list[i] = strings.ToLower(word)
 		if i == 0 {
-			list[i] = strings.ToUpper(list[i][:1]) + list[i][1:]
+			list[i] = capitalise(list[i])
 		}
 	}
 	result := strings.Join(list, " ")

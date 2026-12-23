@@ -81,9 +81,10 @@ func closeFacts(text *document) {
 // does the work). A page of several reports has one toolbar at the top,
 // with its overview (overview.html), and none in the reports.
 func writeToolbar(text *document) {
-	if text.combined {
+	if text.combined || text.hasToolbar {
 		return
 	}
+	text.hasToolbar = true
 	fmt.Fprint(text, `<div class="toolbar">
 <input id="page-search" type="search" placeholder="Search this report" aria-label="Search this report">
 <select id="page-show" aria-label="Show"><option value="">Show: everything</option><option value="attention">Show: needs attention</option><option value="ready">Show: ready</option></select>
@@ -224,13 +225,13 @@ func WarningLine() string {
 
 // writePlainWarning writes the warning of a text or Markdown report, once,
 // above its title: Markdown as a quotation (the usual words keep their bold),
-// text as a line. A report in a combined one has none, as the page of
-// them has one. A web page has its own (writeWarning).
+// text as a line. A web page has its own (writeWarning).
 func writePlainWarning(text *document) {
 	line := WarningLine()
-	if text.html || text.combined || line == "" {
+	if text.warned || line == "" {
 		return
 	}
+	text.warned = true
 	if !text.markdown {
 		fmt.Fprintf(text, "%s\n\n", line)
 		return
@@ -244,12 +245,12 @@ func writePlainWarning(text *document) {
 }
 
 // writeWarning writes the warning to share a report with care, as a yellow
-// box with an icon, above the report's title: the first thing a reader sees. A report in a card has none: the page it is
-// on has one.
+// box with an icon, above the report's title: the first thing a reader sees. It is written once.
 func writeWarning(text *document) {
-	if text.combined || warning == WarningNone {
+	if text.warned || warning == WarningNone {
 		return
 	}
+	text.warned = true
 	random := ""
 	if warning == WarningRandom {
 		random = " data-random=\"yes\""

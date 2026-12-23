@@ -29,7 +29,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -573,8 +572,9 @@ func linkedByText(text *document, part hostreport.PQPart) string {
 // isLibraryPart says whether a part is a library file, which programs can
 // need, rather than a program, a folder (Java) or settings.
 func isLibraryPart(part hostreport.PQPart) bool {
-	name := strings.ToLower(filepath.Base(part.Path))
-	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
+	// Both kinds of slash, as a Windows machine's report can be read on Linux.
+	name := strings.ToLower(part.Path[strings.LastIndexAny(part.Path, `/\`)+1:])
+	return strings.HasSuffix(name, ".so") || strings.Contains(name, ".so.") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
 }
 
 // containerImagesSentence says what the reader wants to know about the

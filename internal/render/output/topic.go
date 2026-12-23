@@ -82,16 +82,18 @@ func nestedHeading(text *document, title string, level int) {
 	switch {
 	case text.html:
 		htmlHeading(text, level, title)
+	case text.markdown && level == 3: // a section's title, in capitals
+		mdHeading(text, level, sentenceCase(title))
 	case text.markdown:
 		mdHeading(text, level, title)
 	case level == 3: // plain text: a sub-section is in capitals, a part of one is not
 		text.topic.floor = 0
 		blankLine(text)
-		fmt.Fprintf(text, "  %s\n", title)
+		fmt.Fprintf(text, "  %s\n", oneLine(title))
 	default:
 		text.topic.floor = 4
 		blankLine(text)
-		fmt.Fprintf(text, "    %s\n", title)
+		fmt.Fprintf(text, "    %s\n", oneLine(title))
 	}
 }
 

@@ -63,10 +63,6 @@ type document struct {
 	// page). refPart is the report's number in a combined page, refSection
 	// the section's, and refItem the last row's within the section.
 	refPart, refSection, refItem int
-	// refLetter, if set, is used in place of those numbers: the overview
-	// above the full reports letters its sections (S, M, C), so that its
-	// rows cannot be taken for those of the first report.
-	refLetter string
 
 	// For Markdown with a table of contents (the long host report):
 	// contents asks for one, contentsAt is where it goes (just before the
@@ -106,6 +102,13 @@ type document struct {
 	// written (combined.go): each is under a heading naming its server or
 	// client, so its own title is left out.
 	combined bool
+
+	// warned says that the warning to share with care is written, and
+	// hasToolbar that a web page has its toolbar. A document has one of each,
+	// however many reports are in it (a server's report can hold those of its
+	// HTTP/3 service and of a redirect's target): the script finds the search
+	// box by its id, and a second one would do nothing.
+	warned, hasToolbar bool
 
 	// For a plain text table too wide to line up: how wide a column may be
 	// and still share the main line with the first, and how wide the first
@@ -325,11 +328,11 @@ func banner(text *document, capitals, title string) {
 		mdHeading(text, 1, title)
 		return
 	}
-	title = capitals
+	title = oneLine(capitals)
 	fmt.Fprintln(text)
-	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
+	fmt.Fprintln(text, strings.Repeat("#", width(title)+4))
 	fmt.Fprintln(text, "# "+title+" #")
-	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
+	fmt.Fprintln(text, strings.Repeat("#", width(title)+4))
 }
 
 // heading starts a new section.
@@ -341,22 +344,24 @@ func heading(text *document, title string) {
 	topLevelHeading(text, title)
 }
 
-// topLevelHeading starts a section of the report.
+// topLevelHeading starts a section of the report. Its title is in capitals.
 func topLevelHeading(text *document, title string) {
 	if text.html {
 		htmlHeading(text, 2, title)
 		return
 	}
 	if text.markdown {
-		mdHeading(text, 2, title)
+		mdHeading(text, 2, sentenceCase(title))
 		return
 	}
+	title = oneLine(title)
 	fmt.Fprintln(text)
 	fmt.Fprintln(text, title)
-	fmt.Fprintln(text, strings.Repeat("-", len(title)))
+	fmt.Fprintln(text, strings.Repeat("-", width(title)))
 }
 
-// subheading starts a part of a section.
+// subheading starts a part of a section. Its title is written as it is: it can
+// be a name or a path.
 func subheading(text *document, title string) {
 	if text.topic.open() {
 		nestedHeading(text, title, 4)
@@ -370,7 +375,7 @@ func subheading(text *document, title string) {
 		mdHeading(text, 3, title)
 		return
 	}
-	fmt.Fprintf(text, "  %s\n", title)
+	fmt.Fprintf(text, "  %s\n", oneLine(title))
 }
 
 // table writes rows lined up in columns, each line indented by the given
@@ -478,7 +483,7 @@ func title(text *document, words string) {
 		return
 	}
 	// The warning comes first, above the title, so that it is the first thing
-	// read (and is written once: a report in a combined one has no title).
+	// read, and only once in a document (see document.warned).
 	if text.html {
 		writeWarning(text)
 	} else {
@@ -530,7 +535,7 @@ func noteAt(text *document, indent int, line string) {
 		fmt.Fprintf(text, "\n%s\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+oneLine(line))
 }
 
 // label writes a line that introduces the table or list below it, indented
@@ -544,7 +549,7 @@ func label(text *document, indent int, line string) {
 		fmt.Fprintf(text, "\n**%s**\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+oneLine(line))
 }
 
 // line writes one line of ordinary text, indented by the given number of
@@ -558,7 +563,7 @@ func line(text *document, indent int, words string) {
 		fmt.Fprintf(text, "\n%s\n", markdownVerdicts(words))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+plainVerdicts(words))
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+oneLine(plainVerdicts(words)))
 }
 
 // bullet writes one bullet point of a list.

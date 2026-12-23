@@ -78,14 +78,14 @@
 <tr data-key-exchange="{{.KeyExchange}}" data-overall="{{.Overall}}" data-site="{{.Site}}">
   <td class="ref">{{$ref}}</td>
   <td class="answer {{mark .KeyExchange}}" data-sort="{{keyExchangeRank .KeyExchange}}">{{.KeyExchange}}</td>
-  <td class="{{with .Proof}}{{mark .}}{{end}}">{{.Proof}}</td>
+  <td{{with .Proof}} class="{{mark .}}"{{end}}>{{.Proof}}</td>
   <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
   <td>{{with part $.Parts $prefix $i}}<a href="#part-{{.}}">{{$item.Name}}</a>{{else}}{{.Name}}{{end}}</td>
   <td>{{.Site}}</td>
   <td>{{.Service}}</td>
   <td>
     {{- $tls := .AnswerFor "TLS"}}{{$ssh := .AnswerFor "SSH"}}
-    {{- if $tls}}<div>TLS: <span class="{{class $tls}}">{{$tls}}</span>, SSH: <span class="{{class $ssh}}">{{$ssh}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
+    {{- if $tls}}<div>TLS: <span class="{{class $tls}}">{{word $tls}}</span>, SSH: <span class="{{class $ssh}}">{{word $ssh}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{word .Answer}}</span>{{end}}</div>{{end}}
     {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
     {{- if .CertificateLines}}<details><summary>Certificates found</summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
     {{- /* A server's or client's one reason is said by its summary, in
