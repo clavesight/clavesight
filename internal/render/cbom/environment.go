@@ -21,6 +21,8 @@ package cbom
 //     name in its bom-ref ("protocol:<host>:<port>:TLS 1.3") and its name.
 //   - Algorithms, certificates and keys are shared: an algorithm used by
 //     200 servers, or a certificate used on several hosts, appears once.
+//   - What was found on machines is shared too, if it is the same on each, or
+//     else is each machine's own (see addPart).
 //   - The "dependencies" section links each server or client to its
 //     protocol components, which in turn point at the algorithms and
 //     certificates they use.
@@ -28,6 +30,8 @@ package cbom
 //     scan shows which that is (linkhosts.go).
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,16 +73,63 @@ func BuildEnvironment(subjects subject.Set, servers, clients, hosts []results.Re
 	return b.bom
 }
 
-// addPart adds one server's (or client's) CBOM to the environment CBOM.
-// ref is the bom-ref to give the server, and label its name, which is also
-// added to the names of its protocol components.
+// addPart adds one server's (or client's, or machine's) CBOM to the environment
+// CBOM. ref is the bom-ref to give the server, and label its name, which is also
+// added to the names of the components that are its own.
+//
+// What a component's reference starts with decides whose it is:
+//
+//   - Protocols are always the server's or machine's own.
+//   - Algorithms, certificates and keys are shared by everything that uses
+//     them. (A key's or certificate's reference is its fingerprint.)
+//   - Of the rest, all found on machines, subject.Referring says which kinds
+//     are each machine's own: a Java installation's settings, or what is in a
+//     private key file, can differ under the same path. Others, such as a
+//     library, are shared between machines that have the same one, but only if
+//     it really is the same (see sameThing).
 func (b *builder) addPart(part *BOM, ref string, label string, record results.Record) {
+	isHost := strings.HasPrefix(ref, "host:")
+	refs := machineRefs(b.subjects)
+	own := map[string]string{} // reference in part -> reference here, where they differ
+	parts := []Component{}
+	uses := []string{} // what the server or machine depends on
+	for _, component := range part.Components {
+		partRef := component.BOMRef
+		kind, depends := refKind(refs, partRef)
+		switch {
+		case strings.HasPrefix(partRef, "protocol:"):
+			// (A client's ref keeps its "client:" start, so it cannot clash with a server's.)
+			own[partRef] = "protocol:" + strings.TrimPrefix(ref, "server:") + ":" + strings.TrimPrefix(partRef, "protocol:")
+			uses = append(uses, own[partRef])
+		case depends:
+			if kind.PerMachine || !b.sameThing(component) {
+				own[partRef] = ownRef(kind, ref, partRef)
+				uses = append(uses, own[partRef])
+			} else {
+				uses = append(uses, partRef)
+				component.Properties = labelLinkedBy(component.Properties, label)
+			}
+		case isHost && strings.HasPrefix(partRef, "certificate:"):
+			// A host depends on the roots its trust stores hold. (A server's
+			// certificates are reached through its protocols instead.)
+			uses = append(uses, partRef)
+		}
+		if renamed, found := own[partRef]; found {
+			component.BOMRef = renamed
+			component.Name += " (" + label + ")"
+		}
+		parts = append(parts, component)
+	}
+
 	// The server itself, with the one-server CBOM's metadata properties
 	// (notes and problems) moved onto it.
 	subject := *part.Metadata.Component
 	subject.BOMRef = ref
 	subject.Name = label
 	subject.Properties = append(append([]Property{}, subject.Properties...), part.Metadata.Properties...)
+	for i := range subject.Properties {
+		subject.Properties[i].Value = renameFirst(subject.Properties[i].Value, own)
+	}
 	subject.Properties = append(subject.Properties, Property{"clavesight:saved-at", record.SavedAt.Format(time.RFC3339)})
 	if record.ScannedFrom != "" {
 		subject.Properties = append(subject.Properties, Property{"clavesight:scanned-from", record.ScannedFrom})
@@ -91,49 +142,19 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 	}
 	b.add(subject)
 
-	// Its cryptography. Protocol components are made its own; the rest
-	// are shared with other servers (add skips a bom-ref already there).
-	// A host also depends on its libraries and packages (subject.Referring
-	// says which kinds), which are shared between hosts that have the same one (a library file's facts are
-	// the same on every machine). Java installations are made the host's
-	// own, like protocols, because their settings can differ between
-	// machines with the same Java.
-	protocols := []string{}
-	refs := machineRefs(b.subjects)
-	for _, component := range part.Components {
-		kind, depends := refKind(refs, component.BOMRef)
-		if depends && !kind.PerMachine {
-			protocols = append(protocols, component.BOMRef)
-		}
-		// A host also depends on the roots its trust stores hold (those
-		// the host CBOM lists). (A server's certificates are reached
-		// through its protocols instead.)
-		if strings.HasPrefix(ref, "host:") && strings.HasPrefix(component.BOMRef, "certificate:") {
-			protocols = append(protocols, component.BOMRef)
-		}
-		if depends && kind.PerMachine {
-			component.BOMRef = ownRef(kind, ref, component.BOMRef)
-			component.Name = component.Name + " (" + label + ")"
-			protocols = append(protocols, component.BOMRef)
-		}
-		if strings.HasPrefix(component.BOMRef, "protocol:") {
-			component.BOMRef = "protocol:" + strings.TrimPrefix(ref, "server:") + ":" + strings.TrimPrefix(component.BOMRef, "protocol:")
-			// (A client's ref keeps its "client:" start, so it cannot clash with a server's.)
-			component.Name = component.Name + " (" + label + ")"
-			protocols = append(protocols, component.BOMRef)
-		}
-		b.add(component)
+	for _, component := range parts {
+		b.addShared(component)
 	}
-	if len(protocols) > 0 { // an unreadable client, or a host with nothing found, has none
-		b.dependsOn(ref, protocols...)
+	if len(uses) > 0 { // an unreadable client, or a host with nothing found, has none
+		b.dependsOn(ref, uses...)
 	}
+
 	// Its certificates' links to their issuers, and what its libraries,
-	// Java and Go programs provide (Java refs made the host's own, as
-	// above).
+	// Java and Go programs provide. These point only at things that are shared.
 	for _, dependency := range part.Dependencies {
 		from := dependency.Ref
-		if kind, found := refKind(refs, from); found && kind.PerMachine {
-			from = ownRef(kind, ref, from)
+		if renamed, found := own[from]; found {
+			from = renamed
 		}
 		if len(dependency.DependsOn) > 0 {
 			b.dependsOn(from, dependency.DependsOn...)
@@ -142,6 +163,91 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 			b.provides(from, dependency.Provides...)
 		}
 	}
+}
+
+// linkedBy is the property that says what needs a library. It is about the
+// machine, not the library, so in an environment CBOM a shared library has one
+// for each machine, which starts with the machine's name.
+const linkedBy = "clavesight:linked-by"
+
+// labelLinkedBy puts a machine's name in front of what needs a library there.
+func labelLinkedBy(properties []Property, label string) []Property {
+	labelled := slices.Clone(properties)
+	for i := range labelled {
+		if labelled[i].Name == linkedBy {
+			labelled[i].Value = label + ": " + labelled[i].Value
+		}
+	}
+	return labelled
+}
+
+// aboutTheMachine are the properties of a component that are about the machine
+// it was found on, and do not make it another thing.
+var aboutTheMachine = map[string]bool{linkedBy: true, "clavesight:found-by": true, "clavesight:other-path": true}
+
+// sameThing says whether a machine's component can share the one already there
+// with its reference (or there is none yet). A path and a version do not say
+// everything: a distribution or an administrator can build the same version of
+// a library without ML-KEM, and the two must not be given each other's
+// abilities.
+func (b *builder) sameThing(component Component) bool {
+	position, found := b.index[component.BOMRef]
+	if !found {
+		return true
+	}
+	thing := func(c Component) Component {
+		c.Properties = slices.DeleteFunc(slices.Clone(c.Properties), func(p Property) bool { return aboutTheMachine[p.Name] })
+		return c
+	}
+	return reflect.DeepEqual(thing(b.bom.Components[position]), thing(component))
+}
+
+// addShared adds a component. If one with its reference is there already, that
+// is the same thing seen elsewhere, and it is given what only this scan knows:
+// a certificate's details or issuer, or what needs a library on this machine.
+func (b *builder) addShared(component Component) {
+	position, found := b.index[component.BOMRef]
+	if !found {
+		b.add(component)
+		return
+	}
+	if certificate := component.CryptoProperties; certificate != nil && certificate.CertificateProperties != nil {
+		fillInCertificate(b.bom.Components[position].CryptoProperties.CertificateProperties, certificate.CertificateProperties)
+	}
+	for _, property := range component.Properties {
+		// Which certificates a server sent is about that server alone.
+		if property.Name != certificateSource {
+			b.addProperty(component.BOMRef, property)
+		}
+	}
+}
+
+// fillInCertificate gives a certificate the details another scan has of it, if
+// it has none.
+func fillInCertificate(into, from *CertificateProperties) {
+	if into.Fingerprint == nil {
+		into.Fingerprint, into.CertificateExtensions = from.Fingerprint, from.CertificateExtensions
+	}
+	if into.SerialNumber == "" {
+		into.SerialNumber = from.SerialNumber
+	}
+}
+
+// renameFirst changes the reference that a machine's property starts with
+// ("private-key:/etc/ssl/key.pem in ..."), if that component was given one of
+// the machine's own. A path can hold spaces, so the longest that fits is taken.
+func renameFirst(value string, own map[string]string) string {
+	longest := ""
+	for ref := range own {
+		rest, found := strings.CutPrefix(value, ref)
+		if found && len(ref) > len(longest) && (rest == "" || rest[0] == ' ' || rest[0] == ':') {
+			longest = ref
+		}
+	}
+	if longest == "" {
+		return value
+	}
+	return own[longest] + value[len(longest):]
 }
 
 // machineRefs gathers the kinds of component a machine depends on, from the
@@ -233,7 +339,7 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 					rootRef := b.AddCertificate(subject.RootCertificate(roots[fingerprint]))
 					ref := "certificate:" + link.fingerprint
 					b.dependsOn(ref, rootRef)
-					b.addProperty(ref, Property{"clavesight:issued-by", rootRef + " (" + match + "; a root found by a host scan)"})
+					b.addProperty(ref, Property{issuedBy, rootRef + " (" + match + "; a root found by a host scan)"})
 				}
 			}
 		}

@@ -118,7 +118,7 @@ var offered = map[string]map[string][]string{
 	},
 	"hosts": {
 		"packages":             {"Sectioned", "Referring"},
-		"signing-keys":         {"Split", "Placed", "Showing"},
+		"signing-keys":         {"Split", "Placed", "Showing", "Referring"},
 		"trust-stores":         {"Sectioned", "Placed", "Showing", "Searcher", "Rooting"},
 		"disk":                 {"Sectioned", "Placed", "Pathed", "Showing"},
 		"crypto-policy":        {"Split", "Described", "Showing"},
@@ -136,13 +136,13 @@ var offered = map[string]map[string][]string{
 		"openssl-settings":     {"Described", "Showing", "Stacked", "Tabled", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "AfterRunning", "Pathed", "Showing", "Answering"},
-		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher"},
+		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher", "Referring"},
 	},
 	"finders": {
 		"library":        {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
 		"java":           {"Sectioned", "Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able", "Started"},
 		"java-library":   {"Stacked", "Owned", "Tabled", "Referring", "Answering", "Able"},
-		"dotnet-program": {"Stacked", "Needing", "Tabled"},
+		"dotnet-program": {"Stacked", "Needing", "Tabled", "Referring"},
 		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
 	},
 }

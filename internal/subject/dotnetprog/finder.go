@@ -150,6 +150,15 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	}
 }
 
+var _ subject.Referring = Finder{}
+
+// MachineRefs says that a machine depends on its programs. Nothing in a
+// program's reference tells two versions apart, so they are each machine's own
+// (subject.Referring).
+func (Finder) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "dotnet:", PerMachine: true}}
+}
+
 // baseName gives the last part of a path, from Windows (C:\x\y.exe) or
 // anywhere else: a results file made on one system may be turned into a
 // CBOM on another, so filepath.Base is not enough.

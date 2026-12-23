@@ -193,12 +193,14 @@ type RelatedAsset struct {
 // related turns a list of bom-refs into links, working out each one's
 // kind from the start of its bom-ref ("algorithm:...", "certificate:...",
 // "key:...": see build.go), so callers can keep working with plain lists.
+// A bom-ref that is in the list twice (two Diffie-Hellman primes of one size)
+// gets one link.
 func related(refs []string) []RelatedAsset {
 	if len(refs) == 0 {
 		return nil
 	}
 	links := []RelatedAsset{}
-	for _, ref := range refs {
+	for _, ref := range appendNew(nil, refs) {
 		kind := "other"
 		switch {
 		case strings.HasPrefix(ref, "algorithm:"):

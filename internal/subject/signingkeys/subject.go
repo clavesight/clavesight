@@ -503,6 +503,14 @@ func addSigningKeys(keys []signingreport.Key, b subject.CBOM) {
 	}
 }
 
+var _ subject.Referring = Subject{}
+
+// MachineRefs says that a machine depends on the keys it trusts, which many
+// machines share (subject.Referring).
+func (Subject) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "signing-key:"}, {Prefix: "secure-boot-key:"}, {Prefix: "kernel-key:"}}
+}
+
 // addSecureBoot adds Secure Boot's state and its certificates and bare keys,
 // each said on the machine with the list it is in.
 func addSecureBoot(s *signingreport.SecureBoot, b subject.CBOM) {

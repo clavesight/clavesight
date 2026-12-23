@@ -65,3 +65,39 @@ func TestLinkHosts(t *testing.T) {
 		t.Errorf("metadata: %v", bom.Metadata.Properties)
 	}
 }
+
+// TestLinkClients: a client is linked to the machine that has its address, and
+// the link says how it was found. With no machines scanned, nothing is said.
+func TestLinkClients(t *testing.T) {
+	client := baseClientReport()
+	client.Client.IPAddress = "10.0.0.5"
+	clients := []results.Record{{Kind: results.KindClient, Client: client}}
+	servers := []results.Record{{Kind: results.KindServer, Server: baseReport()}}
+	host := machineRecord("web1", hostreport.Report{})
+	host.Host.Machine.Addresses = []string{"10.0.0.5"}
+	ref := "client:" + results.ClientKey(clients[0])
+
+	components, dependsOn, _ := environmentParts(t, BuildEnvironment(list.All(), servers, clients, []results.Record{host}, nil, "r.jsonl"))
+	if !slices.Contains(dependsOn[ref], "host:machine=web1") || !strings.HasPrefix(property(components[ref], "clavesight:runs-on"), "host:machine=web1 (") {
+		t.Errorf("client: depends on %v, %v", dependsOn[ref], components[ref].Properties)
+	}
+	bom := BuildEnvironment(list.All(), servers, clients, nil, nil, "r.jsonl")
+	components, _, _ = environmentParts(t, bom)
+	if hasProperty(components[ref].Properties, "clavesight:runs-on") || hasProperty(bom.Metadata.Properties, "clavesight:servers-linked-to-hosts") {
+		t.Errorf("no machines: %v, %v", components[ref].Properties, bom.Metadata.Properties)
+	}
+}
+
+// TestLocalByNameOrAddress: a server scanned as "localhost", or by a loopback
+// address under another name, runs on the machine that scanned it.
+func TestLocalByNameOrAddress(t *testing.T) {
+	for name, target := range map[string]netreport.Target{"by name": {Host: "localhost", Port: 443}, "by address": {Host: "myself", Port: 443, IPAddress: "127.0.1.1"}} {
+		server := baseReport()
+		server.Target = target
+		record := results.Record{Kind: results.KindServer, MachineID: "web1", Server: server}
+		_, dependsOn, _ := environmentParts(t, BuildEnvironment(list.All(), []results.Record{record}, nil, []results.Record{machineRecord("web1", hostreport.Report{})}, nil, "r.jsonl"))
+		if got := dependsOn["server:"+results.ServerKey(record)]; !slices.Contains(got, "host:machine=web1") {
+			t.Errorf("%s: depends on %v", name, got)
+		}
+	}
+}

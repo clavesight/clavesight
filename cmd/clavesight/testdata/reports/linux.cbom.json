@@ -1412,18 +1412,6 @@
             {
               "type": "algorithm",
               "ref": "algorithm:RSA-1024"
-            },
-            {
-              "type": "algorithm",
-              "ref": "algorithm:Ed25519"
-            },
-            {
-              "type": "algorithm",
-              "ref": "algorithm:Ed25519"
-            },
-            {
-              "type": "algorithm",
-              "ref": "algorithm:Ed25519"
             }
           ]
         }

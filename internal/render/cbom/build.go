@@ -147,33 +147,38 @@ func (b *builder) add(component Component) string {
 // certificate on its issuer's, a server on its protocols), adding to the
 // component's dependencies entry if it has one.
 func (b *builder) dependsOn(ref string, on ...string) {
-	for i := range b.bom.Dependencies {
-		if b.bom.Dependencies[i].Ref == ref {
-			for _, other := range on {
-				if !slices.Contains(b.bom.Dependencies[i].DependsOn, other) {
-					b.bom.Dependencies[i].DependsOn = append(b.bom.Dependencies[i].DependsOn, other)
-				}
-			}
-			return
-		}
-	}
-	b.bom.Dependencies = append(b.bom.Dependencies, Dependency{Ref: ref, DependsOn: append([]string{}, on...)})
+	d := b.dependency(ref)
+	d.DependsOn = appendNew(d.DependsOn, on)
 }
 
 // provides records that a component implements others (normally
 // algorithms), merging into its existing dependency entry, if any.
 func (b *builder) provides(ref string, what ...string) {
+	d := b.dependency(ref)
+	d.Provides = appendNew(d.Provides, what)
+}
+
+// dependency gives a component's entry in the dependencies, which it makes if
+// there is none. Use it at once: adding another entry can move this one.
+func (b *builder) dependency(ref string) *Dependency {
 	for i := range b.bom.Dependencies {
 		if b.bom.Dependencies[i].Ref == ref {
-			for _, other := range what {
-				if !slices.Contains(b.bom.Dependencies[i].Provides, other) {
-					b.bom.Dependencies[i].Provides = append(b.bom.Dependencies[i].Provides, other)
-				}
-			}
-			return
+			return &b.bom.Dependencies[i]
 		}
 	}
-	b.bom.Dependencies = append(b.bom.Dependencies, Dependency{Ref: ref, Provides: append([]string{}, what...)})
+	b.bom.Dependencies = append(b.bom.Dependencies, Dependency{Ref: ref})
+	return &b.bom.Dependencies[len(b.bom.Dependencies)-1]
+}
+
+// appendNew adds the references that are not in the list yet: CycloneDX allows
+// each only once.
+func appendNew(list, refs []string) []string {
+	for _, ref := range refs {
+		if !slices.Contains(list, ref) {
+			list = append(list, ref)
+		}
+	}
+	return list
 }
 
 // targetComponent describes the server that was scanned.
@@ -510,6 +515,9 @@ func certificateDetailParts(c x509Certificate) (*Hash, []CertificateExtension, [
 	return fingerprint, certificateExtensions(c.details, c.dnsNames, c.subjectKeyID, c.authorityKeyID), properties
 }
 
+// certificateSource is the property of a root that the server did not send.
+const certificateSource = "clavesight:certificate-source"
+
 // x509Certificate is what is needed to add one certificate component.
 type x509Certificate struct {
 	name, subject, issuer string
@@ -549,6 +557,9 @@ func (b *builder) addX509(c x509Certificate) string {
 			}
 			existing.Properties = append(existing.Properties, properties...)
 		}
+		if !hasProperty(existing.Properties, issuedBy) {
+			existing.Properties = append(existing.Properties, b.linkIssuer(c)...)
+		}
 		return ref
 	}
 
@@ -571,16 +582,9 @@ func (b *builder) addX509(c x509Certificate) string {
 
 	fingerprint, extensions, properties := certificateDetailParts(c)
 	if c.fromTrustStore {
-		properties = append(properties, Property{"clavesight:certificate-source", "root from the scanning machine's trust store; not sent by the server"})
+		properties = append(properties, Property{certificateSource, "root from the scanning machine's trust store; not sent by the server"})
 	}
-	// CycloneDX 1.7 has no "issued by" field for certificates, so the
-	// link to the issuer's certificate is a dependency, and a property
-	// says how it was found.
-	if c.issuerFingerprint != "" && c.issuerFingerprint != c.fingerprint {
-		issuerRef := "certificate:" + c.issuerFingerprint
-		properties = append(properties, Property{"clavesight:issued-by", issuerRef + " (" + c.issuerMatch + ")"})
-		b.dependsOn(ref, issuerRef)
-	}
+	properties = append(properties, b.linkIssuer(c)...)
 
 	return b.add(Component{
 		Type:   "cryptographic-asset",
@@ -604,6 +608,22 @@ func (b *builder) addX509(c x509Certificate) string {
 		},
 		Properties: properties,
 	})
+}
+
+// issuedBy is the property that names a certificate's issuer.
+const issuedBy = "clavesight:issued-by"
+
+// linkIssuer links a certificate to its issuer's, if that is known. CycloneDX
+// 1.7 has no "issued by" field for certificates, so the link is a dependency,
+// and the property that linkIssuer returns says how it was found. A certificate
+// that signed itself gets neither.
+func (b *builder) linkIssuer(c x509Certificate) []Property {
+	if c.issuerFingerprint == "" || c.issuerFingerprint == c.fingerprint {
+		return nil
+	}
+	issuerRef := "certificate:" + c.issuerFingerprint
+	b.dependsOn("certificate:"+c.fingerprint, issuerRef)
+	return []Property{{issuedBy, issuerRef + " (" + c.issuerMatch + ")"}}
 }
 
 // suiteIdentifiers splits a cipher suite ID such as "0xC02F" into its two

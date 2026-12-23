@@ -37,3 +37,19 @@ func TestLookups(t *testing.T) {
 		t.Errorf("VersionsBetween(TLSv1, none): %v", names)
 	}
 }
+
+// TestEverySuiteIsFoundByName: Windows' settings name suites, so a suite that
+// its name does not find would not be judged. That includes the anonymous ones,
+// whose names have small letters.
+func TestEverySuiteIsFoundByName(t *testing.T) {
+	for _, suites := range [][]CipherSuiteInfo{LegacyCipherSuites, TLS13CipherSuites, PSKCipherSuites} {
+		for _, suite := range suites {
+			for _, name := range []string{suite.Name, strings.ToUpper(suite.Name), " " + suite.Name + "_P256"} {
+				canonical, id, primitives, found := CipherSuiteByName(name)
+				if !found || canonical != suite.Name || id != suite.ID || len(primitives) == 0 {
+					t.Errorf("%q: %q %#x %v %v", name, canonical, id, primitives, found)
+				}
+			}
+		}
+	}
+}

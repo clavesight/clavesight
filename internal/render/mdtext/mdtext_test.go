@@ -84,3 +84,37 @@ func TestEscapeWithCode(t *testing.T) {
 		}
 	}
 }
+
+// TestEscapeEdges: the ends of each range and of the text, where a rule is
+// most easily one character out.
+func TestEscapeEdges(t *testing.T) {
+	for text, want := range map[string]string{
+		"a\x7fb\u009bc\u00a0d é": "a b c\u00a0d é", // delete and the C1 controls go; what follows them stays
+		"1.":                     `1\.`,            // a numbered item with nothing in it
+		"09. x":                  `09\. x`,
+		"90) x":                  `90\) x`,
+		"1.x":                    "1.x",
+		"1: x":                   "1: x",
+		". x":                    ". x",
+		"12":                     "12",
+		":1. x":                  ":1. x",
+		"a_z_A_Z_0_9_a":          "a_z_A_Z_0_9_a",
+		"a_{_a":                  `a\_{\_a`,
+		"_":                      `\_`,
+	} {
+		if got := Escape(text); got != want {
+			t.Errorf("Escape(%q) = %q, want %q", text, got, want)
+		}
+	}
+	for text, want := range map[string]string{
+		"`a__b`": "\\`a\\_\\_b\\`", // not tame, though each _ is inside the word
+		"`a_`":   "\\`a\\_\\`",
+		"`_`":    "\\`\\_\\`",
+		"none":   "none",
+		"":       "",
+	} {
+		if got := EscapeWithCode(text); got != want {
+			t.Errorf("EscapeWithCode(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

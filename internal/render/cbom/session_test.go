@@ -38,6 +38,11 @@ func TestSessionFeatureProperties(t *testing.T) {
 		t.Errorf("no features: got %v", got)
 	}
 
+	// A server with CBC suites was asked about encrypt-then-MAC too, and a
+	// question it was not asked has no answer.
+	if got := sessionFeatureProperties(&tlsreport.SessionFeatures{TestedWith: "TLS 1.1", EncryptThenMAC: &no}, "TLS 1.1"); !reflect.DeepEqual(got, []Property{{"clavesight:encrypt-then-mac", "no"}}) {
+		t.Errorf("TLS 1.1: got %v", got)
+	}
 	client := clientSessionFeatureProperties(tlsreport.ClientSessionFeatures{ExtendedMasterSecret: true, Compression: []string{"none"}})
 	if client[0] != (Property{"clavesight:extended-master-secret", "offered"}) || client[2] != (Property{"clavesight:encrypt-then-mac", "not offered"}) ||
 		client[len(client)-1] != (Property{"clavesight:compression", "offered: none"}) {
