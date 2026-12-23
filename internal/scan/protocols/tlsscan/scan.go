@@ -139,6 +139,9 @@ type Scanner struct {
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
+
+	// cutShort names the lists that ended with silence (see probeListed).
+	cutShort []string
 }
 
 // Scan scans the server and returns the report. Problems along the way are
@@ -303,6 +306,11 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		// The readiness answer is "unknown" for these, not "no".
 		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
 			" got no answer, though the server answered other offers; its result may be incomplete)")
+	}
+	if len(s.cutShort) > 0 {
+		s.addProblem("the server stopped answering part of the way through " + strings.Join(s.cutShort, ", ") +
+			", so more may be accepted than is listed (unless this server refuses an offer by saying nothing)")
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 	}
 	// DTLS 1.3 certificates are encrypted.
 	if s.Datagram && len(report.Certificates) == 0 && supported[tlsreport.VersionTLS13] {
@@ -572,7 +580,7 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 		response, err := firstAnswer, error(nil)
 		firstAnswer = nil // only for the first round
 		if response == nil {
-			response, err = s.probe(s.legacyOptions(version, remaining))
+			response, err = s.probeListed(s.legacyOptions(version, remaining), "the "+tlsreport.VersionName(version)+" cipher suites")
 		}
 		if err != nil || response.Hello.Version != version {
 			break // the server accepts none of the remaining suites
@@ -666,7 +674,7 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) tlsreport.C
 		if response == nil {
 			options := s.tls13Options()
 			options.CipherSuites = remaining
-			response, err = s.probe(options)
+			response, err = s.probeListed(options, "the TLS 1.3 cipher suites")
 		}
 		if err != nil || response.Hello.Version != tlsreport.VersionTLS13 {
 			break // the server accepts none of the remaining suites
@@ -870,7 +878,7 @@ func (s *Scanner) scanLegacyCurves(version uint16) ([]tlsreport.GroupReport, str
 			options.Groups = append(append([]uint16{}, remaining...), needed)
 		}
 
-		response, err := s.probe(options)
+		response, err := s.probeListed(options, "the curves of "+tlsreport.VersionName(version))
 		if err != nil || response.Hello.Version != version || response.ServerKeyExchange == nil {
 			break // the server supports none of the remaining curves
 		}
@@ -1004,7 +1012,7 @@ func (s *Scanner) tls13AcceptsSignatureSchemes(ids []uint16) bool {
 	options := s.tls13Options()
 	options.SignatureSchemes = ids
 
-	response, err := s.probe(options)
+	response, err := s.probeListed(options, "the TLS 1.3 signature schemes")
 	if err != nil {
 		return false
 	}
@@ -1047,7 +1055,7 @@ func (s *Scanner) scanTLS12SignatureSchemes(certificates *certificateCollection)
 		options := s.legacyOptions(tlsreport.VersionTLS12, signedSuites)
 		options.SignatureSchemes = remaining
 
-		response, err := s.probe(options)
+		response, err := s.probeListed(options, "the TLS 1.2 signature schemes")
 		if err != nil || response.Hello.Version != tlsreport.VersionTLS12 || response.ServerKeyExchange == nil {
 			break // the server can use none of the remaining schemes
 		}
@@ -1277,6 +1285,26 @@ func (s *Scanner) probeConfirmed(options clientHelloOptions, what string) (*serv
 	response, err = s.probe(options)
 	if err != nil && inconclusive(err) && !slices.Contains(s.unanswered, what) {
 		s.unanswered = append(s.unanswered, what)
+	}
+	return response, err
+}
+
+// probeListed is probe for the offers that make a list one entry at a time
+// (cipher suites, curves, signature schemes), where a refusal is the end of
+// the list. A server that says nothing may be busy, so it is asked once more.
+// If that is no better the list is noted, so that the report says it may be
+// too short. Some servers refuse by saying nothing, so only the first silence
+// costs the second wait. Over UDP silence is the usual refusal (see probe).
+func (s *Scanner) probeListed(options clientHelloOptions, list string) (*serverResponse, error) {
+	response, err := s.probe(options)
+	if !isSilence(err) || !s.answered || s.Datagram || s.blocked != nil {
+		return response, err
+	}
+	if len(s.cutShort) == 0 {
+		response, err = s.probe(options)
+	}
+	if isSilence(err) && !slices.Contains(s.cutShort, list) {
+		s.cutShort = append(s.cutShort, list)
 	}
 	return response, err
 }

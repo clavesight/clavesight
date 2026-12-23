@@ -270,6 +270,7 @@ IKEv2 / IPsec VPN (UDP ports 500 and 4500).
 - ML-KEM-512 alone was reported as required, with the server's own choice checked.
 - strongSwan connecting to listening mode with the same ML-KEM-768 proposals was reported the same way.
 - Which one the server chooses when a client offers ML-KEM first and classical second (2026-12-22): strongSwan 6.0.6 (AlmaLinux 10) goes by the order of its own proposals, and FortiOS 8.0.3 (FortiGate virtual machine) by the client's. With ML-KEM optional, both were reported correctly: *Classical preferred* for strongSwan with a classical proposal first, and *PQ with fallback* for the FortiGate.
+- Libreswan 5.4.2 (AlmaLinux 10, 2026-12-23), set to ask every client for a cookie: its groups (ECP-256, ECP-384 and MODP-2048), ciphers, PRFs and integrity algorithm matched its settings. It accepts the cookie only with the rest of the message unchanged, which earlier versions of Clavesight did not do, so they reported no answer.
 - Other vendors have not been tried.
 
 ### SSL VPN portals

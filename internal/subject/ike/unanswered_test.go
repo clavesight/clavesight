@@ -17,6 +17,7 @@ import (
 // additional key exchange is not said to lack ML-KEM, and does not hold up
 // the scan for a timeout at each algorithm it refuses.
 func TestPostQuantumOffersLost(t *testing.T) {
+	t.Parallel()
 	const timeout = 200 * time.Millisecond
 	policy := serverPolicy{
 		encryption: []transform{{transformEncryption, 20, 256}}, prf: []uint16{5}, groups: []uint16{19}, loseAdditional: true,
@@ -62,6 +63,7 @@ func TestPostQuantumOffersLost(t *testing.T) {
 // TestUnansweredButAccepted: one ML-KEM exchange accepted is a "yes",
 // whatever became of the others.
 func TestUnansweredButAccepted(t *testing.T) {
+	t.Parallel()
 	mlkem := ikereport.Describe(ikereport.PostQuantumKeyExchanges[0])
 	server := &netreport.Server{IKE: &ikereport.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikereport.AlgorithmReport{mlkem},
 		Problems: []string{ikereport.UnansweredPostQuantum + " (another)"}}}

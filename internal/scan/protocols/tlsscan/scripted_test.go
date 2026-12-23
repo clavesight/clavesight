@@ -33,6 +33,12 @@ type scriptedServer struct {
 	chain       [][]byte          // the certificates it sends
 	extensions  []uint16          // the extensions it agrees to, when asked
 	alter       func(*helloReply) // changes a reply before it is sent
+	// quiet picks the offers it says nothing to, keeping the connection open.
+	quiet func(*clientOffer) bool
+	// instead gives bytes to send in place of the answer (nil: none).
+	instead func(*clientOffer) []byte
+	// change changes the scanner before the scan.
+	change func(*Scanner)
 }
 
 // clientOffer is what the made-up server read from a ClientHello.
@@ -233,6 +239,16 @@ func (s *scriptedServer) scan(t *testing.T) *tlsreport.Report {
 				if !ok {
 					return
 				}
+				if s.quiet != nil && s.quiet(offer) {
+					_, _ = io.Copy(io.Discard, conn) // until the scanner gives up
+					return
+				}
+				if s.instead != nil {
+					if data := s.instead(offer); data != nil {
+						_, _ = conn.Write(data)
+						return
+					}
+				}
 				reply := s.answer(offer)
 				if reply == nil {
 					_, _ = conn.Write(handshakeFailureAlert)
@@ -245,7 +261,11 @@ func (s *scriptedServer) scan(t *testing.T) *tlsreport.Report {
 			}()
 		}
 	}()
-	return (&Scanner{Address: listener.Addr().String(), Host: "old.test", Timeout: 2 * time.Second}).Scan()
+	scanner := &Scanner{Address: listener.Addr().String(), Host: "old.test", Timeout: 2 * time.Second}
+	if s.change != nil {
+		s.change(scanner)
+	}
+	return scanner.Scan()
 }
 
 // oldServer is a server of about 2010: TLS 1.0 and 1.2, its own order, DHE
