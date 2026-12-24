@@ -137,6 +137,9 @@ var weaknesses = []weakness{
 	{name: "RSA key exchange (TLS_RSA cipher suites)", key: "tlsrsakex", weakValue: "1", fixedIn: 22, removedIn: 27, primitives: []string{"RSA-key-transport"}},
 	{name: "3DES cipher suites", key: "tls3des", weakValue: "1", fixedIn: 23, removedIn: 27, primitives: []string{"3DES"}},
 	{name: "SHA-1 certificate signatures", key: "x509sha1", weakValue: "1", fixedIn: 18, removedIn: 24, primitives: []string{"SHA-1"}},
+	// The server's (or client's) signature on a TLS 1.2 handshake, not a
+	// certificate's. TLS 1.3 has no SHA-1.
+	{name: "SHA-1 signatures in TLS 1.2", key: "tlssha1", weakValue: "1", fixedIn: 25, primitives: []string{"SHA-1"}},
 	{name: "RSA keys under 1024 bits", key: "rsa1024min", weakValue: "0", fixedIn: 24, primitives: []string{"RSA-below-1024"}},
 }
 
