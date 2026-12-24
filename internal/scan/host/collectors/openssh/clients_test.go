@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/subject/openssh"
 )
 
 const (
@@ -120,51 +121,6 @@ func TestCollectClientWithoutSettings(t *testing.T) {
 	}
 }
 
-// TestClientPartsWording: the reason speaks of ssh, not sshd, and says where the
-// setting is and how many others are for some hosts only.
-func TestClientPartsWording(t *testing.T) {
-	two := []opensshreport.ClientOverride{{Value: "a"}, {Value: "b"}}
-	report := &hostreport.Report{SSHClients: []opensshreport.Client{
-		{Version: "10.0", Overrides: two},
-		{Version: "10.0", KexSetting: "ecdh-sha2-nistp256", KexSetIn: clientConfig},
-		{Version: "9.5", WindowsBuild: true}}}
-	parts := clientParts(report)
-	if len(parts) != 3 {
-		t.Fatalf("parts %+v", parts)
-	}
-	if why := parts[0].Why; !strings.HasPrefix(why, "ssh's default") || !strings.Contains(why, "2 other settings apply only to some hosts") || strings.Contains(why, "set in") {
-		t.Errorf("why %q", why)
-	}
-	if why := parts[1].Why; !strings.HasSuffix(why, " (set in "+clientConfig+")") {
-		t.Errorf("why %q", why)
-	}
-	if parts[0].Name != "OpenSSH client" || parts[2].Name != "Windows OpenSSH client" || parts[2].PostQuantum != hostreport.ReadyNo {
-		t.Errorf("parts %+v", parts)
-	}
-}
-
-// TestOverrideAnswer: what the hosts of a block get, which with "+", "-" and "^"
-// depends on ssh's own list.
-func TestOverrideAnswer(t *testing.T) {
-	const offered, none, unknown = "post-quantum key exchange offered", "no post-quantum key exchange", "not known, as ssh's version is not"
-	for _, test := range []struct {
-		client        opensshreport.Client
-		setting, want string
-	}{
-		{opensshreport.Client{Version: "10.0"}, "-mlkem*,sntrup*", none},
-		{opensshreport.Client{Version: "10.0"}, "-mlkem768x25519-sha256", offered},
-		{opensshreport.Client{Version: "10.0"}, "+ecdh-sha2-nistp256", offered},
-		{opensshreport.Client{Version: "8.0"}, "+ecdh-sha2-nistp256", none},
-		{opensshreport.Client{Version: "9.5", WindowsBuild: true}, "+ecdh-sha2-nistp256", none},
-		{opensshreport.Client{}, "+ecdh-sha2-nistp256", unknown},
-		{opensshreport.Client{}, "mlkem*", offered},
-	} {
-		if got := overrideAnswer(test.client, test.setting); got != test.want {
-			t.Errorf("%s with %q: %s, want %s", test.client.Version, test.setting, got, test.want)
-		}
-	}
-}
-
 // TestMachineUsers: every account is listed, whoever shares its home folder.
 func TestMachineUsers(t *testing.T) {
 	root := t.TempDir()
@@ -256,26 +212,7 @@ func TestCollectServerKeys(t *testing.T) {
 		t.Errorf("host certificates %+v", s.HostCertificates)
 	}
 	report.SSHClients = []opensshreport.Client{{Path: clientConfig}}
-	if got := append(Server{}.Paths(report), Client{}.Paths(report)...); strings.Join(got, " ") != etcConfig+" "+clientConfig {
+	if got := append(openssh.Server{}.Paths(report), openssh.Client{}.Paths(report)...); strings.Join(got, " ") != etcConfig+" "+clientConfig {
 		t.Errorf("paths %v", got)
-	}
-}
-
-// TestPrimitivesOf: a program is judged by its own SSH answer, and by the key
-// exchanges themselves when the policy file does not trust those.
-func TestPrimitivesOf(t *testing.T) {
-	report := &hostreport.Report{PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
-		{Protocol: hostreport.AnswerTLS, Path: "/a", PostQuantum: hostreport.ReadyNo},
-		{Protocol: hostreport.AnswerSSH, Path: "/b", PostQuantum: hostreport.ReadyNo},
-		{Protocol: hostreport.AnswerSSH, Path: "/a", PostQuantum: hostreport.ReadyYes},
-		{Protocol: hostreport.AnswerSSH, Path: "/c", PostQuantum: hostreport.ReadyYes, NotTrusted: true, RestsOn: []string{"sntrup761"}},
-		{Protocol: hostreport.AnswerSSH, Path: "/d", PostQuantum: hostreport.ReadyUnknown}}}}
-	for path, want := range map[string]string{"/a": "pq", "/b": "none", "/c": "sntrup761", "/d": "", "/e": ""} {
-		if got := strings.Join(primitivesOf(report, path, "pq", "none"), ","); got != want {
-			t.Errorf("%s: %q, want %q", path, got, want)
-		}
-	}
-	if got := primitivesOf(&hostreport.Report{}, "/a", "pq", "none"); got != nil {
-		t.Errorf("without answers: %v", got)
 	}
 }

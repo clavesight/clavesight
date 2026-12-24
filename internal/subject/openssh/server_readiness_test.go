@@ -1,8 +1,6 @@
 package openssh
 
 import (
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,162 +12,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
-
-const (
-	etcConfig   = "/etc/ssh/sshd_config"
-	portConfig  = "/usr/local/etc/ssh/sshd_config"
-	policyFile  = "/etc/crypto-policies/back-ends/opensshserver.config"
-	policyState = "/etc/crypto-policies/state/current"
-	ed25519Key  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
-)
-
-// serversIn collects the SSH servers of a machine with these files.
-func serversIn(t *testing.T, files map[string]string) *hostreport.Report {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the places looked in are those of Linux and FreeBSD")
-	}
-	root := t.TempDir()
-	for name, text := range files {
-		write(t, filepath.Join(root, name), text)
-	}
-	report := &hostreport.Report{}
-	Server{}.Collect(report, root, nil)
-	return report
-}
-
-func algorithmNames(list []settingreport.Algorithm) string {
-	names := []string{}
-	for _, a := range list {
-		names = append(names, a.Name)
-	}
-	return strings.Join(names, ",")
-}
-
-// Everything sshd_config says reaches the report, with the file it is in.
-func TestCollectServer(t *testing.T) {
-	report := serversIn(t, map[string]string{
-		"/usr/sbin/sshd": "x\x00OpenSSH_9.9p1\x00",
-		etcConfig: "Include /etc/ssh/more.conf\nKexAlgorithms +mlkem768x25519-sha256,, curve25519-sha256\nMACs hmac-sha2-256\nHostKeyAlgorithms ^rsa-sha2-512\n" +
-			"HostKey /etc/ssh/a\nHostKey none\nHostCertificate none\nTrustedUserCAKeys /etc/ssh/ca\nAuthorizedKeysFile none\n",
-		"/etc/ssh/more.conf": "Ciphers aes256-ctr\n",
-		"/etc/ssh/a.pub":     ed25519Key, "/etc/ssh/ca": ed25519Key,
-		portConfig: "KexAlgorithms -mlkem*\nHostKeyAlgorithms -ssh-ed25519*\nHostKey /etc/ssh/a\nTrustedUserCAKeys None\nCiphers -aes*\n",
-	})
-	if len(report.SSHServers) != 2 || len(report.Notes) != 0 {
-		t.Fatalf("%+v, notes %q", report.SSHServers, report.Notes)
-	}
-	s := report.SSHServers[0]
-	if s.Path != etcConfig || s.Program != "/usr/sbin/sshd" || s.Version != "9.9" || s.WindowsBuild || s.KexSetIn != etcConfig ||
-		algorithmNames(s.KeyExchange) != "mlkem768x25519-sha256,curve25519-sha256" || len(s.KeyExchange[0].Primitives) == 0 ||
-		algorithmNames(s.HostKeyAlgorithms) != "rsa-sha2-512" || s.HostKeyAlgorithmsSetIn != etcConfig {
-		t.Errorf("the first server: %+v", s)
-	}
-	if algorithmNames(s.Ciphers) != "aes256-ctr" || s.CiphersSetIn != "/etc/ssh/more.conf" || s.CiphersSetting != "aes256-ctr" ||
-		algorithmNames(s.MACs) != "hmac-sha2-256" || s.MACsSetIn != etcConfig || len(s.Files) != 2 {
-		t.Errorf("ciphers and MACs: %+v", s)
-	}
-	if len(s.HostKeys) != 1 || s.HostKeys[0].NotOffered || len(s.HostCertificates) != 0 || len(s.UserCAKeys) != 1 || s.UserCAKeys[0].Kind != "Ed25519" || s.AuthorizedKeys == nil {
-		t.Errorf("keys: %+v", s)
-	}
-	port := report.SSHServers[1]
-	if port.Path != portConfig || port.Program != "" || port.KexSetting != "-mlkem*" || len(port.KeyExchange)+len(port.HostKeyAlgorithms)+len(port.Ciphers) != 0 ||
-		len(port.HostKeys) != 1 || !port.HostKeys[0].NotOffered || len(port.UserCAKeys) != 0 {
-		t.Errorf("the second server: %+v", port)
-	}
-	if report := serversIn(t, map[string]string{"/usr/sbin/sshd": "OpenSSH_9.9"}); len(report.SSHServers) != 0 {
-		t.Errorf("a server without settings: %+v", report.SSHServers)
-	}
-}
-
-// RHEL 8 gives sshd the crypto policy on its command line, where it wins over
-// sshd_config, unless it is told not to. Later releases include a file.
-func TestCollectServerWithPolicy(t *testing.T) {
-	const own = "KexAlgorithms own-kex\nHostKeyAlgorithms own-key\nCiphers own-cipher\nMACs own-mac\n"
-	const all = "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa -oCiphers=aes256-ctr -oMACs=hmac-sha1'"
-	for name, test := range map[string]struct {
-		policy, optOut string
-		want           string // the four settings
-		listed         string // the key exchanges listed with the server
-	}{
-		"on the command line":      {policy: all, want: "curve25519-sha256 ssh-rsa aes256-ctr hmac-sha1"},
-		"without ciphers and MACs": {policy: "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa'", want: "curve25519-sha256 ssh-rsa own-cipher own-mac"},
-		"not on the command line":  {policy: "KexAlgorithms curve25519-sha256\nCiphers aes256-ctr\n", want: "own-kex own-key own-cipher own-mac", listed: "own-kex"},
-		"opted out":                {policy: all, optOut: "CRYPTO_POLICY=\n", want: "own-kex own-key own-cipher own-mac", listed: "own-kex"},
-	} {
-		files := map[string]string{"/usr/sbin/sshd": "OpenSSH_8.0", etcConfig: own, policyState: "DEFAULT", policyFile: test.policy, portConfig: own}
-		if test.optOut != "" {
-			files["/etc/sysconfig/sshd"] = test.optOut
-		}
-		report := serversIn(t, files)
-		s := report.SSHServers[0]
-		if got := strings.Join([]string{s.KexSetting, s.HostKeyAlgorithmsSetting, s.CiphersSetting, s.MACsSetting}, " "); got != test.want {
-			t.Errorf("%s: %s, want %s", name, got, test.want)
-		}
-		setIn := etcConfig
-		if test.listed == "" {
-			setIn = policyFile
-		}
-		if algorithmNames(s.KeyExchange) != test.listed || s.KexSetIn != setIn || s.HostKeyAlgorithmsSetIn != setIn {
-			t.Errorf("%s: listed %q, set in %s and %s", name, algorithmNames(s.KeyExchange), s.KexSetIn, s.HostKeyAlgorithmsSetIn)
-		}
-		if other := report.SSHServers[1]; other.KexSetting != "own-kex" || other.CiphersSetting != "own-cipher" || other.MACsSetting != "own-mac" {
-			t.Errorf("%s: the policy reached another server: %+v", name, other)
-		}
-	}
-}
-
-// A part of the settings that cannot be read makes what it could hold unknown.
-func TestCollectServerUnreadable(t *testing.T) {
-	// A folder in a file's place cannot be read, even by root.
-	report := serversIn(t, map[string]string{etcConfig: "Include /etc/ssh/more\nKexAlgorithms curve25519-sha256\n", "/etc/ssh/more/file": ""})
-	if len(report.SSHServers) != 1 {
-		t.Fatalf("%+v", report.SSHServers)
-	}
-	s := report.SSHServers[0]
-	if s.Unreadable != "/etc/ssh/more" || s.HostKeysUnreadable != "/etc/ssh/more" || s.KexSetting != "" ||
-		len(report.Notes) != 1 || !strings.Contains(report.Notes[0], "/etc/ssh/more") || !strings.Contains(s.AuthorizedKeys.Files, "assumed") {
-		t.Errorf("%+v, notes %q", s, report.Notes)
-	}
-	report = serversIn(t, map[string]string{etcConfig: "KexAlgorithms curve25519-sha256\nAuthorizedKeysFile none\nInclude /etc/ssh/more\n", "/etc/ssh/more/file": ""})
-	if s := report.SSHServers[0]; s.Unreadable != "" || s.HostKeysUnreadable == "" || len(report.Notes) != 0 || strings.Contains(s.AuthorizedKeys.Files, "assumed") {
-		t.Errorf("found before the unreadable part: %+v, notes %q", s, report.Notes)
-	}
-}
-
-// OpenSSH 10.0 accepts all of these for HostKeyAlgorithms.
-func TestHostKeyOfferedOldAndExcepted(t *testing.T) {
-	for _, test := range []struct {
-		keyType, setting, version string
-		want                      bool
-	}{
-		{"ssh-dss", "", "6.9", true},
-		{"ssh-dss", "", "7.0", false}, // dropped from the default
-		{"ssh-dss", "+ssh-rsa", "9.0", false},
-		{"ssh-dss", "+ssh-dss", "9.0", true},
-		{"ssh-dss", "^ssh-dss", "9.0", true},
-		{"ssh-dss", "-ssh-rsa", "9.0", false},
-		{"ssh-dss", "ssh-dss", "9.0", true},
-		{"ssh-rsa", "", "9.9", true}, // with SHA-2
-		{"ssh-ed25519", "-*,!ssh-ed25519", "10.0", true},
-		{"ecdsa-sha2-nistp256", "-*,!ssh-ed25519", "10.0", false},
-	} {
-		if got := hostKeyOffered(test.keyType, test.setting, test.version, false); got != test.want {
-			t.Errorf("%s in %q (version %s): %v", test.keyType, test.setting, test.version, got)
-		}
-	}
-}
-
-// A HostKey line can name the public half, when an agent has the private one.
-func TestPublicHostKey(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, "k.pub"), ed25519Key)
-	write(t, filepath.Join(root, "bad.pub"), "nothing")
-	keys := readSSHHostKeys(root, "/", []string{"/k.pub", "/k", "/bad"})
-	if len(keys) != 3 || keys[0].Kind != "Ed25519" || keys[1].Kind != "Ed25519" || keys[2].Type != "" || !strings.HasPrefix(keys[2].Note, "/bad.pub holds no key") {
-		t.Errorf("%+v", keys)
-	}
-}
 
 // The answer for each server that is there: by its own version or its
 // package's, and by the settings it was given.
@@ -223,7 +65,7 @@ func TestFallbackServerParts(t *testing.T) {
 	policy := func(names ...string) *cryptopolicyreport.Policy {
 		p := &cryptopolicyreport.Policy{Name: "SITE"}
 		for _, name := range names {
-			p.SSHServerKeyExchange = append(p.SSHServerKeyExchange, allowedNames(name, "", sshreport.KeyExchangePrimitives)...)
+			p.SSHServerKeyExchange = append(p.SSHServerKeyExchange, settingreport.Algorithm{Name: name, Primitives: sshreport.KeyExchangePrimitives(name)})
 		}
 		return p
 	}

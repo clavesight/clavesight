@@ -1,6 +1,6 @@
 package openssh
 
-// The keys that can log in to the OpenSSH server: each user's
+// Reading the keys that can log in to the OpenSSH server: each user's
 // authorized_keys file. Whoever holds the private part of one can log in
 // as that user without a password, and such keys are often added once
 // and forgotten for years.
@@ -237,7 +237,7 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 // sortAuthorizedKeys sorts every key a fresh scan read into each SSH
 // server's report: a certificate authority line is listed on its own, the
 // others by user, file and kind, and counted by kind. Which keys are poor
-// is decided later, by the policy (policy/host.go).
+// is decided later, by the policy (package subject/openssh).
 func sortAuthorizedKeys(keysOf map[*opensshreport.AuthorizedKeys][]authorizedKey) {
 	for a, keys := range keysOf {
 		ordinary := []authorizedKey{}

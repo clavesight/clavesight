@@ -20,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/disk"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnet"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/opensslsettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/schannel"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/signingkeys"
@@ -33,6 +34,7 @@ import (
 	disksubject "github.com/clavesight/clavesight/internal/subject/disk"
 	dotnetsubject "github.com/clavesight/clavesight/internal/subject/dotnet"
 	machinecertssubject "github.com/clavesight/clavesight/internal/subject/machinecerts"
+	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
 	opensslsettingssubject "github.com/clavesight/clavesight/internal/subject/opensslsettings"
 	schannelsubject "github.com/clavesight/clavesight/internal/subject/schannel"
 	signingkeyssubject "github.com/clavesight/clavesight/internal/subject/signingkeys"
@@ -46,6 +48,8 @@ import (
 var bySubject = map[string]subject.Collecting{
 	cryptopolicysubject.Name:    cryptopolicy.Collector{},
 	opensslsettingssubject.Name: opensslsettings.Collector{},
+	opensshsubject.ServerName:   openssh.Server{},
+	opensshsubject.ClientName:   openssh.Client{},
 	signingkeyssubject.Name:     signingkeys.Collector{},
 	certfilessubject.Name:       certfiles.Collector{},
 	machinecertssubject.Name:    machinecerts.Collector{},
