@@ -71,7 +71,7 @@ func optionsIn(files []textFile) (options []TraefikOption) {
 			continue
 		}
 		for _, s := range settings(file.text) {
-			if len(s.keys) != 4 || !strings.EqualFold(s.keys[0], "tls") || !strings.EqualFold(s.keys[1], "options") {
+			if s.unread || len(s.keys) != 4 || !strings.EqualFold(s.keys[0], "tls") || !strings.EqualFold(s.keys[1], "options") {
 				continue
 			}
 			for _, name := range traefikOptionNames {

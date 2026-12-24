@@ -12,8 +12,9 @@ package serviceconf
 //	      curvePreferences:             ]
 //	        - X25519MLKEM768
 //
-// Not read: YAML's maps in braces ("{a: b}"), anchors and text over several
-// lines, and TOML's tables in braces.
+// YAML's maps in braces, and with them JSON, are read by flowtext.go. Not read:
+// YAML's aliases ("*name", which stand for something written elsewhere) and text over
+// several lines, and TOML's tables in braces.
 
 import "strings"
 
@@ -22,6 +23,13 @@ type keyedSetting struct {
 	keys   []string // "tls", "options", "modern", "minVersion", as written
 	values []string // without their quotes
 	line   int      // where the setting starts, from 1
+
+	// ids are the maps the setting is in, the outermost first: a number for each,
+	// which tells two maps with the same keys apart. YAML only.
+	ids []int
+	// unread is true for a value that is there and is not understood, such as an
+	// alias. YAML only.
+	unread bool
 }
 
 // keyLevel is a YAML key that holds others, and how far in it is written.
@@ -29,6 +37,7 @@ type keyLevel struct {
 	indent int
 	key    string
 	line   int
+	id     int // of the map it holds
 }
 
 // yamlSettings reads a YAML file. A list written with "-" is one setting, on
@@ -38,6 +47,26 @@ func yamlSettings(text string) []keyedSetting {
 	stack := []keyLevel{}
 	list := -1 // the setting the last "- item" went to, by its place in found
 	lines := strings.Split(text, "\n")
+	starts := make([]int, len(lines)) // where each line is in the text
+	for i := 1; i < len(lines); i++ {
+		starts[i] = starts[i-1] + len(lines[i-1]) + 1
+	}
+	nextID := 0
+	unclosed := false // brackets with no end: no more are looked for, as each would be read to the end
+	// flow reads the brackets on line i after so many bytes of it. It gives the last
+	// line they are on.
+	flow := func(i, column int, keys []string, ids []int) (last int, ok bool) {
+		if unclosed {
+			return i, false
+		}
+		settings, _, end, ok := readFlow(text, starts[i]+column, i+1, keys, ids, &nextID)
+		if !ok {
+			unclosed = true
+			return i, false
+		}
+		found = append(found, settings...)
+		return end - 1, true
+	}
 	for i := 0; i < len(lines); i++ {
 		number := i + 1
 		line := strings.TrimRight(lines[i], " \t\r")
@@ -55,6 +84,10 @@ func yamlSettings(text string) []keyedSetting {
 			for len(stack) > 0 && stack[len(stack)-1].indent > indent {
 				stack, list = stack[:len(stack)-1], -1
 			}
+			if isMap(strings.TrimLeft(item, " ")) {
+				i, _ = flow(i, len(line)-len(strings.TrimLeft(item, " ")), keysOf(stack), idsOf(stack))
+				continue
+			}
 			key, _, _ := cutYAML(item)
 			if key == "" {
 				if len(stack) == 0 {
@@ -62,7 +95,7 @@ func yamlSettings(text string) []keyedSetting {
 				}
 				if list < 0 {
 					list = len(found)
-					found = append(found, keyedSetting{keys: keysOf(stack), line: stack[len(stack)-1].line})
+					found = append(found, keyedSetting{keys: keysOf(stack), ids: idsOf(stack[:len(stack)-1]), line: stack[len(stack)-1].line})
 				}
 				found[list].values = append(found[list].values, plainValue(item))
 				continue
@@ -70,6 +103,10 @@ func yamlSettings(text string) []keyedSetting {
 			// "- name: x" starts a map inside the list.
 			content = strings.TrimLeft(item, " ")
 			indent = len(line) - len(content)
+		}
+		if isMap(content) { // the whole file, if it is JSON
+			i, _ = flow(i, indent, keysOf(stack), idsOf(stack))
+			continue
 		}
 		key, value, isSetting := cutYAML(content)
 		if !isSetting {
@@ -79,16 +116,67 @@ func yamlSettings(text string) []keyedSetting {
 			stack = stack[:len(stack)-1]
 		}
 		list = -1
+		if value != "" && value[0] == '&' { // "&name" names what follows, for an alias
+			_, value, _ = strings.Cut(value, " ")
+			value = strings.TrimSpace(value)
+		}
 		if value == "" {
-			stack = append(stack, keyLevel{indent: indent, key: key, line: number})
+			nextID++
+			stack = append(stack, keyLevel{indent: indent, key: key, line: number, id: nextID})
 			continue
 		}
-		value, i = joinList(value, lines, i)
-		if values, ok := valuesOf(value); ok {
-			found = append(found, keyedSetting{keys: append(keysOf(stack), key), values: values, line: number})
+		setting := keyedSetting{keys: append(keysOf(stack), key), ids: idsOf(stack), line: number}
+		if value[0] == '|' || value[0] == '>' { // text over the next lines
+			for i+1 < len(lines) && (strings.TrimSpace(lines[i+1]) == "" || len(lines[i+1])-len(strings.TrimLeft(lines[i+1], " ")) > indent) {
+				i++
+			}
+			setting.unread = true
+			found = append(found, setting)
+			continue
 		}
+		joined, last := joinList(value, lines, i)
+		values, understood := valuesOf(joined)
+		if isMap(value) || value[0] == '[' && (!understood || strings.ContainsAny(joined[1:], "[{")) {
+			// A map, or a list with maps in it or a very long one.
+			colon := indent + strings.LastIndex(content[:len(content)-len(afterKey(content))], ":")
+			if last, ok := flow(i, colon+1, setting.keys, setting.ids); ok {
+				i = last
+				continue
+			}
+			understood = false
+		}
+		if understood {
+			i, setting.values = last, values
+		} else {
+			setting.unread = true
+		}
+		found = append(found, setting)
 	}
 	return found
+}
+
+// isMap says whether a value is a map in braces. "{{" starts a template.
+func isMap(value string) bool {
+	return strings.HasPrefix(value, "{") && !strings.HasPrefix(value, "{{")
+}
+
+// afterKey is what follows the colon of "key: value", with any comment.
+func afterKey(text string) string {
+	end := 0
+	if text[0] == '"' || text[0] == '\'' {
+		end = 1 + lengthTo(text[1:], text[0])
+	}
+	_, after, _ := strings.Cut(text[end:], ":")
+	return after
+}
+
+// idsOf gives the numbers of the maps that are open.
+func idsOf(stack []keyLevel) []int {
+	ids := make([]int, 0, len(stack))
+	for _, level := range stack {
+		ids = append(ids, level.id)
+	}
+	return ids
 }
 
 // cutYAML splits "key: value". The value is empty for a key that holds others.

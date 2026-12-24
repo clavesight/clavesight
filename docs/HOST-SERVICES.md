@@ -213,6 +213,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | coturn | `ec-curve-name`, `cipher-list` |
 | Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
+| Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -225,8 +226,8 @@ Clavesight read the setting and found nothing wrong.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
 know the name, and some servers then do not start. Where the fix offers to
-remove the line instead, that is the safe choice. Caddy and Traefik do not use
-OpenSSL: they know the name from Caddy 2.10 and Traefik 3.5.
+remove the line instead, that is the safe choice. Caddy, Traefik and Envoy do not
+use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
 **Traefik can be told where its settings are when it starts,** as is usual in a
 container. Clavesight follows `--configFile`, `--providers.file.directory` and
@@ -244,6 +245,7 @@ Without a setting, most servers use their library's own list. These differ:
 | PostgreSQL before 18 | upgrade, then set `ssl_groups` |
 | PostgreSQL 18 | set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` |
 | MySQL 8 | upgrade: it has no setting for this |
+| Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
 | Postfix before 3.10 | upgrade to 3.10 or later |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
@@ -290,6 +292,8 @@ FIPS mode. TLS versions and cipher suites are judged by your
   Docker's official images. A file somewhere else that a service was told of when it
   started is missed, except Traefik's. The connection check still shows what such a
   service accepts.
+- **Envoy's settings from a control plane** (as in a service mesh), and those for HTTP/3,
+  are not read.
 - **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.
