@@ -83,6 +83,8 @@ A printer was scanned for HTTPS and IPP printing (ports 443 and 631, which are o
 - No IKE service.
 - The raw printing ports (515, 9100) were deliberately not scanned: a printer may print whatever arrives there.
 
+The printing system CUPS 2.4.21 with GnuTLS 3.8.14 (Fedora 45, 2026-12-24) is *PQ with fallback* as it comes, and *No PQ* with `SSLOptions NoSystem` or `MaxTLS1.2`.
+
 ### Secure time (NTS)
 
 NTS (secure time) does its key exchange on port 4460, which is ordinary TLS.
@@ -157,6 +159,7 @@ These SSH servers were scanned.
 This is the STARTTLS that XMPP clients use.
 
 - Prosody 13.0.1.
+- Prosody 13.0.8 with OpenSSL 3.5 (FreeBSD, 2026-12-24): *No PQ* as it comes, and *PQ with fallback* once `curveslist` names X25519MLKEM768. On AlmaLinux 10 in FIPS mode it accepts no TLS until `curveslist` names only what FIPS allows; with SecP256r1MLKEM768 and P-256 it is *PQ with fallback*.
 - Same comparison.
 - Scanning by IP address needs `--sni DOMAIN`, with the XMPP domain.
 
@@ -185,6 +188,7 @@ LDAP starts TLS with its StartTLS operation.
 - OpenLDAP 2.6.10: offered X25519MLKEM768.
 - Same comparison.
 - Also an Active Directory domain controller: StartTLS (ports 389, 3268), LDAPS (636) and Global Catalog (3269) offered TLS 1.0 to 1.3 with X25519MLKEM768, and its certificate chain (RSA server key, ML-DSA-65 issuing CA) was read; versions, TLS 1.2 cipher suites, TLS 1.3 groups and chain matched `openssl s_client`
+- Samba 4.25.3 as a domain controller, with GnuTLS 3.8.14 (Fedora 45, 2026-12-24), LDAPS: *No PQ* as it comes, and *PQ with fallback* with `+GROUP-X25519-MLKEM768` added to `tls priority`.
 
 ### PostgreSQL
 

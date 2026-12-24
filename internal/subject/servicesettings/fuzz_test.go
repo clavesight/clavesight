@@ -21,16 +21,18 @@ func FuzzRead(f *testing.F) {
 	f.Add("[tls.options.\"a.b\"]\ncurvePreferences = [\n\"X\", #\n]\n[[x]]\n= [\n")
 	f.Add("a: {\"@type\": x.DownstreamTlsContext, common_tls_context: {tls_params: {ecdh_curves: [X, *y], \"compliance_policies\": [FIPS_, ]}}}\nb: [{\n")
 	f.Add("net: {tls: {mode: x, disabledProtocols: [TLS1_3, ]}, bindIp: }\nlisteners.ssl. = :\nssl_options.versions.1 =\nssl_options.supported_groups. = x\n")
+	f.Add("ssl = { curveslist = { \"\", x }, protocol = \"\" }\nserver role = dc\ntls priority = :+:-\nSSLOptions Max\nListen :\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
 		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",
 		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf", "/etc/lighttpd/lighttpd.conf", "/etc/squid/squid.conf",
 		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf",
 		"/etc/caddy/Caddyfile", "/etc/traefik/traefik.yml", "/etc/traefik/dynamic/a.toml", "/etc/envoy/envoy.yaml",
-		"/etc/mongod.conf", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/a.conf"}
+		"/etc/mongod.conf", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/a.conf",
+		"/etc/prosody/prosody.cfg.lua", "/etc/samba/smb.conf", "/etc/cups/cupsd.conf"}
 	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
 		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel",
-		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy", "mongod", "rabbitmq-server"}
+		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy", "mongod", "rabbitmq-server", "prosody", "samba", "cupsd"}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		for _, program := range programs {
@@ -59,6 +61,8 @@ func FuzzJudge(f *testing.F) {
 	f.Add("Squid", "https_port tls-dh", ":", "")
 	f.Add("Caddy", "protocols", "tls1.2 {", "")
 	f.Add("Traefik", "maxVersion", "{{", "")
+	f.Add("Samba", "tls priority", ":+:-", "")
+	f.Add("CUPS", "ssloptions", "MaxTLS", "")
 	f.Add("Envoy", "compliance_policies", " ", "")
 	f.Fuzz(func(t *testing.T, service, name, value, version string) {
 		s := servicereport.Setting{Service: service, Name: name, Value: value, Version: version}

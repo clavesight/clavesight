@@ -105,7 +105,8 @@ func programFiles(root string, programs []string) []string {
 	found := []string{}
 	for _, program := range programs {
 		for _, folder := range programFolders {
-			if _, err := rootfs.Stat(root, folder+"/"+program); err == nil {
+			// A folder may have the name too: /usr/lib/prosody holds its code.
+			if file, err := rootfs.Stat(root, folder+"/"+program); err == nil && !file.IsDir() {
 				found = append(found, folder+"/"+program)
 			}
 		}

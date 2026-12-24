@@ -58,6 +58,11 @@ var (
 		Files:   []File{{Glob: "/etc/squid/squid.conf"}, {Glob: "/usr/local/etc/squid/squid.conf"}, {Glob: "/etc/squid3/squid.conf"}},
 		Include: []string{"include"},
 	}
+	// CUPS is the printing system, whose web pages and printing use TLS.
+	CUPS = Layout{
+		Name: "CUPS", Programs: []string{"cupsd"},
+		Files: []File{{Glob: "/etc/cups/cupsd.conf"}, {Glob: "/usr/local/etc/cups/cupsd.conf"}},
+	}
 	Lighttpd = Layout{
 		Name: "lighttpd", Programs: []string{"lighttpd"},
 		Files:   []File{{Glob: "/etc/lighttpd/lighttpd.conf"}, {Glob: "/usr/local/etc/lighttpd/lighttpd.conf"}},
@@ -153,7 +158,7 @@ var (
 	// Prosody's configuration is a Lua file. Prosody runs as "lua", so its
 	// port tells whether it is running.
 	Prosody = Layout{
-		Name: "Prosody", Port: 5222,
+		Name: "Prosody", Port: 5222, Lua: true,
 		Files:   []File{{Glob: "/etc/prosody/prosody.cfg.lua"}, {Glob: "/usr/local/etc/prosody/prosody.cfg.lua"}},
 		Include: []string{"include"},
 	}

@@ -13,6 +13,8 @@ type setting struct {
 	word   string
 	values []string
 	number int // the line it starts on, from 1
+	// table is the Lua table it is in, nil outside any (luatext.go).
+	table *Block
 }
 
 // nginxSettings splits the text of an nginx file. A setting that opens a block

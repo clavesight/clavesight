@@ -52,6 +52,9 @@ type Layout struct {
 	Semicolons bool
 	// Lighttpd: the file is in lighttpd's own language (see lighttpdtext.go).
 	Lighttpd bool
+	// Lua: the file is written in Lua (see luatext.go). A setting in a table
+	// (ssl = {...}) has a Block with the table's name.
+	Lua bool
 	// FolderFiles is how the names end of the files that count when a folder
 	// is included (".cnf" for MySQL), so that a "tls.cnf.bak" does not. Empty
 	// means every file.
@@ -267,6 +270,13 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		if !include {
 			c.lines++
 			line := Line{Word: word, Values: values, Number: entry.number, Block: block, place: c.lines}
+			if entry.table != nil {
+				if entry.table.ID == 0 { // the first setting of the table
+					c.blocksID++
+					entry.table.ID = c.blocksID
+				}
+				line.Block = entry.table
+			}
 			if c.layout.Blocks != BlocksNone {
 				block = c.trackBlocks(&line, block)
 			}
@@ -287,6 +297,9 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 func (c *Config) settings(text string, lines []string) []setting {
 	if c.layout.Semicolons {
 		return nginxSettings(text)
+	}
+	if c.layout.Lua {
+		return luaSettings(text)
 	}
 	if c.layout.Lighttpd {
 		if c.macros == nil {
