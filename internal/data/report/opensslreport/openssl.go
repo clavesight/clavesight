@@ -5,7 +5,12 @@ package opensslreport
 // RunningConfig is a configuration file named by the OPENSSL_CONF of
 // running programs.
 type RunningConfig struct {
-	Path     string   `json:"path"`
+	Path string `json:"path"`
+
+	// Container names the running container that the programs are in ("Docker
+	// container web"), "" for none. Path is then the file's place in it.
+	Container string `json:"container,omitempty"`
+
 	Programs []string `json:"programs"`
 
 	// Read is false if the file could not be read, when nothing below says

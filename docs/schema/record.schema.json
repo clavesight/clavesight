@@ -4892,6 +4892,10 @@
     "opensslreport.RunningConfig": {
       "description": "A configuration file named by the OPENSSL_CONF of running programs.",
       "properties": {
+        "container": {
+          "description": "The running container the programs are in, where path is the file's place; absent if they are in none.",
+          "type": "string"
+        },
         "default_settings": {
           "description": "Those of the settings that OpenSSL applies to every TLS connection.",
           "items": {
