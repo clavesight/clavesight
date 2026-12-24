@@ -42,7 +42,7 @@ func TestMarkUse(t *testing.T) {
 			report.Certificates, kept = services("nginx", "slapd", "postgres")
 			work := subject.NewWorkspace()
 			stateSlot.Keep(work, kept)
-			Subject{}.MarkUse(report, work, test.processes)
+			Collector{}.MarkUse(report, work, test.processes)
 			for i, want := range test.want {
 				service := report.Certificates[i].UsedBy[0]
 				if service.Use != want {
@@ -76,7 +76,7 @@ func TestMarkUseOther(t *testing.T) {
 	host := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/sshd", Ports: []int{22, 3389}}}, KernelPorts: []int{443}}
 	work := subject.NewWorkspace()
 	stateSlot.Keep(work, kept)
-	Subject{}.MarkUse(report, work, host)
+	Collector{}.MarkUse(report, work, host)
 	for i, want := range []certreport.Service{
 		{Use: hostreport.UseListening, Ports: []int{3389}},
 		{Use: hostreport.UseListening, Ports: []int{443}},
@@ -94,12 +94,12 @@ func TestMarkUseOther(t *testing.T) {
 	// With processes hidden, a service that was not seen may still run.
 	report.Certificates, kept.signs = []certreport.MachineCertificate{certificate("")}, [][]serviceSigns{program("nginx")}
 	host.Hidden = 3
-	Subject{}.MarkUse(report, work, host)
+	Collector{}.MarkUse(report, work, host)
 	if got := report.Certificates[0].UsedBy[0].Use; got != "" {
 		t.Errorf("with hidden processes: %q, want nothing", got)
 	}
 	// Nothing was collected: nothing to mark.
-	Subject{}.MarkUse(report, subject.NewWorkspace(), host)
+	Collector{}.MarkUse(report, subject.NewWorkspace(), host)
 }
 
 // TestMarkUseOthersPort: a service with a program of its own is told by that
@@ -108,7 +108,7 @@ func TestMarkUseOthersPort(t *testing.T) {
 	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Certificates: []certreport.MachineCertificate{{UsedBy: []certreport.Service{{Service: "nginx"}}}}}
 	work := subject.NewWorkspace()
 	stateSlot.Keep(work, &state{signs: [][]serviceSigns{{{programs: []string{"nginx"}, port: 443}}}})
-	Subject{}.MarkUse(report, work, &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/httpd", Ports: []int{443}}}, KernelPorts: []int{443}})
+	Collector{}.MarkUse(report, work, &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/httpd", Ports: []int{443}}}, KernelPorts: []int{443}})
 	if got := report.Certificates[0].UsedBy[0]; got.Use != hostreport.UseNotSeen || len(got.Ports) != 0 {
 		t.Errorf("%+v", got)
 	}

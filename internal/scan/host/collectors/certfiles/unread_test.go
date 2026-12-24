@@ -11,8 +11,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/certfiles"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/certfiles"
 )
 
 // collect puts files in a folder and gives the report of them, with paths
@@ -41,7 +41,7 @@ func collect(t *testing.T, report *hostreport.Report, files map[string][]byte) *
 // testKeystore is one of the certificate reader's test files.
 func testKeystore(t *testing.T, name string) []byte {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "scan", "host", "certread", "testdata", name))
+	data, err := os.ReadFile(filepath.Join("..", "..", "certread", "testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,9 +12,9 @@
 //     and the lists of CAs refused on purpose (refusedFolders and
 //     Debian's /etc/ca-certificates.conf).
 //
-// It only reads files: nothing is run, and nothing is judged. The host
-// scan (package hostscan) turns the certificates into report entries and
-// the security policy classifies them.
+// It only reads files: nothing is run, and nothing is judged. Collect
+// (collect.go) turns the certificates into report entries, and the subject
+// (package subject/truststore) classifies them with the security policy.
 package truststore
 
 import (

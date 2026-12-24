@@ -17,8 +17,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/machinecerts"
+	machinecertssubject "github.com/clavesight/clavesight/internal/subject/machinecerts"
 )
 
 // makeCert makes a certificate with the given key, signed by issuerKey
@@ -113,7 +114,7 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	}
 
 	// Readiness: its own answer, expired ones left out.
-	parts := machinecerts.CertificateParts(append(report.Certificates, expired.Certificates...))
+	parts := machinecertssubject.Subject{}.Readiness(&hostreport.Report{Certificates: append(report.Certificates, expired.Certificates...)})
 	if len(parts) != 1 || parts[0].Protocol != "Certificate" {
 		t.Errorf("parts: %+v", parts)
 	}
@@ -133,6 +134,6 @@ func class(report *hostreport.Report, part, item string) string {
 // answered gives described certificates their answers, as the readiness
 // assessment does.
 func answered(certificates []certreport.MachineCertificate) []certreport.MachineCertificate {
-	machinecerts.Subject{}.AnswerEntries(&hostreport.Report{Certificates: certificates})
+	machinecertssubject.Subject{}.AnswerEntries(&hostreport.Report{Certificates: certificates})
 	return certificates
 }

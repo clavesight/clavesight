@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -49,13 +50,9 @@ func (Finder) Collect(report *hostreport.Report, root string, work *subject.Work
 		})
 	}
 	openSSL := groupByFolder(found)
-	openSSLSlot.Keep(work, openSSL)
+	rootfinds.KeepOpenSSL(work, rootfinds.OpenSSL{Folders: openSSL.folders, Users: openSSL.users})
 	readOpenSSLConfigs(report, root, openSSL)
 }
-
-// openSSLSlot is where Collect leaves the OpenSSL folders in the scan's
-// workspace.
-var openSSLSlot = subject.NewSlot[openSSLFolders]("openssl-folders")
 
 // openSSLFolders are the OPENSSLDIR folders of the OpenSSL and LibreSSL in
 // the library folders: where each keeps its openssl.cnf and trusted
@@ -87,13 +84,6 @@ func groupByFolder(found []libfiles.Found) openSSLFolders {
 		}
 	}
 	return o
-}
-
-// OpenSSLFolders gives what Collect found: the OPENSSLDIR folders, and the
-// libraries that use each. Both are empty if no library folder was searched.
-func OpenSSLFolders(work *subject.Workspace) (folders []string, users map[string][]string) {
-	kept, _ := openSSLSlot.Kept(work)
-	return kept.folders, kept.users
 }
 
 // readOpenSSLConfigs reads the openssl.cnf in each OpenSSL folder.

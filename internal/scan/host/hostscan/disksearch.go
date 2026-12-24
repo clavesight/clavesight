@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -99,8 +100,9 @@ func newDiskVisitor(report *hostreport.Report, found *subject.Workspace, root st
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
 	}
-	for _, host := range subjects.Hosts { // the host subjects' parts (the trust stores' CA bundles)
-		if searcher, ok := host.(subject.Searcher); ok {
+	for _, host := range subjects.Hosts { // the collectors' parts (the trust stores' CA bundles)
+		collector, _ := collectors.For(host)
+		if searcher, ok := collector.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
 	}

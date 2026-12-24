@@ -21,9 +21,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // testCA is a sample certificate and its key.

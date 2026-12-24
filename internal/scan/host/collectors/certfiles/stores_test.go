@@ -10,9 +10,9 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
-	"github.com/clavesight/clavesight/internal/subject/certfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/certfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 func TestStoreCertificates(t *testing.T) {

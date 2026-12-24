@@ -19,15 +19,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Name is the finder's name.
 const Name = "go-program"
-
-// RootListTopic is what a Go program that carries Go's fallback list of
-// root certificates is noted under, for the trust stores to read.
-const RootListTopic subject.Topic = "go-root-list"
 
 // How many Go programs the readiness line lists, and how their reasons start.
 const (
@@ -86,7 +83,7 @@ func addProgram(report *hostreport.Report, program Program, path string, found s
 	program.Path = path
 	report.GoPrograms = append(report.GoPrograms, reportProgram(program))
 	if program.RootList && containers.Top(path) == "" {
-		found.Note(RootListTopic, path)
+		found.Note(rootfinds.GoLists, path)
 	}
 }
 

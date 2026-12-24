@@ -2,14 +2,13 @@
 // files found on disk, and the machine's other Windows certificate stores.
 package certfiles
 
-// The certificate and key files as a subject (see package subject): reading
-// is in collect.go; this file notes the files during the disk search, judges
-// what was read, draws the three sections (CERTIFICATE FILES, WINDOWS
-// CERTIFICATE STORES, PRIVATE KEY FILES) and adds the CBOM components.
+// The certificate and key files as a subject (see package subject).
+// Reading them is package collectors/certfiles; this file judges what was read,
+// draws the three sections (CERTIFICATE FILES, WINDOWS CERTIFICATE STORES,
+// PRIVATE KEY FILES) and adds the CBOM components.
 
 import (
 	"fmt"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,9 +19,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/scan/host/certificates"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
@@ -36,11 +32,10 @@ const Name = "certificate-files"
 type Subject struct{}
 
 var (
-	_ subject.Host     = Subject{}
-	_ subject.Needing  = Subject{}
-	_ subject.Placed   = Subject{}
-	_ subject.Searcher = Subject{}
-	_ subject.Showing  = Subject{}
+	_ subject.Host    = Subject{}
+	_ subject.Needing = Subject{}
+	_ subject.Placed  = Subject{}
+	_ subject.Showing = Subject{}
 )
 
 // Place says the sections are drawn after the machine's own certificates,
@@ -73,43 +68,6 @@ func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.CertificateFiles) > 0 || len(report.FilesLeftOut) > 0 || len(report.KeyFiles) > 0 ||
 		len(report.StoreCertificates) > 0 || len(report.StoreCertificatesLeftOut) > 0
 }
-
-// Search notes the files whose names suit the inventory, to be read once the
-// trust stores and the machine's certificates are known, or counts them as
-// left out by where they are.
-func (Subject) Search(_ *hostreport.Report, _ string, found subject.Found) subject.Search {
-	return &search{found: found}
-}
-
-// search is the inventory's part of one disk search.
-type search struct{ found subject.Found }
-
-// ByName never picks a file out: the files noted are also read by others.
-func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subject.Continue }
-
-// Inspect looks at a regular file whose name suits the inventory.
-func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() || !(certificates.MayBeCertificateFile(path) || keyfiles.MayBeKey(path)) {
-		return
-	}
-	reason := ""
-	switch {
-	case truststore.MayBeBundle(path) || truststore.IsRubyGemsCertificate(path):
-		reason = leftTrustLists
-	case containers.Top(path) != "":
-		reason = leftContainers
-	default:
-		reason = leftOutByFolder(path)
-	}
-	if reason != "" {
-		s.found.Note(leftOutTopic+subject.Topic(reason), path)
-		return
-	}
-	s.found.Note(FileTopic, path)
-}
-
-// Finish has nothing to do.
-func (*search) Finish() {}
 
 // Judge classifies the certificates and private keys found in files. A
 // certificate's key is judged by its role (a self-signed CA is a root,

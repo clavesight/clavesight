@@ -1,19 +1,17 @@
+// Package machinecerts reads the machine's own certificates, the ones its
+// services present, and where their private keys are.
 package machinecerts
 
 // Reading the machine's own certificates (package certificates): the ones it
 // presents to others, with where their private keys are. This file turns
-// them into report entries, follows each one's chain through the
-// machine's own stores, and works out whether it is post-quantum.
+// them into report entries and follows each one's chain through the machine's
+// own stores. Whether one is post-quantum is worked out by its subject.
 //
 // Design decisions:
 //
-//   - A certificate's key and signature are judged separately: a
-//     certificate can have an RSA key and an ML-DSA signature.
 //   - The chain is followed through the machine's intermediate and root
-//     stores. If an issuer is not there the chain is incomplete: judged as
-//     far as it goes, and never "yes".
-//   - An expired certificate is listed, marked, and not judged.
-//   - The answer is its own, "Certificates", and is not part of TLS or SSH.
+//     stores. If an issuer is not there the chain is incomplete.
+//   - An expired certificate is listed, and marked.
 
 import (
 	"bytes"
@@ -22,8 +20,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -31,17 +27,24 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
-// stateSlot is where the subject keeps its scan state in the workspace.
+// Collector reads the machine's own certificates. It holds nothing.
+type Collector struct{}
+
+var (
+	_ subject.Collecting   = Collector{}
+	_ subject.AfterRunning = Collector{}
+)
+
+// stateSlot is where the collector keeps its scan state in the workspace.
 var stateSlot = subject.NewSlot[*state]("machine-certificates")
 
 // state is what the reading leaves for MarkUse, which runs once the running
@@ -58,8 +61,8 @@ type state struct {
 
 // Collect reads the machine's own certificates: on Windows the registry's
 // stores, elsewhere the usual certificate files under root. The trust
-// stores' pool (subject truststore) is where issuers are looked for.
-func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
+// stores' pool (truststore.Pool) is where issuers are looked for.
+func (Collector) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	now := report.ScanStarted
 	var read *certificates.Result
 	pool := []*x509.Certificate{}
@@ -115,7 +118,7 @@ func collectContainerCertificates(report *hostreport.Report, kept *state, root s
 // serviceSigns are how to tell whether a service a certificate is
 // configured for runs: the names of its programs, or, for a service with no
 // program of its own (Windows' own services), the port it listens on.
-// markServiceUse reads them; the report does not keep them.
+// MarkUse reads them; the report does not keep them.
 type serviceSigns struct {
 	programs []string
 	port     int
@@ -250,8 +253,8 @@ func findIssuer(c *x509.Certificate, pool []*x509.Certificate) *x509.Certificate
 	return byName
 }
 
-// IsSelfSigned says (exported for the disk search's certificate files) whether a certificate is its own issuer, by name and
-// key identifier (a root, or a server certificate that signs itself).
+// IsSelfSigned says (exported for the disk search's certificate files) whether
+// a certificate is its own issuer, by name and key identifier (a root, or a server certificate that signs itself).
 func IsSelfSigned(c *x509.Certificate) bool {
 	if !bytes.Equal(c.RawSubject, c.RawIssuer) {
 		return false
@@ -308,122 +311,6 @@ func certificateUses(c *x509.Certificate) []string {
 		}
 	}
 	return uses
-}
-
-// postQuantum says whether the primitives of a key or signature are
-// post-quantum: "yes", "no", or "" if not recognised (an algorithm the
-// policy does not know, such as SLH-DSA or a composite one).
-// One that the policy file does not trust is a "no".
-func postQuantum(trust judgement.Trust, primitives []string) string {
-	if len(primitives) == 0 {
-		return ""
-	}
-	if trust.HasSignature(primitives) {
-		return hostreport.ReadyYes
-	}
-	return hostreport.ReadyNo
-}
-
-// postQuantumAnswer works out a certificate's answer from its key, its
-// signature and its chain (see the file's comment), and says why.
-func postQuantumAnswer(trust judgement.Trust, c certreport.MachineCertificate) (answer, why string) {
-	yes, no, unknown := 0, 0, 0
-	parts := []string{}
-	add := func(what string, primitives []string) {
-		switch postQuantum(trust, primitives) {
-		case hostreport.ReadyYes:
-			yes++
-			parts = append(parts, what+" post-quantum")
-		case hostreport.ReadyNo:
-			no++
-			if _, refused := trust.Refusal(primitives); refused {
-				parts = append(parts, what+" "+judgement.NotTrustedReason)
-			} else {
-				parts = append(parts, what+" classical")
-			}
-		default:
-			unknown++
-			parts = append(parts, what+" not recognised")
-		}
-	}
-	keyOf := func(k certinfo.PublicKeyReport) []string {
-		return certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve)
-	}
-	add("key "+c.PublicKey.Text(), keyOf(c.PublicKey))
-	if !c.SelfSigned {
-		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-	}
-	for _, link := range c.Chain {
-		name := "issuer " + certinfo.ShortCertificateName(link.Subject, nil, link.SHA256Fingerprint)
-		add(name+" key "+link.PublicKey.Text(), keyOf(link.PublicKey))
-		if !link.Root {
-			add(name+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-		}
-	}
-	switch {
-	case yes > 0 && no == 0 && unknown == 0:
-		answer = hostreport.ReadyYes
-	case yes > 0:
-		answer = hostreport.ReadyPartly
-	case no > 0:
-		answer = hostreport.ReadyNo
-	default:
-		answer = hostreport.ReadyUnknown
-	}
-	if !c.ChainComplete && !c.SelfSigned {
-		parts = append(parts, "the issuer is not in the machine's stores, so the chain above is not known")
-		if answer == hostreport.ReadyYes {
-			answer = hostreport.ReadyPartly
-		}
-	}
-	return answer, strings.Join(parts, "; ")
-}
-
-// certificateParts are the certificates' entries in the readiness summary.
-// Expired ones are not counted.
-func certificateParts(certificates []certreport.MachineCertificate) []hostreport.PQPart {
-	parts := []hostreport.PQPart{}
-	for _, c := range certificates {
-		if c.Expired {
-			continue
-		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, Item: c.SHA256Fingerprint, What: certinfo.ShortCertificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint) + " (" + c.KeyLocationText() + ")",
-			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
-		if len(c.UsedBy) > 0 {
-			names := []string{}
-			for _, s := range c.UsedBy {
-				names = append(names, s.Service)
-			}
-			part.Programs = slices.Compact(sortedCopy(names))
-			part.Use = bestUse(c.UsedBy)
-		}
-		parts = append(parts, part)
-	}
-	return parts
-}
-
-// sortedCopy returns a sorted copy of a list.
-func sortedCopy(list []string) []string {
-	sorted := append([]string{}, list...)
-	sort.Strings(sorted)
-	return sorted
-}
-
-// bestUse is the strongest use among the services: listening, then
-// running, then not seen ("" if running programs were not checked).
-func bestUse(services []certreport.Service) string {
-	best := ""
-	for _, s := range services {
-		switch {
-		case s.Use == hostreport.UseListening:
-			return hostreport.UseListening
-		case s.Use == hostreport.UseRunning:
-			best = hostreport.UseRunning
-		case s.Use == hostreport.UseNotSeen && best == "":
-			best = hostreport.UseNotSeen
-		}
-	}
-	return best
 }
 
 // isProgram says whether a program's path ends with one of the names: a

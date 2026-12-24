@@ -150,7 +150,8 @@ func Scan(options Options) *hostreport.Report {
 		step("reading the running programs", func() { processes = collectRunning(report) })
 	}
 	for _, s := range subjects.Hosts { // whether what each found is in use (a certificate's service)
-		if marking, ok := s.(subject.AfterRunning); ok {
+		collector, _ := collectors.For(s)
+		if marking, ok := collector.(subject.AfterRunning); ok {
 			step("marking what "+s.Name()+" has in use", func() { marking.MarkUse(report, found, processes) })
 		}
 	}

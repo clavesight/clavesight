@@ -23,6 +23,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -61,13 +62,11 @@ var (
 		meets[subject.Described]("Described"),
 		meets[subject.Needing]("Needing"),
 		meets[subject.Collecting]("Collecting"), // reads for itself: see package collectors
-		meets[subject.AfterRunning]("AfterRunning"),
 		meets[subject.Pathed]("Pathed"),
 		meets[subject.Showing]("Showing"),
 		meets[subject.Probing]("Probing"),
 		meets[subject.Concluding]("Concluding"),
 		meets[subject.Stacked]("Stacked"),
-		meets[subject.Searcher]("Searcher"),
 		meets[subject.Tabled]("Tabled"),
 		meets[subject.Referring]("Referring"),
 		meets[subject.Rooting]("Rooting"),
@@ -99,6 +98,21 @@ var (
 	}
 )
 
+// collectorOptions are what the scan asks of what reads for a host subject
+// (collectors.For), beyond the reading itself.
+var collectorOptions = []offers{
+	meets[subject.Searcher]("Searcher"),
+	meets[subject.AfterRunning]("AfterRunning"),
+}
+
+// collectorsOffer is what the collectors offer of those, by their subject's name.
+// One that offers nothing more is not listed.
+var collectorsOffer = map[string][]string{
+	"trust-stores":         {"Searcher"},
+	"machine-certificates": {"AfterRunning"},
+	"certificate-files":    {"Searcher"},
+}
+
 // offered is what each subject offers, by its name. When a subject gains or
 // loses one on purpose, change its line; if this test fails and nothing was
 // meant to change, a method has been renamed or its parameters have.
@@ -120,7 +134,7 @@ var offered = map[string]map[string][]string{
 	"hosts": {
 		"packages":             {"Sectioned", "Referring"},
 		"signing-keys":         {"Split", "Placed", "Collecting", "Showing", "Referring"},
-		"trust-stores":         {"Sectioned", "Placed", "Collecting", "Showing", "Searcher", "Rooting"},
+		"trust-stores":         {"Sectioned", "Placed", "Showing", "Rooting"},
 		"disk":                 {"Sectioned", "Placed", "Pathed", "Showing"},
 		"crypto-policy":        {"Split", "Described", "Collecting", "Pathed", "Showing", "Started"},
 		"openssh-server":       {"Sectioned", "Described", "Collecting", "Pathed", "Showing", "Stacked", "Tabled"},
@@ -137,8 +151,8 @@ var offered = map[string]map[string][]string{
 		"openssl-settings":     {"Described", "Collecting", "Pathed", "Showing", "Stacked", "Tabled", "Started"},
 		"nodejs":               {"Described", "Showing", "Stacked", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
-		"machine-certificates": {"Sectioned", "Placed", "Needing", "Collecting", "AfterRunning", "Pathed", "Showing", "Answering"},
-		"certificate-files":    {"Sectioned", "Placed", "Needing", "Collecting", "Showing", "Searcher", "Referring"},
+		"machine-certificates": {"Sectioned", "Placed", "Needing", "Pathed", "Showing", "Answering"},
+		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Referring"},
 	},
 	"finders": {
 		"library":               {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
@@ -155,6 +169,25 @@ func TestEachSubjectOffersWhatItShould(t *testing.T) {
 	check(t, "clients", All().Clients, clientOptions)
 	check(t, "hosts", All().Hosts, hostOptions)
 	check(t, "finders", All().Finders, finderOptions)
+}
+
+// TestEachCollectorOffersWhatItShould does the same for the collectors. It also
+// makes sure that no subject offers what only its collector is asked for.
+func TestEachCollectorOffersWhatItShould(t *testing.T) {
+	for _, host := range All().Hosts {
+		collector, _ := collectors.For(host)
+		var got []string
+		for _, option := range collectorOptions {
+			if option.asks(collector) {
+				got = append(got, option.name)
+			} else if option.asks(host) {
+				t.Errorf("%q offers %s, but the scan asks its collector", host.Name(), option.name)
+			}
+		}
+		if want := collectorsOffer[host.Name()]; !slices.Equal(got, want) {
+			t.Errorf("the collector for %q offers %q, but should offer %q", host.Name(), got, want)
+		}
+	}
 }
 
 // check compares what each subject of one kind offers with the table, and
@@ -236,7 +269,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 // cannot be left out of the lists above.
 func TestEveryOptionalInterfaceIsInTheTable(t *testing.T) {
 	listed := map[string]bool{}
-	for _, options := range [][]offers{serverOptions, clientOptions, hostOptions, finderOptions} {
+	for _, options := range [][]offers{serverOptions, clientOptions, hostOptions, finderOptions, collectorOptions} {
 		for _, option := range options {
 			listed[option.name] = true
 		}
@@ -285,12 +318,13 @@ func TestNeedsCanBeMet(t *testing.T) {
 	}
 }
 
-// TestUsersOfTheTrustStoresSayTheyNeedThem reads the source of each host
-// subject for truststore.Pool: one that takes what the trust stores' subject
-// left there must name that subject in its Needs, or a change of the list's
-// order would quietly leave it with nothing.
+// TestUsersOfTheTrustStoresSayTheyNeedThem reads the source of each collector
+// for truststore.Pool: one that takes what the trust stores' collector left there
+// must have a subject that names the trust stores in its Needs, or a change of the
+// list's order would quietly leave it with nothing.
 func TestUsersOfTheTrustStoresSayTheyNeedThem(t *testing.T) {
-	files, err := filepath.Glob("../*/*.go")
+	const folder = "../../scan/host/collectors/"
+	files, err := filepath.Glob(folder + "*/*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no source found: %v", err)
 	}
@@ -307,14 +341,14 @@ func TestUsersOfTheTrustStoresSayTheyNeedThem(t *testing.T) {
 			users[filepath.Base(filepath.Dir(path))] = true
 		}
 	}
-	for folder := range users {
-		files, _ := filepath.Glob("../" + folder + "/*.go")
+	for name := range users {
+		files, _ := filepath.Glob("../" + name + "/*.go") // the subject has the collector's name
 		says := slices.ContainsFunc(files, func(path string) bool {
 			source, _ := os.ReadFile(path)
 			return regexp.MustCompile(`Needs\(\) \[\]string \{.*truststore\.Name`).Match(source)
 		})
 		if !says {
-			t.Errorf("package %s uses truststore.Pool but does not say in Needs that it needs the trust stores", folder)
+			t.Errorf("collector %s uses truststore.Pool, but its subject does not say in Needs that it needs the trust stores", name)
 		}
 	}
 	if len(users) < 2 {

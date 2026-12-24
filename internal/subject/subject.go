@@ -487,7 +487,7 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
-// AfterRunning is implemented by a host subject that says, once the running
+// AfterRunning is implemented by what collects for a host subject and says, once the running
 // programs are known, whether what it found is in use (a certificate's
 // service, for example). processes is nil when the running programs were not
 // read (a scan of sample files). It runs after every subject has collected.
