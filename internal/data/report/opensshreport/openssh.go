@@ -369,26 +369,25 @@ func AuthorityItem(file, key string) string { return file + ": " + key }
 // for its key exchange. Unlike the machine's own, only that is read.
 type InContainers struct {
 	// Path is the program: its place on the machine for one in images, and in the
-	// container for a running container's.
+	// container for one that Container names.
 	Path string `json:"path"`
 
 	// Server is true for sshd, and false for ssh.
 	Server  bool   `json:"server"`
 	Version string `json:"version"`
 
-	// Container names the running container, whose settings are not its image's: they
-	// were changed there, or something is mounted over them. It is empty for images.
+	// Container names the container whose settings are not its image's: they were
+	// changed there, or something is mounted over them. It is empty for images.
 	Container string `json:"container,omitempty"`
 
 	// Settings has one for each image that holds the program, as images that share it
-	// can set it up differently, and a single one for a running container.
+	// can set it up differently, and a single one for a container.
 	Settings []ContainerSetting `json:"settings"`
 }
 
 // ContainerSetting is the key exchange setting of OpenSSH in one image or container.
 type ContainerSetting struct {
-	// Layers are the image's folders, the bottom one first; none for a running
-	// container.
+	// Layers are the image's folders, the bottom one first; none for a container.
 	Layers []string `json:"layers"`
 
 	// KexSetting is KexAlgorithms as written ("" if not set: the default), and

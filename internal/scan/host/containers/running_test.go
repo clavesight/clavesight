@@ -83,3 +83,27 @@ func TestPodNameFromContainerd(t *testing.T) {
 		}
 	}
 }
+
+// The folder that a container writes to, from the mounts its processes see.
+func TestOwnLayer(t *testing.T) {
+	const docker = "862 827 0:61 / / rw,relatime - overlay overlay rw,lowerdir=/s/254/fs:/s/245/fs,upperdir=/s/255/fs,workdir=/s/255/work,nouserxattr\n"
+	for text, want := range map[string]string{
+		docker + "863 862 0:64 / /proc rw - proc proc rw\n": "/s/255/fs",
+		"1 0 8:1 / / rw - ext4 /dev/sda1 rw\n":              "",
+		// Another overlay inside the container is not its own.
+		"1 0 8:1 / / rw - ext4 /dev/sda1 rw\n9 1 0:7 / /x rw - overlay overlay rw,upperdir=/other\n": "",
+		docker + "900 862 8:1 / / rw - ext4 /dev/sda1 rw\n":                                          "",
+		"": "",
+	} {
+		folder := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folder, "mountinfo"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := ownLayer(folder); got != want {
+			t.Errorf("%q: got %q, want %q", text, got, want)
+		}
+	}
+	if got := ownLayer(t.TempDir()); got != "" {
+		t.Errorf("no mounts to read: %q", got)
+	}
+}

@@ -166,8 +166,10 @@ machine's is. RHEL 9's and AlmaLinux 9's images have an OpenSSL that knows ML-KE
 a policy that does not allow it, so they are not ready. Images can share a library
 and have different policies. Each image's answer goes by its own, and in the machine's
 table a policy that rules ML-KEM out then has a row to itself.
-On Linux, as root, Clavesight also reads the policy of each running container.
-Podman replaces it on a machine in FIPS mode.
+
+A policy that was changed in a container is read too, whether the container is running or
+stopped. On Linux, as root, Clavesight also reads the policy that each running container
+sees: Podman replaces it on a machine in FIPS mode.
 
 [OpenSSH in images and containers](HOST-SSH.md#images-and-containers) is judged by the
 settings it has there.

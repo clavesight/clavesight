@@ -886,14 +886,14 @@
       "type": "object"
     },
     "cryptopolicyreport.InContainers": {
-      "description": "The crypto policy of an image or a running container.",
+      "description": "The crypto policy of an image or a container.",
       "properties": {
         "container": {
-          "description": "The running container; absent for an image.",
+          "description": "The container whose policy is not its image's; absent for an image.",
           "type": "string"
         },
         "libraries": {
-          "description": "The libraries that follow the policy and that programs of the running container had loaded.",
+          "description": "The libraries that follow the policy in the container: those its programs had loaded, or if it was not running all that it has.",
           "items": {
             "examples": [
               "OpenSSL",
@@ -913,7 +913,7 @@
           "type": "array"
         },
         "path": {
-          "description": "The file that names the policy: its place on the machine for an image's, and in the container for a running container's.",
+          "description": "The file that names the policy: its place on the machine for an image's and for one that a container has set itself, and in the container for one that something mounted there changes.",
           "type": "string"
         },
         "policy": {
@@ -2291,7 +2291,7 @@
           "type": "array"
         },
         "container_crypto_policies": {
-          "description": "The crypto policies of images, and of running containers whose policy is not their image's.",
+          "description": "The crypto policies of images, and of containers whose policy is not their image's.",
           "items": {
             "$ref": "#/$defs/cryptopolicyreport.InContainers"
           },
@@ -4564,7 +4564,7 @@
           "type": "string"
         },
         "layers": {
-          "description": "The folders of the image's layers, the bottom one first; empty for a running container.",
+          "description": "The folders of the image's layers, the bottom one first; empty for a container.",
           "items": {
             "type": "string"
           },
@@ -4734,14 +4734,14 @@
       "type": "object"
     },
     "opensshreport.InContainers": {
-      "description": "An OpenSSH server or client in images or a running container.",
+      "description": "An OpenSSH server or client in images or a container.",
       "properties": {
         "container": {
-          "description": "The running container, whose settings are not its image's; absent for one in images.",
+          "description": "The container whose settings are not its image's; absent for one in images.",
           "type": "string"
         },
         "path": {
-          "description": "The program: its place on the machine for one in images, and in the container for a running container's.",
+          "description": "The program: its place on the machine for one in images, and in the container for one that `container` names.",
           "type": "string"
         },
         "server": {

@@ -17,7 +17,6 @@ package containers
 
 import (
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -31,6 +30,10 @@ type Running struct {
 	Name string // for example "Docker container web"
 	Pid  int    // its oldest process, as this machine numbers it
 	Root string // /proc/<pid>/root
+
+	// Layer is the folder with what the container has written itself, "" if it is not
+	// known. It tells which container of Names.Images this is.
+	Layer string
 }
 
 // FindRunning lists the running containers. It needs to be run as root to
@@ -68,9 +71,33 @@ func findRunning(proc, own string, self int) []Running {
 		if err != nil || rootErr != nil || os.SameFile(ownRoot, root) {
 			continue // the same root as ours: not a container
 		}
-		found = append(found, Running{Name: names.of(folder, pid), Pid: pid, Root: folder + "/root"})
+		found = append(found, Running{Name: names.of(folder, pid), Pid: pid, Root: folder + "/root", Layer: ownLayer(folder)})
 	}
 	return found
+}
+
+// upperFolder finds the top layer in the options of an overlayfs mount.
+var upperFolder = regexp.MustCompile(`(?:^|[ ,])upperdir=([^, ]+)`)
+
+// ownLayer reads which folder a container writes to from the mounts of one of its
+// processes, whose /proc folder is given: "36 35 0:61 / / rw - overlay overlay
+// rw,lowerdir=...,upperdir=/var/lib/...". The fifth field is where it is mounted.
+func ownLayer(folder string) string {
+	data, err := os.ReadFile(folder + "/mountinfo")
+	if err != nil {
+		return ""
+	}
+	layer := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		if fields := strings.Fields(line); len(fields) < 5 || fields[4] != "/" {
+			continue
+		}
+		layer = "" // a later mount on the same place hides the one before
+		if match := upperFolder.FindStringSubmatch(line); match != nil {
+			layer = match[1]
+		}
+	}
+	return layer
 }
 
 // How each runtime puts the container into the process's control group.
@@ -168,17 +195,6 @@ func readFromRunning(root, path string) []byte {
 		return nil
 	}
 	return data
-}
-
-// dockerContainerName reads a Docker container's name, "" if it is not known.
-func dockerContainerName(root, id string) string {
-	var config struct {
-		Name string `json:"Name"`
-	}
-	if !readJSON(filepath.Join(root, "var/lib/docker/containers", id, "config.v2.json"), &config) {
-		return ""
-	}
-	return strings.TrimPrefix(config.Name, "/")
 }
 
 // podmanContainerName reads a Podman container's name, or gives the start of

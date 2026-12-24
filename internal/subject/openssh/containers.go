@@ -9,13 +9,15 @@ package openssh
 // differ. Each image has its own answer then (PQPart.InImages), and the program's is
 // the worst of them.
 //
-// A running container is read as it is there, which shows what was changed in it or
-// mounted over its image's files.
+// A container that has set a program up differently from its image has an entry of its
+// own, whether or not it runs. A running one is read as it is there, which also shows
+// what is mounted over its files.
 
 import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -94,26 +96,30 @@ func (ContainerFinder) MarkStarted(report *hostreport.Report, started subject.St
 	if started.System == "windows" {
 		return nil
 	}
-	readImages(report, "/")
+	changed := readImages(report, "/")
 	for _, container := range started.Containers {
-		addRunningServer(report, container)
+		addRunningServer(report, container, changed)
 	}
 	return nil
 }
 
 // The reasons why settings are not known.
 const (
-	ownFilesUnread = "it is in a container's own files, and its settings may be in the container's image"
+	ownFilesUnread = "it is in a container's own files, and its settings may be in the container's image, which is not known"
 	layerUnread    = "it is in a layer of an image that is not known, and its settings may be in another layer"
 )
 
 // readImages reads the settings in each image that has one of the programs. root is
 // "/" except in tests. A program that no image shows, as the layers above replaced or
 // deleted it, is taken out of the report.
-func readImages(report *hostreport.Report, root string) {
+//
+// It returns the entries of the containers that have set up their image's sshd
+// themselves: the place in report.ContainerSSH, by the folder of their own files.
+func readImages(report *hostreport.Report, root string) (changed map[string]int) {
+	changed = map[string]int{}
 	paths := ContainerFinder{}.Files(report)
 	if len(paths) == 0 {
-		return
+		return changed
 	}
 	images := containers.Read(root).ImagesWith(paths)
 	kept := []opensshreport.InContainers{}
@@ -125,12 +131,12 @@ func readImages(report *hostreport.Report, root string) {
 			}
 			view := image.View(root)
 			inside := strings.TrimPrefix(program.Path, top)
-			if place := view.Locate(inside); filepath.ToSlash(place) != filepath.ToSlash(filepath.Join(root, program.Path)) {
+			if !shows(view, root, program.Path) {
 				continue
 			}
 			setting := opensshreport.ContainerSetting{Layers: image.Layers}
 			switch {
-			case image.Container:
+			case image.Container && len(image.Below) == 0:
 				setting.NotRead = ownFilesUnread
 			case image.Name == "" && containers.IsLayer(top):
 				setting.NotRead = layerUnread
@@ -145,6 +151,31 @@ func readImages(report *hostreport.Report, root string) {
 		}
 	}
 	report.ContainerSSH = kept
+	for _, program := range kept {
+		for _, image := range images {
+			if !image.Container || !slices.Contains(image.Below, containers.Top(program.Path)) || !shows(image.View(root), root, program.Path) {
+				continue
+			}
+			inside := strings.TrimPrefix(program.Path, containers.Top(program.Path))
+			here := readSetting(image.View(root), inside, program.Server)
+			if reflect.DeepEqual(here, readSetting(containers.Image{Layers: image.Below}.View(root), inside, program.Server)) {
+				continue // as its image has it
+			}
+			if program.Server {
+				changed[image.Layers[0]] = len(report.ContainerSSH)
+			}
+			report.ContainerSSH = append(report.ContainerSSH, opensshreport.InContainers{Path: inside, Server: program.Server, Version: program.Version,
+				Container: image.ContainerName(), Settings: []opensshreport.ContainerSetting{here}})
+		}
+	}
+	return changed
+}
+
+// shows says whether a view has the program at this path of the machine, and not
+// another in its place.
+func shows(view *containers.View, root, program string) bool {
+	place := view.Locate(strings.TrimPrefix(program, containers.Top(program)))
+	return filepath.ToSlash(place) == filepath.ToSlash(filepath.Join(root, program))
 }
 
 // readSetting reads what is set for a program's key exchange. program is its path in
@@ -171,8 +202,10 @@ func readSetting(view *containers.View, program string, server bool) opensshrepo
 
 // addRunningServer reads the settings of an sshd that runs in a container, and adds
 // it if they are not those of its image. (An ssh runs for as long as a connection
-// lasts, so what is running says little of the client.)
-func addRunningServer(report *hostreport.Report, container subject.StartedContainer) {
+// lasts, so what is running says little of the client.) changed is from readImages:
+// where the container's settings are there already, those it runs with take their
+// place, as something may be mounted over its files.
+func addRunningServer(report *hostreport.Report, container subject.StartedContainer, changed map[string]int) {
 	i := slices.IndexFunc(container.Result.Processes, func(p processreport.Process) bool { return path.Base(p.Program) == "sshd" })
 	if i < 0 {
 		return
@@ -180,15 +213,23 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 	program := container.Result.Processes[i].Program
 	view := containers.Rooted(container.Root)
 	setting := readSetting(view, program, true)
+	if i, found := changed[container.Layer]; found {
+		report.ContainerSSH[i].Settings = []opensshreport.ContainerSetting{setting}
+		return
+	}
 
 	for k := range report.ContainerSSH {
 		known := &report.ContainerSSH[k]
+		if known.Container == container.Name && known.Server && reflect.DeepEqual(known.Settings, []opensshreport.ContainerSetting{setting}) {
+			return // for a container whose own folder is not known
+		}
 		if known.Container != "" || !container.Is(program, known.Path) {
 			continue
 		}
+		own := container.Layer != "" && containers.Top(known.Path) == container.Layer
 		for j := range known.Settings {
 			of := &known.Settings[j]
-			if of.NotRead == ownFilesUnread || of.NotRead == layerUnread { // here is the whole of it
+			if own || of.NotRead == ownFilesUnread || of.NotRead == layerUnread { // here is the whole of it
 				of.KexSetting, of.KexSetIn, of.NotRead = setting.KexSetting, setting.KexSetIn, setting.NotRead
 				return
 			}

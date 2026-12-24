@@ -54,13 +54,14 @@ type Policy struct {
 // InContainers is the crypto policy of an image or a container.
 type InContainers struct {
 	// Path is the file that names the policy: its place on the machine for an
-	// image's, and in the container for a running container's.
+	// image's and for one that a container has set itself, and in the container for
+	// one that something mounted there changes.
 	Path string `json:"path"`
 
-	// Container names the running container, whose policy is not its image's: it
-	// was changed there, or something is mounted over it (Podman does so on a
-	// machine in FIPS mode). Libraries are those its programs have loaded that
-	// follow the policy. Both are empty for an image.
+	// Container names the container whose policy is not its image's: it was changed
+	// there, or something is mounted over it (Podman does so on a machine in FIPS
+	// mode). Libraries are those that follow the policy: the ones its programs have
+	// loaded, or if it is not running all that it has. Both are empty for an image.
 	Container string   `json:"container,omitempty"`
 	Libraries []string `json:"libraries"`
 

@@ -61,10 +61,11 @@ func found(t *testing.T, report *hostreport.Report, root, path string) {
 // policy, one has a setting of its own, and one has replaced the program.
 func TestOpenSSHInImages(t *testing.T) {
 	root := t.TempDir()
-	put(t, root, imageStorage+"-layers/layers.json", `[{"id":"base"},{"id":"pq","parent":"base"},{"id":"own","parent":"base"},{"id":"new","parent":"base"},{"id":"box"}]`)
+	put(t, root, imageStorage+"-layers/layers.json", `[{"id":"base"},{"id":"pq","parent":"base"},{"id":"own","parent":"base"},{"id":"new","parent":"base"},{"id":"box"},{"id":"changed","parent":"base"},{"id":"left","parent":"base"},{"id":"installed","parent":"base"}]`)
 	put(t, root, imageStorage+"-images/images.json", `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["pq:1"],"layer":"pq"},
 		{"id":"3","names":["own:1"],"layer":"own"},{"id":"4","names":["new:1"],"layer":"new"}]`)
-	put(t, root, imageStorage+"-containers/containers.json", `[{"id":"9","names":["box"],"layer":"box","image":"1"}]`)
+	put(t, root, imageStorage+"-containers/containers.json", `[{"id":"9","names":["box"],"layer":"box","image":"1"},{"id":"8","names":["changed"],"layer":"changed"},
+		{"id":"7","names":["left"],"layer":"left"},{"id":"6","names":["installed"],"layer":"installed"}]`)
 	layer := func(name string) string { return imageStorage + "/" + name + "/diff" }
 	const program, shared = "/usr/sbin/sshd", "/usr/share/crypto-policies/DEFAULT/opensshserver.txt"
 	put(t, root, layer("base")+program, "OpenSSH_9.9p1")
@@ -78,12 +79,24 @@ func TestOpenSSHInImages(t *testing.T) {
 	put(t, root, layer("own")+"/etc/ssh/sshd_config.d/10-own.conf", "KexAlgorithms ecdh-sha2-nistp256\n")
 	put(t, root, layer("new")+program, "OpenSSH_10.0p2")
 	put(t, root, layer("box")+program, "OpenSSH_9.9p1")
+	// Containers of the base image: one that set another policy, one that did not, and
+	// one with a newer program, which has the image's settings.
+	put(t, root, layer("changed")+sshPolicy, hybridKex)
+	put(t, root, layer("left")+"/etc/motd", "hello")
+	put(t, root, layer("installed")+program, "OpenSSH_10.0p2")
 
 	report := &hostreport.Report{}
-	for _, name := range []string{"base", "new", "box"} {
+	for _, name := range []string{"base", "new", "box", "installed"} {
 		found(t, report, root, layer(name)+program)
 	}
-	readImages(report, root)
+	changed := readImages(report, root)
+	if i, found := changed[layer("changed")]; !found || len(changed) != 1 {
+		t.Errorf("the containers that set sshd up themselves: %v", changed)
+	} else if c := report.ContainerSSH[i]; c.Path != program || c.Container != "Podman container changed" || c.Settings[0].KexSetting != "mlkem768x25519-sha256,curve25519-sha256" {
+		t.Errorf("the one that did: %+v", c)
+	} else {
+		report.ContainerSSH = slices.Delete(report.ContainerSSH, i, i+1)
+	}
 	got := map[string][]string{}
 	for _, p := range report.ContainerSSH {
 		for _, s := range p.Settings {
@@ -95,8 +108,9 @@ func TestOpenSSHInImages(t *testing.T) {
 	want := map[string][]string{
 		"9.9 /base/diff/usr/sbin/sshd": {"base: curve25519-sha256 " + sshPolicy, "own: ecdh-sha2-nistp256 /etc/ssh/sshd_config.d/10-own.conf",
 			"pq: mlkem768x25519-sha256,curve25519-sha256 " + sshPolicy},
-		"10.0 /new/diff/usr/sbin/sshd": {"new: curve25519-sha256 " + sshPolicy},
-		"9.9 /box/diff/usr/sbin/sshd":  {"box:  " + ownFilesUnread},
+		"10.0 /new/diff/usr/sbin/sshd":       {"new: curve25519-sha256 " + sshPolicy},
+		"10.0 /installed/diff/usr/sbin/sshd": {"installed: curve25519-sha256 " + sshPolicy},
+		"9.9 /box/diff/usr/sbin/sshd":        {"box:  " + ownFilesUnread},
 	}
 	if len(got) != len(want) {
 		t.Errorf("got %q", got)
@@ -191,7 +205,7 @@ func TestRunningServers(t *testing.T) {
 			Result: processreport.Result{Processes: []processreport.Process{{Program: test.runs}}},
 			Is: func(inside, path string) bool {
 				return strings.HasSuffix(path, inside) && !(test.ownFile && inside != program)
-			}})
+			}}, nil)
 		got := []string{}
 		for _, p := range report.ContainerSSH {
 			got = append(got, p.Container+" "+p.Settings[0].KexSetting+p.Settings[0].NotRead)
@@ -215,5 +229,31 @@ func TestPrimitivesOfContainers(t *testing.T) {
 	}
 	if got := primitivesOf(report, "/usr/sbin/sshd", "yes", "no"); got != nil {
 		t.Errorf("the machine's own: %q", got)
+	}
+}
+
+// What a running container has takes the place of what was read from its files: a
+// setting may be mounted over them.
+func TestRunningServerWithSettingsOfItsOwn(t *testing.T) {
+	const program, layer = "/usr/sbin/sshd", "/x/overlay2/own/diff"
+	root := t.TempDir()
+	put(t, root, program, "OpenSSH_9.9p1")
+	put(t, root, "/etc/ssh/sshd_config", hybridKex)
+	classical := []opensshreport.ContainerSetting{{Layers: []string{}, KexSetting: "curve25519-sha256"}}
+	for name, c := range map[string]struct {
+		entry   opensshreport.InContainers
+		changed map[string]int
+	}{
+		"its image's program": {opensshreport.InContainers{Path: program, Server: true, Container: "container web", Settings: classical}, map[string]int{layer: 0}},
+		"its own program":     {opensshreport.InContainers{Path: layer + program, Server: true, Settings: classical}, nil},
+	} {
+		c.entry.Settings = slices.Clone(c.entry.Settings)
+		report := &hostreport.Report{ContainerSSH: []opensshreport.InContainers{c.entry}}
+		addRunningServer(report, subject.StartedContainer{Name: "container web", Root: root, Layer: layer,
+			Result: processreport.Result{Processes: []processreport.Process{{Program: program}}},
+			Is:     func(inside, path string) bool { return strings.HasSuffix(path, inside) }}, c.changed)
+		if len(report.ContainerSSH) != 1 || !strings.HasPrefix(report.ContainerSSH[0].Settings[0].KexSetting, "mlkem768") {
+			t.Errorf("%s: %+v", name, report.ContainerSSH)
+		}
 	}
 }

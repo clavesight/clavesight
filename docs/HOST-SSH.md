@@ -140,16 +140,17 @@ no post-quantum key exchange, and the answer is "not ready".
 - **Images can share a program and set it up differently.** The program is then as
   ready as the worst of them, and the reason says "in 1 of the 2 images that have it".
   Each image still gets its own answer.
-- **A running container is checked too** (Linux, as root), and listed by name if its
-  `sshd` is not set up as its image is.
+- **A container that sets OpenSSH up differently from its image** is listed by name,
+  whether it is running or stopped.
+- **A running container's `sshd` is read as the container sees it** (Linux, as root),
+  which includes files mounted there.
 - **Only the key exchange is read.** Keys, ciphers and settings for particular hosts
   are left out.
 
 ## Limits
 
-- **An `sshd` that was installed in a container** has an "unknown" answer while the
-  container is stopped.
-- **A setting changed in a container** is not seen while the container is stopped.
+- **A settings file mounted into a container** is not seen while the container is
+  stopped. The answer is then that of the files beneath it.
 - **Options given when `sshd` starts**, such as `SSHD_OPTS`, are not read.
 - **RHEL lets only root read `sshd_config`.** Without it, the answer comes from
   the crypto policy or the version, and says "sshd_config not read".

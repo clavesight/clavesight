@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -150,16 +151,42 @@ func TestContainerdNames(t *testing.T) {
 		},
 	}}}))
 	varint := func(n uint64) string { return string(binary.AppendUvarint(nil, n)) }
+	docker := sum("a Docker container's number")
 	put("io.containerd.snapshotter.v1.overlayfs/metadata.db", boltFile(t, map[string]any{"v1": map[string]any{"snapshots": map[string]any{
 		"k8s.io/3/" + chain1:           map[string]any{"id": varint(1)},
-		"k8s.io/4/" + chain2:           map[string]any{"id": varint(2)},
-		"k8s.io/9/abc123def4567890":    map[string]any{"id": varint(7)},
+		"k8s.io/4/" + chain2:           map[string]any{"id": varint(2), "parent": "k8s.io/3/" + chain1},
+		"k8s.io/9/abc123def4567890":    map[string]any{"id": varint(7), "parent": "k8s.io/4/" + chain2},
+		"moby/11/" + docker:            map[string]any{"id": varint(9), "parent": "moby/10/" + docker + "-init"},
+		"moby/10/" + docker + "-init":  map[string]any{"id": varint(10), "parent": "moby/4/gone"},
 		"k8s.io/10/unrelated-snapshot": map[string]any{"id": varint(8)},
 	}}}))
 
+	// Docker's own record has the name of its container, which may not be running.
+	dockerConfig := filepath.Join(root, "var/lib/docker/containers", docker, "config.v2.json")
+	if err := os.MkdirAll(filepath.Dir(dockerConfig), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dockerConfig, []byte(`{"Name":"/web"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	names := Read(root)
 	snapshots := base + "/io.containerd.snapshotter.v1.overlayfs/snapshots/"
+	lies := map[string]string{}
+	images := []Image{}
+	for _, image := range names.Images {
+		if image.Container {
+			lies[image.Layers[0]] = strings.Join(image.Below, " ")
+		} else {
+			images = append(images, image)
+		}
+	}
+	// The second one's image is not all there, so it is not said to have one.
+	if want := map[string]string{snapshots + "7/fs": snapshots + "1/fs " + snapshots + "2/fs", snapshots + "9/fs": ""}; !maps.Equal(lies, want) {
+		t.Errorf("the containers' own files lie over %q, want %q", lies, want)
+	}
 	for path, want := range map[string]string{
+		snapshots + "9/fs/etc/x": "Docker container web",
 		snapshots + "7/fs/etc/x": "Kubernetes container nginx in pod default/web-1 (image docker.io/library/nginx:alpine)",
 		snapshots + "1/fs/etc/x": "a layer of image docker.io/library/nginx:alpine",
 		snapshots + "8/fs/etc/x": "a snapshot (8) of k3s's containerd",
@@ -168,8 +195,8 @@ func TestContainerdNames(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", path, is, want)
 		}
 	}
-	if len(names.Images) != 1 || len(names.Images[0].Layers) != 2 || names.Images[0].Name != "containerd image docker.io/library/nginx:alpine" {
-		t.Errorf("images = %+v", names.Images)
+	if len(images) != 1 || len(images[0].Layers) != 2 || images[0].Name != "containerd image docker.io/library/nginx:alpine" {
+		t.Errorf("images = %+v", images)
 	}
 }
 
@@ -355,6 +382,9 @@ func TestContainerdOther(t *testing.T) {
 	}
 	got := []string{}
 	for _, image := range names.Images {
+		if image.Container {
+			continue
+		}
 		got = append(got, strings.TrimPrefix(image.Name, "containerd image ")+" "+strings.ReplaceAll(strings.Join(image.Layers, " "), snapshots, ""))
 	}
 	if want := "c:1 300/fs,c:2 300/fs,d:1 300/fs,e:1 300/fs,sha256:only 2/fs,zot.io/a@sha256:1 1/fs"; strings.Join(got, ",") != want {

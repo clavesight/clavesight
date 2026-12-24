@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -42,8 +43,24 @@ type Image struct {
 	Name   string // for example "Docker image alpine:latest"
 	Layers []string
 
-	// Container is true for a container's own files, over its image's.
+	// Container is true for a container's own files, over its image's. Below are
+	// then the image's layers, the bottom one first, for reading a file as the
+	// container sees it (View); none if they are not known.
 	Container bool
+	Below     []string
+}
+
+// ownFiles ends the name of an Image that is a container's own files.
+const ownFiles = " (its own files)"
+
+// ContainerName is the name of the container whose own files these are, without
+// saying so.
+func (i Image) ContainerName() string { return strings.TrimSuffix(i.Name, ownFiles) }
+
+// addContainer adds a container's own files, and what they lie over.
+func (n *Names) addContainer(name, folder string, below []string) {
+	n.add(folder, name)
+	n.Images = append(n.Images, Image{Name: name + ownFiles, Layers: []string{folder}, Container: true, Below: below})
 }
 
 // ImagesWith gives the images, and the containers with files of their own, and for
@@ -163,6 +180,24 @@ func short(id string) string {
 	return id[:min(12, len(id))]
 }
 
+// layersBelow gives the folders of a layer and of all those it is made on, the bottom
+// one first. It gives none if one of the folders is not known: a file read without
+// it could be the wrong one.
+func layersBelow(layer string, folderOf, parentOf func(string) string) []string {
+	folders := []string{}
+	seen := map[string]bool{} // for a damaged list, which could go round for ever
+	for ; layer != "" && !seen[layer]; layer = parentOf(layer) {
+		seen[layer] = true
+		folder := folderOf(layer)
+		if folder == "" {
+			return nil
+		}
+		folders = append(folders, folder)
+	}
+	slices.Reverse(folders)
+	return folders
+}
+
 // docker reads Docker's overlay2 storage under base.
 func (n *Names) docker(root, base string) {
 	store := filepath.Join(root, base, "image/overlay2")
@@ -230,8 +265,11 @@ func (n *Names) docker(root, base string) {
 			name = short(entry.Name())
 		}
 		if mount != "" {
-			n.add(base+"/overlay2/"+mount+"/diff", "Docker container "+name)
-			n.Images = append(n.Images, Image{Name: "Docker container " + name + " (its own files)", Layers: []string{base + "/overlay2/" + mount + "/diff"}, Container: true})
+			parent := readText(filepath.Join(store, "layerdb/mounts", entry.Name(), "parent"))
+			below := layersBelow(parent, layerFolder, func(chain string) string {
+				return readText(filepath.Join(store, "layerdb/sha256", strings.TrimPrefix(chain, "sha256:"), "parent"))
+			})
+			n.addContainer("Docker container "+name, base+"/overlay2/"+mount+"/diff", below)
 		}
 	}
 }
@@ -270,21 +308,30 @@ func (n *Names) storage(root, base string) {
 	for _, layer := range storageList(root, base, "overlay-layers", "layers.json") {
 		parents[layer.ID] = layer.Parent
 	}
+	folder := func(layer string) string { return base + "/overlay/" + layer + "/diff" }
+	parent := func(layer string) string { return parents[layer] }
 	for _, image := range storageList(root, base, "overlay-images", "images.json") {
 		// An image's layers are its top one and everything below it.
-		seen := map[string]bool{}
-		layers := []string{}
-		for layer := image.Layer; layer != "" && !seen[layer]; layer = parents[layer] {
-			seen[layer] = true
-			n.add(base+"/overlay/"+layer+"/diff", "Podman image "+image.label())
-			layers = append([]string{base + "/overlay/" + layer + "/diff"}, layers...)
+		layers := layersBelow(image.Layer, folder, parent)
+		for _, layer := range layers {
+			n.add(layer, "Podman image "+image.label())
 		}
 		n.Images = append(n.Images, Image{Name: "Podman image " + image.label(), Layers: layers})
 	}
 	for _, container := range storageList(root, base, "overlay-containers", "containers.json") {
 		if container.Layer != "" {
-			n.add(base+"/overlay/"+container.Layer+"/diff", "Podman container "+container.label())
-			n.Images = append(n.Images, Image{Name: "Podman container " + container.label() + " (its own files)", Layers: []string{base + "/overlay/" + container.Layer + "/diff"}, Container: true})
+			n.addContainer("Podman container "+container.label(), folder(container.Layer), layersBelow(parents[container.Layer], folder, parent))
 		}
 	}
+}
+
+// dockerContainerName reads a Docker container's name, "" if it is not known.
+func dockerContainerName(root, id string) string {
+	var config struct {
+		Name string `json:"Name"`
+	}
+	if !readJSON(filepath.Join(root, "var/lib/docker/containers", id, "config.v2.json"), &config) {
+		return ""
+	}
+	return strings.TrimPrefix(config.Name, "/")
 }

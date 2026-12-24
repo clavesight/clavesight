@@ -498,7 +498,7 @@ package_manager: The package manager Clavesight asked; empty if it supports none
 packages: Cryptography packages installed that are not already listed with a library.
 fips_mode: Whether the system runs in FIPS mode; null if not known.
 crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
-container_crypto_policies: The crypto policies of images, and of running containers whose policy is not their image's.
+container_crypto_policies: The crypto policies of images, and of containers whose policy is not their image's.
 ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
 container_ssh: The OpenSSH servers and clients in images and containers, with their key exchange settings.
@@ -680,10 +680,10 @@ peers_with_preshared_key: Peers with a pre-shared key.
 peers_preshared_key_elsewhere: Peers whose pre-shared key is kept outside the file.
 key_exchange: The key exchange, always X25519.
 
-== cryptopolicyreport.InContainers: The crypto policy of an image or a running container.
-path: The file that names the policy: its place on the machine for an image's, and in the container for a running container's.
-container: The running container; absent for an image.
-libraries: The libraries that follow the policy and that programs of the running container had loaded. {OpenSSL|GnuTLS|NSS|libssh}
+== cryptopolicyreport.InContainers: The crypto policy of an image or a container.
+path: The file that names the policy: its place on the machine for an image's and for one that a container has set itself, and in the container for one that something mounted there changes.
+container: The container whose policy is not its image's; absent for an image.
+libraries: The libraries that follow the policy in the container: those its programs had loaded, or if it was not running all that it has. {OpenSSL|GnuTLS|NSS|libssh}
 openssl_configs: The openssl.cnf files that bring an image's policy in, without which OpenSSL takes no notice of it.
 policy: The policy.
 
@@ -736,15 +736,15 @@ authorized_keys: A summary of users' keys that can log in; null if not looked at
 host_keys_unreadable: A file that could not be read, so host_keys may be incomplete.
 unreadable: A file that could not be read, so the setting is not known.
 
-== opensshreport.InContainers: An OpenSSH server or client in images or a running container.
-path: The program: its place on the machine for one in images, and in the container for a running container's.
+== opensshreport.InContainers: An OpenSSH server or client in images or a container.
+path: The program: its place on the machine for one in images, and in the container for one that `container` names.
 server: Whether it is the server, sshd, and not the client, ssh.
 version: The OpenSSH version.
-container: The running container, whose settings are not its image's; absent for one in images.
+container: The container whose settings are not its image's; absent for one in images.
 settings: What is set for its key exchange, for each image that holds the program.
 
 == opensshreport.ContainerSetting: The key exchange setting of OpenSSH in one image or container.
-layers: The folders of the image's layers, the bottom one first; empty for a running container.
+layers: The folders of the image's layers, the bottom one first; empty for a container.
 kex_algorithms_setting: KexAlgorithms as written; absent if not set, and OpenSSH's default applies.
 set_in: The file that sets it, as the container sees it.
 not_read: Why the setting is not known; absent if it is.
