@@ -10,7 +10,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
+	sshsubject "github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/util/connect/connecttest"
 )
 
@@ -27,12 +28,12 @@ func TestReasonGiven(t *testing.T) {
 	check := func(name, want string, advice bool, server *connecttest.Server) {
 		t.Helper()
 		report := &netreport.Server{}
-		Subject{}.Scan(report, subject.ScanTarget{Address: "made.up:22", Via: server})
+		Scanning{}.Scan(report, protocol.Target{Address: "made.up:22", Via: server})
 		problems := strings.Join(report.SSH.Problems, "\n")
 		if !strings.Contains(problems, want) || strings.Contains(problems, sshreport.RefusalAdvice) != advice {
 			t.Errorf("%s: %q, want %q, advice %v", name, problems, want, advice)
 		}
-		if !slices.Equal(Subject{}.Incomplete(report), []string{coverage.NoHandshake}) {
+		if !slices.Equal(sshsubject.Subject{}.Incomplete(report), []string{coverage.NoHandshake}) {
 			t.Errorf("%s: incomplete %q", name, report.SSH.Incomplete)
 		}
 	}
@@ -46,7 +47,7 @@ func TestReasonGiven(t *testing.T) {
 	for _, greeting := range []string{"Not allowed at this time\r\n", "Exceeded MaxStartups\r\n"} {
 		check(greeting, "the server refused the connection", true, &connecttest.Server{Says: []string{greeting}})
 	}
-	if (Subject{}).Incomplete(&netreport.Server{}) != nil {
+	if (sshsubject.Subject{}).Incomplete(&netreport.Server{}) != nil {
 		t.Error("no SSH report, but incomplete")
 	}
 }
@@ -123,50 +124,20 @@ func TestKeyServesItsAlgorithm(t *testing.T) {
 // spoken to says so.
 func TestClientRead(t *testing.T) {
 	report := &netreport.Client{}
-	if (ClientSubject{}).Problems(report) != nil {
+	if (sshsubject.ClientSubject{}).Problems(report) != nil {
 		t.Error("problems without a report")
 	}
 	conn, _ := (&connecttest.Server{Says: []string{"SSH-2.0-OpenSSH_10.0\r\n"}}).Dial("", "", 0)
-	ClientSubject{}.ReadClient(report, bufio.NewReader(conn), conn)
-	if report.Introduced != "SSH-2.0-OpenSSH_10.0" || len(ClientSubject{}.Problems(report)) != 1 {
+	Listening{}.ReadClient(report, bufio.NewReader(conn), conn)
+	if report.Introduced != "SSH-2.0-OpenSSH_10.0" || len(sshsubject.ClientSubject{}.Problems(report)) != 1 {
 		t.Errorf("%q, problems %q", report.Introduced, report.SSH.Problems)
 	}
-	if got := (ClientSubject{}).Readiness(report).Service; got != "SSH OpenSSH_10.0" {
+	if got := (sshsubject.ClientSubject{}).Readiness(report).Service; got != "SSH OpenSSH_10.0" {
 		t.Errorf("service %q", got)
 	}
 
 	conn, _ = (&connecttest.Server{Says: []string{hello("curve25519-sha256", "")}, Writes: -1}).Dial("", "", 0)
 	if got := ScanClient(bufio.NewReader(conn), conn); len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "could not send our banner") || got.ClientBanner != "" {
 		t.Errorf("cannot send: %+v", got)
-	}
-}
-
-// TestVersion: anything but a whole banner is taken for version 2.0.
-func TestVersion(t *testing.T) {
-	for banner, want := range map[string]string{
-		"SSH-2.0-OpenSSH_10.0": "2.0", "SSH-1.99-Cisco-1.25": "1.99", "SSH-1.5": "1.5",
-		"": "2.0", "SSH": "2.0", "SSH-": "2.0", "SSH--x": "2.0", "FTP-9-x": "2.0",
-	} {
-		if got := Version(banner); got != want {
-			t.Errorf("%q: %q, want %q", banner, got, want)
-		}
-	}
-}
-
-// TestOneDirectionOnly: the CBOM says which way an algorithm is offered, if
-// only one.
-func TestOneDirectionOnly(t *testing.T) {
-	both := sshreport.AlgorithmReport{Name: "x", Description: "words"}
-	one := both
-	one.Direction = directionClientToServer
-	_, properties := SymmetricAssets([]sshreport.AlgorithmReport{both, one}, []sshreport.AlgorithmReport{both, one}, []sshreport.AlgorithmReport{both, one})
-	want := []subject.Property{
-		{Name: "clavesight:ssh-encryption-direction", Value: "x: client to server only"},
-		{Name: "clavesight:ssh-mac-direction", Value: "x: client to server only"},
-		{Name: "clavesight:ssh-compression", Value: "x: words"},
-		{Name: "clavesight:ssh-compression", Value: "x: words (client to server only)"},
-	}
-	if !slices.Equal(properties, want) {
-		t.Errorf("properties %q", properties)
 	}
 }

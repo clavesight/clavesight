@@ -1,8 +1,7 @@
+// Package oracle judges, summarises, draws and exports what was found of an Oracle
+// Database listener without TLS (see package subject). Package scan/protocols/oracle
+// finds it, and explains Oracle Net.
 package oracle
-
-// This file makes Oracle Net a subject (see package subject): everything
-// about Oracle Net without TLS except how a report is laid out is here. The
-// scan itself is in scan.go.
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -26,7 +25,6 @@ type Subject struct{}
 var (
 	_ subject.Server    = Subject{}
 	_ subject.Scannable = Subject{}
-	_ subject.Scanning  = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -44,11 +42,6 @@ func (Subject) UDPPorts() []string       { return nil }
 func (Subject) Ports() []string          { return []string{"1521"} }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
-
-func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout}
-	report.Oracle = s.Scan()
-}
 
 // Judge classifies the port's encryption, which is Native Network
 // Encryption or none: the one thing to classify, if a listener was found.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/util/connect/connecttest"
 )
 
@@ -26,7 +26,7 @@ func TestReasonGiven(t *testing.T) {
 	} {
 		scan := func(server *connecttest.Server) (*netreport.Server, string) {
 			report := &netreport.Server{}
-			Scanning{}.Scan(report, subject.ScanTarget{Address: "made.up:5900", Via: server})
+			Scanning{}.Scan(report, protocol.Target{Address: "made.up:5900", Via: server})
 			return report, strings.Join(report.VNC.Problems, "\n")
 		}
 		for length := range len(c.says) {

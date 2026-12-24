@@ -9,7 +9,7 @@ package oracle
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run:
 //
-//	go test ./internal/subject/oracle -run '^$' -fuzz '^FuzzListenerReply$' -fuzztime 5m
+//	go test ./internal/scan/protocols/oracle -run '^$' -fuzz '^FuzzListenerReply$' -fuzztime 5m
 
 import (
 	"bytes"

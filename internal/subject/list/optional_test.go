@@ -49,12 +49,9 @@ var (
 		meets[subject.Conditional]("Conditional"),
 		meets[subject.Ranked]("Ranked"),
 		meets[subject.Scannable]("Scannable"),
-		meets[subject.Scanning]("Scanning"),
 	}
 	clientOptions = []offers{
 		meets[subject.Ranked]("Ranked"),
-		meets[subject.StreamListener]("StreamListener"),
-		meets[subject.DatagramListener]("DatagramListener"),
 	}
 	hostOptions = []offers{
 		meets[subject.Sectioned]("Sectioned"),
@@ -141,15 +138,15 @@ var offered = map[string]map[string][]string{
 		"vnc":          {"Embedding", "Scannable"},
 		"mssql_strict": {"Embedding", "Certificated", "Conditional", "Ranked"},
 		"tls":          {"Certificated", "Ranked"},
-		"ssh":          {"Ranked", "Scannable", "Scanning"},
-		"ike":          {"Ranked", "Scannable", "Scanning"},
-		"oracle":       {"Scannable", "Scanning"},
-		"pptp":         {"Scannable", "Scanning"},
+		"ssh":          {"Ranked", "Scannable"},
+		"ike":          {"Ranked", "Scannable"},
+		"oracle":       {"Scannable"},
+		"pptp":         {"Scannable"},
 	},
 	"clients": {
 		"tls": {"Ranked"},
-		"ssh": {"Ranked", "StreamListener"},
-		"ike": {"Ranked", "DatagramListener"},
+		"ssh": {"Ranked"},
+		"ike": {"Ranked"},
 	},
 	"hosts": {
 		"packages":             {"Sectioned", "Referring"},

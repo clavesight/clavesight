@@ -1,12 +1,14 @@
 package ssh
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // TestSummary checks the summary lines of an SSH report: no post-quantum
@@ -81,5 +83,35 @@ func TestNoneCipher(t *testing.T) {
 		if server != c.server || client != c.client {
 			t.Errorf("%s: server %q, client %q, want %q and %q", c.name, server, client, c.server, c.client)
 		}
+	}
+}
+
+// TestVersion: anything but a whole banner is taken for version 2.0.
+func TestVersion(t *testing.T) {
+	for banner, want := range map[string]string{
+		"SSH-2.0-OpenSSH_10.0": "2.0", "SSH-1.99-Cisco-1.25": "1.99", "SSH-1.5": "1.5",
+		"": "2.0", "SSH": "2.0", "SSH-": "2.0", "SSH--x": "2.0", "FTP-9-x": "2.0",
+	} {
+		if got := Version(banner); got != want {
+			t.Errorf("%q: %q, want %q", banner, got, want)
+		}
+	}
+}
+
+// TestOneDirectionOnly: the CBOM says which way an algorithm is offered, if
+// only one.
+func TestOneDirectionOnly(t *testing.T) {
+	both := sshreport.AlgorithmReport{Name: "x", Description: "words"}
+	one := both
+	one.Direction = "client to server only"
+	_, properties := SymmetricAssets([]sshreport.AlgorithmReport{both, one}, []sshreport.AlgorithmReport{both, one}, []sshreport.AlgorithmReport{both, one})
+	want := []subject.Property{
+		{Name: "clavesight:ssh-encryption-direction", Value: "x: client to server only"},
+		{Name: "clavesight:ssh-mac-direction", Value: "x: client to server only"},
+		{Name: "clavesight:ssh-compression", Value: "x: words"},
+		{Name: "clavesight:ssh-compression", Value: "x: words (client to server only)"},
+	}
+	if !slices.Equal(properties, want) {
+		t.Errorf("properties %q", properties)
 	}
 }

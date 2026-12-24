@@ -117,7 +117,7 @@ func (s *Server) Transport() string {
 	switch {
 	case s.Target.Transport != "":
 		return s.Target.Transport
-	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike":
+	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == ProtocolIKE:
 		return TransportUDP
 	}
 	return TransportTCP
@@ -129,6 +129,8 @@ const (
 	ProtocolTLS  = "tls"  // a TLS server (also STARTTLS, and TLS inside OpenVPN)
 	ProtocolQUIC = "quic" // TLS 1.3 inside QUIC, the transport of HTTP/3
 	ProtocolDTLS = "dtls" // TLS over UDP
+	ProtocolSSH  = "ssh"
+	ProtocolIKE  = "ike" // the key exchange of IPsec VPNs, over UDP
 )
 
 // StartTLSMSSQL is Server.StartTLS for Microsoft SQL Server, whose TLS is

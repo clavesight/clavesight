@@ -38,8 +38,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/connect"
 	"github.com/clavesight/clavesight/internal/util/hostname"
 )
@@ -62,11 +62,11 @@ type Scanner struct {
 // and draws what is found. It holds nothing.
 type Scanning struct{}
 
-var _ subject.Scanning = Scanning{}
+var _ protocol.Scanning = Scanning{}
 
 // Scan fills in the VNC part of the report, and the TLS part if there was a
 // handshake.
-func (Scanning) Scan(report *netreport.Server, target subject.ScanTarget) {
+func (Scanning) Scan(report *netreport.Server, target protocol.Target) {
 	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.VNC, report.TLS = s.Scan()
 }

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 )
 
 // TestServiceNamed: the service is what answered, and a port where nothing
@@ -35,7 +35,7 @@ func TestServiceNamed(t *testing.T) {
 		{silent.LocalAddr().String(), "QUIC", true},
 	} {
 		report := &netreport.Server{Service: "QUIC"}
-		noAnswer, err := Carrier{}.Scan(report, subject.ScanTarget{Address: c.address, Host: "127.0.0.1", Timeout: 300 * time.Millisecond})
+		noAnswer, err := Carrier{}.Scan(report, protocol.Target{Address: c.address, Host: "127.0.0.1", Timeout: 300 * time.Millisecond})
 		if err != nil || noAnswer != c.noAnswer || report.Service != c.service || report.TLS == nil {
 			t.Errorf("%s: %q, no answer %v, error %v", c.service, report.Service, noAnswer, err)
 		}

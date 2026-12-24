@@ -7,12 +7,17 @@
 //	tlsscan   - TLS (HTTPS and other TLS services)
 //	starttls  - the plain-text start of services that switch to TLS on
 //	            request (mail, LDAP, RDP and so on); tlsscan does the rest
+//	ssh       - SSH
+//	ike       - IKE (IPsec VPNs), over UDP
 //	vnc       - VNC (remote desktop)
+//	pptp      - PPTP VPN servers
+//	oracle    - Oracle Database's plain (non-TLS) Oracle Net port; Oracle's
+//	            TLS port (TCPS) is scanned by tlsscan
 //	quic, dtls, openvpn
-//	          - TLS carried inside another protocol (package carrier)
+//	          - TLS carried inside another protocol
 //
-// SSH, IKE, Oracle Net and PPTP are scanned by their subjects (package subject),
-// found through subject/list. scans.go has the table of which scans what.
+// Package protocol says what each has to offer, and scans.go has the table of which
+// scans what.
 package scanner
 
 import (
@@ -28,9 +33,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/tlsport"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/connect"
 	"github.com/clavesight/clavesight/internal/util/hostname"
@@ -341,11 +346,11 @@ func runScan(report *netreport.Server, options Options, address string) error {
 			checkHTTP3(report, options)
 		}
 	default:
-		target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
+		target := protocol.Target{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
 			Timeout: options.Timeout, Via: options.Via, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
 		// A protocol with a part of the report of its own (scans.go).
 		if scannable := subjects.Scannable(report.Protocol); scannable != nil {
-			scanningOf(scannable).Scan(report, target)
+			scans[report.Protocol].Scan(report, target)
 		} else if carrier := carriers.Named(report.Protocol); carrier != nil {
 			// A protocol that carries TLS (QUIC) fills in the TLS report.
 			noAnswer, err := carrier.Scan(report, target)

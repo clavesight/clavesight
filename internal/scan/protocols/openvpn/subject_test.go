@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/util/connect/connecttest"
 )
 
@@ -150,7 +150,7 @@ func TestServerFound(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			report := &netreport.Server{}
-			_, err := Carrier{}.Scan(report, subject.ScanTarget{Address: startServer(t, c.network, c.protect), Host: "127.0.0.1", Timeout: time.Second, Key: c.key, Chosen: c.chosen})
+			_, err := Carrier{}.Scan(report, protocol.Target{Address: startServer(t, c.network, c.protect), Host: "127.0.0.1", Timeout: time.Second, Key: c.key, Chosen: c.chosen})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -181,7 +181,7 @@ func TestNoServerFound(t *testing.T) {
 	} {
 		server := &connecttest.Server{Says: []string{""}}
 		report := &netreport.Server{}
-		_, err := Carrier{}.Scan(report, subject.ScanTarget{Address: "made.up:1194", Via: server, Timeout: time.Second, Key: c.key})
+		_, err := Carrier{}.Scan(report, protocol.Target{Address: "made.up:1194", Via: server, Timeout: time.Second, Key: c.key})
 		if err == nil || !strings.HasPrefix(err.Error(), c.want) || strings.Count(err.Error(), "; over ") != 2 || !strings.Contains(err.Error(), "; over tcp: ") {
 			t.Errorf("%v, want %q", err, c.want)
 		}
@@ -197,7 +197,7 @@ func TestNoServerFound(t *testing.T) {
 			}
 		}
 	}
-	_, err := Carrier{}.Scan(&netreport.Server{}, subject.ScanTarget{Via: &connecttest.Server{}})
+	_, err := Carrier{}.Scan(&netreport.Server{}, protocol.Target{Via: &connecttest.Server{}})
 	if err == nil || strings.Count(err.Error(), connecttest.ErrDial.Error()) != 2 {
 		t.Errorf("cannot connect: %v", err)
 	}

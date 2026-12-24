@@ -9,7 +9,7 @@ package ike
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./internal/subject/ike -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
+//	go test ./internal/scan/protocols/ike -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
 
 import (
 	"testing"

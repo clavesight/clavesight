@@ -2,7 +2,7 @@ package ike
 
 // This file makes IKE a subject for clients (see subject.Client): an IKE
 // (IPsec VPN) client that connects in listening mode. Reading what the
-// client sends is in client.go.
+// client sends is done by package scan/protocols/ike.
 
 import (
 	"fmt"
@@ -20,30 +20,11 @@ import (
 type ClientSubject struct{}
 
 var (
-	_ subject.Client           = ClientSubject{}
-	_ subject.Ranked           = ClientSubject{}
-	_ subject.DatagramListener = ClientSubject{}
+	_ subject.Client = ClientSubject{}
+	_ subject.Ranked = ClientSubject{}
 )
 
 func (ClientSubject) Name() string { return Name }
-
-// ClientsName, UDPPorts and PortReason say when listening mode expects IKE
-// clients (subject.DatagramListener): it uses UDP, on ports 500 and 4500.
-func (ClientSubject) ClientsName() string { return "IKE (VPN)" }
-func (ClientSubject) UDPPorts() []string  { return []string{"500", "4500"} }
-func (ClientSubject) PortReason() string {
-	return "guessed from the port number (IKE uses UDP); use `--protocol NAME` to override"
-}
-
-// Conversation is the number the client chose for the attempt, which it
-// repeats when it sends its message again.
-func (ClientSubject) Conversation(datagram []byte) string { return InitiatorSPI(datagram) }
-
-// ReadDatagram reads the client's first message (client.go).
-func (ClientSubject) ReadDatagram(report *netreport.Client, datagram []byte) (reply []byte) {
-	report.IKE, reply = ScanClient(datagram)
-	return reply
-}
 
 func (ClientSubject) Present(report *netreport.Client) bool { return report.IKE != nil }
 

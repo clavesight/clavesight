@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
@@ -105,4 +106,17 @@ type ServerChoiceReport struct {
 	PRF         string `json:"prf"`
 	Integrity   string `json:"integrity,omitempty"`
 	KeyExchange string `json:"key_exchange"`
+}
+
+// AcceptsMLKEM says whether ML-KEM was accepted, as the first exchange or
+// as an additional one.
+func (r *Report) AcceptsMLKEM() bool {
+	for _, list := range [][]AlgorithmReport{r.KeyExchange, r.PostQuantumKeyExchange} {
+		for _, algorithm := range list {
+			if catalogue.HasKEM(algorithm.Primitives) {
+				return true
+			}
+		}
+	}
+	return false
 }

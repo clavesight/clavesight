@@ -10,6 +10,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	ikesubject "github.com/clavesight/clavesight/internal/subject/ike"
 )
 
 // has says whether a proposal offers this algorithm.
@@ -109,7 +110,7 @@ func TestLostOffersNamed(t *testing.T) {
 			if report.PostQuantumUnanswered() != (c.want != "") || strings.Contains(strings.Join(report.Notes, "\n"), "No post-quantum") != (c.want == "") {
 				t.Errorf("problems %q, notes %q", report.Problems, report.Notes)
 			}
-			if got := (Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != wanted {
+			if got := (ikesubject.Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != wanted {
 				t.Errorf("readiness %+v", got)
 			}
 		})

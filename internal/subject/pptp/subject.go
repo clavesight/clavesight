@@ -1,8 +1,7 @@
+// Package pptp judges, summarises, draws and exports what was found of a PPTP VPN
+// server (see package subject). Package scan/protocols/pptp finds it, and explains
+// PPTP.
 package pptp
-
-// This file makes PPTP a subject (see package subject): everything about
-// PPTP except how a report is laid out is here. The scan itself is in
-// scan.go.
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -26,7 +25,6 @@ type Subject struct{}
 var (
 	_ subject.Server    = Subject{}
 	_ subject.Scannable = Subject{}
-	_ subject.Scanning  = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -41,11 +39,6 @@ func (Subject) UDPPorts() []string       { return nil }
 func (Subject) Ports() []string          { return []string{"1723"} }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
-
-func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout}
-	report.PPTP = s.Scan()
-}
 
 // Judge classifies PPTP itself, the one thing to classify, if a server was
 // found.

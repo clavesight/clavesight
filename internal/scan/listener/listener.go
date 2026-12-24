@@ -7,8 +7,8 @@
 // This is the server scan turned round. A client lists everything it
 // supports in its first message, so there is nothing to probe: each
 // connection is read once, described, and refused. TLS is decoded by
-// tlsscan.ScanClient; every other protocol is a client subject that says how
-// it is recognised and read (subject.StreamListener), so this package names
+// tlsscan.ScanClient; every other protocol says itself how it
+// is recognised and read (protocol.StreamListener), so this package names
 // none of them. The same tables are used as in the server scan.
 //
 // Clients are handled one at a time, in the order they connect. Others
@@ -22,7 +22,7 @@
 //
 // Some clients, such as IPsec VPN clients (IKE), use UDP, which has no
 // connections, so they have their own loop, ServeUDP: each message is read
-// and answered by the protocol's subject (subject.DatagramListener).
+// and answered by the protocol's own package (protocol.DatagramListener).
 package listener
 
 import (
@@ -39,10 +39,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
+	"github.com/clavesight/clavesight/internal/scan/protocols/ike"
+	"github.com/clavesight/clavesight/internal/scan/protocols/ssh"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/crash"
 )
@@ -53,43 +55,27 @@ const (
 	ProtocolTLS  = scanner.ProtocolTLS
 )
 
-// subjects are the checks there are; their clients say themselves how to
-// listen for them. (A variable so that a test can add a made-up one.)
+// subjects are the checks there are, which say what of a client's offer could not be
+// read.
 var subjects = list.All()
 
-// streamListeners are those read over TCP.
-func streamListeners() []subject.StreamListener {
-	found := []subject.StreamListener{}
-	for _, client := range subjects.Clients {
-		if listener, ok := client.(subject.StreamListener); ok {
-			found = append(found, listener)
-		}
-	}
-	return found
-}
-
-// datagramListeners are those read over UDP.
-func datagramListeners() []subject.DatagramListener {
-	found := []subject.DatagramListener{}
-	for _, client := range subjects.Clients {
-		if listener, ok := client.(subject.DatagramListener); ok {
-			found = append(found, listener)
-		}
-	}
-	return found
-}
+// streams are what reads clients over TCP, beside TLS, and datagrams what reads them over
+// UDP. (They are variables so that a test can add a made-up one.)
+var (
+	streams   = []protocol.StreamListener{ssh.Listening{}}
+	datagrams = []protocol.DatagramListener{ike.Listening{}}
+)
 
 // AllProtocols lists every value Options.Protocol accepts, for help text
-// and checking the command line: auto, tls, the client subjects (ssh, ike)
+// and checking the command line: auto, tls, those of the tables above (ssh, ike)
 // and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
 	all := []string{ProtocolAuto, ProtocolTLS}
-	for _, client := range subjects.Clients {
-		_, stream := client.(subject.StreamListener)
-		_, datagram := client.(subject.DatagramListener)
-		if stream || datagram {
-			all = append(all, client.Name())
-		}
+	for _, stream := range streams {
+		all = append(all, stream.Name())
+	}
+	for _, datagram := range datagrams {
+		all = append(all, datagram.Name())
 	}
 	for _, protocol := range starttls.Protocols() {
 		if protocol.CanAccept() { // not those only scanning knows
@@ -99,10 +85,10 @@ func AllProtocols() []string {
 	return all
 }
 
-// udpListener gives the subject that reads this protocol over UDP: the one
+// udpListener gives what reads this protocol over UDP: the one
 // named, or in automatic mode the one whose usual port this is.
-func udpListener(protocol, port string) (subject.DatagramListener, bool) {
-	for _, listener := range datagramListeners() {
+func udpListener(protocol, port string) (protocol.DatagramListener, bool) {
+	for _, listener := range datagrams {
 		if protocol == listener.Name() ||
 			(protocol == ProtocolAuto || protocol == "") && slices.Contains(listener.UDPPorts(), port) {
 			return listener, true
@@ -194,7 +180,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 	if !isSupported(options.Protocol) {
 		return fmt.Errorf("listening mode does not support the protocol %q (use one of: %s)", options.Protocol, strings.Join(AllProtocols(), ", "))
 	}
-	for _, udp := range datagramListeners() {
+	for _, udp := range datagrams {
 		if options.Protocol == udp.Name() {
 			return errors.New(strings.ToUpper(udp.Name()) + " uses UDP: listen with a UDP socket and ServeUDP")
 		}
@@ -297,7 +283,7 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 		report.Protocol = protocol
 		report.TLS = tlsscan.ScanClient(reader, conn)
 	default:
-		for _, listener := range streamListeners() {
+		for _, listener := range streams {
 			if listener.Name() == protocol {
 				report.Protocol = protocol
 				listener.ReadClient(report, reader, conn)
@@ -342,7 +328,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
 				listeningPort, strings.ToUpper(protocol)), nil
 		}
-		for _, listener := range streamListeners() {
+		for _, listener := range streams {
 			if reason := listener.SilentReason(); reason != "" {
 				return listener.Name(), reason, nil
 			}
@@ -364,7 +350,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	// detection deadline) and returns what it has.
 	start, _ := reader.Peek(8)
 	text := string(start)
-	for _, listener := range streamListeners() {
+	for _, listener := range streams {
 		if prefix, detected := listener.ClientStart(); prefix != "" && strings.HasPrefix(text, prefix) {
 			return listener.Name(), detected, nil
 		}
@@ -390,7 +376,7 @@ func isPostgresRequest(code uint32) bool {
 // ---------------------------------------------------------------------------
 
 // ServeUDP reads clients' first messages from a UDP socket, answers each as
-// its protocol's subject says (IKE: "no proposal chosen"), and calls handle
+// its protocol says (IKE: "no proposal chosen"), and calls handle
 // with the report on each client. It returns after Count clients (nil
 // error), when handle returns an error, or when the socket fails.
 //
@@ -404,7 +390,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 	if !found {
 		// Any port may be served in automatic mode: the first UDP
 		// protocol is assumed.
-		all := datagramListeners()
+		all := datagrams
 		if len(all) == 0 {
 			return errors.New("no protocol is read over UDP")
 		}
