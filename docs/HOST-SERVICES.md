@@ -216,6 +216,9 @@ as root, Clavesight also reads them for the services that run in containers.
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
 | RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
+| Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
+| Samba, as a domain controller | `tls priority` |
+| CUPS | `SSLOptions` |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -253,6 +256,9 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
 | coturn | remove `ec-curve-name`: whatever it says, coturn then uses classical key exchange only |
+| Prosody | it uses a list of its own, which has no ML-KEM in 13.0. Clavesight reads the list from Prosody's code. Set `curveslist = { "X25519MLKEM768", "X25519", "P-256", "P-384" }` in the global `ssl` table |
+| Samba, as a domain controller | its directory (LDAP) uses GnuTLS's `NORMAL` set, which has no ML-KEM. Set `tls priority = NORMAL:-VERS-SSL3.0:+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM |
+| CUPS built with GnuTLS | `SSLOptions NoSystem` leaves the crypto policy for the same `NORMAL` set. Take `NoSystem` out |
 | stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards may also work with

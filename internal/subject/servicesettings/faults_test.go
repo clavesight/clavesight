@@ -86,8 +86,11 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 			setting.Service = s.names[0]
 			_, fix := s.restriction(setting, nil)
 			needs := "3.5" // OpenSSL's version, and by chance Traefik's
-			if setting.Service == serviceconf.Caddy.Name {
+			switch setting.Service {
+			case serviceconf.Caddy.Name:
 				needs = "2.10"
+			case serviceconf.Samba.Name:
+				needs = "GnuTLS is 3.8.8"
 			}
 			if strings.Contains(strings.ToUpper(fix), "MLKEM") && !strings.Contains(fix, needs) {
 				t.Errorf("%s %s: %q", setting.Service, setting.Name, fix)
