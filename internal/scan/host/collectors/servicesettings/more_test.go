@@ -3,6 +3,8 @@ package servicesettings
 import (
 	"reflect"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // fileTest is one configuration, and what is found in it (see found).
@@ -61,7 +63,7 @@ func TestLighttpdIncludes(t *testing.T) {
 	write(t, root, "/etc/lighttpd/modules.conf", "include conf_dir +\n  \"/conf.d/tls.conf\"\n")
 	write(t, root, "/etc/lighttpd/conf.d/tls.conf", "ssl.engine = \"enable\"\n")
 	write(t, root, "/etc/lighttpd/vhosts.d/a.conf", "\n\nssl.openssl.ssl-conf-cmd = (\"MaxProtocol\" => \"TLSv1.2\")\n")
-	settings := Read(root)
+	settings := read(root)
 	if len(settings) != 1 || settings[0].File != "/etc/lighttpd/vhosts.d/a.conf" || settings[0].Line != 3 {
 		t.Errorf("got %+v", settings)
 	}
@@ -139,8 +141,8 @@ func TestMoreVersions(t *testing.T) {
 		write(t, root, file, text)
 	}
 	got := map[string][]string{}
-	for _, s := range Read(root) {
-		got[s.Service] = append(got[s.Service], VersionsNamed(s)...)
+	for _, s := range read(root) {
+		got[s.Service] = append(got[s.Service], servicesettings.VersionsNamed(s)...)
 	}
 	want := map[string][]string{"lighttpd": {"TLS 1.0", "TLS 1.1", "TLS 1.3"}, "Squid": {"TLS 1.0"}, "Redis": {"TLS 1.1", "TLS 1.2"}}
 	if !reflect.DeepEqual(got, want) {

@@ -2,7 +2,8 @@
 // subject): what the configuration of the services installed on a Linux or
 // FreeBSD machine says about TLS. A library that can do post-quantum key
 // exchange does not mean a service is told to use it, and the setting that
-// stops it is the thing to change.
+// stops it is the thing to change. The settings are read by
+// scan/host/collectors/servicesettings; this package works only from the report.
 //
 // Only a setting that rules it out changes a readiness answer: an unset one
 // leaves the library's own lists, which the machine's libraries answer for. It
@@ -12,7 +13,6 @@
 package servicesettings
 
 import (
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -41,14 +41,6 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return len(report.ServiceSettings) > 0 }
-
-// Collect reads the settings. Windows' services use SChannel, whose settings
-// are read by their own subject.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	if runtime.GOOS != "windows" {
-		report.ServiceSettings = Read(root)
-	}
-}
 
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }

@@ -95,7 +95,7 @@ func TestMySQLPlace(t *testing.T) {
 			write(t, root, "/etc/mysql/my.cnf", config)
 			write(t, root, "/etc/my.cnf", config)
 		}
-		if got := Read(root); len(got) != 1 || got[0].File != want {
+		if got := read(root); len(got) != 1 || got[0].File != want {
 			t.Errorf("got %+v, want it in %s", got, want)
 		}
 	}

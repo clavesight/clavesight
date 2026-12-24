@@ -1,0 +1,45 @@
+package servicesettings
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+)
+
+// No fix may tell someone to add an ML-KEM name without saying what it needs:
+// an older library does not know it, and some servers then do not start.
+func TestAdviceSaysWhatItNeeds(t *testing.T) {
+	for _, s := range services {
+		for _, setting := range everyKind() {
+			setting.Service = s.names[0]
+			_, fix := s.restriction(setting, nil)
+			needs := "3.5" // OpenSSL's version, and by chance Traefik's
+			switch setting.Service {
+			case servicereport.Caddy:
+				needs = "2.10"
+			case servicereport.Samba:
+				needs = "GnuTLS is 3.8.8"
+			}
+			if strings.Contains(strings.ToUpper(fix), "MLKEM") && !strings.Contains(fix, needs) {
+				t.Errorf("%s %s: %q", setting.Service, setting.Name, fix)
+			}
+		}
+	}
+}
+
+// everyKind is a setting of each name that can restrict, with a value that
+// does.
+func everyKind() []servicereport.Setting {
+	found := []servicereport.Setting{}
+	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
+		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "curvePreferences", servicereport.PostfixCurves} {
+		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
+			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
+		}
+	}
+	for _, command := range []string{"ssl_conf_command", "sslopensslconfcmd"} {
+		found = append(found, servicereport.Setting{Name: command, Value: "Groups prime256v1"})
+	}
+	return append(found, servicereport.Setting{Name: "curves", Value: "prime256v1", Default: true})
+}

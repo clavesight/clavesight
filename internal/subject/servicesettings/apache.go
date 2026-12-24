@@ -4,13 +4,10 @@ package servicesettings
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
-	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 var apache = service{
 	names: []string{servicereport.Apache},
-	read: webServer{layout: serviceconf.Apache, settings: []string{"sslprotocol", "sslciphersuite"},
-		command: "sslopensslconfcmd"}.read,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case "sslopensslconfcmd":

@@ -7,12 +7,13 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // summary writes each setting as "name value [default] [local] [restricts]".
 func summary(root string) []string {
 	got := []string{}
-	for _, s := range Read(root) {
+	for _, s := range read(root) {
 		line := s.Service + " " + s.Version + " " + s.Name + " " + s.Value
 		if s.Default {
 			line += " default"
@@ -20,7 +21,7 @@ func summary(root string) []string {
 		if s.LocalOnly {
 			line += " local"
 		}
-		if len(Restrictions(&hostreport.Report{ServiceSettings: []servicereport.Setting{s}})) > 0 {
+		if len(servicesettings.Restrictions(&hostreport.Report{ServiceSettings: []servicereport.Setting{s}})) > 0 {
 			line += " restricts"
 		}
 		got = append(got, line)
@@ -80,11 +81,11 @@ func TestLocalOnlyNotCounted(t *testing.T) {
 	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{
 		{Service: "PostgreSQL", Version: "16", Name: "ssl_ecdh_curve", Value: "prime256v1", Default: true, LocalOnly: true},
 	}}
-	if parts := (Subject{}).Stacks(report); len(parts) != 0 {
+	if parts := (servicesettings.Subject{}).Stacks(report); len(parts) != 0 {
 		t.Errorf("got %+v", parts)
 	}
 	report.ServiceSettings[0].LocalOnly = false
-	parts := Subject{}.Stacks(report)
+	parts := servicesettings.Subject{}.Stacks(report)
 	if len(parts) != 1 || !strings.Contains(parts[0].Why, "upgrade to PostgreSQL 18") {
 		t.Errorf("got %+v", parts)
 	}
