@@ -1,11 +1,13 @@
-package services
-
-// Which listening ports are connected to, and as what protocol.
+// Package services chooses which of the machine's listening ports are connected to,
+// and as what protocol, for the services subject (package subject/services). The
+// connecting itself is done by hostscan/services.go, and the subject says what to make
+// of the answers.
 //
 // Only a port or a program that clavesight knows to speak TLS is connected
 // to: probes sent to an unknown program could upset it. Every other port is
 // listed as not checked. SSH is left out altogether, as the OpenSSH settings
 // answer for it.
+package services
 
 import (
 	"net"
@@ -66,6 +68,11 @@ var tlsPrograms = map[string]string{
 	"mysqld": protocolAuto, "mariadbd": protocolAuto, "postgres": starttls.Postgres,
 }
 
+// Collector chooses the ports. It holds nothing.
+type Collector struct{}
+
+var _ subject.Probing = Collector{}
+
 // listener is one port and the programs listening on it.
 type listener struct {
 	application, home string // the kind of Java server, if told
@@ -75,7 +82,7 @@ type listener struct {
 }
 
 // Targets lists the listening ports, saying which to connect to and how.
-func (Subject) Targets(processes processreport.Result) []subject.ProbeTarget {
+func (Collector) Targets(processes processreport.Result) []subject.ProbeTarget {
 	ports := map[int]*listener{}
 	add := func(port int, address, program, path, application, home string) {
 		l := ports[port]

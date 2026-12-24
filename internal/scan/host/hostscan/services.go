@@ -1,9 +1,9 @@
 package hostscan
 
 // This file connects to the services listening on this machine and in its
-// running containers, with the network scanner, for the subjects that ask
-// (subject.Probing). Which ports, and what to make of the results, is the
-// subject's business.
+// running containers, with the network scanner, for the subjects that ask.
+// Which ports is their collectors' business (subject.Probing), and what to make of the
+// results is their own.
 
 import (
 	"encoding/json"
@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
@@ -133,11 +134,11 @@ func javaHomes(services []subject.ProbeTarget, roots []string, root, container, 
 	return homes
 }
 
-// targetsOf asks the subjects which of the programs' ports to connect to.
+// targetsOf asks the collectors which of the programs' ports to connect to.
 func targetsOf(processes processreport.Result) []subject.ProbeTarget {
 	found := []subject.ProbeTarget{}
 	for _, s := range subjects.Hosts {
-		if probing, ok := s.(subject.Probing); ok {
+		if probing, ok := collectors.Asked(s).(subject.Probing); ok {
 			found = append(found, probing.Targets(processes)...)
 		}
 	}

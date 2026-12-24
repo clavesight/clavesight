@@ -16,11 +16,10 @@ import (
 //
 // The order of each list is the order of the sections in a report.
 type Set struct {
-	Servers  []Server
-	Carriers []Carrier
-	Clients  []Client
-	Finders  []Finder
-	Hosts    []Host
+	Servers []Server
+	Clients []Client
+	Finders []Finder
+	Hosts   []Host
 }
 
 // Standalone gives the subjects present in a report whose own Draw and
@@ -98,40 +97,6 @@ func (set Set) Scannables() []Scannable {
 		}
 	}
 	return found
-}
-
-// Carrier gives the carrier that scans the protocol with this name
-// (--protocol), or nil if there is none.
-func (set Set) Carrier(protocol string) Carrier {
-	for _, c := range set.Carriers {
-		if c.Protocol() == protocol {
-			return c
-		}
-	}
-	return nil
-}
-
-// CarrierOnFallbackPort gives the carrier whose usual UDP port this is, or
-// nil. In automatic mode a port that nothing answers on over TCP is taken
-// to be that protocol.
-func (set Set) CarrierOnFallbackPort(port string) Carrier {
-	for _, c := range set.Carriers {
-		if slices.Contains(c.FallbackPorts(), port) {
-			return c
-		}
-	}
-	return nil
-}
-
-// CarrierOnProbePort gives the carrier that is tried first on this port in
-// automatic mode, or nil.
-func (set Set) CarrierOnProbePort(port string) Carrier {
-	for _, c := range set.Carriers {
-		if slices.Contains(c.ProbePorts(), port) {
-			return c
-		}
-	}
-	return nil
 }
 
 // HarvestNowAnswers lists every answer about a machine that is about

@@ -1,6 +1,6 @@
 package dtls
 
-// This file makes DTLS a carrier (see package subject): it says how DTLS is
+// This file makes DTLS a carrier (see package carrier): it says how DTLS is
 // found with --protocol, guessed from a port, and scanned. The scan itself
 // is in scan.go. DTLS has no part of the report of its own, because the
 // report it gives is a TLS one: the TLS subject judges, summarises and
@@ -8,13 +8,14 @@ package dtls
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Carrier is DTLS as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ subject.Carrier = Carrier{}
+var _ carrier.Carrier = Carrier{}
 
 // Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolDTLS }

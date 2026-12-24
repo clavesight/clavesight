@@ -26,6 +26,7 @@ type Subject struct{}
 var (
 	_ subject.Server    = Subject{}
 	_ subject.Scannable = Subject{}
+	_ subject.Scanning  = Subject{}
 )
 
 func (Subject) Name() string { return Name }

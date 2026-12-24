@@ -2,22 +2,17 @@
 // works out which protocol the server speaks, runs the right scanner, and
 // wraps the result in one report.
 //
-// The protocol scanners live in their own packages, all in the protocols
-// folder:
+// The scanners are in the protocols folder, a package each:
 //
-//	tlsscan    - TLS (HTTPS and other TLS services)
-//	ikescan    - IKE (IPsec VPNs), over UDP
-//	oraclescan - Oracle Database's plain (non-TLS) Oracle Net port; Oracle's
-//	             TLS port (TCPS) is scanned by tlsscan
-//	subject/   - the protocols that are subjects (see package subject),
-//	             such as PPTP VPN servers: each scans itself, and the
-//	             scanner finds them through subject/list
-//	starttls   - the plain-text start of services that switch to TLS on
-//	             request (mail, LDAP, RDP and so on); tlsscan does the rest
+//	tlsscan   - TLS (HTTPS and other TLS services)
+//	starttls  - the plain-text start of services that switch to TLS on
+//	            request (mail, LDAP, RDP and so on); tlsscan does the rest
+//	vnc       - VNC (remote desktop)
+//	quic, dtls, openvpn
+//	          - TLS carried inside another protocol (package carrier)
 //
-// To add another protocol later, write a new package in the protocols
-// folder with a Scanner and a Report like those, add a field for it to
-// Report below, and add a case to Scan.
+// SSH, IKE, Oracle Net and PPTP are scanned by their subjects (package subject),
+// found through subject/list. scans.go has the table of which scans what.
 package scanner
 
 import (
@@ -71,7 +66,7 @@ func AllProtocols() []string {
 	for _, scannable := range subjects.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
-	for _, carrier := range subjects.Carriers {
+	for _, carrier := range carriers {
 		names = append(names, carrier.Protocol())
 	}
 	for _, protocol := range starttls.Protocols() {
@@ -214,7 +209,7 @@ func Scan(options Options) (*netreport.Server, error) {
 // or the port number.
 func detectsByGreeting(options Options) bool {
 	return (options.Protocol == ProtocolAuto || options.Protocol == "") &&
-		subjects.CarrierOnProbePort(options.Port) == nil && subjects.ScannableOnUDPPort(options.Port) == nil
+		carriers.OnProbePort(options.Port) == nil && subjects.ScannableOnUDPPort(options.Port) == nil
 }
 
 // chooseProtocol fills in the report's protocol, how it was chosen, and the
@@ -224,7 +219,7 @@ func detectsByGreeting(options Options) bool {
 func chooseProtocol(report *netreport.Server, options Options) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || subjects.Scannable(options.Protocol) != nil || subjects.Carrier(options.Protocol) != nil:
+	case options.Protocol == ProtocolTLS || subjects.Scannable(options.Protocol) != nil || carriers.Named(options.Protocol) != nil:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 		if usesTCP(options.Protocol) {
@@ -235,10 +230,10 @@ func chooseProtocol(report *netreport.Server, options Options) error {
 		report.StartTLS = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 		chooseAddress(report, options)
-	case (options.Protocol == ProtocolAuto || options.Protocol == "") && subjects.CarrierOnProbePort(options.Port) != nil:
+	case (options.Protocol == ProtocolAuto || options.Protocol == "") && carriers.OnProbePort(options.Port) != nil:
 		// A protocol that cannot be told from others by connecting
 		// (OpenVPN) is tried first on its usual port.
-		report.Protocol = subjects.CarrierOnProbePort(options.Port).Protocol()
+		report.Protocol = carriers.OnProbePort(options.Port).Protocol()
 		report.ProtocolDetection = "guessed from the port number; use --protocol NAME to override"
 	case (options.Protocol == ProtocolAuto || options.Protocol == "") && subjects.ScannableOnUDPPort(options.Port) != nil:
 		// A protocol that runs over UDP (IKE) cannot be detected by
@@ -248,10 +243,10 @@ func chooseProtocol(report *netreport.Server, options Options) error {
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
 		protocol, startTLS, how, err := detectAtAnyAddress(report, options)
 		switch {
-		case err != nil && subjects.CarrierOnFallbackPort(options.Port) != nil && errors.Is(err, errCannotConnect):
+		case err != nil && carriers.OnFallbackPort(options.Port) != nil && errors.Is(err, errCannotConnect):
 			// Nothing answers over TCP, and this is a port that a
 			// protocol over UDP (DTLS) usually uses.
-			protocol, startTLS = subjects.CarrierOnFallbackPort(options.Port).Protocol(), ""
+			protocol, startTLS = carriers.OnFallbackPort(options.Port).Protocol(), ""
 			how = "guessed from the port number (nothing answers over TCP, and this is a usual " + strings.ToUpper(protocol) + " port); use --protocol NAME to override"
 		case err != nil:
 			return err
@@ -281,14 +276,14 @@ func nameService(report *netreport.Server, port string) {
 // for OpenVPN, the user means OpenVPN, so its failure is the answer.
 func guessedByProbePort(options Options) bool {
 	return (options.Protocol == ProtocolAuto || options.Protocol == "") &&
-		subjects.CarrierOnProbePort(options.Port) != nil && options.OpenVPNKey == nil
+		carriers.OnProbePort(options.Port) != nil && options.OpenVPNKey == nil
 }
 
 // scanWithoutGuess detects the server as on any other port, after the
 // protocol usual for this one (OpenVPN) got no answer: first is that
 // failure.
 func scanWithoutGuess(report *netreport.Server, options Options, first error) error {
-	tried := subjects.CarrierOnProbePort(options.Port).Protocol()
+	tried := carriers.OnProbePort(options.Port).Protocol()
 	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (--openvpn-key FILE)"
 
 	protocol, startTLS, how, err := detectAtAnyAddress(report, options)
@@ -348,10 +343,10 @@ func runScan(report *netreport.Server, options Options, address string) error {
 	default:
 		target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
 			Timeout: options.Timeout, Via: options.Via, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
-		// A protocol that is a subject scans itself.
+		// A protocol with a part of the report of its own (scans.go).
 		if scannable := subjects.Scannable(report.Protocol); scannable != nil {
-			scannable.Scan(report, target)
-		} else if carrier := subjects.Carrier(report.Protocol); carrier != nil {
+			scanningOf(scannable).Scan(report, target)
+		} else if carrier := carriers.Named(report.Protocol); carrier != nil {
 			// A protocol that carries TLS (QUIC) fills in the TLS report.
 			noAnswer, err := carrier.Scan(report, target)
 			if err != nil {
@@ -360,7 +355,7 @@ func runScan(report *netreport.Server, options Options, address string) error {
 			if noAnswer && !options.advertisedQUIC {
 				// Nothing spoke it: perhaps it is another carrier's
 				// protocol (UDP 443 may be DTLS, not QUIC).
-				for _, other := range subjects.Carriers {
+				for _, other := range carriers {
 					if other != carrier && other.Instead(report, target) {
 						break
 					}
@@ -388,7 +383,7 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 	if scannable := subjects.Scannable(protocol); scannable != nil {
 		return scannable.Service(port), false
 	}
-	if carrier := subjects.Carrier(protocol); carrier != nil {
+	if carrier := carriers.Named(protocol); carrier != nil {
 		return carrier.Service(port)
 	}
 	if startTLS != "" {

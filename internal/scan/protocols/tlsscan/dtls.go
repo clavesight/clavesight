@@ -1,8 +1,8 @@
 package tlsscan
 
-// This file is what the DTLS scanner (subject/dtls) needs from the TLS
+// This file is what the DTLS scanner (protocols/dtls) needs from the TLS
 // scanner. DTLS is TLS over UDP, so the same scan is run through a
-// connection that translates (see subject/dtls/conn.go), and the report is then
+// connection that translates (see protocols/dtls/conn.go), and the report is then
 // renamed here: the versions are DTLS ones, and have their own building
 // blocks in the policy.
 //

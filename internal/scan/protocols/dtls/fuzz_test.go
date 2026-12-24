@@ -9,7 +9,7 @@ package dtls
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./subject/dtls -run '^$' -fuzz '^FuzzServerPackets$' -fuzztime 5m
+//	go test ./internal/scan/protocols/dtls -run '^$' -fuzz '^FuzzServerPackets$' -fuzztime 5m
 
 import (
 	"net"

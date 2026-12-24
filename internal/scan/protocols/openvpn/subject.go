@@ -1,6 +1,6 @@
 package openvpn
 
-// This file makes OpenVPN a carrier (see package subject): the usual TLS
+// This file makes OpenVPN a carrier (see package carrier): the usual TLS
 // scan, with every connection made through OpenVPN's control channel
 // (Connect). The report is a TLS one, so the TLS subject judges, summarises
 // and draws it.
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/connect"
@@ -26,7 +27,7 @@ const port = "1194"
 // Carrier is OpenVPN as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ subject.Carrier = Carrier{}
+var _ carrier.Carrier = Carrier{}
 
 func (Carrier) Protocol() string                                   { return Name }
 func (Carrier) Service(string) (string, bool)                      { return "OpenVPN", false }

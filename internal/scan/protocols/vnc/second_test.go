@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
+	vncsubject "github.com/clavesight/clavesight/internal/subject/vnc"
 )
 
 // TestSecondHandshake: one handshake shows only what the server chose. A
@@ -107,10 +108,10 @@ func TestSecondHandshake(t *testing.T) {
 			if got := count.Load(); got != test.connections {
 				t.Errorf("%d connections, want %d", got, test.connections)
 			}
-			if got := (Subject{}).Summary(report).KeyExchange; got.State != test.state {
+			if got := (vncsubject.Subject{}).Summary(report).KeyExchange; got.State != test.state {
 				t.Errorf("key exchange %q, want %q", got, test.state)
 			}
-			if got := (Subject{}).Readiness(report); got.Answer != test.readiness {
+			if got := (vncsubject.Subject{}).Readiness(report); got.Answer != test.readiness {
 				t.Errorf("readiness %q, want %q", got, test.readiness)
 			}
 			groups, versions := []string{}, []string{}

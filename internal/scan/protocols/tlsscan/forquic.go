@@ -1,6 +1,6 @@
 package tlsscan
 
-// This file lets the QUIC scanner (subject/quic) fill in the same
+// This file lets the QUIC scanner (protocols/quic) fill in the same
 // report as a TLS scan. QUIC carries TLS 1.3 inside it, so the groups,
 // cipher suites and certificates are the same things with the same names.
 

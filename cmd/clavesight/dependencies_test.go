@@ -10,7 +10,6 @@ package main
 
 import (
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -93,47 +92,31 @@ func TestCollectorsUseOnlyTheirOwnSubject(t *testing.T) {
 	}
 }
 
-// stillScanning are the subjects that use scanning code themselves, so that a
-// program that only judges saved results would carry it too. Reading and
-// judging are being taken apart, one subject at a time: reading goes to a
-// package under scan/host/collectors, and the subject's line goes from here.
-// Never add one.
-var stillScanning = []string{
-	// The host's.
-	"services",
-	// The network's.
-	"dtls", "openvpn", "quic", "vnc",
-}
-
-// TestNoMoreSubjectsScan keeps the list above from growing, and from naming a
-// subject that is done.
-func TestNoMoreSubjectsScan(t *testing.T) {
+// TestNoSubjectScans: a subject judges and draws from the report only, so that a
+// program that only judges saved results carries no scanner. What reads or connects
+// goes in a package under internal/scan (see package collectors, and
+// scanner/scans.go).
+//
+// It knows scanning code by its folder. Some network subjects (SSH, IKE, Oracle and
+// PPTP) still make connections with code of their own, which it does not see.
+func TestNoSubjectScans(t *testing.T) {
 	const internal = "github.com/clavesight/clavesight/internal/"
+	seen := map[string]bool{}
 	// Some files are only for one system, so each system is asked about.
-	scanning := map[string]bool{}
 	for _, system := range []string{"linux", "windows", "darwin", "freebsd"} {
 		t.Setenv("GOOS", system)
 		for path, imports := range importsOf(t, internal+"subject/...") {
 			name := strings.TrimPrefix(path, internal+"subject/")
-			if name == "list" {
-				continue // names every subject for the scan: no check of its own
-			}
+			seen[name] = true
 			for _, imported := range imports {
 				if strings.HasPrefix(imported, internal+"scan/") {
-					scanning[name] = true
+					t.Errorf("subject %s uses scanning code (%s)", name, strings.TrimPrefix(imported, internal))
 				}
 			}
 		}
 	}
-	for name := range scanning {
-		if !slices.Contains(stillScanning, name) {
-			t.Errorf("subject %s uses scanning code: put what reads in a package under internal/scan (see package collectors)", name)
-		}
-	}
-	for _, name := range stillScanning {
-		if !scanning[name] {
-			t.Errorf("subject %s no longer uses scanning code: take it off the list stillScanning", name)
-		}
+	if len(seen) < 20 {
+		t.Errorf("found only %d subjects: is this test looking in the right folder?", len(seen))
 	}
 }
 

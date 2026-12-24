@@ -105,7 +105,7 @@ type Ranked interface {
 }
 
 // Scannable is the part of a Server subject that is a protocol clavesight
-// can scan itself: a subject that is only a part of another's report would
+// can scan: a subject that is only a part of another's report would
 // not have it. The scanner reads these to know the protocols, instead of
 // having a list of its own.
 type Scannable interface {
@@ -133,14 +133,19 @@ type Scannable interface {
 
 	// AlgorithmNames are the names the policy file may give rules for.
 	AlgorithmNames() []string
+}
 
+// Scanning is what scans a server of a Scannable protocol. A subject whose scan
+// is a package of its own under scan/protocols (VNC) does not have it; one that
+// still scans for itself does. The scanner knows which to ask (scanner/scans.go).
+type Scanning interface {
 	// Scan scans the server and puts the result in the subject's part
 	// of the report.
 	Scan(report *netreport.Server, target ScanTarget)
 }
 
-// ScanTarget says what a protocol is to scan (a Scannable or a Carrier): where the server is, and the
-// names the user gave for it.
+// ScanTarget says what a protocol is to scan (a Scannable, or a carrier of TLS:
+// package carrier): where the server is, and the names the user gave for it.
 type ScanTarget struct {
 	// Address is the "ip:port" to send to, and Port the port alone.
 	Address string
@@ -161,48 +166,6 @@ type ScanTarget struct {
 	// Key is a secret the user gave for this protocol, whose type only
 	// the carrier knows (OpenVPN's shared key); nil if none.
 	Key any
-}
-
-// Carrier is a protocol clavesight scans whose result is a TLS report
-// (report.TLS): QUIC, for example, carries TLS 1.3 inside it. A carrier
-// has no part of the report of its own, so it is not a Server subject: the
-// TLS subject judges, summarises and draws what it found. It only knows how
-// to be found (--protocol) and scanned.
-type Carrier interface {
-	// Protocol is the name given with --protocol and kept in the report's
-	// Protocol field ("quic").
-	Protocol() string
-
-	// Service is the readable name of what was scanned, used until the
-	// scan has found out better ("QUIC"); port is the port scanned.
-	// guess is true if the name is only a guess from the port number.
-	Service(port string) (label string, guess bool)
-
-	// FallbackPorts are the UDP ports where the protocol is taken to be
-	// there, in automatic mode, when nothing answers over TCP.
-	FallbackPorts() []string
-
-	// ProbePorts are the ports where, in automatic mode, the protocol is
-	// tried before anything else, since it cannot be told from others by
-	// connecting; if it does not answer, that is an error.
-	ProbePorts() []string
-
-	// Scan scans the server and puts the TLS report in report.TLS. It may
-	// also set report.Service to say what actually answered, and change
-	// report.Protocol to the one the report is then read as ("tls" for
-	// OpenVPN, which is TLS in its own packets). noAnswer is true when
-	// nothing answered at all, so the caller may try another protocol on
-	// the same port. err is set when the protocol could not be scanned
-	// at all and there is no report.
-	Scan(report *netreport.Server, target ScanTarget) (noAnswer bool, err error)
-
-	// Instead is called after another carrier's scan got no answer at all
-	// (UDP port 443 is usually QUIC, but may be DTLS). It sends one cheap
-	// probe: if the protocol answers, it scans the server, replaces the
-	// report's TLS report, protocol and service and returns true. If not
-	// it adds what it tried to the problems of report.TLS and returns
-	// false. A carrier that is never a second guess just returns false.
-	Instead(report *netreport.Server, target ScanTarget) bool
 }
 
 // Client is a protocol clavesight reads from a client that connects in
@@ -548,10 +511,10 @@ func (s StartedPrograms) Processes() []processreport.Process {
 	return s.Result.Processes
 }
 
-// Probing is a host subject that wants this machine's own services connected
-// to. The host scan asks it which ports, connects to them (only if the user
-// asked for that) and puts the results in the report: a subject cannot use
-// the scanner itself, which knows every subject.
+// Probing is the collector of a host subject that wants this machine's own
+// services connected to. The host scan asks it which ports, connects to them
+// (only if the user asked for that) and puts the results in the report: a
+// collector cannot use the scanner itself, which knows every subject.
 type Probing interface {
 	// Targets lists the listening ports, from the running programs. One
 	// with NotChecked set is not to be connected to.
@@ -563,7 +526,7 @@ type Probing interface {
 // embedded field of that name would hide.
 type ReportService = servicereport.Service
 
-// ProbeTarget is a listening port that a Probing subject wants connected to:
+// ProbeTarget is a listening port that a Probing collector wants connected to:
 // the report's entry for it, and what the connecting needs to know that the
 // report does not keep.
 type ProbeTarget struct {

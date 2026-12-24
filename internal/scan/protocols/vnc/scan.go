@@ -34,10 +34,12 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/connect"
 	"github.com/clavesight/clavesight/internal/util/hostname"
 )
@@ -54,6 +56,19 @@ type Scanner struct {
 	// Host and ServerName are for the certificate (see tlsscan.Scanner).
 	Host       string
 	ServerName string
+}
+
+// Scanning scans a VNC server for the subject (package subject/vnc), which judges
+// and draws what is found. It holds nothing.
+type Scanning struct{}
+
+var _ subject.Scanning = Scanning{}
+
+// Scan fills in the VNC part of the report, and the TLS part if there was a
+// handshake.
+func (Scanning) Scan(report *netreport.Server, target subject.ScanTarget) {
+	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
+	report.VNC, report.TLS = s.Scan()
 }
 
 // maxList limits how much of a server's own text we read.
@@ -203,7 +218,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 			subtypes, err = veNCryptSubtypes(conn)
 		}
 		if err != nil {
-			problem(subtypesProblem + ": " + err.Error())
+			problem(vncreport.SubtypesProblem + ": " + err.Error())
 		}
 		for _, subtype := range subtypes {
 			// The list may repeat ordinary types, which have small numbers.
@@ -332,7 +347,7 @@ func (s *Scanner) secondHandshake(report *vncreport.Report, first *tlsreport.Rep
 	postQuantum := groups[0].IsPostQuantum()
 	if !postQuantum {
 		kind, oldest, offer, doubt = "post-quantum", tls.VersionTLS13, postQuantumGroups, tlsreport.UnansweredPostQuantum
-	} else if len(otherWays(report.SecurityTypes)) > 0 {
+	} else if len(vncreport.OtherWays(report.SecurityTypes)) > 0 {
 		return single
 	}
 	second, turnedDown, err := s.offerOnly(subtype, oldest, offer)

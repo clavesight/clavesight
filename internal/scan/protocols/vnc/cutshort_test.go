@@ -26,11 +26,11 @@ func TestReasonGiven(t *testing.T) {
 	} {
 		scan := func(server *connecttest.Server) (*netreport.Server, string) {
 			report := &netreport.Server{}
-			Subject{}.Scan(report, subject.ScanTarget{Address: "made.up:5900", Via: server})
+			Scanning{}.Scan(report, subject.ScanTarget{Address: "made.up:5900", Via: server})
 			return report, strings.Join(report.VNC.Problems, "\n")
 		}
 		for length := range len(c.says) {
-			if report, problems := scan(&connecttest.Server{Says: []string{c.says[:length]}}); !strings.Contains(problems, "EOF") || len((Subject{}).Incomplete(report)) != 1 {
+			if report, problems := scan(&connecttest.Server{Says: []string{c.says[:length]}}); !strings.Contains(problems, "EOF") || len(report.VNC.Incomplete) != 1 {
 				t.Errorf("%s, after %q: %q", name, c.says[:length], problems)
 			}
 		}
@@ -55,9 +55,6 @@ func TestReasonGiven(t *testing.T) {
 	report, _ := (&Scanner{Via: server, Timeout: time.Minute}).Scan()
 	if len(report.Problems) != 1 || !strings.Contains(report.Problems[0], connecttest.ErrDial.Error()) || server.Timeouts[0] != time.Minute {
 		t.Errorf("cannot connect: %q, timeouts %v", report.Problems, server.Timeouts)
-	}
-	if (Subject{}).Incomplete(&netreport.Server{}) != nil {
-		t.Error("no VNC report, but incomplete")
 	}
 }
 

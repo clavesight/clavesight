@@ -73,7 +73,7 @@ type Scanner struct {
 	Via connect.Way
 
 	// Dial, if set, opens each connection instead of a TCP one made by Via
-	// (OpenVPN, see subject/openvpn). It chooses its own way to connect.
+	// (OpenVPN, see protocols/openvpn). It chooses its own way to connect.
 	Dial func() (net.Conn, error)
 
 	// Datagram is set for DTLS (TLS over UDP, see dtls.go). The ordinary
@@ -440,7 +440,7 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		// Over UDP a server that refuses an offer stays silent, and the
 		// wait for it is short only once an answer has shown how far away
 		// the server is. DTLS 1.2 is the likeliest to be answered, so it
-		// goes first (see subject/dtls/conn.go).
+		// goes first (see protocols/dtls/conn.go).
 		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
 	slowChecked := false

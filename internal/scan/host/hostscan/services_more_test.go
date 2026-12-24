@@ -136,6 +136,9 @@ type probing struct {
 	targets []subject.ProbeTarget
 }
 
+// Name is not in the table of collectors, so the scan asks this subject itself.
+func (p probing) Name() string { return "probing" }
+
 func (p probing) Targets(processreport.Result) []subject.ProbeTarget { return p.targets }
 
 // TestOneServiceDoesNotEndTheCheck: a service whose answer stops the scan is

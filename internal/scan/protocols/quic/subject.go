@@ -1,6 +1,6 @@
 package quic
 
-// This file makes QUIC a carrier (see package subject): it says how QUIC is
+// This file makes QUIC a carrier (see package carrier): it says how QUIC is
 // found with --protocol and scanned. The scan itself is in scan.go. QUIC has
 // no part of the report of its own, because the report it gives is a TLS
 // one: the TLS subject judges, summarises and draws it.
@@ -9,13 +9,14 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Carrier is QUIC as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ subject.Carrier = Carrier{}
+var _ carrier.Carrier = Carrier{}
 
 // Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolQUIC }

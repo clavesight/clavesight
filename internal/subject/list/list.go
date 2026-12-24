@@ -11,7 +11,6 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dotnet"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
-	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/installed"
@@ -23,10 +22,8 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/nodejs"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
-	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
-	"github.com/clavesight/clavesight/internal/subject/quic"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
 	"github.com/clavesight/clavesight/internal/subject/services"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
@@ -52,14 +49,6 @@ var servers = []subject.Server{
 	ike.Subject{},
 	oracle.Subject{},
 	pptp.Subject{},
-}
-
-// carriers are the protocols whose scan fills a TLS report: they have no
-// part of the report of their own, so they are not in servers.
-var carriers = []subject.Carrier{
-	openvpn.Carrier{},
-	quic.Carrier{},
-	dtls.Carrier{},
 }
 
 // clients are the protocols that are subjects in listening mode, in report
@@ -113,5 +102,5 @@ var hosts = []subject.Host{
 
 // All are all the subjects there are.
 func All() subject.Set {
-	return subject.Set{Servers: servers, Carriers: carriers, Clients: clients, Finders: finders, Hosts: hosts}
+	return subject.Set{Servers: servers, Clients: clients, Finders: finders, Hosts: hosts}
 }
