@@ -312,6 +312,7 @@ Clavesight reads these from running programs:
 | Go programs | `GODEBUG` |
 | Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL | `OPENSSL_CONF` |
+| Traefik, in containers too | `--providers.file.directory` and `--providers.file.filename` |
 
 It keeps nothing else from a program's environment or command line. Run as
 root or administrator to read the programs of other users. A program that is

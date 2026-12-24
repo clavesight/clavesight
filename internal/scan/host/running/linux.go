@@ -136,11 +136,14 @@ func unclaimed(listening, receiving map[string]socket, processes []Process) []Pr
 // share the mount namespace (the file system) of the container's first
 // process, init. Their program paths are the container's own, and the ports
 // are those of the container's network, which can be this machine's.
-func ReadContainer(init int) (Result, error) { return readContainer("/proc", init, os.Getpid()) }
+// settings are those wanted of how they were started, nil for none.
+func ReadContainer(init int, settings []StartSetting) (Result, error) {
+	return readContainer("/proc", init, os.Getpid(), settings)
+}
 
 // readContainer is ReadContainer for the processes in proc, seen by the
 // process self.
-func readContainer(proc string, init, self int) (Result, error) {
+func readContainer(proc string, init, self int, settings []StartSetting) (Result, error) {
 	result := Result{}
 	entries, err := os.ReadDir(proc)
 	if err != nil {
@@ -158,7 +161,7 @@ func readContainer(proc string, init, self int) (Result, error) {
 			continue
 		}
 		if folder := proc + "/" + entry.Name(); same(folder) {
-			readProcess(folder, listening, receiving, nil, &result)
+			readProcess(folder, listening, receiving, settings, &result)
 		}
 	}
 	return result, nil
@@ -193,7 +196,7 @@ func readProcess(folder string, listening, receiving map[string]socket, settings
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
-	var command []string // a Java program's only
+	var command []string // a Java program's, or once a setting needs it
 	if strings.HasPrefix(filepath.Base(process.Program), "java") {
 		// A Java program is told apart, and named, by its command line.
 		command = readCommand(folder + "/cmdline")
@@ -226,7 +229,13 @@ func readProcess(folder string, listening, receiving map[string]socket, settings
 		process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 	}
 	// Settings it was started with that override files (start.go).
-	describeStart(&process, folder+"/exe", command, linuxEnvironment(folder), false, startFolder(folder), settings)
+	arguments := func() []string {
+		if command == nil {
+			command = readCommand(folder + "/cmdline")
+		}
+		return command
+	}
+	describeStart(&process, folder+"/exe", arguments, linuxEnvironment(folder), false, startFolder(folder), settings)
 	result.Processes = append(result.Processes, process)
 }
 

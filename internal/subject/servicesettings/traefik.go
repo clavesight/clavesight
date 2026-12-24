@@ -10,7 +10,11 @@ package servicesettings
 // X25519MLKEM768 from 3.5 (its source); a site whose options hold a name it does
 // not know is not served.
 //
-// Not read: options made by Docker labels or Kubernetes, which are not files,
+// The file or folder with the options can be named on the command line instead of
+// in a settings file, as is usual in a container: see started.go.
+//
+// Not read: options made by Kubernetes or a key-value store, which are not files
+// (Docker labels cannot make any: they only name them),
 // and those for the servers behind Traefik ("serversTransports").
 
 import (
@@ -60,6 +64,13 @@ func readTraefik(root string) []servicereport.Setting {
 		return found
 	}
 	options, local := serviceconf.TraefikOptions(root)
+	return traefikSettings(options, local)
+}
+
+// traefikSettings puts the options in the report's form.
+func traefikSettings(options []serviceconf.TraefikOption, local bool) []servicereport.Setting {
+	layout := serviceconf.Traefik
+	found := []servicereport.Setting{}
 	for _, option := range options {
 		found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: option.Path, Line: option.Line,
 			Name: option.Name, Value: strings.Join(option.Values, " "), LocalOnly: local})

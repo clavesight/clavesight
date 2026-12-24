@@ -528,6 +528,16 @@ type StartedPrograms struct {
 	// Same puts a path in a form that can be compared with another's: links
 	// followed and, on Windows, in lower case.
 	Same func(path string) string
+	// Containers are the running containers, with the settings that have
+	// InContainers. Nothing is there unless a setting has it.
+	Containers []StartedContainer
+}
+
+// StartedContainer is a running container and its programs.
+type StartedContainer struct {
+	Name   string // "Docker container web"
+	Root   string // the folder its files are seen under
+	Result processreport.Result
 }
 
 // Processes are the running programs, none if they could not be listed.

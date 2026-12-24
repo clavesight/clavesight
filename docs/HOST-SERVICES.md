@@ -107,7 +107,8 @@ variables and IP addresses cannot be sent, and are listed as skipped.
 
 On Linux, as root, Clavesight checks the services in running containers too,
 with their own settings files. They are marked "in *container*". The cause of
-a problem is not worked out for them.
+a problem is worked out only for Traefik, whose TLS options Clavesight reads in
+running containers, with or without `--probe-services`.
 
 A container usually has a network of its own. Clavesight connects to its
 services from inside that network, not from the machine's own:
@@ -221,6 +222,11 @@ know the name, and some servers then do not start. Where the fix offers to
 remove the line instead, that is the safe choice. Caddy and Traefik do not use
 OpenSSL: they know the name from Caddy 2.10 and Traefik 3.5.
 
+**Traefik often has no settings file,** above all in a container. Clavesight then
+finds its TLS options through the `--providers.file.directory` or
+`--providers.file.filename` option it was started with. Traefik has to be running,
+and Clavesight has to run as root to see another user's.
+
 ### Exceptions to know
 
 Without a setting, most servers use their library's own list. These differ:
@@ -276,8 +282,8 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.
-- **Some sites are not found:** from Traefik's Docker labels or Kubernetes
-  resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
+- **Some sites are not found:** from Traefik's Docker labels, command line or
+  Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.
 - **A port open only inside a container** is not checked.
 

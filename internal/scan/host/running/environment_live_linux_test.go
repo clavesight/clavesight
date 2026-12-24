@@ -8,6 +8,6 @@ import "strconv"
 // the test.
 func readProcessMode(pid int, program string) (string, bool) {
 	process := Process{Program: program}
-	describeStart(&process, program, nil, linuxEnvironment("/proc/"+strconv.Itoa(pid)), false, "", testSettings)
+	describeStart(&process, program, func() []string { return nil }, linuxEnvironment("/proc/"+strconv.Itoa(pid)), false, "", testSettings)
 	return process.Settings["MODE"], process.EnvironmentUnread
 }

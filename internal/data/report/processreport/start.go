@@ -24,6 +24,10 @@ type StartSetting struct {
 	// Arguments is true if it can be on the command line as well.
 	Arguments bool
 
+	// InContainers is true if it is wanted of the programs in running
+	// containers too (Linux), and not only of the machine's own.
+	InContainers bool
+
 	// UsedBy says whether a program takes any notice of the setting. The
 	// environment of a program that uses none is not opened.
 	UsedBy func(program Program) bool

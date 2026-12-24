@@ -45,6 +45,11 @@ var traefikFiles = []string{
 	"/usr/local/etc/traefik.toml", "/usr/local/etc/traefik.yml", // FreeBSD's package
 }
 
+// traefikOwnFiles are those of traefikFiles that Traefik looks for by itself. If
+// one is there, Traefik takes no notice of the options on its command line. The
+// others are used only when --configFile names them.
+var traefikOwnFiles = traefikFiles[:3]
+
 // traefikFolders are where its dynamic files are usually kept.
 var traefikFolders = []string{"/etc/traefik/dynamic", "/etc/traefik/conf.d", "/etc/traefik/config", "/usr/local/etc/traefik/dynamic"}
 

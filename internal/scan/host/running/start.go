@@ -23,9 +23,10 @@ const maxSetting = 4096
 type environmentOpener func() (io.Reader, func(), error)
 
 // describeStart fills in the settings a process was started with. file is
-// where its program can be read, arguments its command line (only known for
-// Java), and folder the folder it was started in ("" if not known).
-func describeStart(process *Process, file string, arguments []string, open environmentOpener, anyCase bool, folder string, settings []StartSetting) {
+// where its program can be read, and folder the folder it was started in ("" if
+// not known). arguments gives its command line (on Windows a Java program's
+// only); it is called only if a setting of this program's can be there.
+func describeStart(process *Process, file string, arguments func() []string, open environmentOpener, anyCase bool, folder string, settings []StartSetting) {
 	name := strings.ToLower(process.Program[strings.LastIndexAny(process.Program, `/\`)+1:])
 	program := processreport.Program{Name: name, File: file, Files: process.Files,
 		Java: process.JavaName != "" || strings.HasPrefix(name, "java")}
@@ -55,7 +56,7 @@ func describeStart(process *Process, file string, arguments []string, open envir
 			}
 		}
 		if setting.Arguments {
-			start.Arguments = arguments
+			start.Arguments = arguments()
 		}
 		if value := cleanSetting(setting.Value(start)); value != "" {
 			if process.Settings == nil {

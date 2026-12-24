@@ -101,7 +101,7 @@ func collectContainerCertificates(report *hostreport.Report, kept *state, root s
 		}
 		report.Certificates = append(report.Certificates, entries...)
 		kept.signs = append(kept.signs, signs...)
-		if processes, err := running.ReadContainer(container.Pid); err == nil {
+		if processes, err := running.ReadContainer(container.Pid, nil); err == nil {
 			kept.containerRuns[container.Name] = &processes
 		}
 	}

@@ -36,7 +36,25 @@ var traefikOptionNames = []string{"minVersion", "maxVersion", "curvePreferences"
 // whether all of Traefik's entry points take connections from this machine only.
 func TraefikOptions(root string) (options []TraefikOption, localOnly bool) {
 	static, dynamic := traefikTexts(root)
-	for _, file := range append(static, dynamic...) {
+	return optionsIn(append(static, dynamic...)), traefikLocalOnly(static)
+}
+
+// TraefikOptionsAt gives the TLS options in the file or folder that Traefik's
+// command line names (--providers.file.filename, --providers.file.directory).
+// There are none if Traefik has a settings file of its own, as it then ignores
+// its command line.
+func TraefikOptionsAt(root, name string) []TraefikOption {
+	for _, file := range traefikOwnFiles {
+		if _, ok := proxyFile(root, file); ok {
+			return nil
+		}
+	}
+	return optionsIn(proxyFileOrFolder(root, name))
+}
+
+// optionsIn gives the TLS options in these files.
+func optionsIn(files []textFile) (options []TraefikOption) {
+	for _, file := range files {
 		settings := yamlSettings
 		switch strings.ToLower(path.Ext(file.path)) {
 		case ".toml":
@@ -55,7 +73,7 @@ func TraefikOptions(root string) (options []TraefikOption, localOnly bool) {
 			}
 		}
 	}
-	return options, traefikLocalOnly(static)
+	return options
 }
 
 // traefikLocalOnly says whether the static files have entry points, and each is

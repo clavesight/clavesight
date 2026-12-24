@@ -106,9 +106,9 @@ func settingKey(s servicereport.Setting) string { return Where(s) + " " + s.Name
 func rowName(s servicereport.Setting) string {
 	service := strings.TrimSpace(s.Service + " " + s.Version)
 	if isBuiltIn(s) {
-		return service + " key exchange groups"
+		return service + " key exchange groups" + inContainer(s)
 	}
-	return service + " setting `" + s.Name + "`"
+	return service + " setting `" + s.Name + "`" + inContainer(s)
 }
 
 // settingWhere says where a setting is, and what it says, as the start of
@@ -187,12 +187,22 @@ func shownValue(s servicereport.Setting) string {
 	return s.Value
 }
 
-// Where is the file, and the line if the setting is in it.
+// Where is the file, the line if the setting is in it, and the container if the
+// file is in one.
 func Where(s servicereport.Setting) string {
-	if s.Default {
-		return s.File
+	where := s.File
+	if !s.Default {
+		where += " line " + strconv.Itoa(s.Line)
 	}
-	return s.File + " line " + strconv.Itoa(s.Line)
+	return where + inContainer(s)
+}
+
+// inContainer is " in Docker container web" for a setting of a service there.
+func inContainer(s servicereport.Setting) string {
+	if s.Container == "" {
+		return ""
+	}
+	return " in " + s.Container
 }
 
 // partVersion names the verdicts on the versions in the report's verdicts.

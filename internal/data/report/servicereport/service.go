@@ -79,4 +79,7 @@ type Setting struct {
 	Default bool `json:"default"`
 	// LocalOnly says the service takes connections from this machine only.
 	LocalOnly bool `json:"local_only"`
+	// Container names the running container the service is in ("Docker
+	// container web"), "" for the machine's own. File is then the container's.
+	Container string `json:"container,omitempty"`
 }

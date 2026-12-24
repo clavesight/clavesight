@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -51,11 +52,32 @@ func markStarted(report *hostreport.Report, result *running.Result) {
 		}
 		return known[path]
 	}
+	inContainers := startedContainers(report)
 	missed := []string{}
 	for _, s := range startedSubjects() {
-		missed = append(missed, s.MarkStarted(report, subject.StartedPrograms{Result: result, System: runtime.GOOS, Same: same})...)
+		missed = append(missed, s.MarkStarted(report, subject.StartedPrograms{Result: result, System: runtime.GOOS, Same: same, Containers: inContainers})...)
 	}
 	noteSettingsUnread(report, result, missed)
+}
+
+// startedContainers reads the programs of the running containers, for the
+// settings that are wanted there too. It finds none without root, or on a
+// system other than Linux.
+func startedContainers(report *hostreport.Report) []subject.StartedContainer {
+	wanted := slices.DeleteFunc(startSettings(), func(s running.StartSetting) bool { return !s.InContainers })
+	if runtime.GOOS != "linux" || len(wanted) == 0 {
+		return nil
+	}
+	found := []subject.StartedContainer{}
+	for _, container := range containers.FindRunning() {
+		result, err := running.ReadContainer(container.Pid, wanted)
+		if err != nil {
+			report.Problems = append(report.Problems, "what the programs of "+container.Name+" were started with was not read: "+err.Error())
+			continue
+		}
+		found = append(found, subject.StartedContainer{Name: container.Name, Root: container.Root, Result: result})
+	}
+	return found
 }
 
 // noteSettingsUnread says, once, that some programs' settings may have been
