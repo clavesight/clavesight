@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -35,6 +36,7 @@ var (
 // RunSettings are one running program's.
 type RunSettings struct {
 	Program          string
+	Container        string // "Docker container web", "" for one of the machine's own
 	NamedGroups      string
 	ClientProtocols  string
 	ServerProtocols  string
@@ -44,30 +46,38 @@ type RunSettings struct {
 
 // MarkRunning records what the programs running on an installation were
 // started with, each different set of settings once. The files they name are
-// read now, while they are there.
-func MarkRunning(installation *javareport.Installation, runs []RunSettings, fipsOn bool) {
+// read now, while they are there: a container's under its folder in roots.
+func MarkRunning(installation *javareport.Installation, runs []RunSettings, roots map[string]string, fipsOn bool) {
 	done := []RunSettings{}
 	for _, run := range runs {
 		if slices.Contains(done, run) {
 			continue
 		}
 		done = append(done, run)
-		record := javareport.Run{Program: run.Program, NamedGroups: run.NamedGroups,
+		record := javareport.Run{Program: run.Program, Container: run.Container, NamedGroups: run.NamedGroups,
 			ClientProtocols: run.ClientProtocols, ServerProtocols: run.ServerProtocols,
 			SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
 			TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}}
 		if run.SecurityFile != "" && len(installation.SettingsFiles) > 0 {
-			// The machine's own files, wherever the installation was found.
-			readRunFile(func(path string) string { return path }, &record, installation, fipsOn)
+			if run.Container == "" {
+				// The machine's own files, wherever the installation was found.
+				readRunFile(func(path string) string { return path }, &record, installation, installation.Path, installation.SettingsFiles[0], fipsOn)
+			} else {
+				// The container's, where java.security may not be its image's either.
+				locate := func(path string) string { return rootfs.Locate(roots[run.Container], path) }
+				home := insideContainer(installation.Path)
+				readRunFile(locate, &record, installation, home, findSecurityFile(locate, home), fipsOn)
+			}
 		}
 		installation.Running = append(installation.Running, record)
 	}
 }
 
 // readRunFile reads the security file a program was started with, on top of
-// the installation's own settings or in their place.
-func readRunFile(locate locator, run *javareport.Run, installation *javareport.Installation, fipsOn bool) {
-	settings, err := readSecurityFile(locate, installation.Path, installation.Version, installation.SettingsFiles[0], fipsOn)
+// the installation's own settings or in their place. home and securityFile are where
+// locate finds the installation and its java.security.
+func readRunFile(locate locator, run *javareport.Run, installation *javareport.Installation, home, securityFile string, fipsOn bool) {
+	settings, err := readSecurityFile(locate, home, installation.Version, securityFile, fipsOn)
 	if err != nil {
 		run.SecurityStatus = javareport.SecurityNotRead
 		return
@@ -139,23 +149,23 @@ func answer(j *javareport.Installation) {
 	off := []string{} // what switches ML-KEM off in some program
 	for _, run := range j.Running {
 		if run.NamedGroups != "" && offers && !catalogue.NamesKEM(run.NamedGroups) {
-			off = append(off, run.Program+" is run with `-Djdk.tls.namedGroups`, which names no ML-KEM group")
+			off = append(off, called(run)+" is run with `-Djdk.tls.namedGroups`, which names no ML-KEM group")
 		}
 		if offers && leavesOutTLS13(run.ClientProtocols) {
-			off = append(off, run.Program+" is run with `-D"+clientProtocolsProperty+"`, which leaves out TLS 1.3, so it offers no ML-KEM as a client")
+			off = append(off, called(run)+" is run with `-D"+clientProtocolsProperty+"`, which leaves out TLS 1.3, so it offers no ML-KEM as a client")
 		}
 		if offers && leavesOutTLS13(run.ServerProtocols) {
-			off = append(off, run.Program+" is run with `-D"+serverProtocolsProperty+"`, which leaves out TLS 1.3, so it accepts no ML-KEM as a server")
+			off = append(off, called(run)+" is run with `-D"+serverProtocolsProperty+"`, which leaves out TLS 1.3, so it accepts no ML-KEM as a server")
 		}
 		switch run.SecurityStatus {
 		case javareport.SecurityNotRead:
-			j.RunningSettings = append(j.RunningSettings, run.Program+" is run with its own security file, "+run.SecurityFile+", which could not be read")
+			j.RunningSettings = append(j.RunningSettings, called(run)+" is run with its own security file, "+run.SecurityFile+", which could not be read")
 		case javareport.SecurityRead:
 			if refusal := hybridRefusal(run.TLSDisabledAlgorithms); offers && refusal != "" {
-				off = append(off, run.Program+" is run with "+run.SecurityFile+", which refuses "+refusal)
+				off = append(off, called(run)+" is run with "+run.SecurityFile+", which refuses "+refusal)
 			}
 			if allowed := weakenChecks(j.Checks, run); len(allowed) > 0 {
-				j.RunningSettings = append(j.RunningSettings, run.Program+" is run with "+run.SecurityFile+", which allows "+strings.Join(allowed, ", "))
+				j.RunningSettings = append(j.RunningSettings, called(run)+" is run with "+run.SecurityFile+", which allows "+strings.Join(allowed, ", "))
 			}
 		}
 	}
@@ -166,6 +176,14 @@ func answer(j *javareport.Installation) {
 		j.RunningSettings = append(off, j.RunningSettings...)
 	}
 	j.Capabilities, j.Primitives = can.Capabilities, can.Primitives
+}
+
+// called names a running program, and the container it is in.
+func called(run javareport.Run) string {
+	if run.Container == "" {
+		return run.Program
+	}
+	return run.Program + " in " + run.Container
 }
 
 // leavesOutTLS13 says whether a list of TLS versions a program was started with
@@ -194,7 +212,7 @@ func weakenChecks(checks []settingreport.Check, run javareport.Run) (allowed []s
 	for _, own := range runChecks(run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms) {
 		i := slices.IndexFunc(checks, func(c settingreport.Check) bool { return c.Name == own.Name })
 		if i >= 0 && checks[i].Status == Disabled && own.Status != Disabled {
-			checks[i].Status, checks[i].Detail = own.Status, "when "+run.Program+" is run"
+			checks[i].Status, checks[i].Detail = own.Status, "when "+called(run)+" is run"
 			allowed = append(allowed, own.Name)
 		}
 	}

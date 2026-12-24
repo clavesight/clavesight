@@ -920,6 +920,7 @@ certpath_disabled_algorithms: The setting that refuses algorithms in certificate
 
 == javareport.Run: Options a running Java program was started with.
 program: The program.
+container: The container it runs in; absent for one of the machine's own.
 named_groups: The key exchange groups it was told to use (-Djdk.tls.namedGroups).
 client_protocols: The TLS versions it was told to use as a client (-Djdk.tls.client.protocols).
 server_protocols: The TLS versions it was told to use as a server (-Djdk.tls.server.protocols).
