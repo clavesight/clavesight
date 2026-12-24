@@ -214,6 +214,13 @@ folder it is in; a folder that two layers have is merged. For running containers
 services' certificates are read through the container's own view of its
 files. Nothing in a container is run.
 
+A program running in a container has another path there from the one it was found
+at. Clavesight takes the two for one file if the name inside the container, the
+inode number, the size and the time of the last change are all the same: the layers
+of an image are stacked (overlayfs), which changes the device number and nothing
+else. A container's program of the same name that does not match leaves a note that
+its settings were not checked.
+
 ---
 
 ## Disk encryption and the TPM

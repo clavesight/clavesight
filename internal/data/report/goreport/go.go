@@ -51,6 +51,11 @@ type Program struct {
 	// with OpenSSL set: one of the words below for each different way.
 	RunningFIPS []string `json:"running_golang_fips"`
 
+	// ContainerCopies are the different ways it runs in containers, with their
+	// names, so that a reader can be told which one to change. Their settings are
+	// in the lists above too. Empty if no container was seen running it.
+	ContainerCopies []ContainerCopy `json:"container_copies"`
+
 	// RunningUnchecked says why the GODEBUG setting of some running copy
 	// may not have been seen (one of the words below), so that what is said
 	// here may not be what that copy does. Empty if every copy was looked
@@ -68,12 +73,19 @@ type Program struct {
 	Checks       []settingreport.Check `json:"-"`
 }
 
+// ContainerCopy is a program running in a container.
+type ContainerCopy struct {
+	Container  string `json:"container"`             // "Docker container web"
+	GODEBUG    string `json:"godebug,omitempty"`     // as in RunningGODEBUG; "" if it has none
+	GolangFIPS string `json:"golang_fips,omitempty"` // as in RunningFIPS; "" if it does not matter
+}
+
 // Why the GODEBUG settings of running copies were not all seen
 // (Program.RunningUnchecked).
 const (
 	UncheckedSystem    = "not-supported"     // Clavesight does not read them on this system
 	UncheckedNoList    = "not-listed"        // the running programs could not be listed
-	UncheckedContainer = "container"         // copies in containers are not looked at
+	UncheckedContainer = "container"         // a copy in a container could not be looked at
 	UncheckedRights    = "not-administrator" // the scan was not run as root or administrator
 	UncheckedUnread    = "not-readable"      // some running programs could not be read
 )

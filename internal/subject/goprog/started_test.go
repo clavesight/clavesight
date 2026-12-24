@@ -158,3 +158,94 @@ func TestRunningFIPS(t *testing.T) {
 		t.Errorf("another Go's program: %q", got)
 	}
 }
+
+// Copies in containers: each program is judged by the settings of the containers
+// that run it, and the reason names those whose settings leave ML-KEM out.
+func TestContainers(t *testing.T) {
+	const layers = "/var/lib/docker/overlay2/"
+	process := func(program string, settings ...string) processreport.Process {
+		p := processreport.Process{Program: program, Settings: map[string]string{}}
+		for i := 0; i < len(settings); i += 2 {
+			p.Settings[settings[i]] = settings[i+1]
+		}
+		return p
+	}
+	container := func(name, layer string, processes ...processreport.Process) subject.StartedContainer {
+		return subject.StartedContainer{Name: name, Result: processreport.Result{Processes: processes},
+			Is: func(program, path string) bool { return path == layers+layer+"/diff"+program }}
+	}
+	off := process("/app", "GODEBUG", "tlsmlkem=0")
+	unread := process("/app")
+	unread.EnvironmentUnread = true
+	broken := container("broken", "a")
+	broken.Unread = true
+	const ordinary, redHatGo = "go1.26.4", "go1.26.3 (Red Hat 1.26.3-4.el10)"
+	for _, test := range []struct {
+		name       string
+		version    string
+		defaults   string
+		containers []subject.StartedContainer
+		ready      bool
+		why        string // the whole reason
+		unchecked  string
+	}{
+		{"none running", ordinary, "", nil, true, "offers X25519MLKEM768 by default", ""},
+		{"switched off", ordinary, "", []subject.StartedContainer{container("web", "a", off)}, false,
+			"ML-KEM switched off when run (GODEBUG tlsmlkem=0); seen in web", ""},
+		{"one of two", ordinary, "", []subject.StartedContainer{container("api", "a", process("/app")), container("web", "a", off)}, false,
+			"ML-KEM switched off when run (GODEBUG tlsmlkem=0); seen in web", ""},
+		{"switched on", ordinary, "tlsmlkem=0", []subject.StartedContainer{container("web", "a", process("/app", "GODEBUG", "tlsmlkem=1"))}, true,
+			"offers X25519MLKEM768 when run (GODEBUG tlsmlkem=1)", ""},
+		{"off in the program itself", ordinary, "tlsmlkem=0", []subject.StartedContainer{container("web", "a", process("/app"))}, false,
+			"built with ML-KEM switched off", ""},
+		{"many", ordinary, "", []subject.StartedContainer{container("e", "a", off), container("d", "a", off), container("c", "a", off), container("b", "a", off, off)}, false,
+			"ML-KEM switched off when run (GODEBUG tlsmlkem=0); seen in b, c, d and 1 more", ""},
+		{"Red Hat's", redHatGo, "", []subject.StartedContainer{container("web", "a", process("/app", "GOLANG_FIPS", "on"))}, false,
+			"Red Hat's Go built it to use OpenSSL, and such a program has no ML-KEM when run with GOLANG_FIPS=1; one built with Red Hat's Go 1.27 or later has it; seen in web", ""},
+		{"another image's program of that name", ordinary, "", []subject.StartedContainer{container("web", "b", off)}, true,
+			"offers X25519MLKEM768 by default (GODEBUG of running copies not checked: a copy in a container could not be looked at)", goreport.UncheckedContainer},
+		{"another program", ordinary, "", []subject.StartedContainer{container("web", "a", process("/other", "GODEBUG", "tlsmlkem=0"))}, true,
+			"offers X25519MLKEM768 by default", ""},
+		{"an environment not read", ordinary, "", []subject.StartedContainer{container("web", "a", unread)}, true,
+			"offers X25519MLKEM768 by default (GODEBUG of running copies not checked: some running programs could not be read)", goreport.UncheckedUnread},
+		{"a container not read", ordinary, "", []subject.StartedContainer{broken}, true,
+			"offers X25519MLKEM768 by default (GODEBUG of running copies not checked: a copy in a container could not be looked at)", goreport.UncheckedContainer},
+	} {
+		report := &hostreport.Report{FIPSMode: scalar.No, GoPrograms: []goreport.Program{{Path: layers + "a/diff/app", GoVersion: test.version,
+			UsesTLS: true, DefaultGODEBUG: test.defaults, OpenSSL: test.version == redHatGo}}}
+		report.Machine.Administrator = scalar.Yes
+		Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux",
+			Same: func(path string) string { return path }, Containers: test.containers})
+		Finder{}.AnswerEntries(report)
+		part := Finder{}.Stacks(report)[0]
+		if ready := part.PostQuantum == hostreport.ReadyYes; ready != test.ready || part.Why != test.why {
+			t.Errorf("%s: %s, %q", test.name, part.PostQuantum, part.Why)
+		}
+		if got := report.GoPrograms[0].RunningUnchecked; got != test.unchecked {
+			t.Errorf("%s: unchecked %q", test.name, got)
+		}
+	}
+}
+
+// One image's program in two containers and another's of the same name: each
+// container's settings go to its own image's.
+func TestContainersApart(t *testing.T) {
+	program := func(layer string) goreport.Program {
+		return goreport.Program{Path: "/x/overlay2/" + layer + "/diff/app", GoVersion: "go1.26.4", UsesTLS: true}
+	}
+	run := func(name, layer, godebug string) subject.StartedContainer {
+		return subject.StartedContainer{Name: name, Is: func(p, path string) bool { return path == "/x/overlay2/"+layer+"/diff"+p },
+			Result: processreport.Result{Processes: []processreport.Process{{Program: "/app", Settings: map[string]string{"GODEBUG": godebug}}}}}
+	}
+	report := &hostreport.Report{GoPrograms: []goreport.Program{program("a"), program("b")}}
+	report.Machine.Administrator = scalar.Yes
+	Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux", Same: func(p string) string { return p },
+		Containers: []subject.StartedContainer{run("one", "a", "tlsmlkem=0"), run("two", "b", ""), run("three", "b", "tlsmlkem=1")}})
+	a, b := report.GoPrograms[0], report.GoPrograms[1]
+	if len(a.ContainerCopies) != 1 || a.ContainerCopies[0] != (goreport.ContainerCopy{Container: "one", GODEBUG: "tlsmlkem=0"}) || a.RunningWithout {
+		t.Errorf("a: %+v", a)
+	}
+	if len(b.ContainerCopies) != 2 || !b.RunningWithout || len(b.RunningGODEBUG) != 1 || a.RunningUnchecked+b.RunningUnchecked != "" {
+		t.Errorf("b: %+v", b)
+	}
+}

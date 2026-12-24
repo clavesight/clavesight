@@ -69,13 +69,17 @@ func startedContainers(report *hostreport.Report) []subject.StartedContainer {
 		return nil
 	}
 	found := []subject.StartedContainer{}
+	files := &containers.Matcher{}
 	for _, container := range containers.FindRunning() {
 		result, err := running.ReadContainer(container.Pid, wanted)
 		if err != nil {
 			report.Problems = append(report.Problems, "what the programs of "+container.Name+" were started with was not read: "+err.Error())
+			found = append(found, subject.StartedContainer{Name: container.Name, Root: container.Root, Unread: true,
+				Is: func(string, string) bool { return false }})
 			continue
 		}
-		found = append(found, subject.StartedContainer{Name: container.Name, Root: container.Root, Result: result})
+		found = append(found, subject.StartedContainer{Name: container.Name, Root: container.Root, Result: result,
+			Is: func(program, path string) bool { return files.Same(container.Root, program, path) }})
 	}
 	return found
 }

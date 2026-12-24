@@ -1449,12 +1449,45 @@
       ],
       "type": "object"
     },
+    "goreport.ContainerCopy": {
+      "description": "A Go program running in a container.",
+      "properties": {
+        "container": {
+          "description": "What the container is called.",
+          "type": "string"
+        },
+        "godebug": {
+          "description": "The GODEBUG settings in its environment; absent if it has none.",
+          "type": "string"
+        },
+        "golang_fips": {
+          "description": "What GOLANG_FIPS does to it; absent if the program does not have uses_openssl.",
+          "examples": [
+            "on",
+            "off",
+            "not-set"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "container"
+      ],
+      "type": "object"
+    },
     "goreport.Program": {
       "description": "A Go program.",
       "properties": {
         "boring_crypto": {
           "description": "Whether it was built with BoringCrypto, the older FIPS module.",
           "type": "boolean"
+        },
+        "container_copies": {
+          "description": "The different ways the program runs in containers. Their settings are in running_godebug and running_golang_fips too. Empty if no container was seen running it.",
+          "items": {
+            "$ref": "#/$defs/goreport.ContainerCopy"
+          },
+          "type": "array"
         },
         "crypto_modules": {
           "description": "Cryptography modules built in.",
@@ -1550,6 +1583,7 @@
       },
       "required": [
         "boring_crypto",
+        "container_copies",
         "crypto_modules",
         "go_version",
         "other_paths",

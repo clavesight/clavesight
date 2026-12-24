@@ -538,6 +538,13 @@ type StartedContainer struct {
 	Name   string // "Docker container web"
 	Root   string // the folder its files are seen under
 	Result processreport.Result
+
+	// Unread is true if its programs could not be read: Result is then empty.
+	Unread bool
+
+	// Is says whether a program of it, by its path in the container, is the
+	// file at a path on this machine.
+	Is func(program, path string) bool
 }
 
 // Processes are the running programs, none if they could not be listed.
