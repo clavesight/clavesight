@@ -76,6 +76,34 @@ func TestMySQL(t *testing.T) {
 	}
 }
 
+// Settings saved with SET PERSIST, in files as MySQL 8.4.13 and 26.7 wrote them. They win
+// over the configuration, unless that switches them off.
+func TestMySQLSaved(t *testing.T) {
+	const saved = `{"Version": 2, "mysql_static_variables": {"tls_version": {"Value": "TLSv1.2", "Metadata": {"Host": "", "User": "root", "Timestamp": 1798155751805412}}, "mysqlx_bind_address": {"Value": "127.0.0.1", "Metadata": {"Host": "", "User": "root", "Timestamp": 1798155752124976}}}, "mysql_dynamic_variables": {"tls_kex": {"Value": "X25519", "Metadata": {"Host": "", "User": "root", "Timestamp": 1798155752204231}}, "max_connections": {"Value": "9", "Metadata": {}}}}`
+	const both, kex = "tls_version TLSv1.2 restricts", "tls_kex X25519 restricts"
+	for name, test := range map[string]struct {
+		config, saved string
+		want          []string
+	}{
+		"with no configuration":    {"", saved, []string{both, kex}},
+		"over the configuration":   {"tls_version = TLSv1.2,TLSv1.3\ntls_kex = X25519MLKEM768\n", saved, []string{both, kex}},
+		"the X Protocol is inside": {"bind_address = 127.0.0.1\n", saved, []string{"tls_version TLSv1.2 local restricts", "tls_kex X25519 local restricts"}},
+		"switched off":             {"persisted-globals-load = OFF\ntls_version = TLSv1.3\n", saved, []string{"tls_version TLSv1.3"}},
+		"left on":                  {"persisted_globals_load = ON\n", saved, []string{both, kex}},
+		"damaged":                  {"tls_version = TLSv1.3\n", saved[:90], []string{"tls_version TLSv1.3"}},
+		"not as expected":          {"tls_version = TLSv1.3\n", `{"mysql_static_variables": {"tls_version": "TLSv1.2", "tls_kex": {"Value": 5}}, "x": null}`, []string{"tls_version TLSv1.3"}},
+	} {
+		expect(t, name, map[string]string{"/usr/sbin/mysqld": "", "/var/lib/mysql/mysql_upgrade_history": `{"upgrade_history":[{"version":"26.7.0"}]}`,
+			"/var/lib/mysql/mysqld-auto.cnf": test.saved, "/etc/my.cnf": "[mysqld]\n" + test.config}, test.want...)
+	}
+
+	// A folder of its own, with no history of versions. MariaDB has no such file.
+	files := map[string]string{"/usr/sbin/mysqld": "", "/srv/db/mysqld-auto.cnf": saved, "/etc/my.cnf": "[mysqld]\ndatadir = /srv/db\n"}
+	expect(t, "a folder of its own", files, both, kex)
+	files["/usr/sbin/mariadbd"] = ""
+	expect(t, "MariaDB", files)
+}
+
 // A service that takes local connections only does not count.
 func TestLocalOnlyNotCounted(t *testing.T) {
 	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{

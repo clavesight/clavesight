@@ -282,6 +282,10 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. A MySQL
   with only the second set therefore counts. If you do not use that port, close it with
   `mysqlx = 0`.
+- MySQL keeps the settings made with the SQL command `SET PERSIST` in
+  `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
+  them too. Do not edit that file: `RESET PERSIST tls_version` takes a setting out, and
+  MySQL then has to be restarted. Reading the file needs root.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - Where Exim or OpenLDAP is built with GnuTLS (Debian's Exim is), these OpenSSL

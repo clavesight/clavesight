@@ -35,6 +35,10 @@ const (
 	CUPS       = "CUPS"
 )
 
+// MySQLSavedFile is the file in MySQL's data folder with the settings that were saved by
+// an SQL command, which only such a command can change.
+const MySQLSavedFile = "mysqld-auto.cnf"
+
 // Settings' names (Setting.Name) that are not the word in the file alone, or that
 // reading and judging both need.
 const (

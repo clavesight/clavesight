@@ -43,3 +43,19 @@ func everyKind() []servicereport.Setting {
 	}
 	return append(found, servicereport.Setting{Name: "curves", Value: "prime256v1", Default: true})
 }
+
+// A setting that MySQL saved itself has no line to remove.
+func TestAdviceForMySQLSaved(t *testing.T) {
+	setting := servicereport.Setting{Service: servicereport.MySQL, Name: "tls_version", Value: "TLSv1.2", File: "/etc/my.cnf"}
+	if _, fix := mySQL.restriction(setting, nil); strings.Contains(fix, "PERSIST") {
+		t.Errorf("in a file: %q", fix)
+	}
+	setting.File = "/var/lib/mysql/mysqld-auto.cnf"
+	if _, fix := mySQL.restriction(setting, nil); !strings.Contains(fix, "`RESET PERSIST tls_version`") {
+		t.Errorf("saved: %q", fix)
+	}
+	setting.Value = "TLSv1.2,TLSv1.3"
+	if why, fix := mySQL.restriction(setting, nil); why+fix != "" {
+		t.Errorf("nothing wrong: %q, %q", why, fix)
+	}
+}

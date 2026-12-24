@@ -213,7 +213,8 @@ Both are scanned with `--protocol mysql`.
 
 - MariaDB 11.4 (official Docker image), port 3306: detected from its greeting, 67 connections per scan.
 - Also tested with host blocking turned on: with the default limit of 100 one scan completes and a second is blocked (error 1129), and the scan then stops cleanly.
-- MySQL uses the same protocol but has not been tried.
+- MySQL 8.4.13 and 26.7.0 (official Docker images, 2026-12-24), port 3306, checked against `openssl s_client`: the same versions and groups. 8.4 has *No PQ*, as its groups are P-256, P-384 and P-521 only. 26.7 has *PQ with fallback*, with X25519MLKEM768 and four more post-quantum groups.
+- The same two after `SET PERSIST` had limited them to TLS 1.2, and 26.7 to X25519: *No PQ* for both. `clavesight host` named the saved settings as the cause.
 
 ### SQL Server
 
