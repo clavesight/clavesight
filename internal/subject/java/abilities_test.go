@@ -44,7 +44,7 @@ func TestRunningSettings(t *testing.T) {
 	}
 	for _, c := range cases {
 		j := installation()
-		MarkRunning(&j, []RunSettings{c.run, c.run}, false)
+		MarkRunning(&j, []RunSettings{c.run, c.run}, nil, false)
 		if len(j.Running) != 1 {
 			t.Errorf("%s: %d runs recorded, not one", c.name, len(j.Running))
 		}

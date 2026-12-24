@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -38,7 +39,7 @@ var optionVariables = []string{"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_O
 // StartSettings asks for the properties, of Java programs.
 func (InstallationFinder) StartSettings() []processreport.StartSetting {
 	setting := func(property string, value func(processreport.Start) string) processreport.StartSetting {
-		return processreport.StartSetting{Name: property, Variables: optionVariables, Arguments: true,
+		return processreport.StartSetting{Name: property, Variables: optionVariables, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return program.Java }, Value: value}
 	}
 	// asWritten is a property whose value is kept as it was given.
@@ -135,12 +136,7 @@ func fileOfURL(name string) string {
 func (InstallationFinder) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	runs := map[string][]RunSettings{}
 	for _, process := range started.Processes() {
-		file, replaces := strings.CutPrefix(process.Settings[securityFileProperty], replacesMark)
-		run := RunSettings{NamedGroups: process.Settings[namedGroupsProperty],
-			ClientProtocols: process.Settings[clientProtocolsProperty], ServerProtocols: process.Settings[serverProtocolsProperty],
-			SecurityFile: file, SecurityReplaces: replaces}
-		// A bare "==" names no file, so it is no setting.
-		hasSettings := run != RunSettings{SecurityReplaces: replaces}
+		run, hasSettings := startedWith(process)
 		if process.JavaName == "" && !hasSettings {
 			continue
 		}
@@ -153,13 +149,84 @@ func (InstallationFinder) MarkStarted(report *hostreport.Report, started subject
 			runs[installation] = append(runs[installation], run)
 		}
 	}
+	roots := addContainers(report, started.Containers, runs)
 	for i := range report.Java {
-		MarkRunning(&report.Java[i], runs[report.Java[i].Path], report.FIPSMode.IsYes())
+		MarkRunning(&report.Java[i], runs[report.Java[i].Path], roots, report.FIPSMode.IsYes())
 	}
 	if len(report.Java) == 0 {
 		return nil
 	}
 	return []string{"Java options"}
+}
+
+// startedWith gives the settings a program was started with, and whether it has any.
+func startedWith(process processreport.Process) (RunSettings, bool) {
+	file, replaces := strings.CutPrefix(process.Settings[securityFileProperty], replacesMark)
+	run := RunSettings{NamedGroups: process.Settings[namedGroupsProperty],
+		ClientProtocols: process.Settings[clientProtocolsProperty], ServerProtocols: process.Settings[serverProtocolsProperty],
+		SecurityFile: file, SecurityReplaces: replaces}
+	// A bare "==" names no file, so it is no setting.
+	return run, run != RunSettings{SecurityReplaces: replaces}
+}
+
+// addContainers adds the settings of the programs in running containers to runs, by
+// installation, and gives the folder each container's files are seen under. A program
+// whose Java could be one that was found, and cannot be told to be, is noted.
+func addContainers(report *hostreport.Report, inContainers []subject.StartedContainer, runs map[string][]RunSettings) map[string]string {
+	roots := map[string]string{}
+	for _, container := range inContainers {
+		roots[container.Name] = container.Root
+		for _, process := range container.Result.Processes {
+			run, hasSettings := startedWith(process)
+			if !hasSettings {
+				continue
+			}
+			run.Program, run.Container = process.Called(), container.Name
+			installation, unsure := installationInContainer(process, report.Java, container.Is)
+			if installation != "" {
+				runs[installation] = append(runs[installation], run)
+			} else if unsure {
+				report.Notes = append(report.Notes, run.Program+" in "+container.Name+" was started with Java options that change its TLS. They are not in the answers, because Clavesight could not tell which Java it runs on.")
+			}
+		}
+	}
+	return roots
+}
+
+// installationInContainer gives the installation that a container's program runs: the
+// one its program is in, or else one it has loaded Java itself from. unsure is true if
+// there is none and one has the place that the program's has in the container.
+func installationInContainer(process processreport.Process, installations []javareport.Installation, is func(program, path string) bool) (path string, unsure bool) {
+	files := []string{process.Program}
+	for _, file := range process.Files {
+		if strings.HasSuffix(file, "/libjvm.so") {
+			files = append(files, file)
+		}
+	}
+	for _, file := range files {
+		for _, j := range installations {
+			home := insideContainer(j.Path)
+			rest, in := strings.CutPrefix(file, home+"/")
+			if home == "" || !in {
+				continue
+			}
+			if is(file, j.Path+"/"+rest) {
+				return j.Path, false
+			}
+			unsure = true
+		}
+	}
+	return "", unsure
+}
+
+// insideContainer gives the path that a folder in a container's or an image's files
+// has there, "" for one that is in none.
+func insideContainer(path string) string {
+	top := containers.Top(path)
+	if top == "" {
+		return ""
+	}
+	return strings.TrimPrefix(path, top)
 }
 
 // installationOfProcess gives the Java installation a process runs: the one its

@@ -178,7 +178,7 @@ func TestRunFile(t *testing.T) {
 				return path("policy")
 			}
 			return name
-		}, &run, &installation, false)
+		}, &run, &installation, installation.Path, installation.SettingsFiles[0], false)
 		if run.SecurityStatus != test.status || strings.Join(run.TLSDisabledAlgorithms, ",") != test.tls || strings.Join(run.CertPathDisabledAlgorithms, ",") != test.chains {
 			t.Errorf("%s: %+v", name, run)
 		}

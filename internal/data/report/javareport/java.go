@@ -121,6 +121,10 @@ type Installation struct {
 type Run struct {
 	Program string `json:"program"`
 
+	// Container names the container it runs in ("Docker container web"), and is
+	// empty for one of the machine's own. SecurityFile is then a file there.
+	Container string `json:"container,omitempty"`
+
 	// NamedGroups is the value of -Djdk.tls.namedGroups, the key exchange
 	// groups the program was told to use.
 	NamedGroups string `json:"named_groups,omitempty"`

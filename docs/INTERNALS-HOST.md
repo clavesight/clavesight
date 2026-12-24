@@ -89,7 +89,7 @@ finds:
   and highest TLS version it sets for every connection; its included files
   are not followed. Traefik's `--configFile`, and its
   `--providers.file.directory` and `--providers.file.filename` or their variables,
-  say where its TLS options are. Traefik's options and `OPENSSL_CONF` are read in running
+  say where its TLS options are. All of these are read in running
   containers too, where a file's name, and any link it leads to, is the container's;
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit
