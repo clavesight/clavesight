@@ -151,7 +151,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			if lines := settingLines(report, s.service); lines != "" {
 				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
 			} else {
-				why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
+				why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared" + tlsOptionHint(s.service)
 			}
 		} else if answer.Answer == hostreport.ReadyNo {
 			why += ". " + cause(report, s.service, parts)
@@ -165,6 +165,17 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			Kind: hostreport.KindService})
 	}
 	return found
+}
+
+// tlsOptionHint says where else to look for what stops a Traefik in Kubernetes:
+// its TLS options can be resources of the cluster, which are not files. The
+// cluster is not asked, as that needs a login to it.
+func tlsOptionHint(s servicereport.Service) string {
+	if !strings.HasPrefix(s.Container, "Kubernetes pod ") || !slices.Contains(s.Programs, "traefik") {
+		return ""
+	}
+	return ". It may be a Kubernetes `TLSOption`, which Clavesight does not read: " +
+		"look for `curvePreferences` and `maxVersion` in what `kubectl get tlsoptions.traefik.io -A -o yaml` lists"
 }
 
 // cause says what stops a service that is not ready, as far as the library

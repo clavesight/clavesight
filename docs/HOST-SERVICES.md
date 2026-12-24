@@ -110,6 +110,10 @@ with their own settings files. They are marked "in *container*". The cause of
 a problem is worked out only for Traefik, whose TLS options Clavesight reads in
 running containers, with or without `--probe-services`.
 
+In Kubernetes, Traefik's TLS options can also be `TLSOption` resources, which are
+kept in the cluster and not in files. Clavesight does not read them. If a Traefik
+there accepts no ML-KEM and no file says why, the report says how to list them.
+
 A container usually has a network of its own. Clavesight connects to its
 services from inside that network, not from the machine's own:
 

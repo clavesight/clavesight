@@ -243,6 +243,41 @@ func TestConcludeContainer(t *testing.T) {
 	}
 }
 
+// A Traefik in Kubernetes that refuses ML-KEM can be told to by a resource of the
+// cluster, so the reader is told where to look, unless a file it uses says why.
+func TestConcludeTraefikInKubernetes(t *testing.T) {
+	const pod = "Kubernetes pod kube-system/traefik-1 (container d24b2833eb14)"
+	for name, test := range map[string]struct {
+		program, container string
+		setting            string // the container of a setting that rules ML-KEM out
+		hint, cause        bool
+	}{
+		"in Kubernetes":              {"traefik", pod, "", true, false},
+		"a setting was found":        {"traefik", pod, pod, false, true},
+		"another container's":        {"traefik", pod, "Docker container web", true, false},
+		"the machine's own Traefik":  {"traefik", "", pod, false, false},
+		"in Docker":                  {"traefik", "Docker container web", "", false, false},
+		"another program in the pod": {"nginx", pod, "", false, false},
+	} {
+		report := &hostreport.Report{ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
+			{Port: 8443, Programs: []string{test.program}, Container: test.container, TLS: accepting("X25519")}}}}
+		if test.setting != "" {
+			report.ServiceSettings = []servicereport.Setting{{Service: "Traefik", Programs: []string{"traefik"}, File: "/tls.yml", Line: 4,
+				Name: "curvePreferences", Value: "X25519", Container: test.setting}}
+		}
+		got := Subject{}.Conclude(report, nil)
+		if len(got) != 1 || got[0].PostQuantum != hostreport.ReadyNo {
+			t.Fatalf("%s: %+v", name, got)
+		}
+		if hint := strings.Contains(got[0].Why, "kubectl get tlsoptions.traefik.io -A -o yaml"); hint != test.hint {
+			t.Errorf("%s: %q", name, got[0].Why)
+		}
+		if cause := strings.Contains(got[0].Why, "/tls.yml line 4"); cause != test.cause {
+			t.Errorf("%s: %q", name, got[0].Why)
+		}
+	}
+}
+
 // A Java program told to be a web server is connected to on any of its
 // ports; any other Java program is left alone.
 func TestTargetsJavaApplication(t *testing.T) {
