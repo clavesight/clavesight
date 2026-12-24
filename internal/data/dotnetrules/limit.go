@@ -1,7 +1,8 @@
-package dotnet
-
-// Which programs the settings keep below TLS 1.3. Two settings can give a
-// program TLS 1.3, and one is enough:
+// Package dotnetrules says which programs the .NET Framework's settings keep below
+// TLS 1.3: for the framework's own part of the report, and for each program that the
+// disk search finds.
+//
+// Two settings can give a program TLS 1.3, and one is enough:
 //
 //   - SystemDefaultTlsVersions: Windows chooses the versions. On by default for
 //     programs built for 4.7 or later.
@@ -13,6 +14,7 @@ package dotnet
 // Windows 10, Server 2019, 2022 and 2028, and with Microsoft's published source
 // (AppContextDefaultValues.Defaults.cs). The version a program's .config file
 // names (supportedRuntime's sku) changes nothing.
+package dotnetrules
 
 import (
 	"strconv"

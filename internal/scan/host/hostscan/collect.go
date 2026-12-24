@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -46,7 +47,7 @@ func recordPackages(report *hostreport.Report, manager packages.Manager, install
 	// The finders that ask the package manager themselves (the libraries,
 	// the Java installations), in the order of the list.
 	for _, finder := range subjects.Finders {
-		if owning, ok := finder.(subject.Owning); ok {
+		if owning, ok := collectors.Asked(finder).(subject.Owning); ok {
 			for _, name := range owning.FindOwners(report, lookup) {
 				owners[name] = true
 			}
@@ -59,10 +60,11 @@ func recordPackages(report *hostreport.Report, manager packages.Manager, install
 	// libraries, so each file is asked about once.
 	owned := []subject.Owned{}
 	for _, finder := range subjects.Finders {
-		if _, owning := finder.(subject.Owning); owning {
+		reader := collectors.Asked(finder)
+		if _, owning := reader.(subject.Owning); owning {
 			continue // asked above
 		}
-		if o, ok := finder.(subject.Owned); ok {
+		if o, ok := reader.(subject.Owned); ok {
 			owned = append(owned, o)
 		}
 	}

@@ -29,10 +29,12 @@ const LibraryName = "java-library"
 type LibraryFinder struct{}
 
 var (
-	_ subject.Finder  = LibraryFinder{}
-	_ subject.Owned   = LibraryFinder{}
-	_ subject.Stacked = LibraryFinder{}
-	_ subject.Tabled  = LibraryFinder{}
+	_ subject.Finder     = LibraryFinder{}
+	_ subject.Recogniser = LibraryFinder{}
+	_ subject.Filed      = LibraryFinder{}
+	_ subject.Owned      = LibraryFinder{}
+	_ subject.Stacked    = LibraryFinder{}
+	_ subject.Tabled     = LibraryFinder{}
 )
 
 var _ subject.Referring = LibraryFinder{}

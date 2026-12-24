@@ -56,18 +56,6 @@ func (InstallationFinder) Name() string { return InstallationsName }
 // Present says whether any installation was found.
 func (InstallationFinder) Present(report *hostreport.Report) bool { return len(report.Java) > 0 }
 
-// Wants says no: an installation is found by its folder (Search), not by a
-// file the finders are offered.
-func (InstallationFinder) Wants(string, fs.DirEntry) bool { return false }
-
-// Recognise is never asked (Wants says no).
-func (InstallationFinder) Recognise(*hostreport.Report, string, string, subject.Found) bool {
-	return false
-}
-
-// Files are none: an installation is a folder (see Folders).
-func (InstallationFinder) Files(*hostreport.Report) []string { return nil }
-
 // Folders are the installations' folders: any file in one that a running
 // program uses is the installation's use, and a container's folder can be
 // the whole installation.

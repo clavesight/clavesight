@@ -7,8 +7,7 @@
 // draws the CLIENT SETTINGS section of the report and adds its CBOM component;
 // server_subject.go does the same for the server. The readiness parts are in
 // client_readiness.go and server_readiness.go, and readiness.go judges a key exchange
-// list for both. Both programs in images and containers are in containers.go, which
-// still reads them as well.
+// list for both. Both programs in images and containers are in containers.go.
 package openssh
 
 import (

@@ -706,6 +706,10 @@ type HostFindings interface {
 // SOFTWARE table), and the stages of the scan that walk the inventory ask
 // each finder in turn, so none of them names a kind. The optional
 // interfaces below are for the stages a kind takes part in.
+//
+// A finder works from the report alone. What reads for it is a collector, as for a
+// host subject: it finds the kind on the disk (Recogniser or Searcher), and tells the
+// scan which files are its own. Some finders still do both; no new one should.
 type Finder interface {
 	// Name is the finder's short name ("go-program").
 	Name() string
@@ -713,6 +717,16 @@ type Finder interface {
 	// Present says whether the report holds any of the kind.
 	Present(report *hostreport.Report) bool
 
+	// Judge classifies what was found, as Host.Judge does.
+	Judge(report *hostreport.Report, c Classifier, f HostFindings)
+
+	// AddToCBOM adds a component for each item of the kind.
+	AddToCBOM(report *hostreport.Report, b CBOM)
+}
+
+// Recogniser is implemented by what reads for a finder (package
+// scan/host/collectors) whose things are files that the disk search offers it.
+type Recogniser interface {
 	// Wants is the search's cheap question, asked of every file before it
 	// is opened: from the path and the directory entry alone (its name,
 	// mode and size), could this be one of the kind? It must not open the
@@ -724,16 +738,13 @@ type Finder interface {
 	// the search applies to the file, and the other finders are not offered
 	// it.
 	Recognise(report *hostreport.Report, path, full string, found Found) (taken bool)
+}
 
-	// Files are the report's paths of the kind, which the search tells
-	// containers and running programs about.
+// Filed is implemented by what reads for a finder whose things are files.
+type Filed interface {
+	// Files are the report's paths of the kind, which the scan looks for in
+	// containers and among what running programs use.
 	Files(report *hostreport.Report) []string
-
-	// Judge classifies what was found, as Host.Judge does.
-	Judge(report *hostreport.Report, c Classifier, f HostFindings)
-
-	// AddToCBOM adds a component for each item of the kind.
-	AddToCBOM(report *hostreport.Report, b CBOM)
 }
 
 // Collecting is what reads facts from the machine and puts them in the report.

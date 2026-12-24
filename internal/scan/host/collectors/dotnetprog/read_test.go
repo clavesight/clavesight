@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
+
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -108,23 +110,23 @@ func TestRecognise(t *testing.T) {
 	old, current := program(t, true, false, "\x00.NETFramework,Version=v4.5\x00"), program(t, true, false, "\x00.NETFramework,Version=v4.8\x00")
 	t.Setenv("SystemRoot", "")
 	report := &hostreport.Report{DotNet: &dotnetreport.Framework{Version: "4.8", Settings: []dotnetreport.Setting{{Runtime: "v4.0.30319"}}}}
-	if (Finder{}).Present(report) {
+	if (dotnetprog.Finder{}).Present(report) {
 		t.Error("an empty report has programs")
 	}
-	if !(Finder{}).Recognise(report, `C:\app\old.exe`, old, nil) || !(Finder{}).Recognise(report, `C:\app\new.exe`, current, nil) || (Finder{}).Recognise(report, "x", "read_test.go", nil) {
+	if !(Collector{}).Recognise(report, `C:\app\old.exe`, old, nil) || !(Collector{}).Recognise(report, `C:\app\new.exe`, current, nil) || (Collector{}).Recognise(report, "x", "read_test.go", nil) {
 		t.Error("which files are taken")
 	}
 	t.Setenv("SystemRoot", strings.ToUpper(filepath.Dir(old)))
-	if !(Finder{}).Recognise(report, `C:\Windows\old.exe`, old, nil) {
+	if !(Collector{}).Recognise(report, `C:\Windows\old.exe`, old, nil) {
 		t.Error("Windows' own program was not taken")
 	}
-	if len(report.DotNetPrograms) != 1 || !(Finder{}).Present(report) || !slices.Equal(Finder{}.Files(report), []string{`C:\app\old.exe`}) {
+	if len(report.DotNetPrograms) != 1 || !(dotnetprog.Finder{}).Present(report) || !slices.Equal(Collector{}.Files(report), []string{`C:\app\old.exe`}) {
 		t.Fatalf("%+v", report.DotNetPrograms)
 	}
 	s := &told{}
-	Finder{}.Judge(report, s, s)
-	Finder{}.AddToCBOM(report, s)
-	want := []string{dotnetreport.PartDotNetProgram + `|C:\app\old.exe|.NET ` + PrimitiveBelowTLS13, dotnetreport.ProgramItem(report.DotNetPrograms[0]), `dotnet:C:\app\old.exe|old.exe|.NET Framework 4.5`}
+	dotnetprog.Finder{}.Judge(report, s, s)
+	dotnetprog.Finder{}.AddToCBOM(report, s)
+	want := []string{dotnetreport.PartDotNetProgram + `|C:\app\old.exe|.NET ` + dotnetprog.PrimitiveBelowTLS13, dotnetreport.ProgramItem(report.DotNetPrograms[0]), `dotnet:C:\app\old.exe|old.exe|.NET Framework 4.5`}
 	if !slices.Equal(s.lines, want) {
 		t.Errorf("got %q\nwant %q", s.lines, want)
 	}

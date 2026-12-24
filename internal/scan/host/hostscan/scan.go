@@ -98,8 +98,8 @@ func Scan(options Options) *hostreport.Report {
 	// The finders that look in the usual places (the libraries, with their
 	// OpenSSL configuration).
 	for _, finder := range subjects.Finders {
-		if collecting, ok := finder.(subject.Collecting); ok {
-			collect(finder.Name(), collecting)
+		if collector, ok := collectors.For(finder); ok {
+			collect(finder.Name(), collector)
 		}
 	}
 	// The subjects whose settings the disk search reads. The order comes from

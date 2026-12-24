@@ -7,11 +7,11 @@ package dotnet
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/dotnetrules"
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/dotnet"
 )
 
 // Collector reads the .NET Framework's settings. It holds nothing.
@@ -38,12 +38,12 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 // dotNetNotes says what the settings mean for old programs.
 func dotNetNotes(d *dotnetreport.Framework) []string {
 	weak := []string{}
-	below := map[dotnet.Limit][]string{}
+	below := map[dotnetrules.Limit][]string{}
 	for _, s := range d.Settings {
 		if s.Runtime != "v4.0.30319" {
 			continue
 		}
-		limit := dotnet.LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		limit := dotnetrules.LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
 		below[limit] = append(below[limit], s.Programs)
 		if s.SchUseStrongCrypto == "0" {
 			weak = append(weak, s.Programs)
@@ -52,11 +52,11 @@ func dotNetNotes(d *dotnetreport.Framework) []string {
 	notes := []string{}
 	// Where it is all programs, the readiness part says so.
 	for _, old := range []struct {
-		limit        dotnet.Limit
+		limit        dotnetrules.Limit
 		what, newest string
 	}{
-		{dotnet.BuiltBefore46, "neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1", "4.5.2"},
-		{dotnet.BuiltBefore47, "`SystemDefaultTlsVersions` is not set", "4.6.2"},
+		{dotnetrules.BuiltBefore46, "neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1", "4.5.2"},
+		{dotnetrules.BuiltBefore47, "`SystemDefaultTlsVersions` is not set", "4.6.2"},
 	} {
 		if programs := below[old.limit]; len(programs) > 0 {
 			notes = append(notes, ".NET Framework: "+old.what+" for "+strings.Join(programs, " and ")+

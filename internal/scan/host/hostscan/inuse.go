@@ -26,6 +26,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -74,10 +75,13 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 		}
 	}
 	for _, finder := range subjects.Finders {
-		for _, path := range finder.Files(report) {
-			add(path, false)
+		reader := collectors.Asked(finder)
+		if files, ok := reader.(subject.Filed); ok {
+			for _, path := range files.Files(report) {
+				add(path, false)
+			}
 		}
-		if folders, ok := finder.(subject.Folders); ok { // any file in one counts (a Java installation)
+		if folders, ok := reader.(subject.Folders); ok { // any file in one counts (a Java installation)
 			for _, path := range folders.Folders(report) {
 				add(path, true)
 			}

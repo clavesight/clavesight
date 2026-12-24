@@ -16,12 +16,12 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-// startedSubjects are the finders, and what reads for the host subjects (package
-// collectors), that look at how programs were started, in the order they are asked.
+// startedSubjects are what reads for the finders and the host subjects (package
+// collectors) and looks at how programs were started, in the order they are asked.
 func startedSubjects() []subject.Started {
 	list := []subject.Started{}
 	for _, finder := range subjects.Finders {
-		if started, ok := finder.(subject.Started); ok {
+		if started, ok := collectors.Asked(finder).(subject.Started); ok {
 			list = append(list, started)
 		}
 	}

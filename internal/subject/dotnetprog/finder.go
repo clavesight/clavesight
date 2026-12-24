@@ -1,16 +1,16 @@
+// Package dotnetprog is the .NET Framework programs that the disk search finds, as a
+// finder (see subject.Finder): a program that will stay below TLS 1.3, where ML-KEM
+// is, becomes an item of the machine's inventory, with its readiness part, verdict,
+// cell of the TLS AND SSH SOFTWARE table and CBOM component. A program that can use
+// TLS 1.3 is not listed.
+//
+// This package works only from the report, so a saved one is judged in the same way.
+// Reading the programs is in scan/host/collectors/dotnetprog, which also works out
+// which of them stay below.
 package dotnetprog
 
-// The .NET Framework programs as a finder (see subject.Finder): the disk
-// search offers every .exe file on Windows, and a program that will stay
-// below TLS 1.3 becomes an item of the machine's inventory, with its
-// readiness part, verdict, cell of the TLS AND SSH SOFTWARE table and CBOM
-// component. A program that can use TLS 1.3 is not listed.
-
 import (
-	"io/fs"
-	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
@@ -30,6 +30,16 @@ const (
 	policyName = ".NET"
 )
 
+// Primitives for the policy.
+const (
+	// PrimitiveBelowTLS13 is a program that will not use TLS 1.3.
+	PrimitiveBelowTLS13 = "DotNet-program-below-TLS-1.3"
+)
+
+// AllPrimitives lists the primitives only this package gives, for the policy
+// coverage test.
+func AllPrimitives() []string { return []string{PrimitiveBelowTLS13} }
+
 // Finder is the .NET Framework programs as a finder. It holds nothing.
 type Finder struct{}
 
@@ -47,44 +57,6 @@ func (Finder) Name() string { return Name }
 func (Finder) Needs() []string { return []string{dotnet.Name} }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.DotNetPrograms) > 0 }
-
-// Wants says whether a file is worth checking: a .exe, on Windows (the
-// .NET Framework is Windows only).
-func (Finder) Wants(path string, entry fs.DirEntry) bool {
-	return runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(entry.Name()), ".exe")
-}
-
-// Recognise reads the file. A .NET Framework program is taken, whether or
-// not it is listed: the search does not look at it further. It is listed
-// only if it stays below TLS 1.3 and is not in the Windows folder, whose
-// programs follow the installed framework and are not the machine's own
-// software.
-func (Finder) Recognise(report *hostreport.Report, path, full string, found subject.Found) bool {
-	program, isDotNet := Read(full)
-	if !isDotNet {
-		return false
-	}
-	if below, why := program.StaysBelowTLS13(report.DotNet); below && !underSystemRoot(full) {
-		report.DotNetPrograms = append(report.DotNetPrograms, dotnetreport.Program{
-			Path: path, Target: program.Target, Config: program.Config, Why: why,
-			Primitives: []string{PrimitiveBelowTLS13}})
-	}
-	return true
-}
-
-// underSystemRoot says whether a file is in the Windows folder.
-func underSystemRoot(path string) bool {
-	root := os.Getenv("SystemRoot")
-	return root != "" && strings.HasPrefix(strings.ToLower(path), strings.ToLower(root)+string(filepath.Separator))
-}
-
-func (Finder) Files(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, d := range report.DotNetPrograms {
-		paths = append(paths, d.Path)
-	}
-	return paths
-}
 
 // Judge classifies each listed program (they all stay below TLS 1.3).
 func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {

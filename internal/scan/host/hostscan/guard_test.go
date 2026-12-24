@@ -21,6 +21,8 @@ type faultyFinder struct {
 	seen           *[]string
 }
 
+func (faultyFinder) Name() string { return "faulty" }
+
 func (faultyFinder) Wants(string, fs.DirEntry) bool { return true }
 
 func (f faultyFinder) Recognise(_ *hostreport.Report, path, _ string, _ subject.Found) bool {
