@@ -297,7 +297,7 @@ func (s *Scanner) fetchCertificatesWithStandardTLS() (tls.ConnectionState, error
 // hung up on it: it may be turning us away (see turnedaway.go).
 func (s *Scanner) standardTLSTwice() (tls.ConnectionState, error) {
 	state, err := s.fetchCertificatesWithStandardTLS()
-	if err != nil && hungUp(err) && s.answered && s.blocked == nil {
+	if err != nil && HungUp(err) && s.answered && s.blocked == nil {
 		time.Sleep(turnedAwayWaits[0])
 		if again, errAgain := s.fetchCertificatesWithStandardTLS(); errAgain == nil {
 			s.turnedAway = true

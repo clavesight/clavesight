@@ -163,7 +163,7 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 				return nil, err
 			case warning != nil:
 				return nil, warning
-			case hungUp(err):
+			case HungUp(err):
 				return nil, errHungUp
 			}
 			return nil, err
@@ -213,10 +213,10 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 	}
 }
 
-// hungUp says whether reading failed because the server ended the connection:
-// it closed it, or reset it, which is how Windows refuses an offer (it sends
+// HungUp says whether reading failed because the server ended the connection:
+// it sent an alert (as crypto/tls reports one), closed it, or reset it, which is how Windows refuses an offer (it sends
 // no alert). A reply that did not come in time is not that.
-func hungUp(err error) bool {
+func HungUp(err error) bool {
 	var network net.Error
 	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || (errors.As(err, &network) && !network.Timeout())
 }

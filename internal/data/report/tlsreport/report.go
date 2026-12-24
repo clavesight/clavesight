@@ -60,7 +60,7 @@ type KeyExchangeReport struct {
 	// same values as CipherSuiteListing.Preference: "server" (the list is
 	// the server's order of preference), "client" (the server follows the
 	// client's order, and the list is in the scanner's usual order) or ""
-	// (not known).
+	// (not known). It can also be "first" (see PreferenceUnknownFirst).
 	TLS13GroupsPreference string `json:"tls13_groups_preference,omitempty"`
 
 	// LegacyECDHECurves are the curves accepted for ECDHE in TLS 1.2 or
@@ -144,6 +144,11 @@ type CipherSuiteListing struct {
 const (
 	PreferenceServer = "server"
 	PreferenceClient = "client"
+	// PreferenceUnknownFirst: a client that offered every group, and put the
+	// first one here first, was given it. Whether the server's own order or the
+	// client's decided that is not known (a VNC server is not asked often
+	// enough to tell).
+	PreferenceUnknownFirst = "first"
 )
 
 // CipherSuiteReport describes one cipher suite, split into its asymmetric

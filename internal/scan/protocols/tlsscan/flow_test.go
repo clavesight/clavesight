@@ -553,11 +553,11 @@ func TestAlertsRead(t *testing.T) {
 		}
 	}
 	for _, err := range []error{io.EOF, io.ErrUnexpectedEOF, &net.OpError{Op: "read", Err: errors.New("reset")}} {
-		if !hungUp(err) {
+		if !HungUp(err) {
 			t.Errorf("%v is not hanging up", err)
 		}
 	}
-	if hungUp(errors.New("something else")) || isSilence(&net.OpError{Op: "read", Err: errors.New("reset")}) || isSilence(nil) {
+	if HungUp(errors.New("something else")) || isSilence(&net.OpError{Op: "read", Err: errors.New("reset")}) || isSilence(nil) {
 		t.Error("an error was taken for another kind")
 	}
 }

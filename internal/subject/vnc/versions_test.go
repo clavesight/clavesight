@@ -118,6 +118,11 @@ func veNCrypt(conn net.Conn, subtypes ...uint32) {
 	readBytes(conn, 12)
 	conn.Write([]byte{2, 19, 2})
 	readBytes(conn, 1)
+	sendSubtypes(conn, subtypes...)
+}
+
+// sendSubtypes is VeNCrypt's own exchange, once the type is chosen.
+func sendSubtypes(conn net.Conn, subtypes ...uint32) {
 	conn.Write([]byte{0, 2})
 	readBytes(conn, 2)
 	list := []byte{0, byte(len(subtypes))}

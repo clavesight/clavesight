@@ -15,8 +15,10 @@
 //
 // TigerVNC (and others) block an address after 5 connections that do not log
 // in. So a full TLS scan is impossible: where TLS with a certificate is
-// offered, ONE handshake is made, on the same connection that listed the
-// types. A scan makes at most two connections.
+// offered, one handshake is made, on the same connection that listed the
+// types. It shows only what the server chose, so a second one is made where
+// that leaves the answer open (see secondHandshake). A scan makes at most three
+// connections: these two, and one to read the RSA key or the group's size.
 package vnc
 
 import (
@@ -194,6 +196,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 	// VeNCrypt is only a wrapper: list what is inside it, and make the TLS
 	// handshake, on this first connection.
 	var throughTLS *tlsreport.Report
+	var usedSubtype uint32
 	if slices.Contains(types, vncreport.TypeVeNCrypt) && version != "3.3" {
 		subtypes := []uint32{}
 		if _, err = conn.Write([]byte{vncreport.TypeVeNCrypt}); err == nil {
@@ -214,6 +217,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 		}
 		for _, wanted := range vncreport.CertificateSubtypes {
 			if slices.Contains(subtypes, wanted) {
+				usedSubtype = wanted
 				if throughTLS, err = s.handshake(conn, wanted); err != nil {
 					problem("the TLS handshake inside VeNCrypt failed: " + err.Error())
 				}
@@ -256,34 +260,142 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 	}
 
 	if throughTLS != nil {
-		report.Notes = append(report.Notes, "The TLS results come from a single handshake, so they show only what the server chose: VNC servers block repeated connections, so TLS is not scanned in full.")
+		report.Notes = append(report.Notes, "The TLS results come from "+s.secondHandshake(report, throughTLS, usedSubtype)+", so they show only what the server chose: VNC servers block repeated connections, so TLS is not scanned in full.")
 	}
 	return report, throughTLS
 }
 
 // handshake picks a VeNCrypt subtype with a certificate and makes one TLS
-// handshake.
+// handshake, offering everything.
 func (s *Scanner) handshake(conn net.Conn, subtype uint32) (*tlsreport.Report, error) {
-	if _, err := conn.Write(binary.BigEndian.AppendUint32(nil, subtype)); err != nil {
+	if err := pickSubtype(conn, subtype); err != nil {
 		return nil, err
+	}
+	return s.startTLS(conn, tls.VersionTLS10, nil)
+}
+
+// pickSubtype chooses a VeNCrypt subtype. TLS starts once it is accepted.
+func pickSubtype(conn net.Conn, subtype uint32) error {
+	if _, err := conn.Write(binary.BigEndian.AppendUint32(nil, subtype)); err != nil {
+		return err
 	}
 	ack, err := readBytes(conn, 1)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if ack[0] != 1 {
-		return nil, errors.New("the server refused the subtype")
+		return errors.New("the server refused the subtype")
 	}
+	return nil
+}
+
+// startTLS makes a TLS handshake offering the versions from oldest on, and the
+// given groups (nil for Go's own list, which has ML-KEM first).
+func (s *Scanner) startTLS(conn net.Conn, oldest uint16, groups []tls.CurveID) (*tlsreport.Report, error) {
 	name := s.ServerName
 	if name == "" {
 		name = s.Host
 	}
 	name = hostname.ToAskFor(name)
-	client := tls.Client(conn, &tls.Config{ServerName: name, InsecureSkipVerify: true, MinVersion: tls.VersionTLS10, CipherSuites: tlsscan.EveryGoCipherSuite()})
+	client := tls.Client(conn, &tls.Config{ServerName: name, InsecureSkipVerify: true, MinVersion: oldest,
+		CipherSuites: tlsscan.EveryGoCipherSuite(), CurvePreferences: groups})
 	if err := client.Handshake(); err != nil {
 		return nil, err
 	}
 	return tlsscan.OneHandshakeReport(client.ConnectionState(), name, name), nil
+}
+
+// The two kinds of group, for a second handshake that offers one kind only.
+var (
+	classicalGroups   = []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}
+	postQuantumGroups = []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024}
+)
+
+// secondHandshake asks what the first one left open, and adds the answer to
+// its report. The first offered both kinds of key exchange, so one that chose
+//
+//   - a post-quantum group does not say whether the server takes classical key
+//     exchange too, which is offered alone now;
+//   - a classical group in TLS 1.3 does not say whether the server has ML-KEM
+//     as well and prefers the other, so ML-KEM is offered alone.
+//
+// None is needed after TLS 1.2 or older, which has no ML-KEM, nor when the
+// server has another way in, which is a classical fallback already. The result
+// says, for the report's note, how many handshakes there were.
+func (s *Scanner) secondHandshake(report *vncreport.Report, first *tlsreport.Report, subtype uint32) string {
+	const single = "a single handshake"
+	groups := first.KeyExchange.TLS13Groups
+	if len(groups) == 0 {
+		return single
+	}
+	kind, oldest, offer, doubt := "classical", uint16(tls.VersionTLS10), classicalGroups, tlsreport.UnansweredTLS12+", nor to classical key exchange alone"
+	postQuantum := groups[0].IsPostQuantum()
+	if !postQuantum {
+		kind, oldest, offer, doubt = "post-quantum", tls.VersionTLS13, postQuantumGroups, tlsreport.UnansweredPostQuantum
+	} else if len(otherWays(report.SecurityTypes)) > 0 {
+		return single
+	}
+	second, turnedDown, err := s.offerOnly(subtype, oldest, offer)
+	switch {
+	case turnedDown:
+		// Now it is known: the server takes only what it chose.
+		return single + " (a second, offering only " + kind + " key exchange, was refused)"
+	case err != nil:
+		first.Problems = append(first.Problems, doubt+" ("+err.Error()+")")
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
+		return single
+	}
+	addHandshake(first, second)
+	// Offered both, with ML-KEM first, the server chose the first in the list.
+	// If that is classical, it went by an order of its own.
+	first.KeyExchange.TLS13GroupsPreference = tlsreport.PreferenceServer
+	if postQuantum {
+		first.KeyExchange.TLS13GroupsPreference = tlsreport.PreferenceUnknownFirst
+	}
+	return "two handshakes"
+}
+
+// offerOnly connects again and makes a handshake with the given groups only.
+// turnedDown says that the server got as far as reading the offer, and ended
+// the connection: a refusal, not silence.
+func (s *Scanner) offerOnly(subtype uint32, oldest uint16, groups []tls.CurveID) (answer *tlsreport.Report, turnedDown bool, err error) {
+	conn, err := s.choose(vncreport.TypeVeNCrypt)
+	if err != nil {
+		return nil, false, err
+	}
+	defer conn.Close()
+	if _, err := veNCryptSubtypes(conn); err != nil {
+		return nil, false, err
+	}
+	if err := pickSubtype(conn, subtype); err != nil {
+		return nil, false, err
+	}
+	answer, err = s.startTLS(conn, oldest, groups)
+	return answer, err != nil && tlsscan.HungUp(err), err
+}
+
+// addHandshake adds what a second handshake showed to the report of the first.
+func addHandshake(first, second *tlsreport.Report) {
+	if version := second.ProtocolVersions[0]; version.Version != first.ProtocolVersions[0].Version {
+		// The first was TLS 1.3, and versions run from oldest to newest.
+		first.ProtocolVersions = append([]tlsreport.VersionReport{version}, first.ProtocolVersions...)
+		first.CipherSuites = append(first.CipherSuites, second.CipherSuites...)
+	} else if len(second.CipherSuites) > 0 && len(first.CipherSuites) > 0 {
+		for _, suite := range second.CipherSuites[0].Suites {
+			if !slices.ContainsFunc(first.CipherSuites[0].Suites, func(s tlsreport.CipherSuiteReport) bool { return s.ID == suite.ID }) {
+				first.CipherSuites[0].Suites = append(first.CipherSuites[0].Suites, suite)
+			}
+		}
+	}
+	first.KeyExchange.TLS13Groups = append(first.KeyExchange.TLS13Groups, second.KeyExchange.TLS13Groups...)
+	first.KeyExchange.LegacyECDHECurves = append(first.KeyExchange.LegacyECDHECurves, second.KeyExchange.LegacyECDHECurves...)
+	for _, certificate := range second.Certificates {
+		if !slices.ContainsFunc(first.Certificates, func(c tlsreport.CertificateReport) bool {
+			return c.SHA256Fingerprint == certificate.SHA256Fingerprint
+		}) {
+			first.Certificates = append(first.Certificates, certificate)
+		}
+	}
 }
 
 // readNumber chooses a security type and reads the number the server then

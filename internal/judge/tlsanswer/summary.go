@@ -84,7 +84,7 @@ func SummariseWith(trust judgement.Trust, report *tlsreport.Report, otherWays []
 // TLS 1.3 the server chooses the group, by its own order or by the client's.
 func orderOf(groups *subject.Tally, kex tlsreport.KeyExchangeReport) subject.Fallback {
 	switch {
-	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer:
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer, kex.TLS13GroupsPreference == tlsreport.PreferenceUnknownFirst:
 		return groups.InOrder()
 	case kex.TLS13GroupsPreference == tlsreport.PreferenceClient, !groups.Classical: // with nothing classical, any order gives one
 		return groups.IfAny()
