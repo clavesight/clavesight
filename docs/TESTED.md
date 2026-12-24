@@ -85,6 +85,16 @@ A printer was scanned for HTTPS and IPP printing (ports 443 and 631, which are o
 
 The printing system CUPS 2.4.21 with GnuTLS 3.8.14 (Fedora 45, 2026-12-24) is *PQ with fallback* as it comes, and *No PQ* with `SSLOptions NoSystem` or `MaxTLS1.2`.
 
+### A key manager
+
+A Thales CipherTrust Manager virtual machine was scanned as it was found, on 2026-12-24. Its version was not known.
+
+- The web page (443), KMIP (5696) and Thales' own NAE protocol (9000): TLS 1.2 and 1.3, 4096-bit RSA certificates, and no post-quantum key exchange. The same comparison agreed on all three.
+- The web page accepts ten classical groups, X448 and finite-field ones among them. The other two accept X25519, P-256, P-384 and P-521.
+- SSH (OpenSSH 10.4) is *PQ with fallback*, with `mlkem768x25519-sha256`. The lists matched those that OpenSSH's own client showed.
+
+Thales' release announcements say that version 2.24 adds ML-KEM to KMIP and NAE, and that 2.21 has a preview of it for the web page. Neither has been tried.
+
 ### Secure time (NTS)
 
 NTS (secure time) does its key exchange on port 4460, which is ordinary TLS.
