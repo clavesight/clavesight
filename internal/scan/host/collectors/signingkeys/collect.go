@@ -1,11 +1,12 @@
-package signingkeys
-
-// Collecting the keys the machine trusts to sign the software it installs or
-// starts: package-signing keys, Secure Boot's and the kernel's. They are an
+// Package signingkeys reads the keys the machine trusts to sign the software it
+// installs or starts, for the subject of the same name: package-signing keys
+// (apt.go, rpm.go, pkg.go, openpgp.go), Secure Boot's (secureboot_*.go, efi.go) and
+// the kernel's (kernel*.go). collect.go puts them in the report. They are an
 // inventory, graded with the policy's "software-signing" rules, and give no
 // readiness answer of their own (the user's choice, 2026-12-13): nearly
 // every machine has only RSA or elliptic curve keys here for years to come,
 // and only their publishers can change that.
+package signingkeys
 
 import (
 	"crypto/sha256"
@@ -28,11 +29,16 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
+// Collector reads the signing keys. It holds nothing.
+type Collector struct{}
+
+var _ subject.Collecting = Collector{}
+
 // Collect reads the package managers' signing keys, the kernel's and Secure
 // Boot's. It needs the package manager, which an earlier part of the scan
 // has put in the report. A key has expired if it had by the time the scan
 // started.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
+func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	now := report.ScanStarted
 	if root == "" {
 		root = "/"

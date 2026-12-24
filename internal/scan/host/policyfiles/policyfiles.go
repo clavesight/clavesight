@@ -1,16 +1,18 @@
-package cryptopolicy
-
-// This file reads Red Hat's system-wide crypto policy. Everything here is
-// reading plain text files; nothing is run and nothing is changed.
+// Package policyfiles reads the files of Red Hat's system-wide crypto policy, for
+// the crypto policy's collector and for the OpenSSH server, which RHEL 8 gives its
+// part of the policy on the command line. Everything here is reading plain text
+// files; nothing is run and nothing is changed.
 //
 // Functions take root, the folder the system's files are under: "/" for
 // this machine, or a folder of sample files in the tests.
+package policyfiles
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -72,29 +74,29 @@ type Policy struct {
 	SSHOnCommandLine bool
 }
 
-// The crypto policy's files.
+// The files that hold what each program is given. (cryptopolicyreport.StateFile
+// names the policy in force.)
 const (
-	policyStateFile     = "/etc/crypto-policies/state/current"
-	opensslBackEndFile  = "/etc/crypto-policies/back-ends/opensslcnf.config"
-	opensshServerFile   = "/etc/crypto-policies/back-ends/opensshserver.config"
-	opensshServerFileV1 = "/etc/crypto-policies/back-ends/openssh-server.config" // an older name
-	gnutlsBackEndFile   = "/etc/crypto-policies/back-ends/gnutls.config"
-	nssBackEndFile      = "/etc/crypto-policies/back-ends/nss.config"
-	libsshBackEndFile   = "/etc/crypto-policies/back-ends/libssh.config"
-	opensshClientFile   = "/etc/crypto-policies/back-ends/openssh.config"
+	OpenSSLFile     = "/etc/crypto-policies/back-ends/opensslcnf.config"
+	SSHServerFile   = "/etc/crypto-policies/back-ends/opensshserver.config"
+	sshServerFileV1 = "/etc/crypto-policies/back-ends/openssh-server.config" // an older name
+	GnuTLSFile      = "/etc/crypto-policies/back-ends/gnutls.config"
+	NSSFile         = "/etc/crypto-policies/back-ends/nss.config"
+	LibsshFile      = "/etc/crypto-policies/back-ends/libssh.config"
+	SSHClientFile   = "/etc/crypto-policies/back-ends/openssh.config"
 )
 
 // Read reads the crypto policy. It returns nil (and no error)
 // on a system without crypto policies. Back-end files that are missing
 // leave their settings empty.
 func Read(root string) (*Policy, error) {
-	return readFrom(func(name string) string { return filepath.Join(root, name) })
+	return ReadFrom(func(name string) string { return filepath.Join(root, name) })
 }
 
-// readFrom is Read for files that are found by locate, which gives where on this
+// ReadFrom is Read for files that are found by locate, which gives where on this
 // machine to read a file: a container's links have to be followed inside it.
-func readFrom(locate func(name string) string) (*Policy, error) {
-	state, err := regularfile.Read(locate(policyStateFile))
+func ReadFrom(locate func(name string) string) (*Policy, error) {
+	state, err := regularfile.Read(locate(cryptopolicyreport.StateFile))
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -107,8 +109,8 @@ func readFrom(locate func(name string) string) (*Policy, error) {
 	parts := strings.Split(policy.Name, ":")
 	policy.Base, policy.SubPolicies = parts[0], parts[1:]
 
-	if data, err := regularfile.Read(locate(opensslBackEndFile)); err == nil {
-		policy.OpenSSLSettingsFile = opensslBackEndFile
+	if data, err := regularfile.Read(locate(OpenSSLFile)); err == nil {
+		policy.OpenSSLSettingsFile = OpenSSLFile
 		settings := keyValues(string(data), "=")
 		policy.TLSMinProtocol = settings["TLS.MinProtocol"]
 		if policy.TLSMinProtocol == "" {
@@ -124,7 +126,7 @@ func readFrom(locate func(name string) string) (*Policy, error) {
 		policy.TLSSignatures, policy.TLSSignaturesSet = OpenSSLList(signatures), signaturesSet
 	}
 
-	for _, file := range []string{opensshServerFile, opensshServerFileV1} {
+	for _, file := range []string{SSHServerFile, sshServerFileV1} {
 		data, err := regularfile.Read(locate(file))
 		if err != nil {
 			continue
@@ -150,8 +152,8 @@ func readOtherBackEnds(locate func(name string) string, policy *Policy) {
 
 	// GnuTLS repeats a line for each value:
 	//   tls-enabled-group = GROUP-X25519-MLKEM768
-	if data, err := regularfile.Read(locate(gnutlsBackEndFile)); err == nil {
-		policy.GnuTLSSettingsFile = gnutlsBackEndFile
+	if data, err := regularfile.Read(locate(GnuTLSFile)); err == nil {
+		policy.GnuTLSSettingsFile = GnuTLSFile
 		for _, line := range strings.Split(string(data), "\n") {
 			key, value, found := strings.Cut(strings.TrimSpace(line), "=")
 			if found && strings.TrimSpace(key) == "tls-enabled-group" {
@@ -164,8 +166,8 @@ func readOtherBackEnds(locate func(name string) string, policy *Policy) {
 	// NSS has one long line:
 	//   config="disallow=ALL allow=HMAC-SHA256:mlkem768x25519:SECP256R1:..."
 	// "disallow=ALL" first makes the allow list the whole answer.
-	if data, err := regularfile.Read(locate(nssBackEndFile)); err == nil {
-		policy.NSSSettingsFile = nssBackEndFile
+	if data, err := regularfile.Read(locate(NSSFile)); err == nil {
+		policy.NSSSettingsFile = NSSFile
 		for _, line := range strings.Split(string(data), "\n") {
 			_, config, found := strings.Cut(line, "config=")
 			if !found {
@@ -181,13 +183,13 @@ func readOtherBackEnds(locate func(name string) string, policy *Policy) {
 		}
 	}
 
-	if data, err := regularfile.Read(locate(libsshBackEndFile)); err == nil {
-		policy.LibsshSettingsFile = libsshBackEndFile
+	if data, err := regularfile.Read(locate(LibsshFile)); err == nil {
+		policy.LibsshSettingsFile = LibsshFile
 		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
 		policy.LibsshKeyExchange, policy.LibsshKeyExchangeSet = commaList(kex), set
 	}
-	if data, err := regularfile.Read(locate(opensshClientFile)); err == nil {
-		policy.SSHClientSettingsFile = opensshClientFile
+	if data, err := regularfile.Read(locate(SSHClientFile)); err == nil {
+		policy.SSHClientSettingsFile = SSHClientFile
 		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
 		policy.SSHClientKeyExchange, policy.SSHClientKexSet = commaList(kex), set
 	}

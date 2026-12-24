@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -147,7 +148,7 @@ func (r *openSSLReader) set(name, value, file string, policy bool) {
 		r.sections[section] = map[string]openSSLValue{}
 	}
 	r.sections[section][name] = openSSLValue{text: value, file: file, policy: policy}
-	if tlsSettingNames[settingName(name)] && !policy {
+	if tlsSettingNames[opensslrules.SettingName(name)] && !policy {
 		r.config.Settings = append(r.config.Settings, OpenSSLSetting{Text: name + " = " + value, File: file})
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 )
 
 // openssl.cnf is judged by the section its chain of names leads to.
@@ -27,7 +29,7 @@ func TestOpenSSLRestriction(t *testing.T) {
 		if err != nil || config == nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got, found := Restricts(SettingTexts(config.Defaults)); found != (test.want != "") || !strings.Contains(got.Why, test.want) || found != (got.Fix != "") {
+		if got, found := opensslrules.Restricts(SettingTexts(config.Defaults)); found != (test.want != "") || !strings.Contains(got.Why, test.want) || found != (got.Fix != "") {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}

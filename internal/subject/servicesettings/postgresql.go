@@ -11,10 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -27,18 +27,18 @@ var postgreSQL = service{
 		switch s.Name {
 		case "ssl_ecdh_curve":
 			major := vercmp.Major(s.Version)
-			if major >= 18 && !sysconfig.AllowsMLKEM(s.Value) {
+			if major >= 18 && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
 			if major > 0 && major < 18 {
 				return "is one classical curve, and PostgreSQL before 18 can be given no more", "upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and " + set18
 			}
 			// A classical curve rules it out whatever the version.
-			if major == 0 && !sysconfig.AllowsMLKEM(s.Value) {
+			if major == 0 && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with PostgreSQL 18 and OpenSSL 3.5, or later, " + set18 + only35
 			}
 		case "ssl_groups":
-			if !sysconfig.AllowsMLKEM(s.Value) {
+			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
 		case "ssl_max_protocol_version":

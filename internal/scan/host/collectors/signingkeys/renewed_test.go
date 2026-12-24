@@ -102,7 +102,7 @@ func TestCollectOnLinux(t *testing.T) {
 	write(t, root, "sys/firmware/efi/efivars/SecureBoot-"+"8be4df61-93ca-11d2-aa0d-00e098032b8c", "\x07\x00\x00\x00\x01")
 	report := &hostreport.Report{}
 	report.Machine.OS = "linux"
-	Subject{}.Collect(report, root, nil)
+	Collector{}.Collect(report, root, nil)
 	if report.KernelKeys == nil || report.KernelKeys.Kernel != "6.1" || report.SecureBoot == nil || report.SecureBoot.State != "on" {
 		t.Errorf("%+v, %+v", report.KernelKeys, report.SecureBoot)
 	}

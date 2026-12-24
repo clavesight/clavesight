@@ -1,9 +1,9 @@
 // Package opensslsettings is the subject (see package subject) of the TLS
 // settings in OpenSSL's configuration files: openssl.cnf, and a file a running
-// program was started with in its place (OPENSSL_CONF, started.go). OpenSSL's
-// own are read with the libraries. Here a file that rules out post-quantum key exchange is a part of
-// the TLS answer, and each other OPENSSL_CONF file a row of the Settings
-// table.
+// program was started with in its place (OPENSSL_CONF). Reading them is package
+// collectors/opensslsettings, and OpenSSL's own are read with the libraries. Here
+// a file that rules out post-quantum key exchange is a part of the TLS answer, and
+// each other OPENSSL_CONF file a row of the Settings table.
 package opensslsettings
 
 import (
@@ -11,15 +11,19 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Name is the subject's name.
 const Name = "openssl-settings"
+
+// ConfigVariable is the environment variable that names a configuration file, and
+// what its value is kept under when a program's settings are read.
+const ConfigVariable = "OPENSSL_CONF"
 
 // Subject holds nothing.
 type Subject struct{}
@@ -47,7 +51,7 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range report.OpenSSLConfigs {
-		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+		if restriction, found := opensslrules.Restricts(c.DefaultSettings); found {
 			file := fileWith(restriction.Setting, c.Path, c.IncludedSettings)
 			why := restriction.Why
 			if file != c.Path {
@@ -58,7 +62,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+		if restriction, found := opensslrules.Restricts(c.DefaultSettings); found {
 			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), "named by `"+namedBy(c)+"`: "
 			if file != c.Path {
 				how = "included by `" + c.Path + "`, which `" + namedBy(c) + "` names: "
@@ -85,7 +89,7 @@ func fileWith(setting, config string, included []opensslreport.IncludedSetting) 
 
 // restricts says whether settings rule post-quantum key exchange out.
 func restricts(defaults []string) bool {
-	_, found := sysconfig.Restricts(defaults)
+	_, found := opensslrules.Restricts(defaults)
 	return found
 }
 
@@ -126,7 +130,7 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 func rowName(c opensslreport.RunningConfig) string { return configOf(c.Programs, c.Container) }
 
 // namedBy is what told the programs to use the file.
-func namedBy(c opensslreport.RunningConfig) string { return cmp.Or(c.NamedBy, configVariable) }
+func namedBy(c opensslreport.RunningConfig) string { return cmp.Or(c.NamedBy, ConfigVariable) }
 
 // configOf is rowName for these programs in a container, "" for none.
 func configOf(names []string, container string) string {
@@ -167,7 +171,7 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {
 		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c.Container)
-		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+		if restriction, found := opensslrules.Restricts(c.DefaultSettings); found {
 			text += "; " + restriction.Why
 		}
 		properties = append(properties, subject.Property{Name: "clavesight:openssl-run-config", Value: text})

@@ -26,12 +26,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -60,7 +60,7 @@ var rabbitMQ = service{
 		case erlangLibrary:
 			return "has no hybrid group, such as X25519MLKEM768", "run RabbitMQ on Erlang 29 or later, built with OpenSSL 3.5 or later"
 		case rabbitGroups:
-			if !sysconfig.AllowsMLKEM(s.Value) {
+			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "add `x25519mlkem768` to the list, or remove it, with Erlang 29 or later (an older one may not have that group)"
 			}
 		case rabbitVersions, rabbitPageVersions:

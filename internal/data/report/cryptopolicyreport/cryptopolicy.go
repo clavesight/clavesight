@@ -51,6 +51,9 @@ type Policy struct {
 	Files []string `json:"files"`
 }
 
+// StateFile is the file that names the policy in force.
+const StateFile = "/etc/crypto-policies/state/current"
+
 // InContainers is the crypto policy of an image or a container.
 type InContainers struct {
 	// Path is the file that names the policy: its place on the machine for an

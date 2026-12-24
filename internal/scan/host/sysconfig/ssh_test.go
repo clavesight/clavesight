@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 )
 
 const (
@@ -269,7 +271,7 @@ func TestOpenSSLNames(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, found := Restricts(SettingTexts(config.Defaults))
+			got, found := opensslrules.Restricts(SettingTexts(config.Defaults))
 			if found != (off != "") || !strings.Contains(got.Why, off) {
 				t.Errorf("%q: %+v", start+setting, got)
 			}

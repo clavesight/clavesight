@@ -21,9 +21,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -79,7 +79,7 @@ func programOf(command string) string {
 // crypto policy is read again here (a read of a few small files), as sshd
 // on RHEL 8 is given it on its command line and so it wins over sshd_config.
 func collectServers(report *hostreport.Report, root string) {
-	policy, _ := cryptopolicy.Read(root) // an error is reported with the crypto policy
+	policy, _ := policyfiles.Read(root) // an error is reported with the crypto policy
 	// Every key read from the authorized keys files, until they are sorted
 	// into each server's lists below.
 	keysOf := map[*opensshreport.AuthorizedKeys][]authorizedKey{}

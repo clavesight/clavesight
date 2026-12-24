@@ -1,10 +1,12 @@
-package cryptopolicy
+package policyfiles
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 )
 
 // write puts a sample file under root.
@@ -23,14 +25,14 @@ func write(t *testing.T, root, path, text string) {
 // (copied from Red Hat's UBI 9 image).
 func TestCryptoPolicyRHEL9(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, policyStateFile, "DEFAULT:PQ\n")
-	write(t, root, opensslBackEndFile, `CipherString = @SECLEVEL=2:kEECDH:kRSA:kEDH
+	write(t, root, cryptopolicyreport.StateFile, "DEFAULT:PQ\n")
+	write(t, root, OpenSSLFile, `CipherString = @SECLEVEL=2:kEECDH:kRSA:kEDH
 TLS.MinProtocol = TLSv1.2
 TLS.MaxProtocol = TLSv1.3
 SignatureAlgorithms = ?mldsa65:ECDSA+SHA256:ed25519:rsa_pss_rsae_sha256:RSA+SHA224
 Groups = *?X25519MLKEM768:?x25519_mlkem768:?SecP256r1MLKEM768/*X25519:secp256r1:ffdhe2048
 `)
-	write(t, root, opensshServerFile, `Ciphers aes256-gcm@openssh.com,aes128-ctr
+	write(t, root, SSHServerFile, `Ciphers aes256-gcm@openssh.com,aes128-ctr
 KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,diffie-hellman-group14-sha256
 HostKeyAlgorithms ecdsa-sha2-nistp256,ssh-ed25519,rsa-sha2-256
 `)
@@ -60,8 +62,8 @@ HostKeyAlgorithms ecdsa-sha2-nistp256,ssh-ed25519,rsa-sha2-256
 // TestCryptoPolicyRHEL8: no Groups line (OpenSSL's defaults apply).
 func TestCryptoPolicyRHEL8(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, policyStateFile, "DEFAULT")
-	write(t, root, opensslBackEndFile, "TLS.MinProtocol = TLSv1.2\nSignatureAlgorithms = ECDSA+SHA256:RSA+SHA1\n")
+	write(t, root, cryptopolicyreport.StateFile, "DEFAULT")
+	write(t, root, OpenSSLFile, "TLS.MinProtocol = TLSv1.2\nSignatureAlgorithms = ECDSA+SHA256:RSA+SHA1\n")
 	policy, _ := Read(root)
 	if policy.TLSGroupsSet || len(policy.TLSGroups) != 0 || !policy.TLSSignaturesSet || policy.SSHSettingsFile != "" {
 		t.Errorf("%+v", policy)
@@ -92,8 +94,8 @@ func TestSSHServerSettingsRHEL8(t *testing.T) {
 // own file, and libssh has a key exchange that the OpenSSH ones do not.
 func TestCryptoPolicyOtherBackEnds(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, policyStateFile, "FIPS\n")
-	write(t, root, gnutlsBackEndFile, `[global]
+	write(t, root, cryptopolicyreport.StateFile, "FIPS\n")
+	write(t, root, GnuTLSFile, `[global]
 override-mode = allowlist
 
 [overrides]
@@ -101,13 +103,13 @@ tls-enabled-group = GROUP-X25519-MLKEM768
 tls-enabled-group = GROUP-SECP256R1
 tls-enabled-group = GROUP-FFDHE2048
 `)
-	write(t, root, nssBackEndFile, `library=
+	write(t, root, NSSFile, `library=
 name=Policy
 NSS=flags=policyOnly,moduleDB
 config="disallow=ALL allow=HMAC-SHA256:mlkem768x25519:secp256r1mlkem768:SECP256R1:aes256-gcm/ssl:ECDSA:RSA-MIN=2048"
 `)
-	write(t, root, libsshBackEndFile, "Ciphers aes256-gcm@openssh.com\nKexAlgorithms mlkem768x25519-sha256,ecdh-sha2-nistp256\n")
-	write(t, root, opensshClientFile, "Ciphers aes256-gcm@openssh.com\nKexAlgorithms mlkem768nistp256-sha256,ecdh-sha2-nistp256\n")
+	write(t, root, LibsshFile, "Ciphers aes256-gcm@openssh.com\nKexAlgorithms mlkem768x25519-sha256,ecdh-sha2-nistp256\n")
+	write(t, root, SSHClientFile, "Ciphers aes256-gcm@openssh.com\nKexAlgorithms mlkem768nistp256-sha256,ecdh-sha2-nistp256\n")
 
 	policy, err := Read(root)
 	if err != nil || policy == nil {
@@ -127,8 +129,47 @@ config="disallow=ALL allow=HMAC-SHA256:mlkem768x25519:secp256r1mlkem768:SECP256R
 
 	// Without the files, nothing is set.
 	empty := t.TempDir()
-	write(t, empty, policyStateFile, "DEFAULT\n")
+	write(t, empty, cryptopolicyreport.StateFile, "DEFAULT\n")
 	if policy, _ := Read(empty); policy.GnuTLSGroupsSet || policy.NSSAllowedSet || policy.LibsshKeyExchangeSet || policy.SSHClientKexSet {
 		t.Errorf("empty: %+v", policy)
+	}
+}
+
+// NSS's list is the whole answer only after "disallow=ALL".
+func TestReadNSS(t *testing.T) {
+	for config, want := range map[string]bool{`"disallow=ALL allow=SECP256R1"`: true, `"allow=SECP256R1"`: false, `""`: false, `"flags=x disallow=ALL"`: false} {
+		root := t.TempDir()
+		write(t, root, cryptopolicyreport.StateFile, "DEFAULT")
+		write(t, root, NSSFile, "config="+config+"\n")
+		if p, _ := Read(root); p.NSSAllowedSet != want {
+			t.Errorf("%s: %v", config, p.NSSAllowedSet)
+		}
+	}
+}
+
+// What the SSH server is given, in each of the places and forms it is kept.
+func TestReadSSHServer(t *testing.T) {
+	const options = "CRYPTO_POLICY='-oCiphers=aes256-ctr -v -oMACs=hmac-sha2-256 -oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa'\n"
+	for name, test := range map[string]struct {
+		files       map[string]string
+		file        string
+		commandLine bool
+	}{
+		"lines":        {map[string]string{SSHServerFile: "Ciphers aes256-ctr\nMACs hmac-sha2-256\nKexAlgorithms curve25519-sha256\nHostKeyAlgorithms ssh-rsa"}, SSHServerFile, false},
+		"options":      {map[string]string{SSHServerFile: "# RHEL 8\n" + options}, SSHServerFile, true},
+		"an old name":  {map[string]string{sshServerFileV1: options}, sshServerFileV1, true},
+		"both of them": {map[string]string{SSHServerFile: options, sshServerFileV1: "Ciphers none"}, SSHServerFile, true},
+	} {
+		root := t.TempDir()
+		write(t, root, cryptopolicyreport.StateFile, "DEFAULT")
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		p, err := Read(root)
+		if err != nil || p.SSHSettingsFile != test.file || p.SSHOnCommandLine != test.commandLine ||
+			strings.Join(p.SSHServerCiphers, ",") != "aes256-ctr" || strings.Join(p.SSHServerMACs, ",") != "hmac-sha2-256" ||
+			strings.Join(p.SSHServerKeyExchange, ",") != "curve25519-sha256" || strings.Join(p.SSHServerHostKeys, ",") != "ssh-rsa" {
+			t.Errorf("%s: %+v %v", name, p, err)
+		}
 	}
 }

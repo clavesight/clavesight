@@ -100,8 +100,8 @@ func TestCollectorsUseOnlyTheirOwnSubject(t *testing.T) {
 // Never add one.
 var stillScanning = []string{
 	// The host's.
-	"cryptopolicy", "dotnetprog", "goprog", "java", "libraries", "openssh",
-	"opensslsettings", "services", "servicesettings", "signingkeys",
+	"dotnetprog", "goprog", "java", "libraries", "openssh", "services",
+	"servicesettings",
 	// The network's.
 	"dtls", "openvpn", "quic", "vnc",
 }

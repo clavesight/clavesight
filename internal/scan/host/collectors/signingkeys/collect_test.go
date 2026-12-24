@@ -14,7 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/signingreport"
-	"github.com/clavesight/clavesight/internal/subject/signingkeys"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/signingkeys"
 )
 
 // put writes a file under root, with its folders.
@@ -53,7 +53,7 @@ func TestCollect(t *testing.T) {
 	report := &hostreport.Report{ScanStarted: time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC),
 		UnsignedRepositories: []string{"already there"}}
 	report.Machine.OSVersion = "15.1-RELEASE"
-	signingkeys.Subject{}.Collect(report, root, nil)
+	signingkeys.Collector{}.Collect(report, root, nil)
 
 	got := []string{}
 	for _, k := range report.SigningKeys {

@@ -5,15 +5,18 @@ package opensslsettings
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
 )
 
 // A file named by OPENSSL_CONF is judged by the settings OpenSSL applies to
@@ -37,10 +40,10 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 	for _, path := range []string{off, on, old, unused, "relative.cnf"} {
 		processes = append(processes, processreport.Process{Program: "/usr/sbin/tool", Settings: map[string]string{"OPENSSL_CONF": path}})
 	}
-	Subject{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}})
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}})
 	want := map[string]string{off: "allows no ML-KEM group", on: "", old: "switches TLS 1.3 off", unused: "", "relative.cnf": ""}
 	for _, c := range report.RunningOpenSSLConfigs {
-		got, found := sysconfig.Restricts(c.DefaultSettings)
+		got, found := opensslrules.Restricts(c.DefaultSettings)
 		if found != (want[c.Path] != "") || !strings.Contains(got.Why, want[c.Path]) {
 			t.Errorf("%s: %+v", c.Path, got)
 		}
@@ -52,7 +55,7 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 
 // OPENSSL_CONF is asked of the programs that read it.
 func TestStartSettings(t *testing.T) {
-	setting := Subject{}.StartSettings()[0]
+	setting := Collector{}.StartSettings()[0]
 	for _, test := range []struct {
 		program processreport.Program
 		want    bool
@@ -73,7 +76,7 @@ func TestStartSettings(t *testing.T) {
 
 // Node.js's own option for the file comes before OPENSSL_CONF, and is named.
 func TestNodeConfig(t *testing.T) {
-	settings := Subject{}.StartSettings()
+	settings := Collector{}.StartSettings()
 	for value, want := range map[string]string{
 		"--openssl-config=/a.cnf":                         "/a.cnf",
 		"--openssl_config b.cnf --x":                      "/srv/b.cnf",
@@ -87,10 +90,10 @@ func TestNodeConfig(t *testing.T) {
 		}
 	}
 	report := &hostreport.Report{}
-	Subject{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/bin/node", Settings: map[string]string{"OPENSSL_CONF": "/a.cnf", "--openssl-config": "/b.cnf"}},
 		{Program: "/usr/bin/tool", Settings: map[string]string{"OPENSSL_CONF": "/b.cnf"}}}}})
-	rows := Subject{}.extraRows(report)
+	rows := opensslsettings.Subject{}.Rows(report, nil, nil).Extra
 	if len(rows) != 2 || rows[0].Name != "OpenSSL configuration of tool" || !strings.HasPrefix(rows[0].Reason, "named by `OPENSSL_CONF`") ||
 		rows[1].Name != "OpenSSL configuration of node" || !strings.HasPrefix(rows[1].Reason, "named by `--openssl-config`") {
 		t.Errorf("rows: %+v", rows)
@@ -129,7 +132,7 @@ func TestRunningConfigsInContainers(t *testing.T) {
 		return c
 	}
 	report := &hostreport.Report{}
-	Subject{}.MarkStarted(report, subject.StartedPrograms{Containers: []subject.StartedContainer{
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Containers: []subject.StartedContainer{
 		container("web", "/srv/app.cnf", "/srv/app.cnf", "/srv/link.cnf", "/srv/out.cnf", "/srv/up.cnf", "app.cnf"), container("api", "/srv/app.cnf")}})
 	got := []string{}
 	for _, c := range report.RunningOpenSSLConfigs {
@@ -151,16 +154,53 @@ func TestRunningConfigsInContainers(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	report.CryptoPolicy = &cryptopolicyreport.Policy{}
-	parts := Subject{}.Stacks(report)
+	parts := opensslsettings.Subject{}.Stacks(report)
 	if len(parts) != 2 || parts[0].What != "OpenSSL configuration of tool in Docker container web" || parts[0].Item != "Docker container web" {
 		t.Errorf("parts: %+v", parts)
 	}
-	for _, row := range (Subject{}).extraRows(report) {
+	for _, row := range (opensslsettings.Subject{}).Rows(report, nil, nil).Extra {
 		if !strings.Contains(row.Name, " in Docker container ") || strings.Contains(row.Reason, "crypto policy") {
 			t.Errorf("row: %+v", row)
 		}
 	}
-	if properties := (Subject{}).MachineProperties(report); !strings.Contains(properties[0].Value, "used by tool in Docker container web; `Groups = P-256`") {
+	if properties := (opensslsettings.Subject{}).MachineProperties(report); !strings.Contains(properties[0].Value, "used by tool in Docker container web; `Groups = P-256`") {
 		t.Errorf("CBOM: %q", properties[0].Value)
+	}
+}
+
+// TestWhoUsesWhichFile: each file is listed once, in order, with each program
+// that uses it once.
+func TestWhoUsesWhichFile(t *testing.T) {
+	folder := t.TempDir()
+	a, b := filepath.Join(folder, "a.cnf"), filepath.Join(folder, "b.cnf")
+	if err := os.WriteFile(a, []byte("x = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	process := func(program, path string) processreport.Process {
+		return processreport.Process{Program: "/bin/" + program, Settings: map[string]string{opensslsettings.ConfigVariable: path}}
+	}
+	report := &hostreport.Report{}
+	started := subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
+		process("z", b), process("z", a), process("c", a), process("z", a), {Program: "/bin/none"},
+	}}}
+	if got := (Collector{}).MarkStarted(report, started); got != nil {
+		t.Errorf("with no settings of OpenSSL's own: %q", got)
+	}
+	files := [][]string{}
+	for _, c := range report.RunningOpenSSLConfigs {
+		files = append(files, append([]string{c.Path}, c.Programs...))
+		if c.Read != (c.Path == a) { // b is not there
+			t.Errorf("%s: read %v", c.Path, c.Read)
+		}
+	}
+	if want := [][]string{{a, "c", "z"}, {b, "z"}}; !reflect.DeepEqual(files, want) {
+		t.Errorf("got %q, want %q", files, want)
+	}
+	report.OpenSSLConfigs = []opensslreport.Config{{}}
+	if got := (Collector{}).MarkStarted(report, started); len(got) != 1 {
+		t.Errorf("with settings of OpenSSL's own: %q", got)
+	}
+	if uses := (Collector{}).StartSettings()[0].UsedBy; !uses(processreport.Program{Name: "node.exe"}) {
+		t.Error("Node.js on Windows has OpenSSL built in")
 	}
 }

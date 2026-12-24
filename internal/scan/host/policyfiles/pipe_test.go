@@ -1,6 +1,6 @@
 //go:build linux || darwin || freebsd
 
-package cryptopolicy
+package policyfiles
 
 import (
 	"os"
@@ -8,13 +8,15 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 )
 
 // TestNamedPipeDoesNotStopTheScan puts a named pipe where the policy's state
 // is read from. Nothing ever writes to it, so opening it would wait for ever.
 func TestNamedPipeDoesNotStopTheScan(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, policyStateFile)
+	path := filepath.Join(root, cryptopolicyreport.StateFile)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}

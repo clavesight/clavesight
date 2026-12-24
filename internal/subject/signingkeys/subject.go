@@ -7,9 +7,8 @@
 // so they are graded with the policy's "software-signing" rules; only their
 // publishers can replace them with post-quantum keys.
 //
-// The readers are in this package's other files (apt.go, rpm.go, pkg.go,
-// efi.go, kernel.go ...); collect.go puts what they read in the report; this
-// file judges it, draws the three sections and adds the CBOM components.
+// Reading them is package collectors/signingkeys. This package judges them, draws
+// the three sections and adds the CBOM components.
 package signingkeys
 
 import (

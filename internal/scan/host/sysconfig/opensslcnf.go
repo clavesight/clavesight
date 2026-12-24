@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
@@ -80,17 +81,6 @@ var tlsSettingNames = map[string]bool{
 	"minprotocol": true, "maxprotocol": true, "protocol": true,
 	"cipherstring": true, "ciphersuites": true, "groups": true, "curves": true,
 	"signaturealgorithms": true, "options": true,
-}
-
-// settingName gives the plain name of a TLS setting. OpenSSL takes capitals
-// and small letters alike, and leaves out whatever is before the first dot,
-// which is there so that a name can be used twice ("TLS.MinProtocol" and
-// "DTLS.MinProtocol").
-func settingName(name string) string {
-	if _, after, dotted := strings.Cut(name, "."); dotted {
-		name = after
-	}
-	return strings.ToLower(name)
 }
 
 // ReadOpenSSLConfig reads openssl.cnf in the folder OpenSSL was built to
@@ -193,7 +183,7 @@ func systemDefaults(sections map[string]map[string]openSSLValue, applications ..
 		}
 		for name, value := range sections[sections[sections[top]["ssl_conf"].text]["system_default"].text] {
 			setting := OpenSSLSetting{Text: name + " = " + value.text, File: value.file}
-			if tlsSettingNames[settingName(name)] && !value.policy && !slices.Contains(defaults, setting) {
+			if tlsSettingNames[opensslrules.SettingName(name)] && !value.policy && !slices.Contains(defaults, setting) {
 				defaults = append(defaults, setting)
 			}
 		}

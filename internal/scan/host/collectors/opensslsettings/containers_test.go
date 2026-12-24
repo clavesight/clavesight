@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
 )
 
 const chain = "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\n"
@@ -81,7 +82,7 @@ func TestImageConfigs(t *testing.T) {
 		library("", "OpenSSL", "/etc/pki/tls"), // this machine's: read with the libraries
 		library(storage+"/base/diff", "OpenSSL", "/etc/pki/tls"), library(storage+"/quiet/diff", "OpenSSL", "/etc/pki/tls"),
 		library(incus, "OpenSSL", "/etc/pki/tls"), library(storage+"/quiet/diff", "OpenSSL", "")}}
-	Subject{}.Collect(report, root, nil)
+	Collector{}.Collect(report, root, nil)
 	got := found(report)
 	slices.Sort(got)
 	want := []string{
@@ -100,14 +101,14 @@ func TestImageConfigs(t *testing.T) {
 	if len(report.Problems) > 0 {
 		t.Errorf("problems: %q", report.Problems)
 	}
-	if paths := (Subject{}).Paths(report); len(paths) != len(want)-2 { // not those mounted
+	if paths := (opensslsettings.Subject{}).Paths(report); len(paths) != len(want)-2 { // not those mounted
 		t.Errorf("paths: %q", paths)
 	}
 	// Six of them rule ML-KEM out.
-	if parts := (Subject{}).Stacks(report); len(parts) != 6 || parts[0].PostQuantum != hostreport.ReadyNo || !strings.Contains(parts[0].Why, "for programs that do not set their own") {
+	if parts := (opensslsettings.Subject{}).Stacks(report); len(parts) != 6 || parts[0].PostQuantum != hostreport.ReadyNo || !strings.Contains(parts[0].Why, "for programs that do not set their own") {
 		t.Errorf("parts: %+v", parts)
 	}
-	if properties := (Subject{}).MachineProperties(report); len(properties) != 6 || !(Subject{}).Present(report) {
+	if properties := (opensslsettings.Subject{}).MachineProperties(report); len(properties) != 6 || !(opensslsettings.Subject{}).Present(report) {
 		t.Errorf("properties: %+v", properties)
 	}
 }
@@ -120,7 +121,7 @@ func TestRunningContainerOwnConfigs(t *testing.T) {
 	program := func(name, conf string, libraries ...string) processreport.Process {
 		p := processreport.Process{Program: "/usr/sbin/" + name, Files: libraries, Settings: map[string]string{}}
 		if conf != "" {
-			p.Settings[configVariable] = conf
+			p.Settings[opensslsettings.ConfigVariable] = conf
 		}
 		return p
 	}
@@ -159,10 +160,10 @@ func TestRunningContainerOwnConfigs(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", test.name, got, test.want)
 		}
 		if len(got) == 1 {
-			if part := (Subject{}).Stacks(report)[0]; part.What != "OpenSSL configuration of app, nginx in web" || part.Item != "web" {
+			if part := (opensslsettings.Subject{}).Stacks(report)[0]; part.What != "OpenSSL configuration of app, nginx in web" || part.Item != "web" {
 				t.Errorf("%s: %+v", test.name, part)
 			}
-			if len((Subject{}).Paths(report)) != 0 {
+			if len((opensslsettings.Subject{}).Paths(report)) != 0 {
 				t.Errorf("%s: a path in a running container is not one of this machine's", test.name)
 			}
 		}
@@ -188,7 +189,7 @@ func TestMountedConfigOfRunningContainer(t *testing.T) {
 	files(t, root, map[string]string{"etc/ssl/openssl.cnf": chain + "Groups = P-256\n"})
 	report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: "/x/overlay2/abc/diff/lib/libcrypto.so.3", ConfigFolder: "/etc/ssl"}},
 		ContainerOpenSSLConfigs: []opensslreport.ContainerConfig{{Path: "/etc/ssl/openssl.cnf", Container: "web", DefaultSettings: []string{"Groups = P-256"}}}}
-	if part := (Subject{}).Stacks(report)[0]; part.What != "OpenSSL configuration in web" {
+	if part := (opensslsettings.Subject{}).Stacks(report)[0]; part.What != "OpenSSL configuration in web" {
 		t.Errorf("not running: %+v", part)
 	}
 	process := processreport.Process{Program: "/usr/sbin/nginx", Files: []string{"/lib/libssl.so.3", "/lib/libcrypto.so.3"}, Settings: map[string]string{}}
@@ -220,7 +221,7 @@ func TestImageIncludedConfigs(t *testing.T) {
 	report := &hostreport.Report{Libraries: []softwarereport.Library{
 		{Name: "OpenSSL", Path: storage + "/base/diff/usr/lib64/libcrypto.so.3", ConfigFolder: "/etc/ssl"},
 		{Name: "OpenSSL", Path: storage + "/base/diff/usr/lib64/libcrypto.so.1.1", ConfigFolder: "/etc/ssl"}}}
-	Subject{}.Collect(report, root, nil)
+	Collector{}.Collect(report, root, nil)
 	got := found(report)
 	slices.Sort(got)
 	want := []string{storage + "/added/diff/etc/ssl/more/a.cnf: Groups = P-256", storage + "/own/diff/etc/ssl/more/b.cnf: MaxProtocol = TLSv1.2"}
