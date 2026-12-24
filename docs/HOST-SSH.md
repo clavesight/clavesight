@@ -127,7 +127,7 @@ Windows'. It is judged like the server, from `ssh_config`, with the rules
 | `Match exec` | no: the command is not run |
 
 The report also lists certificate authorities that the machine-wide
-`ssh_known_hosts` files trust.
+`ssh_known_hosts` files trust, or the files that `GlobalKnownHostsFile` names instead.
 
 ## Images and containers
 

@@ -99,12 +99,11 @@ func collectClients(report *hostreport.Report, root string) {
 				File: other.File, Condition: other.Condition, Value: other.Value,
 			})
 		}
-		// The authorities the machine's known hosts files (ssh reads both)
+		// The authorities the machine's known hosts files (ssh reads them all)
 		// trust to sign host certificates. (Users' own known_hosts files are
 		// not read, as with their ssh config.)
-		for _, name := range []string{"ssh_known_hosts", "ssh_known_hosts2"} {
-			client.HostAuthorities = append(client.HostAuthorities,
-				readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), name), true)...)
+		for _, name := range knownHostsFiles(place.config, config.GlobalKnownHosts) {
+			client.HostAuthorities = append(client.HostAuthorities, readAuthorityKeys(root, name, true)...)
 		}
 		if client.Unreadable != "" {
 			report.Notes = append(report.Notes, "Could not read "+client.Unreadable+
@@ -112,6 +111,25 @@ func collectClients(report *hostreport.Report, root string) {
 		}
 		report.SSHClients = append(report.SSHClients, client)
 	}
+}
+
+// knownHostsFiles gives the machine's known hosts files: those that the setting
+// (GlobalKnownHostsFile) names, or else the two beside the client's settings. A name
+// that starts from a user's home, or from the folder ssh is run in, is left out.
+func knownHostsFiles(config, setting string) []string {
+	folder := path.Dir(filepath.ToSlash(config))
+	if setting == "" {
+		return []string{folder + "/ssh_known_hosts", folder + "/ssh_known_hosts2"}
+	}
+	files := []string{}
+	for _, name := range sysconfig.SSHWords(setting) {
+		// Windows' own settings write its folder this way.
+		name = filepath.ToSlash(strings.Replace(name, "__PROGRAMDATA__", path.Dir(folder), 1))
+		if path.IsAbs(name) || filepath.IsAbs(name) {
+			files = append(files, name)
+		}
+	}
+	return files
 }
 
 // clientKexAnswer judges a KexAlgorithms value of a client's settings: the one

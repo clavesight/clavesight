@@ -127,6 +127,23 @@ func TestAuthorizedKeys(t *testing.T) {
 	}
 }
 
+// A name with a space in it is written in quotes.
+func TestAuthorizedKeysFileInQuotes(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"etc/passwd": "bob:x:1000:1000::/home/bob:/bin/sh\n", "srv/key files/bob": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n"} {
+		full := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a := openssh.ReadAuthorizedKeys(root, `"/srv/key files/%u" .ssh/none`, "", false); a.Keys != 1 || a.Users != 1 {
+		t.Errorf("got %+v", a)
+	}
+}
+
 func TestIsPoorKey(t *testing.T) {
 	p := policy.Default(list.All())
 	for _, c := range []struct {

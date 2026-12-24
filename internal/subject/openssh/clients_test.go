@@ -70,6 +70,29 @@ func TestCollectClient(t *testing.T) {
 	}
 }
 
+// GlobalKnownHostsFile takes the place of the usual files, if it is for every host.
+func TestGlobalKnownHostsFile(t *testing.T) {
+	for config, want := range map[string]string{
+		"": "usual",
+		"GlobalKnownHostsFile \"/srv/known hosts\" /srv/more # note\n":                           "spaced more",
+		"Host a\n GlobalKnownHostsFile /srv/more\n":                                              "usual",
+		"Match final all\n GlobalKnownHostsFile /srv/more\nHost *\n GlobalKnownHostsFile none\n": "",
+		"Match final all\n GlobalKnownHostsFile /srv/more ~/mine\n":                              "more",
+	} {
+		files := map[string]string{clientProgram: "OpenSSH_10.0p2", clientConfig: config}
+		for name, host := range map[string]string{"/etc/ssh/ssh_known_hosts": "usual", "/srv/known hosts": "spaced", "/srv/more": "more"} {
+			files[name] = "@cert-authority " + host + " " + ed25519Key + "\n"
+		}
+		got := []string{}
+		for _, authority := range clientsIn(t, files).SSHClients[0].HostAuthorities {
+			got = append(got, authority.Hosts)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%q: %q, want %q", config, got, want)
+		}
+	}
+}
+
 // TestCollectClientFinal: "Match final" blocks for some hosts count when nothing
 // before them is for every host.
 func TestCollectClientFinal(t *testing.T) {
