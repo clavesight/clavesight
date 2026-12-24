@@ -15,6 +15,9 @@ package servicesettings
 // ML-KEM, 28.1 and 28.2 (11.4) have it only on its own (mlkem768, which hardly any
 // client offers), 28.3 (11.5) has x25519mlkem768 last, and 29.0 (11.7) has it first.
 //
+// All of that is for an Erlang built with OpenSSL 3.5 or later. With an older one
+// even Erlang 29 has classical groups only (libfiles/erlang.go).
+//
 // Not read: advanced.config, which is written in Erlang.
 
 import (
@@ -24,6 +27,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
@@ -53,7 +58,7 @@ var rabbitMQ = service{
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case erlangLibrary:
-			return "has no hybrid group, such as X25519MLKEM768", "run RabbitMQ on Erlang 29 or later"
+			return "has no hybrid group, such as X25519MLKEM768", "run RabbitMQ on Erlang 29 or later, built with OpenSSL 3.5 or later"
 		case rabbitGroups:
 			if !sysconfig.AllowsMLKEM(s.Value) {
 				return noMLKEM, "add `x25519mlkem768` to the list, or remove it, with Erlang 29 or later (an older one may not have that group)"
@@ -126,10 +131,17 @@ func readRabbitMQ(root string) []servicereport.Setting {
 	if page.Value != "" {
 		list(rabbitPageVersions, pageLocal)
 	}
-	if library, version := erlangTLS(root); (messages || page.Value != "") && version != "" && vercmp.Before(version, firstHybridSSL...) {
+	library, version := erlangTLS(root)
+	value := "ssl " + version
+	lacks := version != "" && vercmp.Before(version, firstHybridSSL...)
+	if version != "" && !lacks && cryptoLacksMLKEM(root, path.Dir(library)) {
+		lacks = true
+		value += ", with an OpenSSL older than 3.5"
+	}
+	if lacks && (messages || page.Value != "") {
 		// A page or port that others can reach is enough to count.
 		onlyLocal := (!messages || local) && (page.Value == "" || pageLocal)
-		add(servicereport.Setting{File: library, Name: erlangLibrary, Value: "ssl " + version, Default: true}, onlyLocal)
+		add(servicereport.Setting{File: library, Name: erlangLibrary, Value: value, Default: true}, onlyLocal)
 	}
 	return found
 }
@@ -161,4 +173,15 @@ func erlangTLS(root string) (folder, version string) {
 		return "", ""
 	}
 	return found[0], strings.TrimPrefix(path.Base(found[0]), "ssl-")
+}
+
+// cryptoLacksMLKEM says whether Erlang's cryptography library, in the same folder
+// as its TLS, was built without ML-KEM. It is false if that cannot be told.
+func cryptoLacksMLKEM(root, libraries string) bool {
+	found := rootfs.Glob(root, libraries+"/crypto-*/priv/lib/crypto.so")
+	if len(found) != 1 {
+		return false
+	}
+	contents, err := rootfs.ReadFile(root, found[0], regularfile.MaxProgram)
+	return err == nil && len(contents) > 0 && !libfiles.CryptoHasMLKEM(contents)
 }

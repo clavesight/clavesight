@@ -162,8 +162,40 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		parts = append(parts, part)
 	}
+	parts = append(parts, erlangStacks(report)...)
 	parts = append(parts, libsshStacks(report)...)
 	return append(parts, containerPolicyParts(report)...)
+}
+
+// erlangStacks gives the readiness parts of Erlang's TLS. Its SSH has none, as
+// few programs use it (see the catalogue).
+//
+// Programs do not open the file it was found by, so it counts as used when
+// anything of its Erlang is: the program that runs Erlang is in the same folder.
+func erlangStacks(report *hostreport.Report) []subject.StackPart {
+	parts := []subject.StackPart{}
+	for _, library := range report.Libraries {
+		if library.Name != catalogue.ErlangTLS {
+			continue
+		}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)},
+			File: libfiles.ErlangFolder(library.Path), Folder: true}
+		seen := evidence(library.Name, library.UpstreamVersion, library.LibraryEvidence)
+		switch {
+		case seen.Undecided(catalogue.MLKEM):
+			part.NotKnown("depends on the OpenSSL that Erlang was built with, which could not be told")
+		case catalogue.Of(seen).PrefersClassical():
+			part.NotKnown("has ML-KEM, but puts the classical groups first until Erlang 29, so most connections agree a classical one unless the program using it changes the order")
+		case slices.Contains(library.Capabilities, catalogue.MLKEM):
+			part.Ready("offers X25519MLKEM768 first by default")
+		case vercmp.AtLeast(library.UpstreamVersion, 11, 5):
+			part.NotReady("no ML-KEM: this Erlang was built with an OpenSSL older than 3.5")
+		default:
+			part.NotReady("no ML-KEM before Erlang 28.3 (its ssl " + catalogue.Since(library.Name, catalogue.MLKEM) + ")")
+		}
+		parts = append(parts, part)
+	}
+	return parts
 }
 
 // libsshStacks gives the readiness parts of libssh.

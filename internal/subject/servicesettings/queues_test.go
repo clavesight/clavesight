@@ -30,6 +30,10 @@ func TestRabbitMQ(t *testing.T) {
 	const on = "listeners.ssl.default = 5671\n"
 	expect(t, "an older Erlang", map[string]string{program: "", old: "", main: on}, oldGroups+" default restricts")
 	expect(t, "Erlang 29", map[string]string{program: "", now: "", main: on})
+	const crypto = "/usr/lib/erlang/lib/crypto-5.11/priv/lib/crypto.so"
+	expect(t, "Erlang 29, a new OpenSSL", map[string]string{program: "", now: "", crypto: "atom_mlkem768", main: on})
+	expect(t, "Erlang 29, an old OpenSSL", map[string]string{program: "", now: "", crypto: "x25519", main: on},
+		"Erlang's TLS library ssl 11.8, with an OpenSSL older than 3.5 default restricts")
 	expect(t, "two Erlangs", map[string]string{program: "", now: "", old: "", main: on})
 	expect(t, "no TLS", map[string]string{program: "", old: "", main: "listeners.tcp.default = 5672\nssl_options.versions.1 = tlsv1.2\n"})
 	expect(t, "not installed", map[string]string{old: "", main: on})

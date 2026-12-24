@@ -66,6 +66,10 @@ finds:
   programs, and **wolfSSL** and **Mbed TLS**, found by text their code
   leaves in the program (source paths, cipher suite names). For rustls,
   ML-KEM depends on which crypto provider it was built with;
+- **Erlang's own TLS**, which RabbitMQ and CouchDB use, by the file that describes
+  it (`ssl.app`). It has ML-KEM only if Erlang was built with OpenSSL 3.5 or later,
+  which the names in Erlang's `crypto` library show. Erlang's SSH is listed but not
+  judged, as it comes with every Erlang and few programs use it;
 - **Go programs**, from the build information every Go program carries: the
   Go version, whether it uses TLS, and any settings that undo Go's
   post-quantum defaults, and the `GODEBUG` setting in the

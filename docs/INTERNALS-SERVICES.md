@@ -181,6 +181,7 @@ is a string in its own library: nothing else on disk records it. stunnel's
 default list is a string in its program, and is read from there. Envoy's list has
 ML-KEM from version 1.40, which its program shows by the name of the switch that came
 with it. RabbitMQ uses the TLS library of Erlang, whose folder has its version in its name.
+Whether that Erlang was built with ML-KEM is read from its `crypto` library.
 The settings are saved as written and judged when a report is made, so better
 rules reach saved results. Connecting and reading complete each other: the
 first shows what a running service does, the second names the line to change

@@ -247,7 +247,7 @@ Without a setting, most servers use their library's own list. These differ:
 | PostgreSQL before 18 | upgrade, then set `ssl_groups` |
 | PostgreSQL 18 | set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` |
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
-| RabbitMQ on Erlang before 28.3 | run it on Erlang 29 or later. RabbitMQ uses Erlang's own TLS library, and not OpenSSL |
+| RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
 | Postfix before 3.10 | upgrade to 3.10 or later |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
