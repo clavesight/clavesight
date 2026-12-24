@@ -453,20 +453,22 @@ func fipsProviderAnswer(report *hostreport.Report, openssl softwarereport.Librar
 	return hostreport.ReadyNo, fipsProviderPhrase + " was not found in its provider folder"
 }
 
+// compiledWithout is the reason for a copy whose version could have ML-KEM. That is
+// settled when it is compiled: installing another library does not add it.
+const compiledWithout = "this copy was compiled without ML-KEM support"
+
 // noMLKEMWhy says why a library version has no ML-KEM.
 func noMLKEMWhy(library softwarereport.Library) string {
 	if (catalogue.Abilities{Primitives: library.Primitives}).BuiltWithout() {
-		return "built without ML-KEM (no leancrypto or liboqs)"
+		return compiledWithout
 	}
 	switch library.Name {
 	case "Mbed TLS":
 		return "this Mbed TLS has no ML-KEM or ML-DSA (no release has them yet)"
-	case "Botan":
-		return "built without ML-KEM"
+	case "Botan", "wolfSSL":
+		return compiledWithout
 	case "AWS-LC":
 		return "no ML-KEM before AWS-LC 1.36"
-	case "wolfSSL":
-		return "built without ML-KEM (a build option)"
 	}
 	return "no ML-KEM before " + library.Name + " " + catalogue.Since(library.Name, catalogue.MLKEM)
 }

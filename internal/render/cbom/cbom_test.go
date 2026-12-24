@@ -1182,7 +1182,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		GoPrograms: []goreport.Program{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
 			Capabilities: []string{}, CryptoModules: []string{}}},
 		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyPartly, hostreport.AnswerSSH, hostreport.ReadyYes), Parts: []hostreport.PQPart{
-			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "built without ML-KEM"}}},
+			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "this copy was compiled without ML-KEM support"}}},
 	}
 	bom := BuildHost(list.All(), report)
 	byRef := map[string]Component{}
