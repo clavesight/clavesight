@@ -106,9 +106,10 @@ variables and IP addresses cannot be sent, and are listed as skipped.
 ### Services in containers
 
 On Linux, as root, Clavesight checks the services in running containers too,
-with their own settings files. They are marked "in *container*". The cause of
-a problem is worked out only for Traefik, whose TLS options Clavesight reads in
-running containers, with or without `--probe-services`.
+with their own settings files. They are marked "in *container*".
+
+Their [TLS settings](#services-tls-settings) are read as well, with or without
+`--probe-services`, so the report can name the line that holds a service back.
 
 In Kubernetes, Traefik's TLS options can also be `TLSOption` resources, which are
 kept in the cluster and not in files. Clavesight does not read them. If a Traefik
@@ -189,7 +190,8 @@ reported as not TLS.
 
 ## Services' TLS settings
 
-These are read on Linux and FreeBSD, whether or not the service is running:
+These are read on Linux and FreeBSD, whether or not the service is running. On Linux,
+as root, Clavesight also reads them for the services that run in containers.
 
 | Service | Settings read |
 | --- | --- |
@@ -284,6 +286,10 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **A service that turns away every known name** is listed as not checked.
 - **Settings are not matched to ports or names:** every `server` or
   `<VirtualHost>` block counts, even one that is overridden.
+- **Settings files are looked for in their usual places,** which include those of
+  Docker's official images. A file somewhere else that a service was told of when it
+  started is missed, except Traefik's. The connection check still shows what such a
+  service accepts.
 - **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.

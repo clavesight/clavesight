@@ -182,3 +182,52 @@ func TestTraefikConfigFile(t *testing.T) {
 		}
 	}
 }
+
+// Services in containers: those that run, with the container's own files, and judged
+// apart from the machine's and other containers'.
+func TestServicesInContainers(t *testing.T) {
+	t.Parallel()
+	const (
+		curve = "server {\n  listen 443 ssl;\n  ssl_ecdh_curve X25519;\n}\n"
+		httpd = "Listen 443\nInclude conf/extra/tls.conf\n"
+	)
+	container := func(name string, programs []string, files map[string]string) subject.StartedContainer {
+		root := t.TempDir()
+		for file, text := range files {
+			write(t, root, file, text)
+		}
+		processes := []processreport.Process{}
+		for _, program := range programs {
+			processes = append(processes, processreport.Process{Program: program})
+		}
+		return subject.StartedContainer{Name: name, Root: root, Result: processreport.Result{Processes: processes}}
+	}
+	nginxFiles := map[string]string{"/usr/sbin/nginx": "", "/etc/nginx/nginx.conf": curve}
+	report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{
+		container("web", []string{"/bin/sh", "/usr/sbin/nginx", "/usr/sbin/nginx"}, nginxFiles),
+		container("web2", []string{"/usr/sbin/nginx"}, nginxFiles),
+		container("not running", []string{"/bin/sh"}, nginxFiles),
+		container("httpd", []string{"/usr/local/apache2/bin/httpd"}, map[string]string{"/usr/local/apache2/bin/httpd": "",
+			"/usr/local/apache2/conf/httpd.conf": httpd, "/usr/local/apache2/conf/extra/tls.conf": "SSLProtocol TLSv1.2\n"}),
+		container("haproxy", []string{"/usr/local/sbin/haproxy"}, map[string]string{"/usr/local/sbin/haproxy": "",
+			"/usr/local/etc/haproxy/haproxy.cfg": "frontend f\n  bind :443 ssl crt /c.pem curves X25519\n"}),
+		container("pg17", []string{"/usr/local/bin/postgres"}, map[string]string{"/usr/local/bin/postgres": "",
+			"/var/lib/postgresql/data/PG_VERSION": "17\n", "/var/lib/postgresql/data/postgresql.conf": "listen_addresses = '*'\nssl = on\n"}),
+		container("pg19", []string{"/usr/local/bin/postgres"}, map[string]string{"/usr/local/bin/postgres": "",
+			"/var/lib/postgresql/19/docker/PG_VERSION": "19\n", "/var/lib/postgresql/19/docker/postgresql.conf": "listen_addresses = '*'\nssl = on\n"}),
+	}})
+	want := []string{
+		"ssl_ecdh_curve X25519 /etc/nginx/nginx.conf line 3 in web",
+		"ssl_ecdh_curve X25519 /etc/nginx/nginx.conf line 3 in web2",
+		"sslprotocol TLSv1.2 /usr/local/apache2/conf/extra/tls.conf line 1 in httpd",
+		"bind curves X25519 /usr/local/etc/haproxy/haproxy.cfg line 2 in haproxy",
+		"ssl_ecdh_curve prime256v1 /var/lib/postgresql/data/postgresql.conf in pg17",
+		"ssl_groups X25519:prime256v1 /var/lib/postgresql/19/docker/postgresql.conf in pg19",
+	}
+	if got := listed(report); !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if got := len(Restrictions(report)); got != len(want) {
+		t.Errorf("%d of the %d are held against the machine", got, len(want))
+	}
+}
