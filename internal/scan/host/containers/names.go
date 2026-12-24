@@ -46,6 +46,27 @@ type Image struct {
 	Container bool
 }
 
+// ImagesWith gives the images, and the containers with files of their own, and for
+// each of the paths that is in none of them its folder as an image of one layer: a
+// container that is one folder (Incus) is in no list, nor is a layer that nothing
+// explains.
+func (n *Names) ImagesWith(paths []string) []Image {
+	images := append([]Image{}, n.Images...)
+	listed := map[string]bool{}
+	for _, image := range images {
+		for _, layer := range image.Layers {
+			listed[layer] = true
+		}
+	}
+	for _, path := range paths {
+		if top := Top(path); top != "" && !listed[top] {
+			listed[top] = true
+			images = append(images, Image{Layers: []string{top}})
+		}
+	}
+	return images
+}
+
 // Read collects the layer folders. root is "/" except in tests.
 func Read(root string) *Names {
 	n := &Names{folders: map[string][]string{}}

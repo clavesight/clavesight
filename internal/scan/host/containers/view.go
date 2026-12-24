@@ -133,6 +133,30 @@ func (v *View) Locate(path string) string {
 	return filepath.Join(v.root, found, filepath.Join(done...))
 }
 
+// Place gives where on this machine the file or link called path is: links in the
+// folders it is in are followed, and it itself is not. It tells which layer's
+// openssl.cnf is used, say, where Locate tells which file that leads to. "" if there
+// is none.
+func (v *View) Place(path string) string {
+	folder := v.Locate(filepath.ToSlash(filepath.Dir(path)))
+	inside := filepath.ToSlash(folder)
+	for _, layer := range v.layers {
+		top := filepath.ToSlash(filepath.Join(v.root, layer))
+		if inside == top || strings.HasPrefix(inside, top+"/") {
+			inside = strings.Trim(strings.TrimPrefix(inside, top), "/")
+			done := []string{}
+			if inside != "" {
+				done = strings.Split(inside, "/")
+			}
+			if layer, info := v.lookup(done, filepath.Base(path)); info != nil {
+				return filepath.Join(v.root, layer, inside, filepath.Base(path))
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
 // refused gives the place of name in the folder done if this user may not look
 // for it there, and "" otherwise.
 func (v *View) refused(done []string, name string) string {

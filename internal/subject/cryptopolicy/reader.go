@@ -88,7 +88,13 @@ const (
 // on a system without crypto policies. Back-end files that are missing
 // leave their settings empty.
 func Read(root string) (*Policy, error) {
-	state, err := regularfile.Read(filepath.Join(root, policyStateFile))
+	return readFrom(func(name string) string { return filepath.Join(root, name) })
+}
+
+// readFrom is Read for files that are found by locate, which gives where on this
+// machine to read a file: a container's links have to be followed inside it.
+func readFrom(locate func(name string) string) (*Policy, error) {
+	state, err := regularfile.Read(locate(policyStateFile))
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -101,7 +107,7 @@ func Read(root string) (*Policy, error) {
 	parts := strings.Split(policy.Name, ":")
 	policy.Base, policy.SubPolicies = parts[0], parts[1:]
 
-	if data, err := regularfile.Read(filepath.Join(root, opensslBackEndFile)); err == nil {
+	if data, err := regularfile.Read(locate(opensslBackEndFile)); err == nil {
 		policy.OpenSSLSettingsFile = opensslBackEndFile
 		settings := keyValues(string(data), "=")
 		policy.TLSMinProtocol = settings["TLS.MinProtocol"]
@@ -119,7 +125,7 @@ func Read(root string) (*Policy, error) {
 	}
 
 	for _, file := range []string{opensshServerFile, opensshServerFileV1} {
-		data, err := regularfile.Read(filepath.Join(root, file))
+		data, err := regularfile.Read(locate(file))
 		if err != nil {
 			continue
 		}
@@ -132,19 +138,19 @@ func Read(root string) (*Policy, error) {
 		policy.SSHServerMACs = commaList(settings["MACs"])
 		break
 	}
-	readOtherBackEnds(root, policy)
+	readOtherBackEnds(locate, policy)
 	return policy, nil
 }
 
 // readOtherBackEnds reads the files for GnuTLS, NSS, libssh and the OpenSSH
 // client. Files that are missing leave their settings empty.
-func readOtherBackEnds(root string, policy *Policy) {
+func readOtherBackEnds(locate func(name string) string, policy *Policy) {
 	policy.GnuTLSGroups, policy.NSSAllowed, policy.LibsshKeyExchange, policy.SSHClientKeyExchange =
 		[]string{}, []string{}, []string{}, []string{}
 
 	// GnuTLS repeats a line for each value:
 	//   tls-enabled-group = GROUP-X25519-MLKEM768
-	if data, err := regularfile.Read(filepath.Join(root, gnutlsBackEndFile)); err == nil {
+	if data, err := regularfile.Read(locate(gnutlsBackEndFile)); err == nil {
 		policy.GnuTLSSettingsFile = gnutlsBackEndFile
 		for _, line := range strings.Split(string(data), "\n") {
 			key, value, found := strings.Cut(strings.TrimSpace(line), "=")
@@ -158,7 +164,7 @@ func readOtherBackEnds(root string, policy *Policy) {
 	// NSS has one long line:
 	//   config="disallow=ALL allow=HMAC-SHA256:mlkem768x25519:SECP256R1:..."
 	// "disallow=ALL" first makes the allow list the whole answer.
-	if data, err := regularfile.Read(filepath.Join(root, nssBackEndFile)); err == nil {
+	if data, err := regularfile.Read(locate(nssBackEndFile)); err == nil {
 		policy.NSSSettingsFile = nssBackEndFile
 		for _, line := range strings.Split(string(data), "\n") {
 			_, config, found := strings.Cut(line, "config=")
@@ -175,12 +181,12 @@ func readOtherBackEnds(root string, policy *Policy) {
 		}
 	}
 
-	if data, err := regularfile.Read(filepath.Join(root, libsshBackEndFile)); err == nil {
+	if data, err := regularfile.Read(locate(libsshBackEndFile)); err == nil {
 		policy.LibsshSettingsFile = libsshBackEndFile
 		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
 		policy.LibsshKeyExchange, policy.LibsshKeyExchangeSet = commaList(kex), set
 	}
-	if data, err := regularfile.Read(filepath.Join(root, opensshClientFile)); err == nil {
+	if data, err := regularfile.Read(locate(opensshClientFile)); err == nil {
 		policy.SSHClientSettingsFile = opensshClientFile
 		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
 		policy.SSHClientKeyExchange, policy.SSHClientKexSet = commaList(kex), set

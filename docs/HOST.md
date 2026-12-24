@@ -161,6 +161,13 @@ An image is judged by the files a container made from it would see. A copy that
 a later step of the image's build deleted or replaced does not count. Its
 `openssl.cnf` counts too, if it leaves every connection without ML-KEM or TLS 1.3.
 
+An image of the Red Hat family also has a crypto policy of its own, whatever the
+machine's is. RHEL 9's and AlmaLinux 9's images have an OpenSSL that knows ML-KEM and
+a policy that does not allow it, so they are not ready. Where images share a library
+and their policies differ, the policy that rules ML-KEM out has a row of its own.
+On Linux, as root, Clavesight also reads the policy of each running container.
+Podman replaces it on a machine in FIPS mode.
+
 As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
 their [services](HOST-SERVICES.md).

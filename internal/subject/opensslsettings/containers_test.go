@@ -82,7 +82,7 @@ func TestImageConfigs(t *testing.T) {
 	want := []string{
 		storage + "/bad/diff/etc/pki/tls/openssl.cnf: Groups = P-256",
 		storage + "/base/diff/etc/pki/tls/openssl.cnf: MinProtocol = TLSv1.2",
-		storage + "/link/diff/etc/moved/o.cnf: Groups = X25519",
+		storage + "/link/diff/etc/pki/tls/openssl.cnf: Groups = X25519",
 		storage + "/mended/diff/etc/pki/tls/openssl.cnf: Groups = X25519MLKEM768",
 		storage + "/own/diff/etc/pki/tls/openssl.cnf: MaxProtocol = TLSv1.2",
 		incus + "/etc/pki/tls/openssl.cnf: Groups = P-384",

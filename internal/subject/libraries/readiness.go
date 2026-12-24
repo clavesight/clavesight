@@ -58,6 +58,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// they follow neither the crypto policy nor (as far as is known)
 		// FIPS mode.
 		inLibraryFolder := library.FoundBy == "library folder"
+		inImage := imagePolicyAnswer(report, library) // containerpolicy.go
 		switch {
 		case !vercmp.Readable(library.UpstreamVersion) && !catalogue.ByFile(library.Name):
 			part.NotKnown("version not known")
@@ -65,11 +66,13 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			part.NotKnown("only its file tells whether it was built with ML-KEM, and that was not read")
 		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady(noMLKEMWhy(library))
-		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS).allowed:
-			part.NotReadyBySettings(libraryPolicyAllows(report, library.Name, policyTLS).why)
+		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report.CryptoPolicy, library.Name, policyTLS).allowed:
+			part.NotReadyBySettings(libraryPolicyAllows(report.CryptoPolicy, library.Name, policyTLS).why)
+		case inImage.said && !inImage.allowed:
+			part.NotReadyBySettings(inImage.why)
 		case inLibraryFolder && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, library):
 			part.PostQuantum, part.Why = fipsProviderAnswer(report, library)
-		case library.Name == "GnuTLS" && !(inLibraryFolder && followsPolicy(report, library)):
+		case library.Name == "GnuTLS" && !(inLibraryFolder && followsPolicy(report, library)) && !inImage.said && !inImage.differ:
 			// GnuTLS has its ML-KEM groups but none in its default
 			// priorities, so without a crypto policy that adds them it
 			// offers none (tried with Arch's 3.8.14, December 2026; the
@@ -103,7 +106,12 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			switch {
 			case inLibraryFolder && followsPolicy(report, library):
 				part.Why += policyAllowsPhrase
-				part.RestsOn = libraryPolicyAllows(report, library.Name, policyTLS).restsOn
+				part.RestsOn = libraryPolicyAllows(report.CryptoPolicy, library.Name, policyTLS).restsOn
+			case inImage.said:
+				part.Why += policyAllowsPhrase
+				part.RestsOn = inImage.restsOn
+			case inImage.differ:
+				part.Why += policiesDifferPhrase
 			case report.CryptoPolicy != nil:
 				// A machine with a crypto policy: say that this copy does
 				// not follow it, so a reader does not take its silence for
@@ -153,7 +161,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		parts = append(parts, part)
 	}
-	return append(parts, libsshStacks(report)...)
+	parts = append(parts, libsshStacks(report)...)
+	return append(parts, containerPolicyParts(report)...)
 }
 
 // libsshStacks gives the readiness parts of libssh.
@@ -170,10 +179,16 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 			part.NotKnown("version not known")
 		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady("libssh has post-quantum key exchange only from " + catalogue.Since(library.Name, catalogue.MLKEM))
-		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH).allowed:
-			part.NotReadyBySettings(libraryPolicyAllows(report, "libssh", policySSH).why)
+		case imagePolicyAnswer(report, library).said:
+			allows := imagePolicyAnswer(report, library)
+			if part.Ready(allows.why); !allows.allowed {
+				part.NotReadyBySettings(allows.why)
+			}
+			part.RestsOn = allows.restsOn
+		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report.CryptoPolicy, "libssh", policySSH).allowed:
+			part.NotReadyBySettings(libraryPolicyAllows(report.CryptoPolicy, "libssh", policySSH).why)
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
-			allows := libraryPolicyAllows(report, "libssh", policySSH)
+			allows := libraryPolicyAllows(report.CryptoPolicy, "libssh", policySSH)
 			part.Ready(allows.why)
 			part.RestsOn = allows.restsOn
 		default:
@@ -287,8 +302,7 @@ func policyAllowsTLSOrSSH(policy *cryptopolicyreport.Policy, protocol string) po
 // match OpenSSL's: on AlmaLinux 10 libssh has mlkem768x25519-sha256 and
 // the OpenSSH server does not). Without one, the answer for OpenSSL (TLS)
 // or the OpenSSH server (libssh), given as fallback, stands in.
-func libraryPolicyAllows(report *hostreport.Report, library string, fallback policyAnswer) policyAnswer {
-	policy := report.CryptoPolicy
+func libraryPolicyAllows(policy *cryptopolicyreport.Policy, library string, fallback policyAnswer) policyAnswer {
 	if policy != nil {
 		switch {
 		case library != "libssh" && !policy.AllowsTLS13():
@@ -361,6 +375,9 @@ const (
 	fipsProviderPhrase  = "FIPS mode: its FIPS provider"
 	policyAllowsPhrase  = ", and the crypto policy allows it"
 	policyIgnoredPhrase = ", and it does not follow the crypto policy"
+
+	// For a library in images whose own policies differ (containerpolicy.go).
+	policiesDifferPhrase = ", but only some of the images that have it have a crypto policy that allows it"
 )
 
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its

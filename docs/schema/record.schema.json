@@ -885,6 +885,57 @@
       ],
       "type": "object"
     },
+    "cryptopolicyreport.InContainers": {
+      "description": "The crypto policy of an image or a running container.",
+      "properties": {
+        "container": {
+          "description": "The running container; absent for an image.",
+          "type": "string"
+        },
+        "libraries": {
+          "description": "The libraries that follow the policy and that programs of the running container had loaded.",
+          "items": {
+            "examples": [
+              "OpenSSL",
+              "GnuTLS",
+              "NSS",
+              "libssh"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "openssl_configs": {
+          "description": "The openssl.cnf files that bring an image's policy in, without which OpenSSL takes no notice of it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The file that names the policy: its place on the machine for an image's, and in the container for a running container's.",
+          "type": "string"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cryptopolicyreport.Policy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The policy."
+        }
+      },
+      "required": [
+        "libraries",
+        "openssl_configs",
+        "path",
+        "policy"
+      ],
+      "type": "object"
+    },
     "cryptopolicyreport.Policy": {
       "description": "Red Hat's system-wide crypto policy.",
       "properties": {
@@ -2239,6 +2290,13 @@
           },
           "type": "array"
         },
+        "container_crypto_policies": {
+          "description": "The crypto policies of images, and of running containers whose policy is not their image's.",
+          "items": {
+            "$ref": "#/$defs/cryptopolicyreport.InContainers"
+          },
+          "type": "array"
+        },
         "container_folders": {
           "description": "Which folders in this report's paths belong to a container or image.",
           "items": {
@@ -2597,6 +2655,7 @@
         "certificate_files",
         "certificate_files_left_out",
         "certificates",
+        "container_crypto_policies",
         "container_folders",
         "container_openssl_configs",
         "coverage",

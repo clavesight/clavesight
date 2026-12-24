@@ -34,14 +34,14 @@ func (m *Matcher) Same(root, program, path string) bool {
 		theirs.Size() == ours.Size() && theirs.ModTime().Equal(ours.ModTime())
 }
 
-// look gives what is known of a regular file, nil if there is none. A link is not
-// followed: in a container it could lead out of it.
+// look gives what is known of a file, nil if there is none. A link is not followed,
+// as in a container it could lead out of it: two links are compared as links.
 func (m *Matcher) look(path string) fs.FileInfo {
 	if info, done := m.known[path]; done {
 		return info
 	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() {
+	if err != nil || info.IsDir() {
 		info = nil
 	}
 	if m.known == nil {

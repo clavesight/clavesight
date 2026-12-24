@@ -44,21 +44,11 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 		return
 	}
 	reader := &imageReader{report: report, root: root, seen: map[string]bool{}}
-	images := containers.Read(root).Images
-	listed := map[string]bool{}
-	for _, image := range images {
-		for _, layer := range image.Layers {
-			listed[layer] = true
-		}
-	}
-	// A container that is one folder (Incus) is in no list, nor is a layer that
-	// nothing explains.
+	paths := []string{}
 	for _, library := range libraries {
-		if top := containers.Top(library.Path); !listed[top] {
-			listed[top] = true
-			images = append(images, containers.Image{Layers: []string{top}})
-		}
+		paths = append(paths, library.Path)
 	}
+	images := containers.Read(root).ImagesWith(paths)
 	for _, image := range images {
 		for _, library := range libraries {
 			if !image.Container && slices.Contains(image.Layers, containers.Top(library.Path)) {
@@ -95,18 +85,21 @@ type imageReader struct {
 	report *hostreport.Report
 	root   string
 	seen   map[string]bool
-	places []string // the names looked for, and those they led to
+	places []string // the names looked for, and those that links in folders led to
 }
 
 // read reads the file that a container made from the image would find under a name.
 func (r *imageReader) read(image containers.Image, name string) {
 	r.place(name)
-	real := image.View(r.root).Locate(name)
-	if r.seen[real] {
+	view := image.View(r.root)
+	// The report has the place of the name, and not of what it leads to: a layer
+	// above can replace the link and leave the other file, which is then unused.
+	place, real := view.Place(name), view.Locate(name)
+	if place == "" || r.seen[place] {
 		return
 	}
-	r.seen[real] = true
-	at := filepath.ToSlash(real)
+	r.seen[place] = true
+	at := filepath.ToSlash(place)
 	if !rootfs.OwnMachine(r.root) {
 		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
 	}
@@ -164,8 +157,9 @@ func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		real := rootfs.Locate(container.Root, name)
-		inside := strings.TrimPrefix(filepath.ToSlash(real), filepath.ToSlash(container.Root))
+		view := containers.Rooted(container.Root)
+		real := view.Locate(name)
+		inside := strings.TrimPrefix(filepath.ToSlash(view.Place(name)), filepath.ToSlash(container.Root))
 		if slices.ContainsFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
 			return c.Container == "" && container.Is(inside, c.Path)
 		}) {

@@ -93,6 +93,9 @@ type Report struct {
 	// has one.
 	CryptoPolicy *cryptopolicyreport.Policy `json:"crypto_policy"`
 
+	// ContainerCryptoPolicies are those of images and running containers.
+	ContainerCryptoPolicies []cryptopolicyreport.InContainers `json:"container_crypto_policies"`
+
 	// SSHServers are the OpenSSH server settings files found.
 	SSHServers []opensshreport.Server `json:"ssh_servers"`
 	// SSHClients are the OpenSSH clients found, with their ssh_config.

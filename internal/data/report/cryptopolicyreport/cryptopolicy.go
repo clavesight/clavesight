@@ -51,6 +51,26 @@ type Policy struct {
 	Files []string `json:"files"`
 }
 
+// InContainers is the crypto policy of an image or a container.
+type InContainers struct {
+	// Path is the file that names the policy: its place on the machine for an
+	// image's, and in the container for a running container's.
+	Path string `json:"path"`
+
+	// Container names the running container, whose policy is not its image's: it
+	// was changed there, or something is mounted over it (Podman does so on a
+	// machine in FIPS mode). Libraries are those its programs have loaded that
+	// follow the policy. Both are empty for an image.
+	Container string   `json:"container,omitempty"`
+	Libraries []string `json:"libraries"`
+
+	// OpenSSLConfigs are the openssl.cnf files that bring this policy in, for an
+	// image. OpenSSL takes no notice of a policy without one.
+	OpenSSLConfigs []string `json:"openssl_configs"`
+
+	Policy *Policy `json:"policy"`
+}
+
 // AllowsTLS13 says whether the policy leaves TLS 1.3 on, without which there
 // is no post-quantum key exchange in TLS, whatever groups it lists. A policy
 // that names no versions has not switched it off.
@@ -72,3 +92,7 @@ const (
 	PartPolicyLibsshKex    = "crypto_policy_libssh_kex"
 	PartPolicySSHClientKex = "crypto_policy_ssh_client_kex"
 )
+
+// Followers are the TLS and SSH libraries, by the names the report gives them, that
+// follow the crypto policy when they come from the distribution.
+var Followers = []string{"OpenSSL", "GnuTLS", "NSS", "libssh"}
