@@ -290,6 +290,27 @@ func TestNetworkServices(t *testing.T) {
 	write(t, root, "/srv/tls/turn.pem", cert("turn.example.test"))
 	write(t, root, "/srv/tls/turn.key", key)
 
+	// stunnel, for all its services and for one of them.
+	write(t, root, "/etc/stunnel/mail.conf", []byte("cert = /srv/tls/stunnel.pem\nkey = /srv/tls/stunnel.key\n[imaps]\naccept = 993\nconnect = 143\n"))
+	write(t, root, "/etc/stunnel/web.conf", []byte("[web]\naccept = 8443\ncert = /srv/tls/stunnel-web.pem\nkey = /srv/tls/stunnel.key\n"))
+	write(t, root, "/srv/tls/stunnel.pem", cert("stunnel.example.test"))
+	write(t, root, "/srv/tls/stunnel-web.pem", cert("stunnel-web.example.test"))
+	write(t, root, "/srv/tls/stunnel.key", key)
+
+	// lighttpd names its files with a variable.
+	write(t, root, "/etc/lighttpd/lighttpd.conf", []byte("var.tls = \"/srv/tls\"\nssl.pemfile = tls + \"/lighttpd.pem\"\nssl.privkey = tls + \"/lighttpd.key\"\n"))
+	write(t, root, "/srv/tls/lighttpd.pem", cert("lighttpd.example.test"))
+	write(t, root, "/srv/tls/lighttpd.key", key)
+
+	// Redis: names under the folder it works in. Valkey: a client's too.
+	write(t, root, "/etc/redis/redis.conf", []byte("dir /var/lib/redis\ntls-port 6379\ntls-cert-file tls/redis.pem\ntls-key-file tls/redis.key\n"))
+	write(t, root, "/var/lib/redis/tls/redis.pem", cert("redis.example.test"))
+	write(t, root, "/var/lib/redis/tls/redis.key", key)
+	write(t, root, "/etc/valkey/valkey.conf", []byte("tls-cert-file /srv/tls/valkey.pem\ntls-key-file /srv/tls/valkey.key\ntls-client-cert-file /srv/tls/valkey-client.pem\ntls-client-key-file /srv/tls/valkey.key\n"))
+	write(t, root, "/srv/tls/valkey.pem", cert("valkey.example.test"))
+	write(t, root, "/srv/tls/valkey-client.pem", cert("valkey-client.example.test"))
+	write(t, root, "/srv/tls/valkey.key", key)
+
 	// Prosody's certs folder, with both layouts.
 	write(t, root, "/etc/prosody/prosody.cfg.lua", []byte("VirtualHost \"a.example.test\"\n"))
 	write(t, root, "/etc/prosody/certs/a.example.test.crt", cert("a.example.test"))
@@ -304,6 +325,8 @@ func TestNetworkServices(t *testing.T) {
 	for name, service := range map[string]string{
 		"a.example.test": "Prosody", "b.example.test": "Prosody", "mqtt.example.test": "Mosquitto", "turn.example.test": "coturn", "ftp.example.test": "vsftpd", "proftpd.example.test": "ProFTPD",
 		"smb.example.test": "Samba", "squid.example.test": "Squid", "mysql.example.test": "MariaDB/MySQL",
+		"stunnel.example.test": "stunnel", "stunnel-web.example.test": "stunnel", "lighttpd.example.test": "lighttpd",
+		"redis.example.test": "Redis", "valkey.example.test": "Valkey", "valkey-client.example.test": "Valkey",
 	} {
 		own, ok := got[name]
 		if !ok || len(own.Services) != 1 || own.Services[0].Service != service || own.Key != KeyFile {
