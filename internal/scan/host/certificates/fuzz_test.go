@@ -29,6 +29,12 @@ func FuzzCertificateFile(f *testing.F) {
 	f.Add(certificate)
 	f.Add(append(certPEM(f, "Fuzz CA", true), certificate...))
 	f.Add(block.Bytes)
+	// A PKCS #7 list, made with "openssl crl2pkcs7 -nocrl".
+	if list, err := os.ReadFile(filepath.Join("testdata", "two.p7b")); err != nil {
+		f.Fatal(err)
+	} else {
+		f.Add(list)
+	}
 	folder := f.TempDir()
 	f.Fuzz(func(t *testing.T, data []byte) {
 		for _, name := range []string{"server.pem", "server.crt", "store.p12", "store.jks"} {

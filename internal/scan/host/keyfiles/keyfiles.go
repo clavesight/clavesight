@@ -39,6 +39,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -78,6 +79,11 @@ type Key struct {
 	// PEM is true for a key in PEM text, which other blocks (certificates)
 	// may follow in the same file.
 	PEM bool
+
+	// Before is the text of the certificates that come before the key in its
+	// file, as PEM ("" for none, and only from Describe): what follows the key
+	// is not read, as the key would have to be.
+	Before string
 }
 
 // The values of Key.Encrypted.
@@ -120,13 +126,18 @@ func Describe(path string) (Key, error) {
 			}
 		}
 	}
-	return Read(path)
+	return read(path, true)
 }
 
 // Read describes a key file from its public part, reading it a byte at a
 // time and stopping before the secret. ErrNotKey means it is not a key in
 // a known form (a certificate, say).
-func Read(path string) (Key, error) {
+func Read(path string) (Key, error) { return read(path, false) }
+
+// read is Read. pastCertificates also looks for the key behind certificates at
+// the start of the file, which is slow in a long list of them, and so only for
+// a file whose name says that it is a key.
+func read(path string, pastCertificates bool) (Key, error) {
 	if err := regularfile.Check(path); err != nil {
 		return Key{}, err
 	}
@@ -138,7 +149,7 @@ func Read(path string) (Key, error) {
 	if info, err := file.Stat(); err != nil || info.Size() > maxFile || info.Size() == 0 {
 		return Key{}, ErrNotKey
 	}
-	key, err := readKey(&fileBytes{file: file})
+	key, err := readKey(&fileBytes{file: file, pastCertificates: pastCertificates})
 	if err == io.EOF || err == io.ErrUnexpectedEOF || err == errEndOfBlock {
 		err = ErrNotKey // it ended too soon: damaged, or not a key
 	}
@@ -196,11 +207,43 @@ func readPEM(f *fileBytes, line string) (Key, error) {
 	return key, err
 }
 
+// certificateLabels are the labels of the certificates that may come before a
+// key.
+var certificateLabels = []string{"CERTIFICATE", "TRUSTED CERTIFICATE"}
+
+// passCertificates reads the certificates at the start of a file, the first of
+// which has begun, up to the BEGIN line of something else. It gives their text
+// and that line.
+func passCertificates(f *fileBytes, label string) (text, next string, err error) {
+	var kept strings.Builder
+	line := "-----BEGIN " + label + "-----"
+	for {
+		kept.WriteString(line + "\n")
+		if line, err = f.line(); err != nil {
+			return "", "", err
+		}
+		line = strings.TrimSpace(line)
+		if other, begins := strings.CutPrefix(line, "-----BEGIN "); begins && !slices.Contains(certificateLabels, strings.TrimSuffix(other, "-----")) {
+			return kept.String(), line, nil
+		}
+	}
+}
+
 // readPEMKey does readPEM's work.
 func readPEMKey(f *fileBytes, line string) (Key, error) {
 	label, err := beginLabel(f, line)
 	if err != nil {
 		return Key{}, err
+	}
+	if f.pastCertificates && slices.Contains(certificateLabels, label) {
+		before, next, err := passCertificates(f, label)
+		if err != nil {
+			return Key{}, err
+		}
+		f.pastCertificates = false
+		key, err := readPEMKey(f, next)
+		key.Before = before
+		return key, err
 	}
 
 	// "openssl ecparam -genkey" writes the curve in a block of its own

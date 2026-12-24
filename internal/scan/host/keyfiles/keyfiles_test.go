@@ -633,3 +633,45 @@ func TestNearMisses(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyBehindCertificates: a file named as a key may start with its
+// certificates. They are kept as they are, and the key is described as if it
+// stood alone, stopping before its secret. Read, for other names, stops at the
+// first certificate.
+func TestKeyBehindCertificates(t *testing.T) {
+	private, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	der, _ := x509.MarshalPKCS8PrivateKey(private)
+	certificate := pemFile("CERTIFICATE", []byte("not looked at here"))
+	trusted := pemFile("TRUSTED CERTIFICATE", []byte("nor this"))
+	key := pemFile("PRIVATE KEY", der)
+	for name, test := range map[string]struct {
+		before []byte
+		is     bool
+	}{
+		"one":         {certificate, true},
+		"two kinds":   {append(append([]byte{}, certificate...), trusted...), true},
+		"none":        {nil, true},
+		"another one": {append(append([]byte{}, certificate...), pemFile("PUBLIC KEY", []byte("x"))...), false},
+	} {
+		content := append(append([]byte{}, test.before...), key...)
+		path := filepath.Join(t.TempDir(), "site.key")
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Describe(path)
+		if (err == nil) != test.is {
+			t.Errorf("%s: error %v", name, err)
+		}
+		if test.is && (got.Before != string(test.before) || got.Algorithm != "ECDSA" || got.Curve != "P-256" || !got.PEM) {
+			t.Errorf("%s: %+v", name, got)
+		}
+		if _, err := Read(path); (err == nil) != (test.before == nil) {
+			t.Errorf("%s: Read gave %v", name, err)
+		}
+		counter := &countingReader{reader: bytes.NewReader(content)}
+		readKey(&fileBytes{file: counter, pastCertificates: true})
+		if limit := len(test.before) + 120; counter.count > limit {
+			t.Errorf("%s: read %d bytes, more than %d", name, counter.count, limit)
+		}
+	}
+}

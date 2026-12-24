@@ -39,6 +39,7 @@ func FuzzKeyFile(f *testing.F) {
 	f.Add(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rsaKey)}))
 	f.Add(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: sec1}))
 	f.Add(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}))
+	f.Add([]byte("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2Vw\n"))
 	f.Add(sec1)
 	f.Add(pkcs8)
 	openSSH, err := ssh.MarshalPrivateKey(ed25519Key, "fuzz")
@@ -55,5 +56,6 @@ func FuzzKeyFile(f *testing.F) {
 			return // Read does not open a larger file
 		}
 		readKey(&fileBytes{file: bytes.NewReader(data)})
+		readKey(&fileBytes{file: bytes.NewReader(data), pastCertificates: true})
 	})
 }

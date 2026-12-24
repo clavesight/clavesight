@@ -216,12 +216,21 @@ func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace,
 		}
 		// A key alone in its file is listed as a key. Only a .pem (or
 		// .crt...) whose key is PEM text may have certificates after it.
-		if key != nil && (keyfiles.MayBeKey(path) || !key.PEM) {
+		// A .key may have them before it, already read (see keyfiles.Key).
+		before := key != nil && key.Before != ""
+		if key != nil && !before && (keyfiles.MayBeKey(path) || !key.PEM) {
 			report.KeyFiles = append(report.KeyFiles, keyFileFrom(path, owner, *key))
 			return
 		}
 
-		file, err := certificates.ReadDiskFile(full)
+		var file certificates.DiskFile
+		var err error
+		if before {
+			file, err = certificates.ReadPEMText(key.Before)
+			file.PrivateKeys = 1
+		} else {
+			file, err = certificates.ReadDiskFile(full)
+		}
 		if key != nil && (err != nil || len(file.Certificates) == 0 && file.Unread == "") && !file.Bundle {
 			// No certificate after the key.
 			report.KeyFiles = append(report.KeyFiles, keyFileFrom(path, owner, *key))
