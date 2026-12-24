@@ -31,6 +31,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/opensslsettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/schannel"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/servicesettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/signingkeys"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/vpn"
@@ -49,6 +50,7 @@ import (
 	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
 	opensslsettingssubject "github.com/clavesight/clavesight/internal/subject/opensslsettings"
 	schannelsubject "github.com/clavesight/clavesight/internal/subject/schannel"
+	servicesettingssubject "github.com/clavesight/clavesight/internal/subject/servicesettings"
 	signingkeyssubject "github.com/clavesight/clavesight/internal/subject/signingkeys"
 	truststoresubject "github.com/clavesight/clavesight/internal/subject/truststore"
 	vpnsubject "github.com/clavesight/clavesight/internal/subject/vpn"
@@ -75,6 +77,7 @@ var bySubject = map[string]any{
 	javasubject.InstallationsName: java.Installations{},
 	javasubject.LibraryName:       java.Libraries{},
 	librariessubject.Name:         libraries.Collector{},
+	servicesettingssubject.Name:   servicesettings.Collector{},
 	schannelsubject.Name:          schannel.Collector{},
 	vpnsubject.Name:               vpn.Collector{},
 	wincryptosubject.Name:         wincrypto.Collector{},
@@ -85,9 +88,8 @@ var bySubject = map[string]any{
 type Named interface{ Name() string }
 
 // Asked gives what the scan asks about a host subject or a finder: its collector or,
-// where there is none, the subject itself. That is one with nothing to read of its own
-// (Node.js is found by the disk search, but how it was started matters), or one whose
-// reading and judging are not yet apart.
+// where there is none, the subject itself. That is one with nothing to read of its own:
+// Node.js is found by the disk search, but how it was started matters.
 func Asked(of Named) any {
 	if collector, found := bySubject[of.Name()]; found {
 		return collector

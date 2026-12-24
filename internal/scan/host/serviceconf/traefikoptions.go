@@ -15,10 +15,12 @@ import (
 	"net"
 	"path"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // Traefik is what the settings are listed as.
-var Traefik = Layout{Name: "Traefik", Programs: []string{"traefik"}}
+var Traefik = Layout{Name: servicereport.Traefik, Programs: []string{"traefik"}}
 
 // TraefikOption is one setting of one of the TLS options.
 type TraefikOption struct {

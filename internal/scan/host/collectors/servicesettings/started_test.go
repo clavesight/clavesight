@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // What each command line was seen to do is in started.go. The three values are
@@ -44,7 +45,7 @@ func TestTraefikCommandLine(t *testing.T) {
 		{"traefik --providers.file.filename=/a.yml", both, "||/a.yml"},
 	} {
 		got := []string{}
-		for _, setting := range (Subject{}).StartSettings() {
+		for _, setting := range (Collector{}).StartSettings() {
 			start := processreport.Start{Arguments: strings.Fields(test.line), Folder: "/srv", Variables: map[string]string{}}
 			for _, variable := range setting.Variables { // as the scan does: its own only
 				start.Variables[variable] = test.variables[variable]
@@ -56,7 +57,7 @@ func TestTraefikCommandLine(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]bool{"traefik": true, "nginx": false, "traefik-helper": false} {
-		for _, setting := range (Subject{}).StartSettings() {
+		for _, setting := range (Collector{}).StartSettings() {
 			if setting.UsedBy(processreport.Program{Name: name}) != want {
 				t.Errorf("%s is asked of %s: %v", setting.Name, name, !want)
 			}
@@ -69,7 +70,7 @@ func TestTraefikCommandLine(t *testing.T) {
 func startedReport(started subject.StartedPrograms) *hostreport.Report {
 	report := &hostreport.Report{}
 	started.System = "linux"
-	Subject{}.MarkStarted(report, started)
+	Collector{}.MarkStarted(report, started)
 	return report
 }
 
@@ -77,7 +78,7 @@ func startedReport(started subject.StartedPrograms) *hostreport.Report {
 func listed(report *hostreport.Report) []string {
 	got := []string{}
 	for _, s := range report.ServiceSettings {
-		got = append(got, s.Name+" "+s.Value+" "+Where(s))
+		got = append(got, s.Name+" "+s.Value+" "+servicesettings.Where(s))
 	}
 	return got
 }
@@ -104,7 +105,7 @@ func TestTraefikStarted(t *testing.T) {
 	if got, want := listed(report), []string{"maxVersion VersionTLS12 " + file + " line 4"}; !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
-	if len(Restrictions(report)) != 1 {
+	if len(servicesettings.Restrictions(report)) != 1 {
 		t.Error("the setting is not held against the machine")
 	}
 	if got := startedReport(subject.StartedPrograms{}); len(got.ServiceSettings) != 0 {
@@ -138,9 +139,6 @@ func TestTraefikInContainers(t *testing.T) {
 	if got := listed(report); !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
-	if got := rowName(report.ServiceSettings[0]); got != "Traefik setting `maxVersion` in one" {
-		t.Errorf("the row is called %q", got)
-	}
 }
 
 // The file --configFile names is used alone, unless it is not there.
@@ -171,7 +169,7 @@ func TestTraefikConfigFile(t *testing.T) {
 			Processes: []processreport.Process{traefikRun(map[string]string{traefikConfigOption: test.file, traefikFolderOption: "/d"})}}}}})
 		got := []string{}
 		for _, s := range report.ServiceSettings {
-			where := Where(s)
+			where := servicesettings.Where(s)
 			if s.LocalOnly {
 				where += " local"
 			}
@@ -227,7 +225,7 @@ func TestServicesInContainers(t *testing.T) {
 	if got := listed(report); !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
-	if got := len(Restrictions(report)); got != len(want) {
+	if got := len(servicesettings.Restrictions(report)); got != len(want) {
 		t.Errorf("%d of the %d are held against the machine", got, len(want))
 	}
 }

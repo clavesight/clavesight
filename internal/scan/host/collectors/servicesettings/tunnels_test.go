@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // The lists built into stunnel 5.72 (AlmaLinux 10) and 5.82 (FreeBSD 15.1), as
@@ -120,7 +121,7 @@ func TestStunnelDefaultAdvice(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "/etc/stunnel/a.conf", "[a]\naccept = 443\n")
 	write(t, root, "/usr/bin/stunnel", stunnel572)
-	parts := Subject{}.Stacks(&hostreport.Report{ServiceSettings: Read(root)})
+	parts := servicesettings.Subject{}.Stacks(&hostreport.Report{ServiceSettings: read(root)})
 	if len(parts) != 1 {
 		t.Fatalf("%d parts", len(parts))
 	}
@@ -140,8 +141,8 @@ func TestTunnelVersions(t *testing.T) {
 	write(t, root, "/usr/bin/stunnel", "")
 	write(t, root, "/etc/stunnel/a.conf", "sslVersionMin = TLSv1.1\noptions = -NO_SSLv3\noptions = NO_TLSv1_2\n[a]\naccept = 1\n")
 	got := []string{}
-	for _, s := range Read(root) {
-		got = append(got, versionsNamed(s)...)
+	for _, s := range read(root) {
+		got = append(got, servicesettings.VersionsNamed(s)...)
 	}
 	if want := []string{"TLS 1.0", "TLS 1.1", "SSL 3.0"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)

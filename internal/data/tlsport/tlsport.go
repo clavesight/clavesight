@@ -52,6 +52,7 @@ var ports = []Port{
 	{Number: 5061, Service: "SIP over TLS", Connect: true, NeverHTTP: true},
 	{Number: 5223, Service: "XMPP over TLS", Connect: true, NeverHTTP: true},
 	{Number: 5671, Service: "AMQPS (TLS)", Connect: true, NeverHTTP: true},
+	{Number: 5696, Service: "KMIP (key management, TLS)", Connect: true, NeverHTTP: true},
 	{Number: 5986, Service: "WinRM over HTTPS (TLS)", Connect: true},
 	// Redis, and MongoDB and SNMP below, are usually met without TLS, or
 	// over UDP, so the host scan does not connect by the number alone.

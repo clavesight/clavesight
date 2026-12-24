@@ -29,9 +29,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
-
-var _ subject.Started = Subject{}
 
 // The options, which are also what their values are kept under.
 const (
@@ -42,7 +41,7 @@ const (
 
 // StartSettings asks for the options, of Traefik, and for the variables that
 // stand for two of them.
-func (Subject) StartSettings() []processreport.StartSetting {
+func (Collector) StartSettings() []processreport.StartSetting {
 	setting := func(option string, variables ...string) processreport.StartSetting {
 		return processreport.StartSetting{Name: option, Variables: variables, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return program.Name == "traefik" },
@@ -86,7 +85,7 @@ func traefikArgument(arguments []string, option string) string {
 
 // MarkStarted adds the TLS options that each running Traefik was told of when it
 // was started, and all those of the services that run in containers.
-func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	if started.System == "windows" {
 		return nil // no service's settings files are read there
 	}
@@ -131,10 +130,10 @@ func containerSettings(container subject.StartedContainer) []servicereport.Setti
 		runs[path.Base(process.Program)] = true
 	}
 	found := []servicereport.Setting{}
-	for _, setting := range Read(container.Root) {
+	for _, setting := range read(container.Root) {
 		// A layout may give a program with its folder ("postfix/master").
 		running := slices.ContainsFunc(setting.Programs, func(program string) bool { return runs[path.Base(program)] })
-		if running && setting.Service != serviceconf.Traefik.Name {
+		if running && setting.Service != servicereport.Traefik {
 			setting.Container = container.Name
 			found = append(found, setting)
 		}
@@ -169,7 +168,7 @@ func startedTraefik(root string, process processreport.Process) (settings []serv
 // the same files.
 func addSettings(report *hostreport.Report, settings []servicereport.Setting) {
 	for _, s := range settings {
-		if !slices.ContainsFunc(report.ServiceSettings, func(have servicereport.Setting) bool { return settingKey(have) == settingKey(s) }) {
+		if !slices.ContainsFunc(report.ServiceSettings, func(have servicereport.Setting) bool { return servicesettings.Key(have) == servicesettings.Key(s) }) {
 			report.ServiceSettings = append(report.ServiceSettings, s)
 		}
 	}

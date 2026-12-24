@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // What each Envoy was seen to accept is in envoy.go.
@@ -38,7 +39,7 @@ func TestEnvoy(t *testing.T) {
 		write(t, root, "/usr/local/bin/envoy", test.program)
 		write(t, root, "/etc/envoy/envoy.yaml", head+test.params+tail+test.more)
 		got := []string{}
-		for _, r := range Restrictions(&hostreport.Report{ServiceSettings: Read(root)}) {
+		for _, r := range servicesettings.Restrictions(&hostreport.Report{ServiceSettings: read(root)}) {
 			text := r.Setting.Name + " " + r.Setting.Value
 			if r.Setting.Default {
 				text += " (default)"
@@ -51,7 +52,7 @@ func TestEnvoy(t *testing.T) {
 	}
 	root := t.TempDir()
 	write(t, root, "/etc/envoy/envoy.yaml", head+tail)
-	if got := Read(root); len(got) != 0 {
+	if got := read(root); len(got) != 0 {
 		t.Errorf("not installed: %+v", got)
 	}
 }

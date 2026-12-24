@@ -1,0 +1,77 @@
+package servicereport
+
+// The names that both the reading of services' settings and the judging of them go by.
+// They are in saved results, so changing one leaves the settings saved before unjudged.
+
+// The services whose settings are read (Setting.Service).
+const (
+	Nginx      = "nginx"
+	Apache     = "Apache"
+	PostgreSQL = "PostgreSQL"
+	MariaDB    = "MariaDB"
+	MySQL      = "MySQL"
+	Postfix    = "Postfix"
+	Dovecot    = "Dovecot"
+	HAProxy    = "HAProxy"
+	Exim       = "Exim"
+	ProFTPD    = "ProFTPD"
+	Vsftpd     = "vsftpd"
+	OpenLDAP   = "OpenLDAP (slapd)"
+	OpenVPN    = "OpenVPN"
+	Stunnel    = "stunnel"
+	Lighttpd   = "lighttpd"
+	Squid      = "Squid"
+	Redis      = "Redis"
+	Valkey     = "Valkey"
+	Coturn     = "coturn"
+	Caddy      = "Caddy"
+	Traefik    = "Traefik"
+	Envoy      = "Envoy"
+	MongoDB    = "MongoDB"
+	RabbitMQ   = "RabbitMQ"
+	Prosody    = "Prosody"
+	Ejabberd   = "ejabberd"
+	Samba      = "Samba"
+	CUPS       = "CUPS"
+)
+
+// Settings' names (Setting.Name) that are not the word in the file alone, or that
+// reading and judging both need.
+const (
+	// EnvoyCurves and the next three are TLS parameters of a listener.
+	EnvoyCurves     = "ecdh_curves"
+	EnvoyMinVersion = "tls_minimum_protocol_version"
+	EnvoyMaxVersion = "tls_maximum_protocol_version"
+	// EnvoyCompliance is a list of named sets of rules.
+	EnvoyCompliance = "compliance_policies"
+	// EnvoySwitch is a runtime setting: false takes ML-KEM out of the default curves
+	// of Envoy 1.40 and later.
+	EnvoySwitch = "envoy.reloadable_features.pqc_default_ecdh_curves"
+
+	// LighttpdCommand hands commands to OpenSSL.
+	LighttpdCommand = "ssl.openssl.ssl-conf-cmd"
+
+	// PostfixCurves and PostfixFFDHE are Postfix's two lists of groups.
+	PostfixCurves = "tls_eecdh_auto_curves"
+	PostfixFFDHE  = "tls_ffdhe_auto_groups"
+
+	// RabbitGroups and RabbitVersions are for messages, and RabbitPageVersions for the
+	// management pages, which have settings of their own.
+	RabbitGroups       = "ssl_options.supported_groups"
+	RabbitVersions     = "ssl_options.versions"
+	RabbitPageVersions = "management.ssl.versions"
+)
+
+// What a program has built in and no setting for, or none that is set. Each is listed
+// as a setting, so that it is shown and counted.
+const (
+	// MySQLGroups are the key exchange groups of MySQL 8 and 9.
+	MySQLGroups = "key_exchange_groups"
+	// ErlangLibrary is the TLS library of an older Erlang, which RabbitMQ runs on.
+	ErlangLibrary = "Erlang's TLS library"
+	// ProsodyList is the list in Prosody's own code.
+	ProsodyList = "Prosody's own list of groups"
+)
+
+// SambaDefault is the value of Samba's "tls priority" when it is not set (4.21 to 4.25).
+const SambaDefault = "NORMAL:-VERS-SSL3.0"

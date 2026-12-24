@@ -312,7 +312,7 @@ clavesight scan --targets servers.txt --redirect-check off   # never make the re
 Elsewhere the report says so, but still names a server HTTPS if the handshake
 shows it. The request is never made
 by default on ports that carry something else (mail, LDAPS, syslog,
-MQTT, AMQPS, Redis, MongoDB, SNMP).
+MQTT, AMQPS, KMIP, Redis, MongoDB, SNMP).
 
 ## HTTP/3
 

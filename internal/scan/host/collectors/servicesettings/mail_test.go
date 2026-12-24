@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // found is like summary, but judges each setting beside the others.
 func found(root string) []string {
-	report := &hostreport.Report{ServiceSettings: Read(root)}
+	report := &hostreport.Report{ServiceSettings: read(root)}
 	restricts := map[string]bool{}
-	for _, r := range Restrictions(report) {
-		restricts[Where(r.Setting)+r.Setting.Name+r.Setting.Value] = true
+	for _, r := range servicesettings.Restrictions(report) {
+		restricts[servicesettings.Where(r.Setting)+r.Setting.Name+r.Setting.Value] = true
 	}
 	got := []string{}
 	for _, s := range report.ServiceSettings {
@@ -23,7 +24,7 @@ func found(root string) []string {
 		if s.LocalOnly {
 			line += " local"
 		}
-		if restricts[Where(s)+s.Name+s.Value] {
+		if restricts[servicesettings.Where(s)+s.Name+s.Value] {
 			line += " restricts"
 		}
 		got = append(got, line)
@@ -179,7 +180,7 @@ func TestHAProxy(t *testing.T) {
 	}
 
 	write(t, root, config, global+"frontend web\n bind [::1]:9000 ssl crt /x.pem\n")
-	if parts := (Subject{}).Stacks(&hostreport.Report{ServiceSettings: Read(root)}); len(parts) != 0 {
+	if parts := (servicesettings.Subject{}).Stacks(&hostreport.Report{ServiceSettings: read(root)}); len(parts) != 0 {
 		t.Errorf("local only: got %+v", parts)
 	}
 }

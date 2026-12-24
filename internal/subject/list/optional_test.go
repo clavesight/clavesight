@@ -61,7 +61,6 @@ var (
 		meets[subject.Placed]("Placed"),
 		meets[subject.Described]("Described"),
 		meets[subject.Needing]("Needing"),
-		meets[subject.Collecting]("Collecting"), // reads for itself: see package collectors
 		meets[subject.Pathed]("Pathed"),
 		meets[subject.Showing]("Showing"),
 		meets[subject.Probing]("Probing"),
@@ -166,7 +165,7 @@ var offered = map[string]map[string][]string{
 		"winhttp":              {"Stacked"},
 		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
-		"service-settings":     {"Sectioned", "Collecting", "Showing", "Stacked", "Tabled", "Referring"},
+		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
 		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"nodejs":               {"Described", "Showing", "Stacked"},
 		"windows-crypto":       {"Sectioned", "Able"},

@@ -21,8 +21,8 @@ func TestEverySubjectIsRead(t *testing.T) {
 		if _, reads := For(host); reads == slices.Contains(nothingToRead, host.Name()) {
 			t.Errorf("%s: something reads for it: %v", host.Name(), reads)
 		}
-		if _, itself := host.(subject.Collecting); itself && bySubject[host.Name()] != nil {
-			t.Errorf("%s has a collector, but still reads for itself as well", host.Name())
+		if _, itself := host.(subject.Collecting); itself {
+			t.Errorf("%s reads for itself: that is for a collector", host.Name())
 		}
 	}
 	for _, finder := range list.All().Finders {

@@ -11,33 +11,20 @@ package servicesettings
 // Not judged: SMB over QUIC, which has a list of its own.
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
-	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
-
-const (
-	sambaPriority = "tls priority"
-	// sambaDefault is its value when it is not set (4.21 to 4.25).
-	sambaDefault = "NORMAL:-VERS-SSL3.0"
-)
-
-// sambaControllers are the values of "server role" that make it a domain
-// controller with a directory.
-var sambaControllers = []string{"active directory domain controller", "domain controller", "dc"}
 
 var samba = service{
-	names: []string{serviceconf.Samba.Name},
-	read:  readSamba,
+	names: []string{servicereport.Samba},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		mlKEM, tls13 := gnuTLSPriority(s.Value)
 		switch {
 		case !tls13:
 			return noTLS13, "take out what removes `VERS-TLS1.3`, or add `:+VERS-TLS1.3` at its end"
 		case !mlKEM:
-			return noMLKEM, "set `tls priority = " + sambaDefault + ":+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
+			return noMLKEM, "set `tls priority = " + servicereport.SambaDefault + ":+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
 		}
 		return "", ""
 	},
@@ -50,28 +37,4 @@ var samba = service{
 		}
 		return on
 	},
-}
-
-// readSamba gives the TLS setting of a domain controller.
-func readSamba(root string) []servicereport.Setting {
-	found := []servicereport.Setting{}
-	programs := []string{"samba"} // the domain controller; smbd is the file server
-	if !installed(root, programs) {
-		return found
-	}
-	for _, config := range serviceconf.Samba.Open(root) {
-		values := effective{}
-		values.add(config, nil)
-		role := strings.ToLower(values["server_role"].Value)
-		if !slices.Contains(sambaControllers, role) || isOff(values["tls_enabled"].Value) {
-			continue
-		}
-		s, set := values["tls_priority"]
-		if !set {
-			s = servicereport.Setting{File: config.Main, Value: sambaDefault, Default: true}
-		}
-		s.Service, s.Programs, s.Name = serviceconf.Samba.Name, programs, sambaPriority
-		found = append(found, s)
-	}
-	return found
 }

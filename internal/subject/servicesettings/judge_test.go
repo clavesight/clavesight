@@ -43,7 +43,7 @@ func TestLowestVersionIsAFallback(t *testing.T) {
 		{"OpenVPN", "tls-version-min", "1.2", true},
 		{"stunnel", "sslversionmin", "TLSv1.2", true},
 		{"stunnel", "sslversion", "TLSv1.2", false},
-		{"lighttpd", lighttpdCommand, "MinProtocol TLSv1.2", true},
+		{"lighttpd", servicereport.LighttpdCommand, "MinProtocol TLSv1.2", true},
 		{"Squid", "https_port tls-min-version", "1.2", true},
 		{"vsftpd", "ssl_tlsv1_2", "YES", true},
 		{"Redis", "tls-protocols", "TLSv1.2", false},
