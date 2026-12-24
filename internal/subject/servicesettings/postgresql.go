@@ -19,7 +19,7 @@ import (
 )
 
 var postgreSQL = service{
-	names: []string{serviceconf.PostgreSQL.Name},
+	names: []string{servicereport.PostgreSQL},
 	read:  readPostgreSQL,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const set18 = "set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`"
@@ -77,7 +77,7 @@ func readPostgreSQL(root string) []servicereport.Setting {
 		// What ALTER SYSTEM wrote, which overrides the file.
 		auto := data + "/postgresql.auto.conf"
 		values.add(layout.File(root, auto), nil)
-		if !isOn(values["ssl"].Value) {
+		if !IsOn(values["ssl"].Value) {
 			continue // no TLS, the default
 		}
 		version := postgresVersion(root, config.Main, data)

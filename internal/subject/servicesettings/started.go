@@ -134,7 +134,7 @@ func containerSettings(container subject.StartedContainer) []servicereport.Setti
 	for _, setting := range Read(container.Root) {
 		// A layout may give a program with its folder ("postfix/master").
 		running := slices.ContainsFunc(setting.Programs, func(program string) bool { return runs[path.Base(program)] })
-		if running && setting.Service != serviceconf.Traefik.Name {
+		if running && setting.Service != servicereport.Traefik {
 			setting.Container = container.Name
 			found = append(found, setting)
 		}
@@ -169,7 +169,7 @@ func startedTraefik(root string, process processreport.Process) (settings []serv
 // the same files.
 func addSettings(report *hostreport.Report, settings []servicereport.Setting) {
 	for _, s := range settings {
-		if !slices.ContainsFunc(report.ServiceSettings, func(have servicereport.Setting) bool { return settingKey(have) == settingKey(s) }) {
+		if !slices.ContainsFunc(report.ServiceSettings, func(have servicereport.Setting) bool { return Key(have) == Key(s) }) {
 			report.ServiceSettings = append(report.ServiceSettings, s)
 		}
 	}

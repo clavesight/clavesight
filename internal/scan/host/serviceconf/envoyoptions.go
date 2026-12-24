@@ -17,24 +17,17 @@ import (
 	"net"
 	"slices"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // Envoy is what the settings are listed as.
-var Envoy = Layout{Name: "Envoy", Programs: []string{"envoy"}}
+var Envoy = Layout{Name: servicereport.Envoy, Programs: []string{"envoy"}}
 
-// The names of the settings kept, as Envoy's manual writes them.
-const (
-	EnvoyCurves     = "ecdh_curves"
-	EnvoyMinVersion = "tls_minimum_protocol_version"
-	EnvoyMaxVersion = "tls_maximum_protocol_version"
-	EnvoyCiphers    = "cipher_suites"
-	EnvoyCompliance = "compliance_policies"
-	// EnvoySwitch is a runtime setting: false takes ML-KEM out of the default curves
-	// of Envoy 1.40 and later.
-	EnvoySwitch = "envoy.reloadable_features.pqc_default_ecdh_curves"
-)
+const envoyCiphers = "cipher_suites"
 
-var envoyNames = []string{EnvoyCurves, EnvoyMinVersion, EnvoyMaxVersion, EnvoyCiphers, EnvoyCompliance}
+// envoyNames are the settings kept.
+var envoyNames = []string{servicereport.EnvoyCurves, servicereport.EnvoyMinVersion, servicereport.EnvoyMaxVersion, envoyCiphers, servicereport.EnvoyCompliance}
 
 // EnvoyOption is one setting.
 type EnvoyOption struct {
@@ -86,7 +79,7 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 	addresses, elsewhere := 0, false
 	for _, s := range settings {
 		if envoySwitch(s) {
-			config.Switch = &EnvoyOption{Line: s.line, Name: EnvoySwitch, Values: s.values}
+			config.Switch = &EnvoyOption{Line: s.line, Name: servicereport.EnvoySwitch, Values: s.values}
 		}
 		if keysEnd(s.keys, "address", "socket_address", "address") && slices.Contains(s.keys, "listeners") {
 			addresses++
@@ -101,10 +94,10 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 	config.LocalOnly = addresses > 0 && !elsewhere
 	for _, id := range order {
 		context := contexts[id]
-		policy := slices.ContainsFunc(context.options, func(o EnvoyOption) bool { return o.Name == EnvoyCompliance })
+		policy := slices.ContainsFunc(context.options, func(o EnvoyOption) bool { return o.Name == servicereport.EnvoyCompliance })
 		curves := false
 		for _, option := range context.options {
-			if option.Name == EnvoyCurves {
+			if option.Name == servicereport.EnvoyCurves {
 				curves = true
 				if policy {
 					continue // the policy takes the place of the list
@@ -134,7 +127,7 @@ func envoyContexts(settings []keyedSetting) []int {
 func (c *envoyContext) add(s keyedSetting) {
 	last := s.keys[len(s.keys)-1]
 	if s.unread {
-		c.unsure = c.unsure || last == "<<" || keysEnd(s.keys, "common_tls_context") || keysEnd(s.keys, "tls_params") || keysEnd(s.keys, "tls_params", EnvoyCurves)
+		c.unsure = c.unsure || last == "<<" || keysEnd(s.keys, "common_tls_context") || keysEnd(s.keys, "tls_params") || keysEnd(s.keys, "tls_params", servicereport.EnvoyCurves)
 		return
 	}
 	for _, name := range envoyNames {
@@ -158,7 +151,7 @@ func bareKey(key string) string { return strings.ToLower(strings.ReplaceAll(key,
 // envoySwitch says whether a setting is EnvoySwitch. Its name can be written whole, or
 // as maps in each other.
 func envoySwitch(s keyedSetting) bool {
-	return len(s.values) == 1 && strings.HasSuffix("."+strings.Join(s.keys, "."), "."+EnvoySwitch)
+	return len(s.values) == 1 && strings.HasSuffix("."+strings.Join(s.keys, "."), "."+servicereport.EnvoySwitch)
 }
 
 // loopback says whether an address is one of this machine alone.

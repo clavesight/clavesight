@@ -30,7 +30,7 @@ import (
 )
 
 var stunnel = service{
-	names:       []string{serviceconf.Stunnel.Name},
+	names:       []string{servicereport.Stunnel},
 	read:        readStunnel,
 	restriction: stunnelRestriction,
 	versions: func(s servicereport.Setting) []string {
@@ -183,7 +183,7 @@ func stunnelLocal(service, every *stunnelPart) bool {
 		client = every.values["client"]
 	}
 	side := "accept"
-	if isOn(client) {
+	if IsOn(client) {
 		side = "connect"
 	}
 	address := service.values[side]

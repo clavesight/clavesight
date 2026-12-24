@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
-	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 func expect(t *testing.T, name string, files map[string]string, want ...string) {
@@ -87,9 +86,9 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 			_, fix := s.restriction(setting, nil)
 			needs := "3.5" // OpenSSL's version, and by chance Traefik's
 			switch setting.Service {
-			case serviceconf.Caddy.Name:
+			case servicereport.Caddy:
 				needs = "2.10"
-			case serviceconf.Samba.Name:
+			case servicereport.Samba:
 				needs = "GnuTLS is 3.8.8"
 			}
 			if strings.Contains(strings.ToUpper(fix), "MLKEM") && !strings.Contains(fix, needs) {
@@ -104,7 +103,7 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 func everyKind() []servicereport.Setting {
 	found := []servicereport.Setting{}
 	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
-		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "curvePreferences", postfixCurves} {
+		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "curvePreferences", servicereport.PostfixCurves} {
 		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
 			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
 		}

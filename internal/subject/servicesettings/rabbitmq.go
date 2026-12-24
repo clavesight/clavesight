@@ -35,15 +35,6 @@ import (
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
-const (
-	rabbitGroups   = "ssl_options.supported_groups"
-	rabbitVersions = "ssl_options.versions"
-	// The same for the management pages, which have settings of their own.
-	rabbitPageVersions = "management.ssl.versions"
-	// erlangLibrary names what is not a setting: the TLS library of an older Erlang.
-	erlangLibrary = "Erlang's TLS library"
-)
-
 // erlangFolders are where Erlang's libraries are: Debian's and Red Hat's packages,
 // FreeBSD's and those built from source, and the official container image's.
 var erlangFolders = []string{"/usr/lib/erlang/lib", "/usr/lib64/erlang/lib", "/usr/local/lib/erlang/lib", "/opt/erlang/lib/erlang/lib"}
@@ -52,18 +43,18 @@ var erlangFolders = []string{"/usr/lib/erlang/lib", "/usr/lib64/erlang/lib", "/u
 var firstHybridSSL = []int{11, 5}
 
 var rabbitMQ = service{
-	names:   []string{serviceconf.RabbitMQ.Name},
+	names:   []string{servicereport.RabbitMQ},
 	read:    readRabbitMQ,
-	builtIn: erlangLibrary,
+	builtIn: servicereport.ErlangLibrary,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
-		case erlangLibrary:
+		case servicereport.ErlangLibrary:
 			return "has no hybrid group, such as X25519MLKEM768", "run RabbitMQ on Erlang 29 or later, built with OpenSSL 3.5 or later"
-		case rabbitGroups:
+		case servicereport.RabbitGroups:
 			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "add `x25519mlkem768` to the list, or remove it, with Erlang 29 or later (an older one may not have that group)"
 			}
-		case rabbitVersions, rabbitPageVersions:
+		case servicereport.RabbitVersions, servicereport.RabbitPageVersions:
 			if !slices.Contains(strings.Fields(s.Value), "tlsv1.3") {
 				return noTLS13, "add `tlsv1.3` to the list, or remove it"
 			}
@@ -71,7 +62,7 @@ var rabbitMQ = service{
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == rabbitVersions || s.Name == rabbitPageVersions {
+		if s.Name == servicereport.RabbitVersions || s.Name == servicereport.RabbitPageVersions {
 			return strings.Fields(s.Value)
 		}
 		return nil
@@ -125,11 +116,11 @@ func readRabbitMQ(root string) []servicereport.Setting {
 		}
 	}
 	if messages {
-		list(rabbitVersions, local)
-		list(rabbitGroups, local)
+		list(servicereport.RabbitVersions, local)
+		list(servicereport.RabbitGroups, local)
 	}
 	if page.Value != "" {
-		list(rabbitPageVersions, pageLocal)
+		list(servicereport.RabbitPageVersions, pageLocal)
 	}
 	library, version := erlangTLS(root)
 	value := "ssl " + version
@@ -141,7 +132,7 @@ func readRabbitMQ(root string) []servicereport.Setting {
 	if lacks && (messages || page.Value != "") {
 		// A page or port that others can reach is enough to count.
 		onlyLocal := (!messages || local) && (page.Value == "" || pageLocal)
-		add(servicereport.Setting{File: library, Name: erlangLibrary, Value: value, Default: true}, onlyLocal)
+		add(servicereport.Setting{File: library, Name: servicereport.ErlangLibrary, Value: value, Default: true}, onlyLocal)
 	}
 	return found
 }

@@ -98,9 +98,9 @@ func Restrictions(report *hostreport.Report) []Restriction {
 var policyNames = map[string]string{"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "tlsv1": "TLS 1.0",
 	"tlsv1.0": "TLS 1.0", "tlsv1.1": "TLS 1.1", "tlsv1.2": "TLS 1.2", "tlsv1.3": "TLS 1.3"}
 
-// versionsNamed lists the TLS versions a setting switches on by name, as the
+// VersionsNamed lists the TLS versions a setting switches on by name, as the
 // policy knows them ("TLS 1.1").
-func versionsNamed(s servicereport.Setting) []string {
+func VersionsNamed(s servicereport.Setting) []string {
 	names := []string{}
 	if of := serviceOf(s); of != nil {
 		for _, word := range of.versions(s) {

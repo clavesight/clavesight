@@ -29,7 +29,7 @@ import (
 )
 
 var caddy = service{
-	names: []string{serviceconf.Caddy.Name},
+	names: []string{servicereport.Caddy},
 	read:  readCaddy,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.Contains(s.Value, "{") {

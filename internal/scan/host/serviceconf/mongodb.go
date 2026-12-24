@@ -5,11 +5,13 @@ package serviceconf
 
 import (
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // MongoDB is where its files are: those of the server, and of the router in front of
 // several servers. They are not read as lines, but by MongoDBConfigs.
-var MongoDB = Layout{Name: "MongoDB", Programs: []string{"mongod", "mongos"}}
+var MongoDB = Layout{Name: servicereport.MongoDB, Programs: []string{"mongod", "mongos"}}
 
 // mongoFiles are the packages' files, on Linux and on FreeBSD.
 var mongoFiles = []string{"/etc/mongod.conf", "/etc/mongos.conf", "/usr/local/etc/mongodb.conf"}

@@ -45,7 +45,7 @@ func FuzzRead(f *testing.F) {
 		report := &hostreport.Report{ServiceSettings: Read(root)}
 		Restrictions(report)
 		for _, s := range report.ServiceSettings {
-			versionsNamed(s)
+			VersionsNamed(s)
 		}
 	})
 }
@@ -70,6 +70,6 @@ func FuzzJudge(f *testing.F) {
 		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{s}}
 		Restrictions(report)
 		Subject{}.Stacks(report)
-		versionsNamed(s)
+		VersionsNamed(s)
 	})
 }

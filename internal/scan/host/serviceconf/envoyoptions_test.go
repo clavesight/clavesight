@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // envoyText is a file with one listener for each of the TLS parameters, as they stand
@@ -37,7 +39,7 @@ func TestEnvoyConfig(t *testing.T) {
 		"a policy":           {envoyText(all, "", "tls_params: { ecdh_curves: [X25519], compliance_policies: [FIPS_202205] }"), "9 compliance_policies=FIPS_202205"},
 		"an alias":           {envoyText(all, "", "tls_params: *shared"), ""},
 		"an alias merged in": {envoyText(all, "", "<<: *shared"), ""},
-		"the switch":         {envoyText(all, "layered_runtime:\n  layers:\n  - static_layer:\n      "+EnvoySwitch+": false\n", "tls_params: {}"), "default, switch 14=false"},
+		"the switch":         {envoyText(all, "layered_runtime:\n  layers:\n  - static_layer:\n      "+servicereport.EnvoySwitch+": false\n", "tls_params: {}"), "default, switch 14=false"},
 		"the switch in maps": {envoyText(all, "x: { envoy: { reloadable_features: { pqc_default_ecdh_curves: false } } }\n", "tls_params: {}"), "default, switch 11=false"},
 		"this machine only":  {envoyText("127.0.0.1", "admin: { address: { socket_address: { address: 0.0.0.0 } } }\n", "tls_params: {}"), "default, local"},
 		"no TLS":             {upstream, "no TLS"},

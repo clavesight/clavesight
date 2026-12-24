@@ -8,7 +8,7 @@ import (
 )
 
 var apache = service{
-	names: []string{serviceconf.Apache.Name},
+	names: []string{servicereport.Apache},
 	read: webServer{layout: serviceconf.Apache, settings: []string{"sslprotocol", "sslciphersuite"},
 		command: "sslopensslconfcmd"}.read,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {

@@ -19,7 +19,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
-	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -62,7 +61,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !r.Counts() {
 			continue
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File, Item: settingKey(r.Setting),
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File, Item: Key(r.Setting),
 			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + subject.ToFix(report.Trust, r.Fix)})
 	}
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
@@ -82,11 +81,11 @@ func (s Subject) Rows(report *hostreport.Report, v *judgement.Report, _ subject.
 func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	ruledOut := map[string]Restriction{}
 	for _, r := range Restrictions(report) {
-		ruledOut[settingKey(r.Setting)] = r
+		ruledOut[Key(r.Setting)] = r
 	}
 	rows := []subject.ExtraRow{}
 	for _, s := range report.ServiceSettings {
-		r, restricted := ruledOut[settingKey(s)]
+		r, restricted := ruledOut[Key(s)]
 		reason := settingWhere(s) + ": nothing seen that holds it back"
 		switch {
 		case restricted && r.Counts():
@@ -94,13 +93,13 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		case restricted:
 			reason = settingWhere(s) + " " + r.Why + " (local connections only, so not counted)"
 		}
-		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: settingKey(s)})
+		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: Key(s)})
 	}
 	return rows
 }
 
-// settingKey tells one setting from another: its place in a file.
-func settingKey(s servicereport.Setting) string { return Where(s) + " " + s.Name }
+// Key tells one setting from another: its place in a file.
+func Key(s servicereport.Setting) string { return Where(s) + " " + s.Name }
 
 // rowName is how a setting is named in the software tables.
 func rowName(s servicereport.Setting) string {
@@ -141,7 +140,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	alone := map[string]bool{} // the settings that switch TLS 1.3 off
 	for _, r := range Restrictions(report) {
 		if r.Why == noTLS13 {
-			alone[settingKey(r.Setting)] = true
+			alone[Key(r.Setting)] = true
 		}
 	}
 	for _, s := range report.ServiceSettings {
@@ -152,10 +151,10 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		// for one version (vsftpd). One that gives the highest is reported
 		// by itself.
 		fallback := subject.MachineTLSFallback(report)
-		if alone[settingKey(s)] {
+		if alone[Key(s)] {
 			fallback = subject.NotFallback
 		}
-		for _, version := range versionsNamed(s) {
+		for _, version := range VersionsNamed(s) {
 			verdict := fallback.Classify(c, subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
 			if !s.LocalOnly {
@@ -179,7 +178,7 @@ func SettingName(s servicereport.Setting) string {
 // shownValue is a setting's value, saying so if it was set to nothing.
 func shownValue(s servicereport.Setting) string {
 	if s.Value == "" {
-		if s.Service == serviceconf.HAProxy.Name {
+		if s.Service == servicereport.HAProxy {
 			return "(on)" // a word that stands alone
 		}
 		return "(empty)"
@@ -216,7 +215,7 @@ func (Subject) policyReasons(report *hostreport.Report, v *judgement.Report) map
 		start := findingTitle(s) + ": "
 		for _, line := range v.NonCompliant {
 			if finding, found := strings.CutPrefix(line, start); found {
-				key := subject.RowKey(rowName(s), s.File, settingKey(s))
+				key := subject.RowKey(rowName(s), s.File, Key(s))
 				reasons[key] = strings.TrimSpace(reasons[key] + " Non-compliant by the policy: " + lowerFirst(finding) + ".")
 			}
 		}

@@ -14,7 +14,7 @@ import (
 )
 
 var mongoDB = service{
-	names: []string{serviceconf.MongoDB.Name},
+	names: []string{servicereport.MongoDB},
 	read:  readMongoDB,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		off := strings.FieldsFunc(s.Value, func(r rune) bool { return r == ',' || r == ' ' })
@@ -40,7 +40,7 @@ func readMongoDB(root string) []servicereport.Setting {
 		}
 		// It listens on this machine only, unless told otherwise.
 		all, addresses := config.Settings["net.bindipall"], config.Settings["net.bindip"]
-		local := !isOn(all.Value) && localOnly(addresses.Value)
+		local := !IsOn(all.Value) && localOnly(addresses.Value)
 		add := func(s serviceconf.MongoSetting, set bool) {
 			if set {
 				found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: config.Path, Line: s.Line,

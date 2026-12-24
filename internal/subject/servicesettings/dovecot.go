@@ -14,7 +14,7 @@ import (
 )
 
 var dovecot = service{
-	names: []string{serviceconf.Dovecot.Name},
+	names: []string{servicereport.Dovecot},
 	read:  readDovecot,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == "ssl_curve_list" {

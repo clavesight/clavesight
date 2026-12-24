@@ -14,7 +14,7 @@ import (
 )
 
 var openLDAP = service{
-	names: []string{serviceconf.SlapdFile.Name},
+	names: []string{servicereport.OpenLDAP},
 	read:  readOpenLDAP,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		// "olc" starts the names in the configuration database.

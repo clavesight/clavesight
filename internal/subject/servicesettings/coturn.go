@@ -13,7 +13,7 @@ import (
 )
 
 var coturn = service{
-	names: []string{serviceconf.Coturn.Name},
+	names: []string{servicereport.Coturn},
 	read:  readCoturn,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == "ec-curve-name" {

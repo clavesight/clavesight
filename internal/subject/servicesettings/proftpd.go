@@ -12,7 +12,7 @@ import (
 )
 
 var proFTPD = service{
-	names: []string{serviceconf.ProFTPD.Name},
+	names: []string{servicereport.ProFTPD},
 	read:  readProFTPD,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
@@ -48,7 +48,7 @@ func readProFTPD(root string) []servicereport.Setting {
 				value := strings.Join(line.Values, " ")
 				switch {
 				case line.Word == "tlsengine":
-					on = on || isOn(value)
+					on = on || IsOn(value)
 				case slices.Contains(proftpdSettings, line.Word) && value != "":
 					settings = append(settings, servicereport.Setting{Service: layout.Name,
 						Programs: layout.Programs, File: file, Line: line.Number, Name: line.Word, Value: value})

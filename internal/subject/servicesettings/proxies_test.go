@@ -77,7 +77,7 @@ func TestTraefikFiles(t *testing.T) {
 	}
 	versions := []string{}
 	for _, s := range Read(root) {
-		versions = append(versions, versionsNamed(s)...)
+		versions = append(versions, VersionsNamed(s)...)
 	}
 	if !reflect.DeepEqual(versions, []string{"TLS 1.1"}) {
 		t.Errorf("versions: %q", versions)
@@ -86,7 +86,7 @@ func TestTraefikFiles(t *testing.T) {
 
 func TestCaddyVersions(t *testing.T) {
 	for value, want := range map[string][]string{"tls1.2 tls1.2": {"TLS 1.2"}, "tls1.2 tls1.3": {"TLS 1.2", "TLS 1.3"}, "tls1.3": {"TLS 1.3"}, "": {}} {
-		if got := versionsNamed(servicereport.Setting{Service: "Caddy", Name: "protocols", Value: value}); !reflect.DeepEqual(got, want) {
+		if got := VersionsNamed(servicereport.Setting{Service: "Caddy", Name: "protocols", Value: value}); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: %q, want %q", value, got, want)
 		}
 	}

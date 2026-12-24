@@ -31,7 +31,7 @@ import (
 )
 
 var postfix = service{
-	names:       []string{serviceconf.Postfix.Name},
+	names:       []string{servicereport.Postfix},
 	read:        readPostfix,
 	restriction: postfixRestriction,
 	versions: func(s servicereport.Setting) []string {
@@ -43,8 +43,6 @@ var postfix = service{
 }
 
 const (
-	postfixCurves = "tls_eecdh_auto_curves"
-	postfixFFDHE  = "tls_ffdhe_auto_groups"
 	// The default lists of the versions before 3.11, for when they cannot be read.
 	postfixOldCurves = "X25519 X448 prime256v1 secp521r1 secp384r1"
 	postfixOldFFDHE  = "ffdhe2048 ffdhe3072"
@@ -94,7 +92,7 @@ func postfixDefaults(root, version string) (curves, ffdhe string) {
 		ffdhe, _ = postfixText(root, library, postfixFFDHEText)
 		return curves, ffdhe
 	}
-	minor, _, known := versionNumbers(version)
+	minor, _, known := PostfixVersion(version)
 	if known && minor <= 10 {
 		curves = postfixOldCurves
 		if minor >= 8 {
@@ -104,9 +102,9 @@ func postfixDefaults(root, version string) (curves, ffdhe string) {
 	return curves, ffdhe
 }
 
-// versionNumbers gives the minor and patch numbers of a 3.x version. A
+// PostfixVersion gives the minor and patch numbers of a 3.x version. A
 // snapshot has patch 0.
-func versionNumbers(version string) (minor, patch int, known bool) {
+func PostfixVersion(version string) (minor, patch int, known bool) {
 	numbers, ok := vercmp.Parse(version)
 	if !ok || len(numbers) < 2 || numbers[0] != 3 {
 		return 0, 0, false
@@ -185,12 +183,12 @@ func postfixInForce(command string, values effective) []string {
 	// is set to "none" (tried with 3.8.5).
 	level := strings.ToLower(values[command+"_tls_security_level"].Value)
 	switch {
-	case command == "smtpd" && isOn(values["smtpd_tls_wrappermode"].Value):
+	case command == "smtpd" && IsOn(values["smtpd_tls_wrappermode"].Value):
 		level = "encrypt" // TLS from the start, whatever the level
 	case level != "":
-	case isOn(values[command+"_enforce_tls"].Value):
+	case IsOn(values[command+"_enforce_tls"].Value):
 		level = "encrypt"
-	case isOn(values[command+"_use_tls"].Value):
+	case IsOn(values[command+"_use_tls"].Value):
 		level = "may"
 	default:
 		level = "none"
@@ -212,20 +210,20 @@ func postfixInForce(command string, values effective) []string {
 // that is not set; they are given only if they decide something.
 func postfixSettings(names []string, values effective, main, curves, ffdhe string) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	list, set := values[postfixCurves]
+	list, set := values[servicereport.PostfixCurves]
 	switch {
 	case set:
 		found = append(found, list)
 	case curves != "" && !opensslrules.AllowsMLKEM(curves):
-		found = append(found, servicereport.Setting{File: main, Name: postfixCurves, Value: curves, Default: true})
+		found = append(found, servicereport.Setting{File: main, Name: servicereport.PostfixCurves, Value: curves, Default: true})
 	}
 	// The second list has no post-quantum groups. It matters if the first is empty:
 	// only when both are does OpenSSL choose.
 	if set && list.Value == "" {
-		if second, set := values[postfixFFDHE]; set {
+		if second, set := values[servicereport.PostfixFFDHE]; set {
 			found = append(found, second)
 		} else if ffdhe != "" {
-			found = append(found, servicereport.Setting{File: main, Name: postfixFFDHE, Value: ffdhe, Default: true})
+			found = append(found, servicereport.Setting{File: main, Name: servicereport.PostfixFFDHE, Value: ffdhe, Default: true})
 		}
 	}
 	for _, name := range names {
@@ -247,11 +245,11 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 		}
 		return noTLS13, "allow `TLSv1.3`, or remove the line"
 	}
-	minor, patch, known := versionNumbers(s.Version)
+	minor, patch, known := PostfixVersion(s.Version)
 	const setEmpty = "set `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing"
 	const setList = "`tls_eecdh_auto_curves` to `X25519MLKEM768 X25519 prime256v1` (this needs OpenSSL 3.5 or later)"
 	const addToIt = "add `X25519MLKEM768` to it (this needs OpenSSL 3.5 or later)"
-	if s.Name == postfixFFDHE {
+	if s.Name == servicereport.PostfixFFDHE {
 		switch {
 		case s.Value == "" || !known || !emptyListsWork(minor, patch):
 			return "", "" // the other list has the answer
@@ -260,7 +258,7 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 		}
 		return noMLKEM + ", and the other list is empty", "set it to nothing too (ML-KEM also needs OpenSSL 3.5 or later)"
 	}
-	if s.Name != postfixCurves {
+	if s.Name != servicereport.PostfixCurves {
 		return "", ""
 	}
 	switch {
@@ -268,7 +266,7 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 		if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
-	case emptyListsWork(minor, patch) && s.Value == "": // postfixFFDHE has the answer
+	case emptyListsWork(minor, patch) && s.Value == "": // servicereport.PostfixFFDHE has the answer
 	case minor >= 10 && opensslrules.AllowsMLKEM(s.Value):
 	case minor >= 10 && s.Default:
 		return noMLKEM, "set " + setList

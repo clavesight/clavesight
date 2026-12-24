@@ -95,31 +95,31 @@ func TestPostfixListsByVersion(t *testing.T) {
 		isDefault            bool
 		advice               string
 	}{
-		{"", postfixCurves, "prime256v1", false, byName},
-		{"", postfixCurves, "X25519MLKEM768", false, ""},
-		{"", postfixCurves, "", false, ""},
-		{"", postfixCurves, "$other", false, ""},
-		{"3.5.9", postfixCurves, "", false, upgrade},
-		{"3.6.16", postfixCurves, "", false, upgrade},
-		{"3.6.17", postfixCurves, "", false, ""},
-		{"3.7.13", postfixCurves, "", false, ""},
-		{"3.7.13", postfixCurves, "X25519", false, empty},
-		{"3.8.7", postfixCurves, "", false, upgrade},
-		{"3.8.8", postfixCurves, "", false, ""},
-		{"3.8.8", postfixCurves, postfixOldCurves, true, empty},
-		{"3.9.1", postfixCurves, "", false, upgrade},
-		{"3.9.2", postfixCurves, "", false, ""},
-		{"3.10.6", postfixCurves, postfixOldCurves, true, "set `tls_eecdh_auto_curves` to `X25519MLKEM768"},
-		{"3.10.6", postfixCurves, "X25519", false, byName},
-		{"3.10.0", postfixCurves, "X25519MLKEM768", false, ""},
-		{"3.11-20250101", postfixCurves, "X25519", false, remove},
-		{"4.0.1", postfixCurves, "X25519", false, byName}, // not one whose rules are known
-		{"3.7.13", postfixFFDHE, "", false, ""},
-		{"3.8.7", postfixFFDHE, "ffdhe2048", false, ""}, // the other list has the answer
-		{"3.8.8", postfixFFDHE, "ffdhe2048", false, empty},
-		{"3.10.6", postfixFFDHE, postfixOldFFDHE, true, empty},
-		{"3.10.6", postfixFFDHE, "", false, ""},
-		{"", postfixFFDHE, "ffdhe2048", false, ""},
+		{"", servicereport.PostfixCurves, "prime256v1", false, byName},
+		{"", servicereport.PostfixCurves, "X25519MLKEM768", false, ""},
+		{"", servicereport.PostfixCurves, "", false, ""},
+		{"", servicereport.PostfixCurves, "$other", false, ""},
+		{"3.5.9", servicereport.PostfixCurves, "", false, upgrade},
+		{"3.6.16", servicereport.PostfixCurves, "", false, upgrade},
+		{"3.6.17", servicereport.PostfixCurves, "", false, ""},
+		{"3.7.13", servicereport.PostfixCurves, "", false, ""},
+		{"3.7.13", servicereport.PostfixCurves, "X25519", false, empty},
+		{"3.8.7", servicereport.PostfixCurves, "", false, upgrade},
+		{"3.8.8", servicereport.PostfixCurves, "", false, ""},
+		{"3.8.8", servicereport.PostfixCurves, postfixOldCurves, true, empty},
+		{"3.9.1", servicereport.PostfixCurves, "", false, upgrade},
+		{"3.9.2", servicereport.PostfixCurves, "", false, ""},
+		{"3.10.6", servicereport.PostfixCurves, postfixOldCurves, true, "set `tls_eecdh_auto_curves` to `X25519MLKEM768"},
+		{"3.10.6", servicereport.PostfixCurves, "X25519", false, byName},
+		{"3.10.0", servicereport.PostfixCurves, "X25519MLKEM768", false, ""},
+		{"3.11-20250101", servicereport.PostfixCurves, "X25519", false, remove},
+		{"4.0.1", servicereport.PostfixCurves, "X25519", false, byName}, // not one whose rules are known
+		{"3.7.13", servicereport.PostfixFFDHE, "", false, ""},
+		{"3.8.7", servicereport.PostfixFFDHE, "ffdhe2048", false, ""}, // the other list has the answer
+		{"3.8.8", servicereport.PostfixFFDHE, "ffdhe2048", false, empty},
+		{"3.10.6", servicereport.PostfixFFDHE, postfixOldFFDHE, true, empty},
+		{"3.10.6", servicereport.PostfixFFDHE, "", false, ""},
+		{"", servicereport.PostfixFFDHE, "ffdhe2048", false, ""},
 	} {
 		s := servicereport.Setting{Service: "Postfix", Version: test.version, Name: test.name, Value: test.value, Default: test.isDefault}
 		why, fix := postfixRestriction(s, nil)
@@ -223,7 +223,7 @@ func TestUnknownService(t *testing.T) {
 	if got := Restrictions(report); len(got) != 0 {
 		t.Errorf("got %+v", got)
 	}
-	if got := versionsNamed(report.ServiceSettings[0]); !reflect.DeepEqual(got, []string{}) {
+	if got := VersionsNamed(report.ServiceSettings[0]); !reflect.DeepEqual(got, []string{}) {
 		t.Errorf("got %q", got)
 	}
 	if isBuiltIn(servicereport.Setting{Service: "nginx"}) {

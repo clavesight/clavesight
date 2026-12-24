@@ -14,7 +14,7 @@ import (
 )
 
 var exim = service{
-	names:       []string{serviceconf.Exim.Name},
+	names:       []string{servicereport.Exim},
 	read:        readExim,
 	restriction: eximRestriction,
 	// It only switches versions off.

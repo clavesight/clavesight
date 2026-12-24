@@ -141,7 +141,7 @@ func TestTunnelVersions(t *testing.T) {
 	write(t, root, "/etc/stunnel/a.conf", "sslVersionMin = TLSv1.1\noptions = -NO_SSLv3\noptions = NO_TLSv1_2\n[a]\naccept = 1\n")
 	got := []string{}
 	for _, s := range Read(root) {
-		got = append(got, versionsNamed(s)...)
+		got = append(got, VersionsNamed(s)...)
 	}
 	if want := []string{"TLS 1.0", "TLS 1.1", "SSL 3.0"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)

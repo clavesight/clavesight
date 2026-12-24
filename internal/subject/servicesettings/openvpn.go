@@ -22,7 +22,7 @@ import (
 var openVPNSettings = []string{"tls-groups", "tls-version-min", "tls-version-max", "tls-cipher", "tls-ciphersuites"}
 
 var openVPN = service{
-	names: []string{serviceconf.OpenVPN.Name},
+	names: []string{servicereport.OpenVPN},
 	read:  readOpenVPN,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {

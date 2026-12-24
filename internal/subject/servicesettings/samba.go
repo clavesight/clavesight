@@ -18,18 +18,14 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
-const (
-	sambaPriority = "tls priority"
-	// sambaDefault is its value when it is not set (4.21 to 4.25).
-	sambaDefault = "NORMAL:-VERS-SSL3.0"
-)
+const sambaPriority = "tls priority"
 
 // sambaControllers are the values of "server role" that make it a domain
 // controller with a directory.
 var sambaControllers = []string{"active directory domain controller", "domain controller", "dc"}
 
 var samba = service{
-	names: []string{serviceconf.Samba.Name},
+	names: []string{servicereport.Samba},
 	read:  readSamba,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		mlKEM, tls13 := gnuTLSPriority(s.Value)
@@ -37,7 +33,7 @@ var samba = service{
 		case !tls13:
 			return noTLS13, "take out what removes `VERS-TLS1.3`, or add `:+VERS-TLS1.3` at its end"
 		case !mlKEM:
-			return noMLKEM, "set `tls priority = " + sambaDefault + ":+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
+			return noMLKEM, "set `tls priority = " + servicereport.SambaDefault + ":+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
 		}
 		return "", ""
 	},
@@ -68,9 +64,9 @@ func readSamba(root string) []servicereport.Setting {
 		}
 		s, set := values["tls_priority"]
 		if !set {
-			s = servicereport.Setting{File: config.Main, Value: sambaDefault, Default: true}
+			s = servicereport.Setting{File: config.Main, Value: servicereport.SambaDefault, Default: true}
 		}
-		s.Service, s.Programs, s.Name = serviceconf.Samba.Name, programs, sambaPriority
+		s.Service, s.Programs, s.Name = servicereport.Samba, programs, sambaPriority
 		found = append(found, s)
 	}
 	return found

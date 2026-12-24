@@ -35,12 +35,12 @@ import (
 )
 
 var mySQL = service{
-	names:   []string{"MariaDB", "MySQL"},
+	names:   []string{servicereport.MariaDB, servicereport.MySQL},
 	read:    readMySQL,
-	builtIn: builtInGroups,
+	builtIn: servicereport.MySQLGroups,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
-		case builtInGroups:
+		case servicereport.MySQLGroups:
 			return "has classical groups only, and MySQL 8 and 9 have no setting for them", "upgrade to MySQL 26.7 or later"
 		case "tls_kex", "mysqlx_tls_kex", "admin_tls_kex":
 			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
@@ -60,10 +60,6 @@ var mySQL = service{
 		return nil
 	},
 }
-
-// builtInGroups names what is not a setting at all: the key exchange groups
-// MySQL 8 and 9 have built in, listed as one so that it is shown and counted.
-const builtInGroups = "key_exchange_groups"
 
 // maxVersionFile is the largest version file read.
 const maxVersionFile = 64 << 10
@@ -168,7 +164,7 @@ func readMySQL(root string) []servicereport.Setting {
 	}
 	// These choose their key exchange groups themselves, with no setting.
 	if major := vercmp.Major(version); !mariaDB && (major == 8 || major == 9) {
-		add(servicereport.Setting{File: main, Name: builtInGroups, Value: "P-256, P-384, P-521", Default: true}, shared || x.away() || admin.away())
+		add(servicereport.Setting{File: main, Name: servicereport.MySQLGroups, Value: "P-256, P-384, P-521", Default: true}, shared || x.away() || admin.away())
 	}
 	return found
 }

@@ -63,7 +63,7 @@ func readRedis(root string, layout serviceconf.Layout) []servicereport.Setting {
 		values.add(config, nil)
 		port := values["tls-port"].Value
 		listens := port != "" && port != "0"
-		sends := isOn(values["tls-replication"].Value) || isOn(values["tls-cluster"].Value)
+		sends := IsOn(values["tls-replication"].Value) || IsOn(values["tls-cluster"].Value)
 		if !listens && !sends {
 			continue
 		}

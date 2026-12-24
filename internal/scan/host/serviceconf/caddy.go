@@ -24,6 +24,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // The ports Caddy serves TLS and plain HTTP on unless told otherwise.
@@ -34,7 +36,7 @@ const (
 
 // Caddy is where the Caddyfile is.
 var Caddy = Layout{
-	Name: "Caddy", Programs: []string{"caddy"},
+	Name: servicereport.Caddy, Programs: []string{"caddy"},
 	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
 	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true, Backslash: true,
 }

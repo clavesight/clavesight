@@ -18,7 +18,7 @@ import (
 )
 
 var nginx = service{
-	names: []string{serviceconf.Nginx.Name},
+	names: []string{servicereport.Nginx},
 	read:  readNginx,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {

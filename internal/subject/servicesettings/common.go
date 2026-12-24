@@ -182,7 +182,7 @@ func localOnly(addresses string) bool {
 	return true
 }
 
-func isOn(value string) bool {
+func IsOn(value string) bool {
 	return slices.Contains([]string{"on", "true", "yes", "1"}, strings.ToLower(value))
 }
 

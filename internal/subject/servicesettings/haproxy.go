@@ -15,7 +15,7 @@ import (
 )
 
 var haproxy = service{
-	names:       []string{serviceconf.HAProxy.Name},
+	names:       []string{servicereport.HAProxy},
 	read:        readHAProxy,
 	restriction: haproxyRestriction,
 	versions: func(s servicereport.Setting) []string {
@@ -78,8 +78,8 @@ func readHAProxy(root string) []servicereport.Setting {
 	return found
 }
 
-// haproxyFlags are the words with no value that switch TLS 1.3 off.
-var haproxyFlags = []string{"no-tlsv13", "force-sslv3", "force-tlsv10", "force-tlsv11", "force-tlsv12"}
+// HAProxyFlags are the words with no value that switch TLS 1.3 off.
+var HAProxyFlags = []string{"no-tlsv13", "force-sslv3", "force-tlsv10", "force-tlsv11", "force-tlsv12"}
 
 // haproxyOptions picks the kept words out of a line, each with its value
 // ("" for one that has none).
@@ -87,7 +87,7 @@ func haproxyOptions(values []string) [][2]string {
 	found := [][2]string{}
 	for i, word := range values {
 		switch {
-		case slices.Contains(haproxyFlags, word):
+		case slices.Contains(HAProxyFlags, word):
 			found = append(found, [2]string{word, ""})
 		case slices.Contains(haproxyWords, word) && i+1 < len(values):
 			found = append(found, [2]string{word, values[i+1]})
@@ -132,7 +132,7 @@ func haproxyRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 		if !opensslrules.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove it, or " + addMLKEM
 		}
-	case slices.Contains(haproxyFlags, name),
+	case slices.Contains(HAProxyFlags, name),
 		name == "ssl-max-ver" && slices.Contains(haproxyBelowTLS13, strings.ToLower(s.Value)):
 		return noTLS13, "remove it"
 	}

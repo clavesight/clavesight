@@ -28,22 +28,18 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
-const (
-	// prosodyList names what is not a setting: the list in Prosody's own code.
-	prosodyList = "Prosody's own list of groups"
-	prosodyFix  = "set `curveslist = { \"X25519MLKEM768\", \"X25519\", \"P-256\", \"P-384\" }` in the global `ssl` table (in FIPS mode, `{ \"SecP256r1MLKEM768\", \"P-256\", \"P-384\" }`), " + needsNewSSL
-)
+const prosodyFix = "set `curveslist = { \"X25519MLKEM768\", \"X25519\", \"P-256\", \"P-384\" }` in the global `ssl` table (in FIPS mode, `{ \"SecP256r1MLKEM768\", \"P-256\", \"P-384\" }`), " + needsNewSSL
 
 // prosodyCode are where that list is.
 var prosodyCode = []string{"/usr/lib/prosody/core/certmanager.lua", "/usr/lib64/prosody/core/certmanager.lua",
 	"/usr/share/prosody/core/certmanager.lua", "/usr/local/lib/prosody/core/certmanager.lua"}
 
 var prosody = service{
-	names:   []string{serviceconf.Prosody.Name},
-	builtIn: prosodyList,
+	names:   []string{servicereport.Prosody},
+	builtIn: servicereport.ProsodyList,
 	read:    readProsody,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-		if s.Name == prosodyList {
+		if s.Name == servicereport.ProsodyList {
 			return "has no ML-KEM group", prosodyFix
 		}
 		switch path.Ext(s.Name) {
@@ -107,11 +103,11 @@ func readProsody(root string) []servicereport.Setting {
 		}
 		if !replaced {
 			if file := prosodyWithoutMLKEM(root); file != "" {
-				kept = append(kept, servicereport.Setting{File: file, Name: prosodyList, Value: "classical only", Default: true})
+				kept = append(kept, servicereport.Setting{File: file, Name: servicereport.ProsodyList, Value: "classical only", Default: true})
 			}
 		}
 		for _, s := range kept {
-			s.Service, s.Programs = serviceconf.Prosody.Name, []string{"prosody"}
+			s.Service, s.Programs = servicereport.Prosody, []string{"prosody"}
 			s.LocalOnly = len(addresses) > 0 && localOnly(strings.Join(addresses, " "))
 			found = append(found, s)
 		}

@@ -30,7 +30,7 @@ import (
 var traefikVersions = map[string]string{"VersionTLS10": "TLSv1.0", "VersionTLS11": "TLSv1.1", "VersionTLS12": "TLSv1.2", "VersionTLS13": "TLSv1.3"}
 
 var traefik = service{
-	names: []string{serviceconf.Traefik.Name},
+	names: []string{servicereport.Traefik},
 	read:  readTraefik,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.Contains(s.Value, "{{") {

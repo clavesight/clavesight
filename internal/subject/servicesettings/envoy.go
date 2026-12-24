@@ -36,27 +36,27 @@ const envoyOldCurves = "X25519 P-256"
 var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1", "TLSv1_2": "TLSv1.2", "TLSv1_3": "TLSv1.3"}
 
 var envoy = service{
-	names: []string{serviceconf.Envoy.Name},
+	names: []string{servicereport.Envoy},
 	read:  readEnvoy,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const name = "add `X25519MLKEM768` to it if Envoy is 1.33 or later (an older one does not start with that name)"
 		switch s.Name {
-		case serviceconf.EnvoyCurves:
+		case servicereport.EnvoyCurves:
 			if s.Default {
 				return noMLKEM, "upgrade to Envoy 1.40 or later, or set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` in `tls_params` if Envoy is 1.33 or later (an older one does not start with that name)"
 			}
 			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, name + ", or upgrade to 1.40 or later and remove the setting"
 			}
-		case serviceconf.EnvoyMaxVersion:
+		case servicereport.EnvoyMaxVersion:
 			if slices.Contains([]string{"TLSv1.0", "TLSv1.1", "TLSv1.2"}, envoyVersions[s.Value]) {
 				return noTLS13, "remove the setting"
 			}
-		case serviceconf.EnvoyCompliance:
+		case servicereport.EnvoyCompliance:
 			if strings.HasPrefix(lastWord(s.Value), "FIPS_") { // the last one counts
 				return "allows P-256 and P-384 only, whatever `ecdh_curves` says", "remove the policy, if your rules allow it"
 			}
-		case serviceconf.EnvoySwitch:
+		case servicereport.EnvoySwitch:
 			if strings.EqualFold(s.Value, "false") {
 				return "takes ML-KEM out of Envoy's own list of groups", "remove the setting"
 			}
@@ -64,7 +64,7 @@ var envoy = service{
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == serviceconf.EnvoyMinVersion {
+		if s.Name == servicereport.EnvoyMinVersion {
 			return []string{envoyVersions[s.Value]}
 		}
 		return nil
@@ -97,7 +97,7 @@ func readEnvoy(root string) []servicereport.Setting {
 		hybrid, known := envoyDefaultHybrid(root, programs)
 		switch {
 		case known && !hybrid:
-			add(serviceconf.EnvoyOption{Name: serviceconf.EnvoyCurves, Values: []string{envoyOldCurves}}, true)
+			add(serviceconf.EnvoyOption{Name: servicereport.EnvoyCurves, Values: []string{envoyOldCurves}}, true)
 		case config.Switch != nil:
 			add(*config.Switch, false)
 		}
@@ -111,7 +111,7 @@ func readEnvoy(root string) []servicereport.Setting {
 func envoyDefaultHybrid(root string, programs []string) (hybrid, known bool) {
 	for _, program := range programs {
 		// The first name is in every Envoy.
-		has, err := programHas(root, program, serviceconf.EnvoyCurves, "pqc_default_ecdh_curves")
+		has, err := programHas(root, program, servicereport.EnvoyCurves, "pqc_default_ecdh_curves")
 		if err != nil || !has[0] || known && has[1] != hybrid {
 			return false, false
 		}

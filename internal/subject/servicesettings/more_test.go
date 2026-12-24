@@ -140,7 +140,7 @@ func TestMoreVersions(t *testing.T) {
 	}
 	got := map[string][]string{}
 	for _, s := range Read(root) {
-		got[s.Service] = append(got[s.Service], versionsNamed(s)...)
+		got[s.Service] = append(got[s.Service], VersionsNamed(s)...)
 	}
 	want := map[string][]string{"lighttpd": {"TLS 1.0", "TLS 1.1", "TLS 1.3"}, "Squid": {"TLS 1.0"}, "Redis": {"TLS 1.1", "TLS 1.2"}}
 	if !reflect.DeepEqual(got, want) {

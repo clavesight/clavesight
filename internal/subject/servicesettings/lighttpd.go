@@ -18,14 +18,11 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
-// lighttpdCommand is the setting that hands commands to OpenSSL.
-const lighttpdCommand = "ssl.openssl.ssl-conf-cmd"
-
 var lighttpd = service{
-	names: []string{serviceconf.Lighttpd.Name},
+	names: []string{servicereport.Lighttpd},
 	read:  readLighttpd,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-		if s.Name != lighttpdCommand {
+		if s.Name != servicereport.LighttpdCommand {
 			return "", ""
 		}
 		if command, value, _ := strings.Cut(s.Value, " "); strings.EqualFold(command, "Protocol") {
@@ -39,7 +36,7 @@ var lighttpd = service{
 	versions: func(s servicereport.Setting) []string {
 		command, value, _ := strings.Cut(s.Value, " ")
 		switch {
-		case s.Name != lighttpdCommand:
+		case s.Name != servicereport.LighttpdCommand:
 		case strings.EqualFold(command, "MinProtocol"):
 			return []string{value}
 		case strings.EqualFold(command, "Protocol"):
@@ -79,7 +76,7 @@ func readLighttpd(root string) []servicereport.Setting {
 			case line.Word == "ssl.cipher-list":
 				s := settingOf(line)
 				kept = append(kept, s)
-			case line.Word == lighttpdCommand:
+			case line.Word == servicereport.LighttpdCommand:
 				// Pairs: a command and its value.
 				for i := 0; i+1 < len(line.Values); i += 2 {
 					if name := strings.ToLower(line.Values[i]); slices.Contains(commands, name) || name == "protocol" {

@@ -21,7 +21,7 @@ import (
 )
 
 var cups = service{
-	names: []string{serviceconf.CUPS.Name},
+	names: []string{servicereport.CUPS},
 	read:  readCUPS,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		highest, noSystem := "", false

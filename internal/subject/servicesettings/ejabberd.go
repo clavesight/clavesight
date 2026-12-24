@@ -22,7 +22,7 @@ import (
 )
 
 var ejabberd = service{
-	names: []string{serviceconf.Ejabberd.Name},
+	names: []string{servicereport.Ejabberd},
 	read:  readEjabberd,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.HasSuffix(s.Name, "protocol_options") && slices.Contains(ejabberdOptions(s.Value), "no_tlsv1_3") {
@@ -53,7 +53,7 @@ func readEjabberd(root string) []servicereport.Setting {
 			if !slices.Contains(wanted, last) && (last != "protocol_options" || s.Keys[0] != "listen") {
 				continue
 			}
-			found = append(found, servicereport.Setting{Service: serviceconf.Ejabberd.Name, Programs: serviceconf.Ejabberd.Programs,
+			found = append(found, servicereport.Setting{Service: servicereport.Ejabberd, Programs: serviceconf.Ejabberd.Programs,
 				File: config.Path, Line: s.Line, Name: strings.Join(s.Keys, "."), Value: strings.Join(s.Values, " ")})
 		}
 	}

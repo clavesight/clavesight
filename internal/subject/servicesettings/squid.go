@@ -22,7 +22,7 @@ import (
 var squidOptions = []string{"options", "tls-dh", "tls-min-version", "cipher"}
 
 var squid = service{
-	names: []string{serviceconf.Squid.Name},
+	names: []string{servicereport.Squid},
 	read:  readSquid,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		_, option, _ := strings.Cut(s.Name, " ")

@@ -1,15 +1,17 @@
 package serviceconf
 
+import "github.com/clavesight/clavesight/internal/data/report/servicereport"
+
 // Where the configuration of each service is, on Linux and FreeBSD.
 
 var (
 	Nginx = Layout{
-		Name: "nginx", Programs: []string{"nginx"},
+		Name: servicereport.Nginx, Programs: []string{"nginx"},
 		Files:   []File{{Glob: "/etc/nginx/nginx.conf"}, {Glob: "/usr/local/etc/nginx/nginx.conf"}},
 		Include: []string{"include"}, Blocks: BlocksBraces, Semicolons: true,
 	}
 	Apache = Layout{
-		Name: "Apache", Programs: []string{"apache2", "httpd"},
+		Name: servicereport.Apache, Programs: []string{"apache2", "httpd"},
 		Files: []File{
 			{Glob: "/etc/apache2/apache2.conf"},                              // Debian, Ubuntu
 			{Glob: "/etc/httpd/conf/httpd.conf", Base: "/etc/httpd"},         // Red Hat family
@@ -21,16 +23,16 @@ var (
 		Include: []string{"include", "includeoptional"}, Blocks: BlocksTags, Backslash: true,
 	}
 	Postfix = Layout{
-		Name: "Postfix", Programs: []string{"postfix/sbin/master", "postfix/master"}, Several: true, Continued: true,
+		Name: servicereport.Postfix, Programs: []string{"postfix/sbin/master", "postfix/master"}, Several: true, Continued: true,
 		Files: []File{{Glob: "/etc/postfix/main.cf"}, {Glob: "/usr/local/etc/postfix/main.cf"}},
 	}
 	Dovecot = Layout{
-		Name: "Dovecot", Programs: []string{"dovecot"},
+		Name: servicereport.Dovecot, Programs: []string{"dovecot"},
 		Files:   []File{{Glob: "/etc/dovecot/dovecot.conf"}, {Glob: "/usr/local/etc/dovecot/dovecot.conf"}},
 		Include: []string{"!include", "!include_try"},
 	}
 	HAProxy = Layout{
-		Name: "HAProxy", Programs: []string{"haproxy"},
+		Name: servicereport.HAProxy, Programs: []string{"haproxy"},
 		Files: []File{{Glob: "/etc/haproxy/haproxy.cfg"}, {Glob: "/usr/local/etc/haproxy.conf"},
 			{Glob: "/usr/local/etc/haproxy/haproxy.cfg"}}, // Docker's official image
 	}
@@ -40,43 +42,43 @@ var (
 		Include: []string{"include_dir"}, FolderFiles: ".conf",
 	}
 	Vsftpd = Layout{
-		Name: "vsftpd", Programs: []string{"vsftpd"},
+		Name: servicereport.Vsftpd, Programs: []string{"vsftpd"},
 		Files: []File{{Glob: "/etc/vsftpd.conf"}, {Glob: "/etc/vsftpd/vsftpd.conf"}, {Glob: "/usr/local/etc/vsftpd.conf"}},
 	}
 	ProFTPD = Layout{
-		Name: "ProFTPD", Programs: []string{"proftpd"},
+		Name: servicereport.ProFTPD, Programs: []string{"proftpd"},
 		Files:   []File{{Glob: "/etc/proftpd/proftpd.conf"}, {Glob: "/etc/proftpd.conf"}, {Glob: "/usr/local/etc/proftpd.conf"}},
 		Include: []string{"include"},
 	}
 	Samba = Layout{
-		Name: "Samba", Programs: []string{"smbd", "samba"}, JoinWords: true,
+		Name: servicereport.Samba, Programs: []string{"smbd", "samba"}, JoinWords: true,
 		Files:   []File{{Glob: "/etc/samba/smb.conf"}, {Glob: "/usr/local/etc/smb4.conf"}, {Glob: "/usr/local/etc/samba4/smb.conf"}},
 		Include: []string{"include"},
 	}
 	Squid = Layout{
-		Name: "Squid", Programs: []string{"squid", "squid-openssl", "squid-gnutls"},
+		Name: servicereport.Squid, Programs: []string{"squid", "squid-openssl", "squid-gnutls"},
 		Files:   []File{{Glob: "/etc/squid/squid.conf"}, {Glob: "/usr/local/etc/squid/squid.conf"}, {Glob: "/etc/squid3/squid.conf"}},
 		Include: []string{"include"},
 	}
 	// CUPS is the printing system, whose web pages and printing use TLS.
 	CUPS = Layout{
-		Name: "CUPS", Programs: []string{"cupsd"},
+		Name: servicereport.CUPS, Programs: []string{"cupsd"},
 		Files: []File{{Glob: "/etc/cups/cupsd.conf"}, {Glob: "/usr/local/etc/cups/cupsd.conf"}},
 	}
 	Lighttpd = Layout{
-		Name: "lighttpd", Programs: []string{"lighttpd"},
+		Name: servicereport.Lighttpd, Programs: []string{"lighttpd"},
 		Files:   []File{{Glob: "/etc/lighttpd/lighttpd.conf"}, {Glob: "/usr/local/etc/lighttpd/lighttpd.conf"}},
 		Include: []string{"include"}, Lighttpd: true,
 	}
 	Redis = Layout{
-		Name: "Redis", Programs: []string{"redis-server"},
+		Name: servicereport.Redis, Programs: []string{"redis-server"},
 		Files: []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"},
 			{Glob: "/usr/local/etc/redis/*.conf"}}, // as the official image's page says to
 		Include: []string{"include"},
 	}
 	// Valkey is the open fork of Redis, with the same settings and more.
 	Valkey = Layout{
-		Name: "Valkey", Programs: []string{"valkey-server"},
+		Name: servicereport.Valkey, Programs: []string{"valkey-server"},
 		Files: []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"},
 			{Glob: "/usr/local/etc/valkey/*.conf"}}, // as the official image's page says to
 		Include: []string{"include"},
@@ -84,12 +86,12 @@ var (
 	// Coturn is the TURN server of Jitsi Meet and of many other WebRTC and
 	// VoIP setups.
 	Coturn = Layout{
-		Name: "coturn", Programs: []string{"turnserver"},
+		Name: servicereport.Coturn, Programs: []string{"turnserver"},
 		Files: []File{{Glob: "/etc/turnserver.conf"}, {Glob: "/etc/coturn/turnserver.conf"},
 			{Glob: "/usr/local/etc/turnserver.conf"}, {Glob: "/usr/local/etc/coturn/turnserver.conf"}},
 	}
 	OpenVPN = Layout{
-		Name: "OpenVPN", Programs: []string{"openvpn"},
+		Name: servicereport.OpenVPN, Programs: []string{"openvpn"},
 		Files: []File{{Glob: "/etc/openvpn/*.conf"}, {Glob: "/etc/openvpn/server/*.conf"}, {Glob: "/etc/openvpn/client/*.conf"},
 			{Glob: "/usr/local/etc/openvpn/*.conf"}},
 		Include: []string{"config"},
@@ -97,12 +99,12 @@ var (
 	// Stunnel: Debian names the program stunnel4, and starts one for every
 	// file in the folder.
 	Stunnel = Layout{
-		Name: "stunnel", Programs: []string{"stunnel", "stunnel4"},
+		Name: servicereport.Stunnel, Programs: []string{"stunnel", "stunnel4"},
 		Files:   []File{{Glob: "/etc/stunnel/*.conf"}, {Glob: "/usr/local/etc/stunnel/*.conf"}},
 		Include: []string{"include"}, Blocks: BlocksSections,
 	}
 	PostgreSQL = Layout{
-		Name: "PostgreSQL", Programs: []string{"postgres", "postmaster"},
+		Name: servicereport.PostgreSQL, Programs: []string{"postgres", "postmaster"},
 		Files: []File{
 			{Glob: "/etc/postgresql/*/*/postgresql.conf"},    // Debian, Ubuntu
 			{Glob: "/var/lib/pgsql/data/postgresql.conf"},    // Red Hat family
@@ -118,7 +120,7 @@ var (
 	// RabbitMQ's files are one configuration, read in this order. It runs in
 	// Erlang's own program, which other programs written in Erlang use too.
 	RabbitMQ = Layout{
-		Name: "RabbitMQ", Programs: []string{"beam.smp"},
+		Name: servicereport.RabbitMQ, Programs: []string{"beam.smp"},
 		Files: []File{{Glob: "/etc/rabbitmq/rabbitmq.conf"}, {Glob: "/etc/rabbitmq/conf.d/*.conf"},
 			{Glob: "/usr/local/etc/rabbitmq/rabbitmq.conf"}, {Glob: "/usr/local/etc/rabbitmq/conf.d/*.conf"}},
 	}
@@ -136,7 +138,7 @@ var (
 	// Exim: Debian's own configuration is generated from conf.d, and
 	// config.autogenerated is what runs.
 	Exim = Layout{
-		Name: "Exim", Programs: []string{"exim4", "exim"}, Macros: true,
+		Name: servicereport.Exim, Programs: []string{"exim4", "exim"}, Macros: true,
 		Files: []File{
 			{Glob: "/var/lib/exim4/config.autogenerated"}, {Glob: "/etc/exim4/exim4.conf"},
 			{Glob: "/etc/exim/exim.conf"}, {Glob: "/usr/local/etc/exim/configure"},
@@ -145,11 +147,11 @@ var (
 	// SlapdDatabase is OpenLDAP configured in its own database (cn=config),
 	// and SlapdFile is OpenLDAP configured in slapd.conf.
 	SlapdDatabase = Layout{
-		Name: "OpenLDAP (slapd)", Programs: []string{"slapd"}, LDIF: true,
+		Name: servicereport.OpenLDAP, Programs: []string{"slapd"}, LDIF: true,
 		Files: []File{{Glob: "/etc/ldap/slapd.d/cn=config.ldif"}, {Glob: "/etc/openldap/slapd.d/cn=config.ldif"}},
 	}
 	SlapdFile = Layout{
-		Name: "OpenLDAP (slapd)", Programs: []string{"slapd"},
+		Name: servicereport.OpenLDAP, Programs: []string{"slapd"},
 		Files: []File{
 			{Glob: "/etc/ldap/slapd.conf"}, {Glob: "/etc/openldap/slapd.conf"}, {Glob: "/usr/local/etc/openldap/slapd.conf"},
 		},
@@ -158,7 +160,7 @@ var (
 	// Prosody's configuration is a Lua file. Prosody runs as "lua", so its
 	// port tells whether it is running.
 	Prosody = Layout{
-		Name: "Prosody", Port: 5222, Lua: true,
+		Name: servicereport.Prosody, Port: 5222, Lua: true,
 		Files:   []File{{Glob: "/etc/prosody/prosody.cfg.lua"}, {Glob: "/usr/local/etc/prosody/prosody.cfg.lua"}},
 		Include: []string{"include"},
 	}

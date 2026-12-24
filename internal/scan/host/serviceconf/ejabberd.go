@@ -15,12 +15,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
 // Ejabberd is where its files are. They are not read as lines, but by EjabberdConfigs.
 // Its program is Erlang's, as RabbitMQ's is.
-var Ejabberd = Layout{Name: "ejabberd", Programs: []string{"beam.smp"}}
+var Ejabberd = Layout{Name: servicereport.Ejabberd, Programs: []string{"beam.smp"}}
 
 // ejabberdFiles are the settings of the distributions' packages, of ejabberd's own
 // installer and image, and of FreeBSD's package.
