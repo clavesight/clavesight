@@ -58,6 +58,10 @@ type Program struct {
 	OpenSSL bool
 }
 
+// redHat is in the version of Go that Red Hat's own builds record: "go1.26.3 (Red
+// Hat 1.26.3-4.el10)".
+const redHat = "Red Hat"
+
 // openSSLPackage is in the function names of a program that Red Hat's Go built to
 // use OpenSSL: the package that calls it. Red Hat did so up to Go 1.26, for every
 // program built with cgo. From 1.27 its Go uses Go's own FIPS module.
@@ -89,7 +93,7 @@ func Read(path string) (program Program, isGo bool) {
 
 	program = describe(path, build)
 	program.UsesTLS = containsText(path, []byte("crypto/tls.(*Conn)"))
-	if strings.Contains(build.GoVersion, "Red Hat") {
+	if strings.Contains(build.GoVersion, redHat) {
 		program.OpenSSL = containsText(path, []byte(openSSLPackage))
 	}
 	return program, true

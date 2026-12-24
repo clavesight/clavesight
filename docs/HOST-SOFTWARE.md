@@ -348,7 +348,7 @@ not counted, as Python's own TLS uses the system's OpenSSL.
 **A new Go can keep old defaults, and `GODEBUG` can change them.** Docker built
 with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
 `GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
-`GODEBUG` from a running Go program's environment, which can hold
+[Go's own settings](HOST.md#settings-given-to-running-programs) from a running Go program's environment, which can hold
 passwords. A Go program is compliant if it offers ML-KEM.
 
 The search for code built into programs reads every program of 1 MB or more,

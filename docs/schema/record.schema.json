@@ -1519,6 +1519,18 @@
           ],
           "type": "string"
         },
+        "running_golang_fips": {
+          "description": "What GOLANG_FIPS does to the running copies of a program that has uses_openssl, one entry for each different way. With not-set, a copy follows the machine's FIPS mode.",
+          "items": {
+            "examples": [
+              "on",
+              "off",
+              "not-set"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
         "running_without_godebug": {
           "description": "Whether a running copy had no GODEBUG setting, so that the defaults apply to it.",
           "type": "boolean"
@@ -1544,6 +1556,7 @@
         "package",
         "path",
         "running_godebug",
+        "running_golang_fips",
         "running_without_godebug",
         "uses_crypto_tls",
         "uses_openssl"

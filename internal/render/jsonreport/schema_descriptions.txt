@@ -946,6 +946,7 @@ uses_openssl: Whether Red Hat's Go built it to use the system's OpenSSL. Such a 
 running_without_godebug: Whether a running copy had no GODEBUG setting, so that the defaults apply to it.
 running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at. {not-supported|not-listed|container|not-administrator|not-readable}
 running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.
+running_golang_fips: What GOLANG_FIPS does to the running copies of a program that has uses_openssl, one entry for each different way. With not-set, a copy follows the machine's FIPS mode. {on|off|not-set}
 crypto_modules: Cryptography modules built in.
 
 == javareport.Library: A cryptography library inside a Java archive.

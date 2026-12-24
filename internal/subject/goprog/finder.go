@@ -153,6 +153,9 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// defaults, so the words say where the answer comes from.
 		runs := len(g.RunningGODEBUG) > 0
 		switch {
+		case slices.Contains(g.Primitives, catalogue.GoMLKEM) && report.FIPSMode.IsYes() && slices.Contains(g.RunningFIPS, goreport.FIPSOff):
+			// All its copies are out of the machine's FIPS mode.
+			part.Ready("offers X25519MLKEM768 when run (GOLANG_FIPS switches its FIPS mode off)")
 		case slices.Contains(g.Primitives, catalogue.GoMLKEM) && runs:
 			part.Ready("offers X25519MLKEM768 when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
 		case slices.Contains(g.Primitives, catalogue.GoMLKEM):
@@ -250,6 +253,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		if g.OpenSSL {
 			properties = append(properties, subject.Property{Name: "clavesight:uses-openssl", Value: boolText(true)})
+		}
+		for _, effect := range g.RunningFIPS {
+			properties = append(properties, subject.Property{Name: "clavesight:running-golang-fips", Value: effect})
 		}
 		for _, setting := range g.RunningGODEBUG {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})

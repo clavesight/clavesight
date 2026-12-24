@@ -47,6 +47,10 @@ type Program struct {
 	RunningGODEBUG []string `json:"running_godebug"`
 	RunningWithout bool     `json:"running_without_godebug"`
 
+	// RunningFIPS says what GOLANG_FIPS does to the running copies of a program
+	// with OpenSSL set: one of the words below for each different way.
+	RunningFIPS []string `json:"running_golang_fips"`
+
 	// RunningUnchecked says why the GODEBUG setting of some running copy
 	// may not have been seen (one of the words below), so that what is said
 	// here may not be what that copy does. Empty if every copy was looked
@@ -72,6 +76,13 @@ const (
 	UncheckedContainer = "container"         // copies in containers are not looked at
 	UncheckedRights    = "not-administrator" // the scan was not run as root or administrator
 	UncheckedUnread    = "not-readable"      // some running programs could not be read
+)
+
+// What GOLANG_FIPS does to a running copy (Program.RunningFIPS).
+const (
+	FIPSOn      = "on"      // it is 1: FIPS mode, whatever the machine is in
+	FIPSOff     = "off"     // it is anything else, even empty: no FIPS mode
+	FIPSMachine = "not-set" // the copy follows the machine
 )
 
 // The names the policy's verdicts use for these (judgement.Item.Part), and in

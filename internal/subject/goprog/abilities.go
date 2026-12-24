@@ -110,11 +110,21 @@ func answer(g *goreport.Program, fipsMode bool) {
 }
 
 // openSSLInFIPS says whether a program is one that Red Hat's Go built to use
-// OpenSSL, on a machine in FIPS mode. It then allows P-256, P-384 and P-521 only,
-// whatever OpenSSL has. Tried on AlmaLinux 10 with Red Hat's Go 1.23.9, 1.24.6,
-// 1.25.9 and 1.26.10; out of FIPS mode each is like any other Go. (GOLANG_FIPS=1 in
-// the environment puts such a program in this mode by itself. It is not read.)
-func openSSLInFIPS(g *goreport.Program, fipsMode bool) bool { return g.OpenSSL && fipsMode }
+// OpenSSL, and is in FIPS mode: the machine is, or GOLANG_FIPS puts a running copy
+// in it. It then allows P-256, P-384 and P-521 only, whatever OpenSSL has. Where
+// copies differ, one in FIPS mode is enough, as the weaker answer is given.
+//
+// Tried on AlmaLinux 10 with Red Hat's Go 1.23.9, 1.24.6, 1.25.9 and 1.26.10; out of
+// FIPS mode each is like any other Go.
+func openSSLInFIPS(g *goreport.Program, fipsMode bool) bool {
+	if !g.OpenSSL {
+		return false
+	}
+	if len(g.RunningFIPS) == 0 {
+		return fipsMode // no copy was seen running
+	}
+	return slices.Contains(g.RunningFIPS, goreport.FIPSOn) || fipsMode && slices.Contains(g.RunningFIPS, goreport.FIPSMachine)
+}
 
 // fipsReason says how a FIPS mode leaves ML-KEM out of a program whose version of
 // Go has it, "" if none does.
@@ -124,8 +134,12 @@ func fipsReason(g *goreport.Program, fipsMode bool) string {
 		return ""
 	}
 	if openSSLInFIPS(g, fipsMode) {
-		return "Red Hat's Go built it to use OpenSSL, and such a program has no ML-KEM while the machine is in FIPS mode; " +
-			"one built with Red Hat's Go 1.27 or later has it"
+		when := "while the machine is in FIPS mode"
+		if slices.Contains(g.RunningFIPS, goreport.FIPSOn) {
+			when = "when run with GOLANG_FIPS=1"
+		}
+		return "Red Hat's Go built it to use OpenSSL, and such a program has no ML-KEM " + when +
+			"; one built with Red Hat's Go 1.27 or later has it"
 	}
 	for _, godebug := range waysRun(g) {
 		if catalogue.GoFIPSWithoutMLKEM(version, godebug) {

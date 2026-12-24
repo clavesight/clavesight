@@ -187,7 +187,8 @@ func check[S interface{ Name() string }](t *testing.T, kind string, subjects []S
 
 // What is read of a running program's environment and command line is settled
 // here, in one list: both can hold passwords, so a new setting is a decision
-// and not a detail of the subject that wants it.
+// and not a detail of the subject that wants it. (A variable that cannot hold a
+// secret may be added without asking; anything on a command line may not.)
 func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 	got := []string{}
 	add := func(s any) {
@@ -213,6 +214,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"jdk.tls.server.protocols from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"java.security.properties from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"GODEBUG from GODEBUG",
+		"GOLANG_FIPS from GOLANG_FIPS",
 		"configFile from the command line", // this and the next two are Traefik's
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",

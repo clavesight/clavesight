@@ -103,3 +103,58 @@ func FuzzCleanGODEBUG(f *testing.F) {
 		}
 	})
 }
+
+// GOLANG_FIPS, as each value was seen to work (fipsEffect), on machines in FIPS
+// mode and not. Two copies run in different ways get the weaker answer.
+func TestRunningFIPS(t *testing.T) {
+	setting := Finder{}.StartSettings()[1]
+	effect := func(value string) string {
+		variables := map[string]string{}
+		if value != "unset" {
+			variables[fipsVariable] = value
+		}
+		return setting.Value(processreport.Start{Variables: variables})
+	}
+	for _, test := range []struct {
+		copies  []string // the variable's value in each running copy
+		machine scalar.Tri
+		ready   bool
+		why     string
+	}{
+		{nil, scalar.Yes, false, "while the machine is in FIPS mode"},
+		{nil, scalar.No, true, "by default"},
+		{[]string{"unset"}, scalar.Yes, false, "while the machine is in FIPS mode"},
+		{[]string{"unset"}, scalar.No, true, "by default"},
+		{[]string{"1"}, scalar.No, false, "when run with GOLANG_FIPS=1"},
+		{[]string{"1"}, scalar.Yes, false, "when run with GOLANG_FIPS=1"},
+		{[]string{"0"}, scalar.Yes, true, "GOLANG_FIPS switches its FIPS mode off"},
+		{[]string{""}, scalar.Yes, true, "GOLANG_FIPS switches its FIPS mode off"},
+		{[]string{"true"}, scalar.Yes, true, "GOLANG_FIPS switches its FIPS mode off"},
+		{[]string{"0"}, scalar.No, true, "by default"},
+		{[]string{"0", "unset"}, scalar.Yes, false, "while the machine is in FIPS mode"},
+		{[]string{"0", "unset"}, scalar.No, true, "by default"},
+		{[]string{"0", "1", "1"}, scalar.No, false, "when run with GOLANG_FIPS=1"},
+	} {
+		processes := []processreport.Process{}
+		for _, value := range test.copies {
+			processes = append(processes, processreport.Process{Program: "/usr/bin/tool", Settings: map[string]string{fipsVariable: effect(value)}})
+		}
+		report := &hostreport.Report{FIPSMode: test.machine, GoPrograms: []goreport.Program{
+			{Path: "/usr/bin/tool", GoVersion: "go1.26.3 (Red Hat 1.26.3-4.el10)", UsesTLS: true, OpenSSL: true}}}
+		report.Machine.Administrator = scalar.Yes
+		Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, System: "linux",
+			Same: func(path string) string { return path }})
+		Finder{}.AnswerEntries(report)
+		part := Finder{}.Stacks(report)[0]
+		if ready := part.PostQuantum == hostreport.ReadyYes; ready != test.ready || !strings.Contains(part.Why, test.why) {
+			t.Errorf("%q, machine %v: %s, %q", test.copies, test.machine, part.PostQuantum, part.Why)
+		}
+	}
+	// A program that does not use OpenSSL takes no notice of it.
+	report := &hostreport.Report{GoPrograms: []goreport.Program{{Path: "/usr/bin/tool", GoVersion: "go1.26.4", UsesTLS: true}}}
+	Finder{}.MarkStarted(report, subject.StartedPrograms{Same: func(path string) string { return path }, Result: &processreport.Result{
+		Processes: []processreport.Process{{Program: "/usr/bin/tool", Settings: map[string]string{fipsVariable: goreport.FIPSOn}}}}})
+	if got := report.GoPrograms[0].RunningFIPS; len(got) != 0 {
+		t.Errorf("another Go's program: %q", got)
+	}
+}

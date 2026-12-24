@@ -76,7 +76,8 @@ finds:
   that refuses), the readiness reason
   says so. Two FIPS modes leave ML-KEM out. A program that Red Hat's Go 1.24 to
   1.26 built to use OpenSSL has none on a machine in FIPS mode; the package that
-  calls OpenSSL shows in its function names. Go's own FIPS mode (`GODEBUG`
+  calls OpenSSL shows in its function names. `GOLANG_FIPS` in the environment of a
+  running copy comes first: `1` switches that mode on, anything else off. Go's own FIPS mode (`GODEBUG`
   `fips140=on`, or a build with `GOFIPS140`) has none in Go 1.24;
 - **Other settings a running program was started with:** Java's
   `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`,
