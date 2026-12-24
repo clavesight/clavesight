@@ -22,8 +22,10 @@ package serviceconf
 // ports a probe from the host cannot reach unless they are published.
 
 import (
+	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -214,11 +216,38 @@ const maxProxyDepth = 4
 
 // proxyFolder reads the YAML, TOML and JSON files of a folder, and of the
 // folders in it, as Traefik does. nil if it is not a folder.
+//
+// Kubernetes keeps what it mounts in a folder with a date for its name, and links
+// to it ("tls.yml" to "..data/tls.yml", and "..data" to "..2026_12_24_..."), so a
+// file is met twice. It is given once, by the name its owner gave it.
 func proxyFolder(root, folder string) []textFile {
 	if _, err := rootfs.ReadDir(root, folder); err != nil {
 		return nil
 	}
-	return addProxyFolder([]textFile{}, root, folder, maxProxyDepth)
+	texts := addProxyFolder([]textFile{}, root, folder, maxProxyDepth)
+	// The files in the dated folders go last, so that the links win.
+	slices.SortStableFunc(texts, func(a, b textFile) int { return dated(a.path) - dated(b.path) })
+	once, seen := []textFile{}, []os.FileInfo{}
+	for _, text := range texts {
+		info, err := os.Stat(rootfs.Locate(root, text.path))
+		if err == nil {
+			if slices.ContainsFunc(seen, func(other os.FileInfo) bool { return os.SameFile(info, other) }) {
+				continue
+			}
+			seen = append(seen, info)
+		}
+		once = append(once, text)
+	}
+	return once
+}
+
+// dated is 1 for a file in one of Kubernetes' own folders, whose names start with
+// two dots, and 0 for any other.
+func dated(file string) int {
+	if strings.Contains(file, "/..") {
+		return 1
+	}
+	return 0
 }
 
 // addProxyFolder adds a folder's files to those found, down to a depth.
