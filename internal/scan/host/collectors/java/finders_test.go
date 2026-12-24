@@ -13,8 +13,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/java"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/java"
+	javasubject "github.com/clavesight/clavesight/internal/subject/java"
 )
 
 // archiveOf writes a jar whose entries have these names, and no contents.
@@ -57,11 +58,11 @@ func (p *parts) ProvidesPostQuantumTLS(ref string) { p.provides = append(p.provi
 func TestLibrariesOfOneArchive(t *testing.T) {
 	report := &hostreport.Report{}
 	file := archiveOf(t, "com/shop/org/bouncycastle/A.class", "com/shop/com/google/crypto/tink/B.class")
-	if (java.LibraryFinder{}).Recognise(report, "/opt/app.jar", file, &found{}) {
+	if (java.Libraries{}).Recognise(report, "/opt/app.jar", file, &found{}) {
 		t.Error("an archive that was read may still be something else too")
 	}
 	b := &parts{}
-	java.LibraryFinder{}.AddToCBOM(report, b)
+	javasubject.LibraryFinder{}.AddToCBOM(report, b)
 	if len(b.added) != 2 || b.added[0].Ref == b.added[1].Ref {
 		t.Fatalf("components %+v", b.added)
 	}
@@ -88,7 +89,7 @@ func javaHome(t *testing.T, root, home string, release string) {
 // searchAll offers every file under root to the installations' search.
 func searchAll(t *testing.T, report *hostreport.Report, root string) {
 	t.Helper()
-	search := java.InstallationFinder{}.Search(report, root, &found{})
+	search := java.Installations{}.Search(report, root, &found{})
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -133,7 +134,7 @@ func TestCollectFindsAJavaHome(t *testing.T) {
 	javaHome(t, root, "usr/lib/jvm/java-21", "JAVA_VERSION=\"21.0.1\"\n")
 	t.Setenv("JAVA_HOME", "/srv/jdk8/jre")
 	report := &hostreport.Report{}
-	java.InstallationFinder{}.Collect(report, root, nil)
+	java.Installations{}.Collect(report, root, nil)
 	searchAll(t, report, root)
 	got := []string{}
 	for _, j := range report.Java {
@@ -145,10 +146,10 @@ func TestCollectFindsAJavaHome(t *testing.T) {
 	if len(report.Problems) != 1 || !strings.Contains(report.Problems[0], "version of the Java at /srv/jdk8") {
 		t.Errorf("problems %v", report.Problems)
 	}
-	if !(java.InstallationFinder{}).Present(report) || (java.InstallationFinder{}).Present(&hostreport.Report{}) {
+	if !(javasubject.InstallationFinder{}).Present(report) || (javasubject.InstallationFinder{}).Present(&hostreport.Report{}) {
 		t.Error("present")
 	}
-	if folders := (java.InstallationFinder{}).Folders(report); len(folders) != 2 || folders[0] != "/srv/jdk8" {
+	if folders := (java.Installations{}).Folders(report); len(folders) != 2 || folders[0] != "/srv/jdk8" {
 		t.Errorf("folders %v", folders)
 	}
 }
@@ -219,7 +220,7 @@ func TestFindOwners(t *testing.T) {
 		{Path: "/opt/broken", VersionFrom: "/opt/broken/release"},
 		{Path: "/c/jdk", VersionFrom: "/var/lib/docker/overlay2/abc/diff/opt/jdk/release"}}}
 	lookup := &owners{}
-	names := java.InstallationFinder{}.FindOwners(report, lookup)
+	names := java.Installations{}.FindOwners(report, lookup)
 	if want := "/usr/jdk/release /opt/byhand/java.security /opt/broken/release"; strings.Join(lookup.asked, " ") != want {
 		t.Errorf("asked about %v", lookup.asked)
 	}
@@ -246,7 +247,7 @@ func TestRecogniseDescribesALibrary(t *testing.T) {
 		if err := os.WriteFile(file, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		java.LibraryFinder{}.Recognise(report, "/opt/a.jar", file, &found{})
+		java.Libraries{}.Recognise(report, "/opt/a.jar", file, &found{})
 	}
 	if len(report.JavaLibraries) != 2 {
 		t.Fatalf("libraries %+v", report.JavaLibraries)
@@ -255,10 +256,10 @@ func TestRecogniseDescribesALibrary(t *testing.T) {
 	if full.PURL != "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87" || full.Artifact != "org.bouncycastle:bcprov-jdk18on" || part.PURL != "" || part.FoundInFile == nil {
 		t.Errorf("libraries %+v", report.JavaLibraries)
 	}
-	if files := (java.LibraryFinder{}).Files(report); len(files) != 4 || files[0] != "/opt/a.jar" {
+	if files := (java.Libraries{}).Files(report); len(files) != 4 || files[0] != "/opt/a.jar" {
 		t.Errorf("files %v", files)
 	}
-	if !(java.LibraryFinder{}).Present(report) || (java.LibraryFinder{}).Present(&hostreport.Report{}) {
+	if !(javasubject.LibraryFinder{}).Present(report) || (javasubject.LibraryFinder{}).Present(&hostreport.Report{}) {
 		t.Error("present")
 	}
 }
@@ -295,10 +296,47 @@ func TestUnreadableSettingsAreAProblem(t *testing.T) {
 			t.Fatal(err)
 		}
 		report := &hostreport.Report{}
-		java.InstallationFinder{}.Collect(report, root, nil)
+		java.Installations{}.Collect(report, root, nil)
 		searchAll(t, report, root)
 		if len(report.Java) != 1 || len(report.Problems) == 0 || !strings.Contains(report.Problems[0], "could not read the Java settings in "+home) {
 			t.Errorf("%s: found %+v, problems %v", home, report.Java, report.Problems)
 		}
+	}
+}
+
+// found counts what a finder tells the search.
+type found struct{ unreadable int }
+
+func (f *found) Note(subject.Topic, string) {}
+func (f *found) Unreadable()                { f.unreadable++ }
+
+// TestRecogniseCountsDamagedArchives checks an archive that is no archive is
+// counted and taken, so the search stops with it.
+func TestRecogniseCountsDamagedArchives(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "broken.jar")
+	if err := os.WriteFile(file, []byte("not a zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := &found{}
+	if !(java.Libraries{}).Recognise(&hostreport.Report{}, "/x/broken.jar", file, f) || f.unreadable != 1 {
+		t.Errorf("damaged archive: unreadable %d", f.unreadable)
+	}
+}
+
+// TestOwnership checks the package manager is asked once for an archive,
+// and the answer goes to every library inside it.
+func TestOwnership(t *testing.T) {
+	report := &hostreport.Report{JavaLibraries: []javareport.Library{ // two libraries in one archive, and one in another
+		{Name: "Bouncy Castle", Artifact: "bcprov", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcprov.jar"},
+		{Name: "Bouncy Castle", Artifact: "bcpkix", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcpkix.jar"},
+		{Name: "Bouncy Castle", Artifact: "bctls", Archive: "/opt/tls.jar"},
+	}}
+	paths := java.Libraries{}.Paths(report)
+	if len(paths) != 2 || paths[0] != "/opt/app.war" || paths[1] != "/opt/tls.jar" {
+		t.Fatalf("paths %v", paths)
+	}
+	java.Libraries{}.SetPackage(report, "/opt/app.war", &softwarereport.Package{Name: "app"})
+	if report.JavaLibraries[0].Package == nil || report.JavaLibraries[1].Package == nil || report.JavaLibraries[2].Package != nil {
+		t.Errorf("packages %+v", report.JavaLibraries)
 	}
 }

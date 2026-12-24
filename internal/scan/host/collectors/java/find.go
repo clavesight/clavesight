@@ -1,7 +1,10 @@
-// Package java finds the Java installations on this machine and reads,
-// without running Java, their version, their security providers, and the
-// security settings in force (java.security, and on the RHEL family the
-// crypto policy).
+// Package java finds the Java installations on this machine, how the programs running
+// on them were started, and the cryptography libraries inside Java archives. What each
+// can do is worked out from the report, by package subject/java.
+//
+// This file finds the installations and reads, without running Java, their version,
+// their security providers, and the security settings in force (java.security, and on
+// the RHEL family the crypto policy).
 //
 // A folder is a Java installation if it has bin/java (bin/java.exe on
 // Windows) and a java.security file. The places looked in are listed in
@@ -17,6 +20,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
@@ -199,8 +203,8 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	installation.SettingsFiles = s.files
 	installation.FollowsCryptoPolicy, installation.CryptoPolicyHow = scalar.ParseTri(s.followsPolicy), s.policyHow
 	installation.Providers, installation.ProvidersNote = s.providers, s.providersNote
-	installation.TLSDisabledAlgorithms = inForce(s.values, tlsSetting)
-	installation.CertPathDisabledAlgorithms = inForce(s.values, certPathSetting)
+	installation.TLSDisabledAlgorithms = inForce(s.values, javareport.TLSSetting)
+	installation.CertPathDisabledAlgorithms = inForce(s.values, javareport.CertPathSetting)
 	installation.NSSFIPSOnly = s.fipsLimited
 	installation.HybridGroup, installation.HybridByDefault = hybridGroupIn(locate, home)
 	return installation, ""

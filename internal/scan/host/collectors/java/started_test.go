@@ -2,14 +2,17 @@ package java
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
 func TestStartSettings(t *testing.T) {
@@ -52,10 +55,10 @@ func TestStartSettings(t *testing.T) {
 			file = replacesMark + file
 		}
 		got := map[string]string{}
-		for _, setting := range (InstallationFinder{}).StartSettings() {
+		for _, setting := range (Installations{}).StartSettings() {
 			got[setting.Name] = setting.Value(processreport.Start{Variables: c.values, Arguments: c.arguments, Folder: "/srv"})
 		}
-		want := map[string]string{namedGroupsProperty: c.groups, clientProtocolsProperty: c.client, serverProtocolsProperty: c.server, securityFileProperty: file}
+		want := map[string]string{javareport.NamedGroupsProperty: c.groups, javareport.ClientProtocolsProperty: c.client, javareport.ServerProtocolsProperty: c.server, securityFileProperty: file}
 		if !maps.Equal(got, want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, want)
 		}
@@ -88,9 +91,9 @@ func TestMarkStarted(t *testing.T) {
 	native := filepath.FromSlash // paths as this system writes them
 	report := &hostreport.Report{Java: []javareport.Installation{{Path: native("/opt/jdk")}}, Running: &hostreport.RunningPrograms{}}
 	process := processreport.Process{Program: native("/opt/jdk/bin/java"), JavaName: "payroll", Ports: []int{8443},
-		Settings: map[string]string{namedGroupsProperty: "x25519", securityFileProperty: "=relative"}}
+		Settings: map[string]string{javareport.NamedGroupsProperty: "x25519", securityFileProperty: "=relative"}}
 	started := subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{process, process}}, Same: func(path string) string { return path }}
-	told := InstallationFinder{}.MarkStarted(report, started)
+	told := Installations{}.MarkStarted(report, started)
 	if runs := report.Java[0].Running; len(runs) != 1 || runs[0].Program != "payroll" || runs[0].NamedGroups != "x25519" || runs[0].SecurityFile != "relative" || !runs[0].SecurityReplaces {
 		t.Errorf("runs: %+v", runs)
 	}
@@ -100,7 +103,7 @@ func TestMarkStarted(t *testing.T) {
 	if len(told) != 1 {
 		t.Errorf("a machine with Java should be told what may be missed: %v", told)
 	}
-	if told := (InstallationFinder{}).MarkStarted(&hostreport.Report{}, subject.StartedPrograms{}); len(told) != 0 {
+	if told := (Installations{}).MarkStarted(&hostreport.Report{}, subject.StartedPrograms{}); len(told) != 0 {
 		t.Errorf("no Java, and no list of programs: %v", told)
 	}
 }
@@ -135,17 +138,17 @@ func TestMarkStartedApart(t *testing.T) {
 	on := func(folder, name, path string, settings map[string]string, ports ...int) processreport.Process {
 		return processreport.Process{Program: native(folder + "/bin/java"), JavaName: name, JavaPath: path, JavaNameFrom: "jar", Ports: ports, Settings: settings}
 	}
-	groups := map[string]string{namedGroupsProperty: "x25519"}
+	groups := map[string]string{javareport.NamedGroupsProperty: "x25519"}
 	processes := []processreport.Process{
 		on("/opt/a", "pay", "/a.jar", nil, 9, 8), on("/opt/a", "pay", "/a.jar", nil, 8, 7), on("/opt/a", "pay", "/b.jar", nil),
 		on("/opt/ab", "pay", "/a.jar", nil), on("/opt/a", "bill", "/a.jar", nil),
 		on("/opt/ab", "", "", groups), // no name, but an option
 		on("/opt/ab", "", "", nil),    // nothing to say
 		on("/opt/a", "", "", map[string]string{securityFileProperty: "/etc/s"}), // a file alone
-		on("/opt/a", "", "", map[string]string{clientProtocolsProperty: "TLSv1.2"}),
-		on("/opt/a", "", "", map[string]string{serverProtocolsProperty: "TLSv1.3"}),
+		on("/opt/a", "", "", map[string]string{javareport.ClientProtocolsProperty: "TLSv1.2"}),
+		on("/opt/a", "", "", map[string]string{javareport.ServerProtocolsProperty: "TLSv1.3"}),
 	}
-	InstallationFinder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, Same: func(path string) string { return path }})
+	Installations{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, Same: func(path string) string { return path }})
 	programs := report.Running.JavaPrograms
 	if len(programs) != 4 || programs[0].Processes != 2 || !slices.Equal(programs[0].Ports, []int{7, 8, 9}) || programs[0].NameFrom != "jar" ||
 		programs[1].Path != "/b.jar" || programs[2].Installation != native("/opt/ab") || programs[3].Name != "bill" {
@@ -157,5 +160,54 @@ func TestMarkStartedApart(t *testing.T) {
 	}
 	if ab := report.Java[1].Running; len(ab) != 1 || ab[0].NamedGroups != "x25519" || ab[0].Program == "" {
 		t.Errorf("runs of the second: %+v", ab)
+	}
+}
+
+// What each option does to the answer for the installation, and the same options twice
+// are recorded once.
+func TestRunningSettings(t *testing.T) {
+	folder := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	base := write("java.security", "security.overridePropertiesFile=true\njdk.tls.disabledAlgorithms=SSLv3, TLSv1\n")
+	refusing := write("refusing", "jdk.tls.disabledAlgorithms=X25519MLKEM768\n")
+	installation := func() javareport.Installation {
+		return javareport.Installation{Path: folder, SettingsFiles: []string{base}, Version: "27.0.1",
+			TLSDisabledAlgorithms: []string{"SSLv3", "TLSv1"}}
+	}
+	cases := []struct {
+		name string
+		run  runSettings
+		off  bool
+		tls1 string
+	}{
+		{"groups without ML-KEM", runSettings{Program: "app", NamedGroups: "x25519,secp256r1"}, true, java.Disabled},
+		{"groups with it", runSettings{Program: "app", NamedGroups: "X25519MLKEM768,x25519"}, false, java.Disabled},
+		{"a client without TLS 1.3", runSettings{Program: "app", ClientProtocols: "TLSv1.2"}, true, java.Disabled},
+		{"a server without TLS 1.3", runSettings{Program: "app", ServerProtocols: "TLSv1.2,TLSv1.1"}, true, java.Disabled},
+		{"both with TLS 1.3", runSettings{Program: "app", ClientProtocols: "TLSv1.3", ServerProtocols: "TLSv1.2, TLSv1.3"}, false, java.Disabled},
+		{"a file refusing it", runSettings{Program: "app", SecurityFile: refusing}, true, java.Allowed},
+		{"a replacing file", runSettings{Program: "app", SecurityFile: write("empty", ""), SecurityReplaces: true}, false, java.Allowed},
+		{"an added empty file", runSettings{Program: "app", SecurityFile: write("empty2", "")}, false, java.Disabled},
+	}
+	for _, c := range cases {
+		j := installation()
+		markRunning(&j, []runSettings{c.run, c.run}, nil, false)
+		if len(j.Running) != 1 {
+			t.Errorf("%s: %d runs recorded, not one", c.name, len(j.Running))
+		}
+		j = answered(j)
+		if off := !slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM); off != c.off {
+			t.Errorf("%s: off %v (%v)", c.name, off, j.RunningSettings)
+		}
+		// A file that replaces or changes the list can allow TLS 1.0 again.
+		if got := statuses(j.Checks)["TLS 1.0"]; got != c.tls1 {
+			t.Errorf("%s: TLS 1.0 %s, want %s", c.name, got, c.tls1)
+		}
 	}
 }

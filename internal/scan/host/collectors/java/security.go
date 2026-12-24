@@ -237,6 +237,32 @@ func numberedList(values map[string]string, prefix string) []string {
 	return list
 }
 
+// inForce gives the items of a disabled-algorithms setting. An item
+// "include <property>" stands for that property's own list, as in Java:
+// Red Hat's crypto policy refuses curves with "include
+// jdk.disabled.namedCurves". Includes are followed at most a few deep.
+func inForce(values map[string]string, setting string) []string {
+	// Java drops quotes around the whole of the list.
+	value := strings.TrimSpace(values[setting])
+	if len(value) > 1 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+		value = value[1 : len(value)-1]
+	}
+	return expandIncludes(values, splitList(value), 0)
+}
+
+func expandIncludes(values map[string]string, items []string, depth int) []string {
+	expanded := []string{}
+	for _, item := range items {
+		word, property, _ := strings.Cut(item, " ")
+		if strings.EqualFold(word, "include") && property != "" && depth < 5 {
+			expanded = append(expanded, expandIncludes(values, splitList(values[property]), depth+1)...)
+			continue
+		}
+		expanded = append(expanded, item)
+	}
+	return expanded
+}
+
 // splitList splits a comma-separated setting such as
 // jdk.tls.disabledAlgorithms into its entries.
 func splitList(value string) []string {

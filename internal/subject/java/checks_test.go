@@ -48,7 +48,7 @@ func TestRunChecks(t *testing.T) {
 		{ecKeys, "", "RSA keySize < 2048", Allowed, ""},
 	} {
 		found := false
-		for _, check := range runChecks(splitList(test.tls), splitList(test.chains)) {
+		for _, check := range runChecks(strings.Split(test.tls, ", "), strings.Split(test.chains, ", ")) {
 			if check.Name != test.check {
 				continue
 			}
@@ -63,17 +63,49 @@ func TestRunChecks(t *testing.T) {
 	}
 }
 
-func TestInForce(t *testing.T) {
-	for text, want := range map[string]string{
-		`"a, b"`: "a|b", `"a, b`: `"a|b`, `a, b"`: `a|b"`, `"`: `"`, "a,, b  c ,": "a|b c",
-		"a, INCLUDE more, b": "a|m|b", "include": "include", "include none, a": "a",
+// TestChecksRSASuitesByName: RHEL 10's crypto policy refuses RSA key
+// exchange by naming each suite.
+func TestChecksRSASuitesByName(t *testing.T) {
+	for want, refused := range map[string][]string{
+		Disabled:       append([]string{"TLSv1"}, javaRSASuites...),
+		PartlyDisabled: {"TLS_RSA_WITH_AES_128_CBC_SHA"},
+		Allowed:        {"TLSv1"},
 	} {
-		if got := strings.Join(inForce(map[string]string{"x": text, "more": "m"}, "x"), "|"); got != want {
-			t.Errorf("%s: %s, want %s", text, got, want)
+		for _, check := range runChecks(refused, nil) {
+			if check.Name == "RSA key exchange (TLS_RSA_* cipher suites)" && check.Status != want {
+				t.Errorf("%q: %s, want %s", refused, check.Status, want)
+			}
 		}
 	}
-	// A list that includes itself comes to an end.
-	if got := inForce(map[string]string{"x": "a, include x"}, "x"); len(got) == 0 || len(got) > 20 {
-		t.Errorf("a list in itself: %q", got)
+}
+
+// What each entry of jdk.tls.disabledAlgorithms does to X25519MLKEM768, as
+// Java 27 did it.
+func TestHybridRefusal(t *testing.T) {
+	const both = "X25519MLKEM768"
+	for text, want := range map[string]string{
+		"": "", "SSLv3, X25519": "", "XDH": "", "ML-KEM": "", "ML-KEM-768": "", "MLKEM768": "", "TLSv1.2": "",
+		"X25519MLKEM768 usage TLSServer": "",
+		"SSLv3, x25519mlkem768":          both, "KEM": both, "X25519MLKEM768, SSLv3": both,
+		"TLSv1.3": "TLS 1.3, which X25519MLKEM768 needs",
+	} {
+		if got := hybridRefusal(strings.Split(text, ", ")); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
 	}
+}
+
+// Whatever a java.security file refuses, however odd, can be checked.
+func FuzzChecks(f *testing.F) {
+	f.Add("SSLv3,RSA keySize < 1024,SHA1 jdkCA & usage TLSServer")
+	f.Add("DH keySize <= 99999999999999999999,,EC keySize <")
+	f.Fuzz(func(t *testing.T, text string) {
+		items := strings.Split(text, ",")
+		for _, check := range runChecks(items, items) {
+			if check.Status != Allowed && check.Status != PartlyDisabled && check.Status != Disabled {
+				t.Errorf("%s: %q", check.Name, check.Status)
+			}
+		}
+		hybridRefusal(items)
+	})
 }

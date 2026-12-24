@@ -35,7 +35,7 @@ type Program struct {
 }
 
 // Installation is one Java installation and its security settings, read from its
-// files without running it (see package host/java).
+// files without running it (see package scan/host/collectors/java).
 type Installation struct {
 	Path    string `json:"path"`
 	Version string `json:"version"`

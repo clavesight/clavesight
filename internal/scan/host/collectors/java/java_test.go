@@ -11,9 +11,11 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
 // write writes a sample file under root.
@@ -59,10 +61,13 @@ func statuses(checks []settingreport.Check) map[string]string {
 }
 
 // worked is an installation as the report has it, with what it does worked out.
-func worked(i Installation) javareport.Installation {
-	j := ToReport(i)
-	answer(&j)
-	return j
+func worked(i Installation) javareport.Installation { return answered(ToReport(i)) }
+
+// answered is an installation with what it does worked out.
+func answered(j javareport.Installation) javareport.Installation {
+	report := &hostreport.Report{Java: []javareport.Installation{j}}
+	java.InstallationFinder{}.AnswerEntries(report)
+	return report.Java[0]
 }
 
 func TestChecksTemurin(t *testing.T) {
@@ -71,18 +76,19 @@ func TestChecksTemurin(t *testing.T) {
 		key, value := p.key, p.value
 		values[key] = value
 	}
-	got := statuses(runChecks(inForce(values, tlsSetting), inForce(values, certPathSetting)))
+	got := statuses(answered(javareport.Installation{SettingsFiles: []string{"java.security"},
+		TLSDisabledAlgorithms: inForce(values, javareport.TLSSetting), CertPathDisabledAlgorithms: inForce(values, javareport.CertPathSetting)}).Checks)
 	want := map[string]string{
-		"SSL 3.0": Disabled, "TLS 1.0": Disabled, "TLS 1.1": Disabled,
-		"RSA key exchange (TLS_RSA_* cipher suites)": Disabled,
-		"Static ECDH key exchange":                   Disabled,
-		"Anonymous key exchange":                     Disabled,
-		"Diffie-Hellman groups under 2048 bits":      Allowed, // only under 1024 refused
-		"SHA-1 handshake signatures":                 Disabled,
-		"SHA-1 certificate signatures":               PartlyDisabled,
-		"MD5 certificate signatures":                 Disabled,
-		"RSA certificate keys under 2048 bits":       Allowed,
-		"EC certificate keys under 256 bits":         Allowed,
+		"SSL 3.0": java.Disabled, "TLS 1.0": java.Disabled, "TLS 1.1": java.Disabled,
+		"RSA key exchange (TLS_RSA_* cipher suites)": java.Disabled,
+		"Static ECDH key exchange":                   java.Disabled,
+		"Anonymous key exchange":                     java.Disabled,
+		"Diffie-Hellman groups under 2048 bits":      java.Allowed, // only under 1024 refused
+		"SHA-1 handshake signatures":                 java.Disabled,
+		"SHA-1 certificate signatures":               java.PartlyDisabled,
+		"MD5 certificate signatures":                 java.Disabled,
+		"RSA certificate keys under 2048 bits":       java.Allowed,
+		"EC certificate keys under 256 bits":         java.Allowed,
 	}
 	for name, status := range want {
 		if got[name] != status {
@@ -95,19 +101,6 @@ func TestChecksTemurin(t *testing.T) {
 }
 
 // TestFindTemurin: an unpacked Java in /opt, with no crypto policy.
-// TestChecksRSASuitesByName: RHEL 10's crypto policy refuses RSA key
-// exchange by naming each suite.
-func TestChecksRSASuitesByName(t *testing.T) {
-	all := map[string]string{tlsSetting: "TLSv1, " + strings.Join(javaRSASuites, ", ")}
-	if got := statuses(runChecks(inForce(all, tlsSetting), inForce(all, certPathSetting)))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != Disabled {
-		t.Errorf("all suites named: %s", got)
-	}
-	some := map[string]string{tlsSetting: "TLS_RSA_WITH_AES_128_CBC_SHA"}
-	if got := statuses(runChecks(inForce(some, tlsSetting), inForce(some, certPathSetting)))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != PartlyDisabled {
-		t.Errorf("one suite named: %s", got)
-	}
-}
-
 func TestFindTemurin(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the sample layout is a Linux one")
@@ -163,9 +156,9 @@ func TestFindRHEL9(t *testing.T) {
 		t.Errorf("policy: %+v", j)
 	}
 	got := statuses(j.Checks)
-	if got["SHA-1 certificate signatures"] != Disabled || got["RSA certificate keys under 2048 bits"] != Disabled ||
-		got["Diffie-Hellman groups under 2048 bits"] != Disabled || got["SHA-1 handshake signatures"] != Disabled ||
-		got["RSA key exchange (TLS_RSA_* cipher suites)"] != Allowed { // java.config replaces the list, without TLS_RSA_*
+	if got["SHA-1 certificate signatures"] != java.Disabled || got["RSA certificate keys under 2048 bits"] != java.Disabled ||
+		got["Diffie-Hellman groups under 2048 bits"] != java.Disabled || got["SHA-1 handshake signatures"] != java.Disabled ||
+		got["RSA key exchange (TLS_RSA_* cipher suites)"] != java.Allowed { // java.config replaces the list, without TLS_RSA_*
 		t.Errorf("checks: %v", got)
 	}
 
@@ -353,17 +346,17 @@ func TestTLSGroupFromFiles(t *testing.T) {
 	}{
 		{"backported", "21.0.14", "lib/modules", filler + "x25519 X25519MLKEM768", catalogue.JavaTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
 		{"backported, on", "21.0.14", "lib/modules", modules(hybridList), catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
-		{"backported, off", "21.0.14", "lib/modules", modules(classicList) + "x25519 X25519MLKEM768", "", "Java-TLS-ML-KEM-disabled", limitNotes[catalogue.JavaNotByDefault]},
+		{"backported, off", "21.0.14", "lib/modules", modules(classicList) + "x25519 X25519MLKEM768", "", "Java-TLS-ML-KEM-disabled", "off by default"},
 		{"on in a Java 27", "27.0.1", "lib/modules", modules(hybridList), catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
-		{"off in a Java 27", "27.0.1", "lib/modules", modules(classicList) + "x25519 X25519MLKEM768", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", limitNotes[catalogue.JavaNotByDefault]},
+		{"off in a Java 27", "27.0.1", "lib/modules", modules(classicList) + "x25519 X25519MLKEM768", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", "off by default"},
 		{"on in a Java 8", "1.8.0_521", "jre/lib/jsse.jar", class8(hybridList), catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
-		{"not in an older Java", "21.0.13.1", "lib/modules", filler + "x25519", "", "Java-9-to-23", limitNotes[catalogue.JavaWithoutGroup]},
-		{"not in a Java 27", "27.0.1", "lib/modules", "x25519 secp256r1", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", limitNotes[catalogue.JavaWithoutGroup]},
+		{"not in an older Java", "21.0.13.1", "lib/modules", filler + "x25519", "", "Java-9-to-23", "is not in this Java's TLS code"},
+		{"not in a Java 27", "27.0.1", "lib/modules", "x25519 secp256r1", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", "is not in this Java's TLS code"},
 		{"in a Java 27", "27.0.1", "lib/modules", "x25519 X25519MLKEM768", catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
 		{"compressed: the version decides", "27.0.1", "lib/modules", "zzzz", catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
 		{"no modules file: the version decides", "21.0.13.1", "", "", "", "Java-9-to-23", ""},
 		{"Java 8 backport", "1.8.0_481", "jre/lib/jsse.jar", "zip:x25519 X25519MLKEM768", catalogue.JavaTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
-		{"Java 8 without", "1.8.0_471", "jre/lib/jsse.jar", "zip:x25519", "", "Java-8", limitNotes[catalogue.JavaWithoutGroup]},
+		{"Java 8 without", "1.8.0_471", "jre/lib/jsse.jar", "zip:x25519", "", "Java-8", "is not in this Java's TLS code"},
 	}
 	for _, test := range tests {
 		root := t.TempDir()
@@ -393,7 +386,7 @@ func TestTLSGroupFromFiles(t *testing.T) {
 				has = c
 			}
 		}
-		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives || j.CapabilitiesNote != test.note {
+		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives || !strings.Contains(j.CapabilitiesNote, test.note) || (test.note == "") != (j.CapabilitiesNote == "") {
 			t.Errorf("%s: capabilities %v (%q), primitives %v", test.name, j.Capabilities, j.CapabilitiesNote, j.Primitives)
 		}
 	}

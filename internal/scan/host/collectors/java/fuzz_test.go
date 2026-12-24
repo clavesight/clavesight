@@ -16,7 +16,7 @@ func FuzzJavaText(f *testing.F) {
 	f.Add("1.8.0_402")
 	f.Fuzz(func(t *testing.T, text string) {
 		for _, p := range readProperties(text) {
-			parseList(splitList(p.value))
+			splitList(p.value)
 		}
 		releaseValues(text)
 		manifestValues(strings.NewReader(text))

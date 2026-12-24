@@ -1,23 +1,18 @@
 package java
 
-// The libraries inside Java archives as a finder (see subject.Finder): the
-// disk search offers every .jar, .war and .ear file, and each cryptography
-// library found inside (Bouncy Castle and the like) becomes an item of the
+// The libraries inside Java archives as a finder (see subject.Finder): each
+// cryptography library found in one (Bouncy Castle and the like) is an item of the
 // machine's inventory. Bouncy Castle's TLS part is a row of the TLS AND SSH
 // SOFTWARE table, with a readiness answer; every other library is a row of
 // the table of other libraries.
 
 import (
-	"errors"
-	"io/fs"
-	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -29,12 +24,9 @@ const LibraryName = "java-library"
 type LibraryFinder struct{}
 
 var (
-	_ subject.Finder     = LibraryFinder{}
-	_ subject.Recogniser = LibraryFinder{}
-	_ subject.Filed      = LibraryFinder{}
-	_ subject.Owned      = LibraryFinder{}
-	_ subject.Stacked    = LibraryFinder{}
-	_ subject.Tabled     = LibraryFinder{}
+	_ subject.Finder  = LibraryFinder{}
+	_ subject.Stacked = LibraryFinder{}
+	_ subject.Tabled  = LibraryFinder{}
 )
 
 var _ subject.Referring = LibraryFinder{}
@@ -47,75 +39,6 @@ func (LibraryFinder) MachineRefs() []subject.MachineRef {
 func (LibraryFinder) Name() string { return LibraryName }
 
 func (LibraryFinder) Present(report *hostreport.Report) bool { return len(report.JavaLibraries) > 0 }
-
-// Wants says whether a file is a Java archive, by its name.
-func (LibraryFinder) Wants(path string, entry fs.DirEntry) bool { return IsArchive(entry.Name()) }
-
-// Recognise lists the libraries inside an archive. An archive that cannot
-// be read (damaged, or not really an archive) is counted and taken, so the
-// search does not look at it further; one that can be read is not taken,
-// as the file may still be something else too. One read only in part (too
-// much packed inside it) is counted too, and what was found in it is kept.
-func (LibraryFinder) Recognise(report *hostreport.Report, path, full string, found subject.Found) bool {
-	libraries, err := ScanArchive(path, full)
-	switch {
-	case errors.Is(err, ErrReadInPart):
-		found.Unreadable()
-	case err != nil:
-		found.Unreadable()
-		return true
-	}
-	for _, l := range libraries {
-		report.JavaLibraries = append(report.JavaLibraries, libraryFrom(l))
-	}
-	return false
-}
-
-// libraryFrom turns a library found in an archive into the report's form.
-func libraryFrom(l ArchiveLibrary) javareport.Library {
-	library := javareport.Library{
-		Name: l.Name, Artifact: l.Artifact, Version: l.Version, Group: l.Group, MavenArtifact: l.MavenArtifact,
-		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, FoundInFile: l.FoundInFile,
-	}
-	if library.FoundInFile == nil {
-		library.FoundInFile = []string{} // so the JSON shows [] rather than null
-	}
-	if l.Group != "" && l.MavenArtifact != "" && l.Version != "" {
-		library.PURL = "pkg:maven/" + l.Group + "/" + l.MavenArtifact + "@" + l.Version
-	}
-	return library
-}
-
-// Files are the archives and the places of the libraries inside them.
-func (LibraryFinder) Files(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, l := range report.JavaLibraries {
-		paths = append(paths, l.Archive, javareport.LibraryPath(l))
-	}
-	return paths
-}
-
-// Paths are the archives, each once: the package manager is asked who owns
-// the archive, which is the same for every library inside it.
-func (LibraryFinder) Paths(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, l := range report.JavaLibraries {
-		if !slices.Contains(paths, l.Archive) {
-			paths = append(paths, l.Archive)
-		}
-	}
-	return paths
-}
-
-// SetPackage records the package that owns an archive, on every library
-// inside it.
-func (LibraryFinder) SetPackage(report *hostreport.Report, path string, p *softwarereport.Package) {
-	for i := range report.JavaLibraries {
-		if report.JavaLibraries[i].Archive == path {
-			report.JavaLibraries[i].Package = p
-		}
-	}
-}
 
 // Judge classifies Bouncy Castle's algorithms part, on having ML-KEM's
 // classes, and its TLS part, on what its TLS offers by default. The other
