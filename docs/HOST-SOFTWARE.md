@@ -82,7 +82,7 @@ The answer takes into account:
 | What | Effect |
 | --- | --- |
 | Version | each library and Java is judged on what it can do |
-| Crypto policy | limits the system's OpenSSL, GnuTLS, NSS, libssh and SSH server |
+| Crypto policy | limits the system's OpenSSL, GnuTLS, NSS, libssh and SSH server; images have their own |
 | FIPS mode | can remove ML-KEM (see below) |
 | Settings | Java's, SChannel's and the SSH server's lists |
 

@@ -498,6 +498,7 @@ package_manager: The package manager Clavesight asked; empty if it supports none
 packages: Cryptography packages installed that are not already listed with a library.
 fips_mode: Whether the system runs in FIPS mode; null if not known.
 crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
+container_crypto_policies: The crypto policies of images, and of running containers whose policy is not their image's.
 ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
 openssl_configs: The configuration file of each OpenSSL found.
@@ -677,6 +678,13 @@ peers: How many peers it has.
 peers_with_preshared_key: Peers with a pre-shared key.
 peers_preshared_key_elsewhere: Peers whose pre-shared key is kept outside the file.
 key_exchange: The key exchange, always X25519.
+
+== cryptopolicyreport.InContainers: The crypto policy of an image or a running container.
+path: The file that names the policy: its place on the machine for an image's, and in the container for a running container's.
+container: The running container; absent for an image.
+libraries: The libraries that follow the policy and that programs of the running container had loaded. {OpenSSL|GnuTLS|NSS|libssh}
+openssl_configs: The openssl.cnf files that bring an image's policy in, without which OpenSSL takes no notice of it.
+policy: The policy.
 
 == cryptopolicyreport.Policy: Red Hat's system-wide crypto policy.
 name: The policy as set, such as "DEFAULT:PQ".

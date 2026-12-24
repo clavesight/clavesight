@@ -56,3 +56,43 @@ func TestViewStaysInContainer(t *testing.T) {
 		t.Error("a host file was taken to be in a container")
 	}
 }
+
+// Place is where a name is, and Locate what it leads to.
+func TestPlace(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("containers are not looked into on Windows")
+	}
+	root := t.TempDir()
+	const base, upper = "/var/lib/docker/overlay2/base/diff", "/var/lib/docker/overlay2/upper/diff"
+	for _, folder := range []string{base + "/etc/real", upper + "/etc/real"} {
+		if err := os.MkdirAll(filepath.Join(root, folder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, base, "etc/real/target"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, target := range map[string]string{base + "/etc/alias": "real", upper + "/etc/real/name": "/etc/real/target"} {
+		if err := os.Symlink(target, filepath.Join(root, path)); err != nil {
+			t.Skip("no symbolic links here:", err)
+		}
+	}
+	view := (Image{Layers: []string{base, upper}}).View(root)
+	for name, want := range map[string]string{
+		"/etc/real/target":  base + "/etc/real/target",
+		"/etc/alias/target": base + "/etc/real/target",
+		"/etc/alias/name":   upper + "/etc/real/name", // the link itself
+		"/etc/real/none":    "",
+		"/none/at/all":      "",
+	} {
+		if want != "" {
+			want = filepath.Join(root, want)
+		}
+		if got := view.Place(name); got != want {
+			t.Errorf("Place(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if got, want := view.Locate("/etc/alias/name"), filepath.Join(root, base, "etc/real/target"); got != want {
+		t.Errorf("Locate = %q, want %q", got, want)
+	}
+}

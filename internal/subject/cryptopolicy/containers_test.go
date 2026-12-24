@@ -1,0 +1,152 @@
+//go:build !windows
+
+package cryptopolicy
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+const (
+	classical = "TLS.MaxProtocol = TLSv1.3\nGroups = X25519:secp256r1\n"
+	hybrid    = "TLS.MaxProtocol = TLSv1.3\nGroups = ?X25519MLKEM768:secp256r1\n"
+	including = "[crypto_policy]\n.include = /etc/crypto-policies/back-ends/opensslcnf.config\n"
+)
+
+func link(t *testing.T, root, path, target string) {
+	t.Helper()
+	full := filepath.Join(root, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, full); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func groupNames(p *cryptopolicyreport.Policy) string {
+	list := []string{}
+	for _, g := range p.TLSGroups {
+		list = append(list, g.Name)
+	}
+	return strings.Join(list, ",")
+}
+
+// Each image's policy: the settings are links to /usr/share, followed inside the
+// image and not on this machine; an image made from another may set a new policy;
+// and one whose openssl.cnf does not include the policy says so.
+func TestImagePolicies(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	const settings = "/usr/share/crypto-policies/DEFAULT/opensslcnf.txt"
+	root := t.TempDir()
+	write(t, root, storage+"-layers/layers.json", `[{"id":"base"},{"id":"pq","parent":"base"},{"id":"plain","parent":"base"},{"id":"debian"}]`)
+	write(t, root, storage+"-images/images.json", `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["pq:1"],"layer":"pq"},
+		{"id":"3","names":["plain:1"],"layer":"plain"},{"id":"4","names":["debian:1"],"layer":"debian"}]`)
+	base, pq, plain, debian := storage+"/base/diff", storage+"/pq/diff", storage+"/plain/diff", storage+"/debian/diff"
+	write(t, root, base+policyStateFile, "DEFAULT\n")
+	write(t, root, base+settings, classical)
+	link(t, root, base+opensslBackEndFile, settings)
+	write(t, root, base+openSSLConfig, including)
+	write(t, root, settings, "Groups = P-521\n") // this machine's, which must not be read
+	write(t, root, pq+policyStateFile, "DEFAULT:PQ\n")
+	write(t, root, pq+opensslBackEndFile, hybrid)
+	write(t, root, plain+openSSLConfig, "# no policy\n")
+	write(t, root, debian+"/etc/ssl/openssl.cnf", "")
+
+	report := &hostreport.Report{Libraries: []softwarereport.Library{
+		{Name: "OpenSSL", Path: base + "/usr/lib64/libssl.so.3"},
+		{Name: "OpenSSL", Path: debian + "/usr/lib/libssl.so.3"},
+		{Name: "OpenSSL", Path: "/usr/lib64/libssl.so.3"}}}
+	collectImages(report, root)
+	got := []string{}
+	for _, p := range report.ContainerCryptoPolicies {
+		got = append(got, p.Path+" "+p.Policy.Name+" "+groupNames(p.Policy)+" "+strings.Join(p.OpenSSLConfigs, ","))
+	}
+	slices.Sort(got)
+	want := []string{
+		base + policyStateFile + " DEFAULT x25519,secp256r1 (P-256) " + base + openSSLConfig,
+		pq + policyStateFile + " DEFAULT:PQ X25519MLKEM768,secp256r1 (P-256) " + base + openSSLConfig,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if paths := (Subject{}).Paths(report); len(paths) != 4 {
+		t.Errorf("paths: %q", paths)
+	}
+	if len(report.Problems) > 0 {
+		t.Errorf("problems: %q", report.Problems)
+	}
+}
+
+// Without a library in an image there is nothing to read.
+func TestNoImageLibraries(t *testing.T) {
+	report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: "/usr/lib64/libssl.so.3"}, {Name: "wolfSSL", Path: "/var/lib/docker/overlay2/a/diff/usr/lib/libwolfssl.so"}}}
+	collectImages(report, t.TempDir())
+	if len(report.ContainerCryptoPolicies) != 0 {
+		t.Errorf("%+v", report.ContainerCryptoPolicies)
+	}
+}
+
+// A running container's policy: left out when it is its image's, unless what it
+// allows differs (Podman mounts other settings and leaves the file that names the
+// policy), and only for programs that have a library that follows it.
+func TestRunningPolicies(t *testing.T) {
+	const layer = "/x/overlay2/abc/diff"
+	for _, test := range []struct {
+		name            string
+		files           []string
+		settings        string // what the container has now; its image has the classical ones
+		config          string // /etc/crypto-policies/config
+		openssl         string
+		sameFile, fips  bool
+		want, libraries string
+	}{
+		{"its image's", []string{"/lib64/libssl.so.3"}, classical, "DEFAULT", including, true, false, "", ""},
+		{"changed there", []string{"/lib64/libssl.so.3"}, hybrid, "DEFAULT", including, false, false, "DEFAULT", "OpenSSL"},
+		{"FIPS mounted over it", []string{"/lib64/libssl.so.3"}, "Groups = secp256r1\n", "# comment\nFIPS", including, true, true, "FIPS", "OpenSSL"},
+		{"FIPS asked for, machine not in FIPS mode", []string{"/lib64/libssl.so.3"}, hybrid, "FIPS", including, true, false, "DEFAULT", "OpenSSL"},
+		{"openssl.cnf without the policy", []string{"/lib64/libssl.so.3"}, hybrid, "DEFAULT", "", false, false, "", ""},
+		{"GnuTLS needs no openssl.cnf", []string{"/lib64/libgnutls.so.30", "/lib64/libssl.so.3"}, hybrid, "DEFAULT", "", false, false, "DEFAULT", "GnuTLS"},
+		{"no TLS", []string{"/lib64/libc.so.6"}, hybrid, "DEFAULT", including, false, false, "", ""},
+	} {
+		root := t.TempDir()
+		write(t, root, policyStateFile, "DEFAULT\n")
+		write(t, root, opensslBackEndFile, test.settings)
+		write(t, root, policyConfigFile, test.config+"\n")
+		write(t, root, openSSLConfig, test.openssl)
+		imageRoot := t.TempDir()
+		write(t, imageRoot, policyStateFile, "DEFAULT\n")
+		write(t, imageRoot, opensslBackEndFile, classical)
+		image, err := Read(imageRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report := &hostreport.Report{ContainerCryptoPolicies: []cryptopolicyreport.InContainers{{Path: layer + policyStateFile, Policy: describe(image)}}}
+		if test.fips {
+			report.FIPSMode = scalar.Yes
+		}
+		addRunning(report, subject.StartedContainer{Name: "Podman container web", Root: root,
+			Result: processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/app", Files: test.files}}},
+			Is:     func(string, string) bool { return test.sameFile }})
+		name, libraries := "", ""
+		if added := report.ContainerCryptoPolicies[1:]; len(added) == 1 {
+			name, libraries = added[0].Policy.Name, strings.Join(added[0].Libraries, ",")
+			if added[0].Container != "Podman container web" || added[0].Path != policyStateFile {
+				t.Errorf("%s: %+v", test.name, added[0])
+			}
+		}
+		if name != test.want || libraries != test.libraries {
+			t.Errorf("%s: policy %q for %q, want %q for %q", test.name, name, libraries, test.want, test.libraries)
+		}
+	}
+}

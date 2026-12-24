@@ -218,7 +218,17 @@ files. Nothing in a container is run.
 Each OpenSSL says where its `openssl.cnf` is. For an image, that name is looked up
 through all its layers, so the file read is the one a container would get. For a
 running container it is looked up in the container's own view, which also finds a
-file mounted over the image's. The files it includes are not followed.
+file mounted over the image's. The only files it includes that are read are the crypto
+policy's.
+
+A **crypto policy** in an image or a container is found the same way, and applies to the
+distribution's own OpenSSL, GnuTLS, NSS and libssh there: to OpenSSL only if its
+`openssl.cnf` includes the policy. One library file can be in several images. If their
+policies all say the same, that is the library's answer. If they differ, the library
+stays ready and the policy that rules ML-KEM out counts by itself, so an image with
+that policy is shown as partly ready. In FIPS mode Podman mounts the FIPS settings over a
+container's own, but leaves the file that names the policy, so the name is then
+taken from the file that says which policy was asked for.
 
 A program running in a container has another path there from the one it was found
 at. Clavesight takes the two for one file if the name inside the container, the
