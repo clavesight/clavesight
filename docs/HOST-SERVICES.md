@@ -96,12 +96,17 @@ then the other names it can find:
 | nginx, Apache | `server_name`, `ServerName`, `ServerAlias` |
 | Caddy, HAProxy | Caddyfile addresses; `ssl_fc_sni` and `req.ssl_sni` rules, and `crt-list` files |
 | Traefik, Envoy | `Host()`, `HostSNI()` rules; `server_names` |
+| Prosody, ejabberd | the chat domains: `VirtualHost`, `Component`; `hosts` |
 | certificates | the names each service's certificate lists |
 | Windows | IIS and HTTP.sys bindings that use SNI (server name indication) |
 
 It tries up to ten names a port. A site that answers differently gets its own
 row, marked "for *name*", and counts towards the answer. Wildcards, patterns,
 variables and IP addresses cannot be sent, and are listed as skipped.
+
+A chat (XMPP) server answers only for its own domains, so it can be checked only when
+a domain is found this way. Clavesight checks ports 5222, 5223 and 5269: a chat server
+on another port is listed as not checked.
 
 ### Services in containers
 
