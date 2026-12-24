@@ -126,8 +126,8 @@ These do not change the machine's certificate answer.
 
 | Kind | Files read |
 | --- | --- |
-| Certificates | `.pem`, `.crt`, `.cer`, `.cert`, `.der`, up to 1 MB |
-| Keystores | `.p12`, `.pfx`, `.jks`, `.keystore` |
+| Certificates | `.pem`, `.crt`, `.cer`, `.cert`, `.der`, up to 1 MB, and lists of them in `.p7b` and `.p7c` |
+| Keystores | `.p12`, `.pfx`, `.jks`, `.jceks`, `.keystore`, `.truststore`; `.bcfks` is always encrypted |
 | Private keys | `.key`, `.p8`, `.pk8`, `.ppk`, SSH `id_*`, and `.pem` or `.der` holding a key |
 
 **Clavesight never guesses a password.** A keystore whose certificates are

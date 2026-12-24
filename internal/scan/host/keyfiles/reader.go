@@ -27,6 +27,8 @@ var errEndOfBlock = errors.New("end of the PEM block")
 type fileBytes struct {
 	file io.Reader
 	back []byte // bytes put back by unread, given out again first
+
+	pastCertificates bool // see read
 }
 
 // next gives the file's next byte.

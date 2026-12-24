@@ -111,3 +111,19 @@ func TestCountedFiles(t *testing.T) {
 		t.Errorf("left out %v, certificates %+v, keys %+v", left, report.CertificateFiles, report.KeyFiles)
 	}
 }
+
+// A .key file that starts with its certificate: the certificate is listed, with
+// its key in the same file, as one in a .pem is. A key alone is still a key.
+func TestCertificateBeforeItsKey(t *testing.T) {
+	_, one, key := testCertificate(t, "one.example")
+	report := collect(t, &hostreport.Report{}, map[string][]byte{
+		"both.key":  append(append([]byte{}, one...), key...),
+		"alone.key": key,
+	})
+	if len(report.CertificateFiles) != 1 || report.CertificateFiles[0].Path != "both.key" || report.CertificateFiles[0].PrivateKey != "in the same file" {
+		t.Errorf("certificates: %+v", report.CertificateFiles)
+	}
+	if len(report.KeyFiles) != 1 || report.KeyFiles[0].Path != "alone.key" {
+		t.Errorf("keys: %+v", report.KeyFiles)
+	}
+}

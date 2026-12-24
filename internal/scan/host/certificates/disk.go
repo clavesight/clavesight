@@ -10,9 +10,11 @@ import (
 	"bytes"
 	"crypto/x509"
 	"encoding/asn1"
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
@@ -21,24 +23,27 @@ import (
 )
 
 // diskExtensions are the file name endings of certificate files:
-// PEM or DER (.pem .crt .cer .cert .der) and keystores (.p12 .pfx .jks
-// .keystore).
+// PEM or DER (.pem .crt .cer .cert .der), lists in PKCS #7 (.p7b .p7c) and
+// keystores (see keystoreExtensions).
 var diskExtensions = map[string]bool{
 	".pem": true, ".crt": true, ".cer": true, ".cert": true, ".der": true,
-	".p12": true, ".pfx": true, ".jks": true, ".keystore": true,
+	".p7b": true, ".p7c": true,
 }
 
-// keystoreExtensions are those read as JKS or PKCS #12.
-var keystoreExtensions = map[string]bool{".p12": true, ".pfx": true, ".jks": true, ".keystore": true}
+// keystoreExtensions are those read as keystores: Java's (JKS, JCEKS), PKCS #12
+// and Bouncy Castle's (BCFKS). ".truststore" is any of them, holding the
+// authorities a program trusts.
+var keystoreExtensions = map[string]bool{
+	".p12": true, ".pfx": true, ".jks": true, ".keystore": true, ".jceks": true, ".truststore": true, ".bcfks": true,
+}
 
 // MayBeCertificateFile says, by its name, whether a file may hold
 // certificates.
 func MayBeCertificateFile(path string) bool {
-	return diskExtensions[strings.ToLower(filepath.Ext(path))]
+	return diskExtensions[strings.ToLower(filepath.Ext(path))] || IsKeystore(path)
 }
 
-// IsKeystore says, by its name, whether a file is a JKS or PKCS #12
-// keystore.
+// IsKeystore says, by its name, whether a file is a keystore.
 func IsKeystore(path string) bool {
 	return keystoreExtensions[strings.ToLower(filepath.Ext(path))]
 }
@@ -49,7 +54,7 @@ const MaxCertificatesInFile = 20
 
 // DiskFile is what a certificate file holds.
 type DiskFile struct {
-	// Format is "PEM", "DER", "PKCS #12", "JKS" or "JCEKS".
+	// Format is "PEM", "DER", "PKCS #7", "PKCS #12", "JKS", "JCEKS" or "BCFKS".
 	Format string
 
 	Certificates []*x509.Certificate
@@ -127,6 +132,9 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		if err != nil {
 			return DiskFile{}, err
 		}
+		if result, is := readPKCS7(data); is {
+			return result, nil
+		}
 		certificate, err := certread.ParseOne(data)
 		switch {
 		case err == nil:
@@ -154,6 +162,42 @@ func plainReason(err error) string {
 		return "the file is damaged"
 	}
 	return err.Error()
+}
+
+// readPKCS7 reads a PKCS #7 list of certificates. is says whether the data is
+// one that holds, or should hold, a certificate: a signed message without any
+// is not.
+func readPKCS7(der []byte) (result DiskFile, is bool) {
+	found, bad, err := certread.ReadPKCS7(der)
+	if errors.Is(err, certread.ErrNotPKCS7) || err == nil && len(found)+bad == 0 {
+		return DiskFile{}, false
+	}
+	result = DiskFile{Format: "PKCS #7"}
+	switch {
+	case err != nil:
+		result.Unread = plainReason(err)
+	case len(found) > MaxCertificatesInFile:
+		result.Bundle = true
+	default:
+		result.Certificates = found
+		if bad > 0 {
+			result.Unread = unreadInFile(bad)
+		}
+	}
+	return result, true
+}
+
+// unreadInFile says how many certificates in a file could not be read.
+func unreadInFile(count int) string {
+	return wording.Count(count, "certificate") + " in it" + damagedText
+}
+
+// pkcs7Labels are the names a PKCS #7 list has in a PEM file.
+var pkcs7Labels = []string{"PKCS7", "PKCS #7 SIGNED DATA", "CMS"}
+
+// ReadPEMText reads certificates already taken from a file as PEM text.
+func ReadPEMText(text string) (DiskFile, error) {
+	return readPEMFile(bufio.NewReader(strings.NewReader(text)))
 }
 
 // readPEMFile reads a PEM file's certificates, a line at a time.
@@ -186,15 +230,22 @@ func readPEMFile(reader *bufio.Reader) (DiskFile, error) {
 			break
 		}
 	}
-	found, _ := certread.ParseCertificates(kept.Bytes())
 	if certificates == 0 {
+		block, _ := pem.Decode(kept.Bytes())
+		if block != nil && slices.Contains(pkcs7Labels, block.Type) {
+			if list, is := readPKCS7(block.Bytes); is {
+				list.PrivateKeys = result.PrivateKeys
+				return list, nil
+			}
+		}
 		return DiskFile{}, ErrNotCertificateFile
 	}
+	found, _ := certread.ParseCertificates(kept.Bytes())
 	result.Certificates = found
 	// Counted from the BEGIN lines, as a block with broken base64 text or no
 	// END line is not a PEM block at all to the parser.
 	if unread := certificates - len(found); unread > 0 {
-		result.Unread = wording.Count(unread, "certificate") + " in it" + damagedText
+		result.Unread = unreadInFile(unread)
 	}
 	return result, nil
 }

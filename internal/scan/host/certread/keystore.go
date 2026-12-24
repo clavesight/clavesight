@@ -20,7 +20,7 @@ var ErrEncrypted = errors.New("its certificates are encrypted with a password, w
 // chains alike, and how many private keys (not read: they are encrypted,
 // and only counted).
 type Keystore struct {
-	Format       string // "JKS", "JCEKS" or "PKCS #12"
+	Format       string // "JKS", "JCEKS", "PKCS #12" or "BCFKS" (Bouncy Castle's, always encrypted)
 	Certificates []*x509.Certificate
 	PrivateKeys  int
 }
@@ -49,6 +49,8 @@ func ReadKeystoreWithPassword(data []byte, password string) (Keystore, error) {
 	case len(data) >= 4 && binary.BigEndian.Uint32(data) == 0xCECECECE:
 		format = "JCEKS"
 		contents, err = readJKS(data)
+	case isBCFKS(data):
+		format, err = "BCFKS", ErrEncrypted
 	case len(data) > 0 && data[0] == 0x30:
 		format = "PKCS #12"
 		contents, err = readPKCS12(data, password)

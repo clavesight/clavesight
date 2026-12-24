@@ -2,10 +2,12 @@ package certificates
 
 import (
 	"bytes"
+	"encoding/asn1"
 	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,6 +29,29 @@ func TestReadDiskFile(t *testing.T) {
 	brokenPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: broken})
 	key := []byte("-----BEGIN PRIVATE KEY-----\nMIIsecret\n-----END PRIVATE KEY-----\n")
 	const damaged = "1 certificate in it (damaged, or in a form that is not allowed)"
+
+	twoList, err := os.ReadFile(filepath.Join("testdata", "two.p7b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// PKCS #7 lists, put together by hand: der wraps parts in a tag.
+	der := func(tag int, class int, parts ...[]byte) []byte {
+		data, err := asn1.Marshal(asn1.RawValue{Class: class, Tag: tag, IsCompound: true, Bytes: join(parts...)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	sequence := func(parts ...[]byte) []byte { return der(asn1.TagSequence, asn1.ClassUniversal, parts...) }
+	signedData, plainData := []byte{6, 9, 42, 0x86, 0x48, 0x86, 0xf7, 13, 1, 7, 2}, []byte{6, 9, 42, 0x86, 0x48, 0x86, 0xf7, 13, 1, 7, 1}
+	version, digests, signers := []byte{2, 1, 1}, []byte{0x31, 0}, []byte{0x31, 0}
+	message := func(signed []byte) []byte { return sequence(signedData, der(0, asn1.ClassContextSpecific, signed)) }
+	list := func(certificates ...[]byte) []byte {
+		return message(sequence(version, digests, sequence(plainData), der(0, asn1.ClassContextSpecific, certificates...), der(1, asn1.ClassContextSpecific), signers))
+	}
+	shortList := message(sequence(version, digests))
+	// A Bouncy Castle FIPS keystore's outside: PBES2, what it encrypts, a check.
+	bcfks := sequence(sequence(sequence([]byte{6, 9, 42, 0x86, 0x48, 0x86, 0xf7, 13, 1, 5, 13}, sequence()), []byte{4, 2, 1, 2}), sequence())
 
 	for _, test := range []struct {
 		name, file         string
@@ -60,6 +85,18 @@ func TestReadDiskFile(t *testing.T) {
 		{name: "a secret key", file: "a.keystore", data: keystore("java-secret-key.jceks"), format: "JCEKS", certificates: 1, unread: "entry 2 is a secret key"},
 		{name: "a keystore cut short", file: "a.jks", data: keystore("java.jks")[:100], format: "JKS", keys: 1, unread: "the file ends too early"},
 		{name: "PKCS #12 cut short", file: "a.p12", data: keystore("java-plain.p12")[:300], format: "PKCS #12", unread: "the file is damaged"},
+		{name: "Java's other endings", file: "client.TrustStore", data: keystore("java.jks"), format: "JKS", certificates: 2, keys: 1},
+		{name: "JCEKS by its ending", file: "a.jceks", data: keystore("java-secret-key.jceks"), format: "JCEKS", certificates: 1, unread: "entry 2 is a secret key"},
+		{name: "BCFKS", file: "a.bcfks", data: bcfks, format: "BCFKS", encrypted: true},
+		{name: "PKCS #7", file: "a.p7b", data: list(block.Bytes, block.Bytes), format: "PKCS #7", certificates: 2},
+		{name: "PKCS #7 made by OpenSSL", file: "a.p7b", data: twoList, format: "PKCS #7", certificates: 2},
+		{name: "PKCS #7 in a .cer", file: "a.cer", data: list(block.Bytes), format: "PKCS #7", certificates: 1},
+		{name: "PKCS #7 as text", file: "a.p7c", data: pem.EncodeToMemory(&pem.Block{Type: "PKCS7", Bytes: list(block.Bytes)}), format: "PKCS #7", certificates: 1},
+		{name: "a key and PKCS #7", file: "a.pem", data: join(key, pem.EncodeToMemory(&pem.Block{Type: "PKCS7", Bytes: list(block.Bytes)})), format: "PKCS #7", certificates: 1, keys: 1},
+		{name: "PKCS #7, one broken", file: "a.p7b", data: list(broken, block.Bytes), format: "PKCS #7", certificates: 1, unread: damaged},
+		{name: "PKCS #7, many", file: "a.p7b", data: list(slices.Repeat([][]byte{block.Bytes}, 21)...), format: "PKCS #7", bundle: true},
+		{name: "PKCS #7 with none", file: "a.p7b", data: list()},
+		{name: "PKCS #7 cut short inside", file: "a.p7b", data: shortList, format: "PKCS #7", unread: "expected at least 3"},
 		{name: "no keystore", file: "a.keystore", data: []byte("storePassword=x\n")},
 	} {
 		path := filepath.Join(t.TempDir(), test.file)
