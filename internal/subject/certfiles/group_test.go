@@ -62,3 +62,8 @@ func TestRootFilesAreCounted(t *testing.T) {
 		t.Errorf("duplicates:\n%s", twice)
 	}
 }
+
+// class is the classification a report's verdicts give an item.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
+}

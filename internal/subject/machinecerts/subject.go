@@ -2,15 +2,13 @@
 // the ones its services present.
 package machinecerts
 
-// The machine's own certificates as a subject (see package subject):
-// reading is in collect.go; this file judges them, draws the MACHINE
-// CERTIFICATES section, gives their readiness parts and adds the CBOM
-// components. Their answer is its own ("Certificate", shown as
+// The machine's own certificates as a subject (see package subject).
+// Reading them is package collectors/machinecerts; this file judges them, draws
+// the MACHINE CERTIFICATES section, gives their readiness parts (answers.go) and
+// adds the CBOM components. Their answer is its own ("Certificate", shown as
 // Certificates), not part of TLS or SSH, and for information only.
 
 import (
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +17,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
@@ -31,18 +28,15 @@ const Name = "machine-certificates"
 type Subject struct{}
 
 var (
-	_ subject.Host         = Subject{}
-	_ subject.Needing      = Subject{}
-	_ subject.Placed       = Subject{}
-	_ subject.AfterRunning = Subject{}
-	_ subject.Pathed       = Subject{}
-	_ subject.Showing      = Subject{}
-	_ subject.Answering    = Subject{}
+	_ subject.Host      = Subject{}
+	_ subject.Needing   = Subject{}
+	_ subject.Placed    = Subject{}
+	_ subject.Pathed    = Subject{}
+	_ subject.Showing   = Subject{}
+	_ subject.Answering = Subject{}
 )
 
-// The optional parts of a host subject it takes part in: placed where the
-// section always was (after the trust stores), and told what
-// was running.
+// Place says the section is drawn after the trust stores, where it always was.
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 // Name is the subject's name.
@@ -343,66 +337,6 @@ func inContainer(c certreport.MachineCertificate) string {
 		return ""
 	}
 	return ", in " + c.Container
-}
-
-// MarkUse (subject.AfterRunning) says, for each service a certificate is configured for,
-// whether it was running: a process of the service's program is (and on
-// which ports it listens). processes is nil when running programs were not
-// read. "Not seen" means something only if everything could be seen.
-// signs are the signs of each certificate's services, in the report's
-// order (DescribeIn).
-func (Subject) MarkUse(report *hostreport.Report, work *subject.Workspace, hostProcesses *processreport.Result) {
-	kept, ok := stateSlot.Kept(work)
-	if !ok {
-		return
-	}
-	signs, containerRuns := kept.signs, kept.containerRuns
-	hostComplete := hostProcesses != nil && report.Machine.Administrator.IsYes() && hostProcesses.Hidden == 0
-	for i := range report.Certificates {
-		// A certificate in a container is judged by what runs in that
-		// container.
-		processes, complete := hostProcesses, hostComplete
-		if name := report.Certificates[i].Container; name != "" {
-			processes = containerRuns[name]
-			complete = processes != nil && processes.Hidden == 0
-		}
-		if processes == nil {
-			continue
-		}
-		for j := range report.Certificates[i].UsedBy {
-			service, sign := &report.Certificates[i].UsedBy[j], signs[i][j]
-			ports := map[int]bool{}
-			seen := false
-			for _, process := range processes.Processes {
-				// A service with no program of its own is told by its port.
-				if len(sign.programs) == 0 && slices.Contains(process.Ports, sign.port) {
-					seen, ports[sign.port] = true, true
-				}
-				if !isProgram(process.Program, sign.programs) {
-					continue
-				}
-				seen = true
-				for _, port := range process.Ports {
-					ports[port] = true
-				}
-			}
-			if len(sign.programs) == 0 && slices.Contains(processes.KernelPorts, sign.port) {
-				seen, ports[sign.port] = true, true
-			}
-			switch {
-			case len(ports) > 0:
-				service.Use = hostreport.UseListening
-				for port := range ports {
-					service.Ports = append(service.Ports, port)
-				}
-				sort.Ints(service.Ports)
-			case seen:
-				service.Use = hostreport.UseRunning
-			case complete:
-				service.Use = hostreport.UseNotSeen
-			}
-		}
-	}
 }
 
 // Section says where in the host report the part is drawn (see subject.Sectioned).

@@ -1,3 +1,5 @@
+// Package certfiles reads the certificates and private keys found in files by
+// the disk search, and those in the machine's other Windows stores.
 package certfiles
 
 // Reading the certificates and private keys found in files by the disk
@@ -44,11 +46,20 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/machinecerts"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"github.com/clavesight/clavesight/internal/util/crash"
+)
+
+// Collector reads the certificate and key files, and the machine's other
+// Windows stores. It holds nothing.
+type Collector struct{}
+
+var (
+	_ subject.Collecting = Collector{}
+	_ subject.Searcher   = Collector{}
 )
 
 // The topics the disk search notes under (subject.Found): the files that may
@@ -62,7 +73,7 @@ const (
 // Collect reads what the disk search noted, now that the trust stores
 // (their pool is in the workspace) and the machine's certificates are known,
 // then the machine's other Windows stores.
-func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
+func (Collector) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	trusted := truststore.Pool(work)
 	collectCertificateFiles(report, work, root, trusted, report.ScanStarted)
 	collectStoreCertificates(report, trusted, report.ScanStarted)

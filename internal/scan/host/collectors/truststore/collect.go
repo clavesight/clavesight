@@ -13,8 +13,7 @@ package truststore
 //     scan reports those.
 //   - Expired roots are left out (and counted): no library accepts them.
 //   - A root's own signature is never classified: nothing relies on it.
-//     Its key is classified with the policy's "certificate-authority-root"
-//     rules, as a root in a server's chain is.
+//     Its key is classified, by the subject (package subject/truststore).
 //   - The JSON lists every root; the text report and the CBOM only those
 //     that need attention (or were added locally), as the full lists are
 //     long and mostly the same everywhere.
@@ -33,9 +32,16 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/goprog"
-	"github.com/clavesight/clavesight/internal/subject/libraries"
+)
+
+// Collector reads the trust stores. It holds nothing.
+type Collector struct{}
+
+var (
+	_ subject.Collecting = Collector{}
+	_ subject.Searcher   = Collector{}
 )
 
 // poolSlot is where the trust stores' reading is kept in the scan's
@@ -59,7 +65,7 @@ func Pool(work *subject.Workspace) *Result {
 // list), and after the disk search, which noted the CA bundles and the
 // programs with a list of their own. A root is expired if it was when the
 // scan started.
-func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
+func (Collector) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	var read *Result
 	var folders []string
 	var users map[string][]string
@@ -67,7 +73,8 @@ func (Subject) Collect(report *hostreport.Report, root string, work *subject.Wor
 		read = ReadSystemWindows()
 		report.Notes = append(report.Notes, "Only the machine's certificate stores are read, not each user's own (a user can add roots that only their programs trust).")
 	} else {
-		folders, users = libraries.OpenSSLFolders(work)
+		openSSL := rootfinds.OpenSSLIn(work)
+		folders, users = openSSL.Folders, openSSL.Users
 		read = Read(root, folders)
 	}
 
@@ -78,9 +85,9 @@ func (Subject) Collect(report *hostreport.Report, root string, work *subject.Wor
 		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
 	}
 	read.AddBundles(root, work.Notes(BundleTopic)) // found by the disk search
-	read.AddNodeLists(root, work.Notes(libraries.NodeListTopic))
-	read.AddGoLists(root, work.Notes(goprog.RootListTopic))
-	read.AddChromiumLists(root, work.Notes(libraries.ChromiumListTopic))
+	read.AddNodeLists(root, work.Notes(rootfinds.NodeLists))
+	read.AddGoLists(root, work.Notes(rootfinds.GoLists))
+	read.AddChromiumLists(root, work.Notes(rootfinds.ChromiumLists))
 	read.AddRubyGems(root, work.Notes(RubyGemsTopic))
 	read.MarkLinks(root) // which other names are links, which copies
 	AddToReport(report, read, folders, users, report.ScanStarted)

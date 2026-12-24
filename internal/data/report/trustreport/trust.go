@@ -10,7 +10,8 @@ import (
 )
 
 // StoreSystem is the Kind of the system's own trust store, for the
-// reports. The trust store reader's truststore.KindSystem is this value.
+// reports. The trust store reader (package collectors/truststore) has it as
+// KindSystem.
 const StoreSystem = "system"
 
 // Store is one list of trusted CAs.
@@ -141,8 +142,7 @@ type RefusedCAs struct {
 
 // Sources of a root: from the system's (or Microsoft's) list, added
 // locally by an administrator, or, on Windows, set by group policy or
-// Active Directory. The trust store reader's truststore.Source* constants
-// are these values.
+// Active Directory.
 const (
 	SourceDistribution    = "distribution"
 	SourceAddedLocally    = "added locally"

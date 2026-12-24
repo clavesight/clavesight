@@ -303,7 +303,7 @@ func TestPool(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "etc/ssl/cert.pem", asPEM("CERTIFICATE", newRoot(t, "A")))
 	report := &hostreport.Report{ScanStarted: time.Now()}
-	Subject{}.Collect(report, root, work)
+	Collector{}.Collect(report, root, work)
 	if kept := Pool(work); len(kept.Stores) != 1 || len(report.TrustStores) != 1 {
 		t.Errorf("kept %+v, reported %+v", kept, report.TrustStores)
 	}

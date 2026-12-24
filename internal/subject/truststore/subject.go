@@ -1,13 +1,13 @@
+// Package truststore is the subject for the machine's trust stores: the lists
+// of certificate authorities (CAs) its TLS libraries trust.
 package truststore
 
-// The trust stores as a subject (see package subject): reading is in
-// collect.go and the reader files; this file judges the roots, draws the
-// TRUST STORES section, finds the files the disk search must note and adds
-// the CBOM components.
+// The trust stores as a subject (see package subject). Reading them is package
+// collectors/truststore; this file judges the roots, draws the TRUST STORES
+// section and adds the CBOM components.
 
 import (
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -16,31 +16,20 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/trustreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Name is the subject's name.
 const Name = "trust-stores"
 
-// The topics the disk search notes files under for the trust stores (see
-// subject.Found): CA bundles that programs carry, and the certificate files
-// of RubyGems' ssl_certs folders. The programs with a list of their own are
-// noted by the finders that know them (libraries, Go programs).
-const (
-	BundleTopic   subject.Topic = "ca-bundle"
-	RubyGemsTopic subject.Topic = "rubygems-certificate"
-)
-
 // Subject is the trust stores as a subject. It holds nothing.
 type Subject struct{}
 
 var (
-	_ subject.Host     = Subject{}
-	_ subject.Placed   = Subject{}
-	_ subject.Searcher = Subject{}
-	_ subject.Showing  = Subject{}
-	_ subject.Rooting  = Subject{}
+	_ subject.Host    = Subject{}
+	_ subject.Placed  = Subject{}
+	_ subject.Showing = Subject{}
+	_ subject.Rooting = Subject{}
 )
 
 // Place says the section is drawn after the OpenSSL configurations, where it
@@ -65,37 +54,6 @@ func (Subject) Present(report *hostreport.Report) bool {
 
 // Readiness gives no parts.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
-
-// Search notes the CA bundles and RubyGems certificates the disk search
-// passes, for Collect to read (they are in the containers' folders are not
-// read).
-func (Subject) Search(_ *hostreport.Report, _ string, found subject.Found) subject.Search {
-	return &search{found: found}
-}
-
-// search is the trust stores' part of one disk search.
-type search struct{ found subject.Found }
-
-// ByName never picks a file out: the files noted are also read by others.
-func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subject.Continue }
-
-// Inspect notes CA bundles that programs carry, and RubyGems' own
-// certificates for rubygems.org, one file each. Those in containers are not
-// read.
-func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() || containers.Top(path) != "" {
-		return
-	}
-	if MayBeBundle(path) {
-		s.found.Note(BundleTopic, path)
-	}
-	if IsRubyGemsCertificate(path) {
-		s.found.Note(RubyGemsTopic, path)
-	}
-}
-
-// Finish has nothing to do.
-func (*search) Finish() {}
 
 // Judge classifies the key of every trusted root with the policy's rules for
 // roots, as a root in a server's chain is classified. (A root's own signature

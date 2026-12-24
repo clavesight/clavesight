@@ -31,16 +31,9 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
-)
-
-// The topics the search notes files under, for the trust stores to read: the
-// Node.js programs, which carry a list of root certificates of their own, and
-// the programs with Chromium's list in them.
-const (
-	NodeListTopic     subject.Topic = "node-list"
-	ChromiumListTopic subject.Topic = "chromium-list"
 )
 
 var _ subject.Searcher = Finder{}
@@ -176,7 +169,7 @@ func (s *search) readEmbedded(path, full string) subject.Outcome {
 	inside, _ := libfiles.MayEmbed(path)
 	if inside == libfiles.InsideNode && containers.Top(path) == "" && !s.seenLibraries["node-list:"+real] {
 		s.seenLibraries["node-list:"+real] = true
-		s.found.Note(NodeListTopic, path)
+		s.found.Note(rootfinds.NodeLists, path)
 	}
 	f, found, err := libfiles.IdentifyEmbedded(real, inside)
 	if err != nil {
@@ -256,7 +249,7 @@ func (s *search) readBuiltIn(path, full string, entry fs.DirEntry) {
 		f.Path = path
 		s.addLibrary(f)
 		if f.Description == libfiles.InsideChromium && containers.Top(path) == "" {
-			s.found.Note(ChromiumListTopic, path)
+			s.found.Note(rootfinds.ChromiumLists, path)
 		}
 	}
 }

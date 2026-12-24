@@ -25,10 +25,10 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/certfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/certfiles"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // testCertificate makes a self-signed certificate and its key, in PEM.
@@ -89,7 +89,7 @@ func TestCertificateFiles(t *testing.T) {
 	report := &hostreport.Report{Certificates: []certreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
 	found := workspace{subject.NewWorkspace()}
-	search := certfiles.Subject{}.Search(report, "/", found)
+	search := certfiles.Collector{}.Search(report, "/", found)
 	filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
 		if err == nil {
 			search.Inspect(path, path, entry)
