@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // authorizedKey is one key line as read.
@@ -81,7 +82,7 @@ func readAuthorizedKeys(root, setting, command string) (*opensshreport.Authorize
 		}
 	}
 	for _, u := range machineUsers(root) {
-		for _, pattern := range strings.Fields(result.Files) {
+		for _, pattern := range sysconfig.SSHWords(result.Files) {
 			if !strings.EqualFold(pattern, "none") { // no file, as sshd reads it
 				readFile(u.name, authorizedKeysPath(pattern, u))
 			}

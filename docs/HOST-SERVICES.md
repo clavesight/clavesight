@@ -198,7 +198,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
-| MariaDB, MySQL | `tls_version`, `ssl_cipher`, `tls_ciphersuites` |
+| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites` |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list` |
 | HAProxy | `ssl-default-bind-` options, and those on `bind` lines |
@@ -214,6 +214,8 @@ as root, Clavesight also reads them for the services that run in containers.
 | Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners |
+| MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
+| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -244,7 +246,8 @@ Without a setting, most servers use their library's own list. These differ:
 | nginx before 1.23.4 | add `ssl_protocols`, or it may not offer TLS 1.3 (Red Hat's packages do) |
 | PostgreSQL before 18 | upgrade, then set `ssl_groups` |
 | PostgreSQL 18 | set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` |
-| MySQL 8 | upgrade: it has no setting for this |
+| MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
+| RabbitMQ on Erlang before 28.3 | run it on Erlang 29 or later. RabbitMQ uses Erlang's own TLS library, and not OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
 | Postfix before 3.10 | upgrade to 3.10 or later |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |

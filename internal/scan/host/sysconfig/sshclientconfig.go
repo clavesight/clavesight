@@ -66,6 +66,10 @@ type SSHClientConfig struct {
 	MACs        string
 	MACsFile    string
 
+	// GlobalKnownHosts is the list of the machine's known hosts files, for every
+	// connection, to be split by SSHWords; "" if not set, for the usual ones.
+	GlobalKnownHosts string
+
 	// HostSettings are KexAlgorithms lines in blocks for some connections.
 	HostSettings []SSHClientHostSetting
 
@@ -87,7 +91,7 @@ type SSHClientConfig struct {
 // finalSettings are the values of "Match final" blocks that apply to every
 // connection, and the files they are in.
 type finalSettings struct {
-	kex, kexFile, ciphers, ciphersFile, macs, macsFile string
+	kex, kexFile, ciphers, ciphersFile, macs, macsFile, knownHosts string
 }
 
 // sshBlock is the Host or Match line in force.
@@ -141,6 +145,7 @@ func readSSHClientConfig(files sshFiles, path string) *SSHClientConfig {
 		setFirst(&config.KexAlgorithms, &config.KexFile, final.kex, final.kexFile)
 		setFirst(&config.Ciphers, &config.CiphersFile, final.ciphers, final.ciphersFile)
 		setFirst(&config.MACs, &config.MACsFile, final.macs, final.macsFile)
+		setFirst(&config.GlobalKnownHosts, new(string), final.knownHosts, "")
 	}
 	if config.KexAlgorithms != "" {
 		config.Unreadable = ""
@@ -169,14 +174,22 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 			block = outer.inside("Host " + value)
 		case "match":
 			block = outer.inside("Match " + value)
+		case "globalknownhostsfile":
+			// The first word may be "none", for no file.
+			if names := sshList(SSHWords(value)); names != "" && block.everyone && c.Unreadable == "" {
+				if block.final {
+					setFirst(&c.final.knownHosts, new(string), names, path)
+				} else {
+					setFirst(&c.GlobalKnownHosts, new(string), names, path)
+				}
+			}
 		case "kexalgorithms", "ciphers", "macs":
 			if value != "" {
 				c.set(keyword, value, path, block)
 			}
 		case "include":
 			if depth < maxIncludes {
-				for _, pattern := range strings.Fields(value) {
-					pattern = strings.Trim(pattern, `"`)
+				for _, pattern := range SSHWords(value) {
 					if strings.HasPrefix(pattern, "~") {
 						// A user's home folder: their files are not read.
 						c.UserIncludes = append(c.UserIncludes, pattern)

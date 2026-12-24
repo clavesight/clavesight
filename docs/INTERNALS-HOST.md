@@ -213,8 +213,10 @@ container would see it, never out to the host. An image is a pile of layers, and
 a file in one counts only if no layer above it deletes or replaces the file or a
 folder it is in; a folder that two layers have is merged. What a container has written
 itself is one more layer, on top of its image's, and the container tools' records say
-which those are. A stopped container's settings are therefore read as it would see them,
-except for what is mounted when it starts. For running containers, the
+which those are. A stopped container's settings are therefore read as it would see them.
+That includes the files Docker or Podman mount into it, which are listed in the file they
+start it from. Only the list of mounts and the name are taken from that file, as it can
+also hold passwords. For running containers, the
 services' certificates are read through the container's own view of its
 files. Nothing in a container is run.
 

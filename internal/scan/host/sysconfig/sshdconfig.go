@@ -141,7 +141,7 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 			}
 		case "authorizedkeysfile":
 			if value != "" && c.AuthorizedKeysFile == "" && c.Unreadable == "" {
-				c.AuthorizedKeysFile = value
+				c.AuthorizedKeysFile = sshList(SSHWords(value))
 			}
 		case "authorizedkeyscommand":
 			if value != "" && c.AuthorizedKeysCommand == "" && c.Unreadable == "" {
@@ -158,8 +158,8 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 			}
 		case "include":
 			if depth < maxIncludes {
-				for _, pattern := range strings.Fields(value) {
-					c.include(files, strings.Trim(pattern, `"`), depth)
+				for _, pattern := range SSHWords(value) {
+					c.include(files, pattern, depth)
 				}
 			}
 		}
@@ -189,7 +189,7 @@ func (c *SSHDConfig) include(files sshFiles, pattern string, depth int) {
 }
 
 // sshdLine splits a line, "Keyword value" or "Keyword=value", leaving out
-// comments and quotes.
+// comments and quotes. The names of files are given as written, for SSHWords.
 func sshdLine(line string) (keyword, value string) {
 	line = strings.TrimSpace(line)
 	if line == "" || strings.HasPrefix(line, "#") {
@@ -202,14 +202,13 @@ func sshdLine(line string) (keyword, value string) {
 	keyword = line[:end]
 	value = strings.TrimSpace(line[end:])
 	value = strings.TrimSpace(strings.TrimPrefix(value, "="))
+	if namesFiles(keyword) {
+		return keyword, value
+	}
 	for _, comment := range []string{" #", "\t#"} {
 		value, _, _ = strings.Cut(value, comment)
 	}
-	value = strings.TrimSpace(value)
-	if !strings.EqualFold(keyword, "include") {
-		value = strings.Trim(value, `"`)
-	}
-	return keyword, value
+	return keyword, strings.Trim(strings.TrimSpace(value), `"`)
 }
 
 // SSHCryptoPolicyOptOut says whether /etc/sysconfig/sshd switches off the

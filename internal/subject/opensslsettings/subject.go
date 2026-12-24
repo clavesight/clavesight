@@ -105,6 +105,9 @@ func configOf(names []string, container string) string {
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")
 	}
+	if len(names) == 0 { // of a container that need not be running
+		return "OpenSSL configuration" + inContainer(container)
+	}
 	return "OpenSSL configuration of " + strings.Join(names, ", ") + inContainer(container)
 }
 

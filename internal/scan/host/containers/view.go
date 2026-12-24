@@ -51,6 +51,7 @@ func IsLayer(top string) bool {
 type View struct {
 	root   string   // "/" except in tests
 	layers []string // the top one first; the first is the one asked about
+	mounts []Mount  // what lies over them, for a container
 }
 
 // View gives the view for a file found at path, or nil if it is not inside
@@ -65,7 +66,7 @@ func (n *Names) View(root, path string) *View {
 	for _, image := range n.Images {
 		for i, layer := range image.Layers {
 			if layer == top {
-				view.layers = image.from(i)
+				view.layers, view.mounts = image.from(i), image.Mounts
 				return view
 			}
 		}
@@ -76,7 +77,7 @@ func (n *Names) View(root, path string) *View {
 // View gives the view of a container made from the image. root is as in
 // Names.View.
 func (i Image) View(root string) *View {
-	return &View{root: root, layers: i.from(len(i.Layers) - 1)}
+	return &View{root: root, layers: i.from(len(i.Layers) - 1), mounts: i.Mounts}
 }
 
 // from gives the layer with this number and all those below it, the top one first, as
@@ -97,6 +98,13 @@ const notFound = ".clavesight-not-found"
 // that does not exist, so reading it fails in the usual way. One in a folder
 // that this user may not open gives a path that is refused, as it may be there.
 func (v *View) Locate(path string) string {
+	_, place, _ := v.follow(path)
+	return place
+}
+
+// follow is Locate, and gives the path's parts from the container's "/" too, with its
+// links followed. found is false if it is not there.
+func (v *View) follow(path string) (parts []string, place string, found bool) {
 	inside := filepath.ToSlash(path)
 	for _, layer := range v.layers {
 		if inside == layer || strings.HasPrefix(inside, layer+"/") {
@@ -107,8 +115,7 @@ func (v *View) Locate(path string) string {
 	missing := filepath.Join(v.root, v.layers[0], notFound, inside)
 
 	todo := strings.Split(inside, "/")
-	done := []string{}   // the folders passed through, links resolved
-	found := v.layers[0] // the layer holding the last one
+	done := []string{} // the folders passed through, links resolved
 	links := 0
 	for len(todo) > 0 {
 		name := todo[0]
@@ -122,17 +129,17 @@ func (v *View) Locate(path string) string {
 			}
 			continue
 		}
-		layer, info := v.lookup(done, name)
+		at, info := v.lookup(done, name)
 		if info == nil {
 			if refused := v.refused(done, name); refused != "" {
-				return refused
+				return append(done, name), refused, true
 			}
-			return missing
+			return nil, missing, false
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
-			target, err := os.Readlink(filepath.Join(v.root, layer, filepath.Join(done...), name))
+			target, err := os.Readlink(at)
 			if links++; err != nil || links > 40 {
-				return missing
+				return nil, missing, false
 			}
 			// Windows gives a target back with its own separators, so
 			// they are turned round before looking at how it starts.
@@ -143,9 +150,13 @@ func (v *View) Locate(path string) string {
 			todo = append(strings.Split(target, "/"), todo...)
 			continue
 		}
-		done, found = append(done, name), layer
+		done = append(done, name)
 	}
-	return filepath.Join(v.root, found, filepath.Join(done...))
+	if len(done) == 0 {
+		return done, filepath.Join(v.root, v.layers[0]), true
+	}
+	place, _ = v.lookup(done[:len(done)-1], done[len(done)-1])
+	return done, place, true
 }
 
 // Place gives where on this machine the file or link called path is: links in the
@@ -153,28 +164,32 @@ func (v *View) Locate(path string) string {
 // openssl.cnf is used, say, where Locate tells which file that leads to. "" if there
 // is none.
 func (v *View) Place(path string) string {
-	folder, found := v.folder(filepath.ToSlash(filepath.Dir(path)))
+	folder, _, found := v.follow(filepath.ToSlash(filepath.Dir(path)))
 	if !found {
 		return ""
 	}
-	name := filepath.Base(path)
-	layer, info := v.lookup(folder, name)
-	if info == nil {
-		return ""
-	}
-	return filepath.Join(v.root, layer, filepath.Join(folder...), name)
+	place, _ := v.lookup(folder, filepath.Base(path))
+	return place
 }
 
 // Names lists what is in a folder, from all the layers, in order. The error is for
 // a layer's folder that this user may not list.
 func (v *View) Names(path string) ([]string, error) {
-	folder, found := v.folder(path)
+	folder, _, found := v.follow(path)
 	if !found {
 		return nil, nil
 	}
-	names := []string{}
-	for _, layer := range v.layers {
-		entries, err := os.ReadDir(filepath.Join(v.root, layer, filepath.Join(folder...)))
+	names := v.mountsIn(folder)
+	places := []string{}
+	if place, _, in := v.mounted(folder); in {
+		places = append(places, place) // the layers' own is not seen
+	} else {
+		for _, layer := range v.layers {
+			places = append(places, filepath.Join(v.root, layer, filepath.Join(folder...)))
+		}
+	}
+	for _, place := range places {
+		entries, err := os.ReadDir(place)
 		if os.IsPermission(err) {
 			return nil, err
 		}
@@ -189,24 +204,6 @@ func (v *View) Names(path string) ([]string, error) {
 	return slices.Compact(names), nil
 }
 
-// folder follows the links in a folder's path, and gives its parts from the
-// container's "/". found is false if it is in no layer.
-func (v *View) folder(path string) (parts []string, found bool) {
-	place := filepath.ToSlash(v.Locate(path))
-	for _, layer := range v.layers {
-		top := filepath.ToSlash(filepath.Join(v.root, layer))
-		inside, in := strings.CutPrefix(place+"/", strings.TrimSuffix(top, "/")+"/")
-		if !in {
-			continue
-		}
-		if inside = strings.Trim(inside, "/"); inside != "" {
-			parts = strings.Split(inside, "/")
-		}
-		return parts, len(parts) == 0 || parts[0] != notFound
-	}
-	return nil, false
-}
-
 // refused gives the place of name in the folder done if this user may not look
 // for it there, and "" otherwise.
 func (v *View) refused(done []string, name string) string {
@@ -219,14 +216,21 @@ func (v *View) refused(done []string, name string) string {
 	return ""
 }
 
-// lookup finds name in the folder done, in the highest layer that has it.
-// info is nil if there is none, or a higher layer deleted it.
+// lookup finds where on this machine name in the folder done is: in what is mounted
+// there, or in the highest layer that has it. info is nil, and the place "", if there
+// is none, or a higher layer deleted it.
 func (v *View) lookup(done []string, name string) (string, fs.FileInfo) {
 	path := append(slices.Clone(done), name)
+	if place, info, in := v.mounted(path); in {
+		if info == nil {
+			return "", nil
+		}
+		return place, info
+	}
 	for _, layer := range v.layers {
 		info, hides := lookInLayer(filepath.Join(v.root, layer), path)
 		if info != nil {
-			return layer, info
+			return filepath.Join(v.root, layer, filepath.Join(path...)), info
 		}
 		if hides {
 			break

@@ -1,8 +1,13 @@
 package servicesettings
 
 // MariaDB and MySQL, which share their configuration. As for PostgreSQL, the
-// last value of a setting counts. MySQL 8 has key exchange groups built in
+// last value of a setting counts. MySQL 8 and 9 have key exchange groups built in
 // that rule ML-KEM out, so its version is read too.
+//
+// Tried 2026-12-24 with the official images: 8.4.13, 9.1, 9.5 and 9.7.4 accept P-256
+// and P-384 only and have no setting for it. 26.7 and 26.10 accept X25519MLKEM768 and
+// have "tls_kex" (no value: OpenSSL's own list). With a name in it that MySQL does not
+// know, such as "prime256v1" or "SecP256r1MLKEM768", MySQL starts without TLS.
 
 import (
 	"encoding/json"
@@ -12,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -22,7 +28,11 @@ var mySQL = service{
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case builtInGroups:
-			return "has classical groups only, and MySQL 8 has no setting for them", "use a release that can (not MySQL 8)"
+			return "has classical groups only, and MySQL 8 and 9 have no setting for them", "upgrade to MySQL 26.7 or later"
+		case "tls_kex":
+			if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
+				return noMLKEM, "remove the line, or add `X25519MLKEM768` to it"
+			}
 		case "tls_version":
 			if !slices.ContainsFunc(strings.Split(s.Value, ","), func(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "TLSv1.3") }) {
 				return noTLS13, "add `TLSv1.3` to it, or remove the line"
@@ -39,7 +49,7 @@ var mySQL = service{
 }
 
 // builtInGroups names what is not a setting at all: the key exchange groups
-// MySQL 8 has built in, listed as one so that it is shown and counted.
+// MySQL 8 and 9 have built in, listed as one so that it is shown and counted.
 const builtInGroups = "key_exchange_groups"
 
 // maxVersionFile is the largest version file read.
@@ -92,14 +102,14 @@ func readMySQL(root string) []servicereport.Setting {
 		s.Service, s.Programs, s.Version, s.LocalOnly = service, layout.Programs, version, local
 		found = append(found, s)
 	}
-	for _, name := range []string{"tls_version", "ssl_cipher", "tls_ciphersuites"} {
+	for _, name := range []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites"} {
 		if s, set := values[name]; set {
 			s.Name = name // written with "-" or "_"
 			add(s)
 		}
 	}
-	// MySQL 8 chooses its key exchange groups itself, with no setting.
-	if !mariaDB && vercmp.Major(version) == 8 {
+	// These choose their key exchange groups themselves, with no setting.
+	if major := vercmp.Major(version); !mariaDB && (major == 8 || major == 9) {
 		add(servicereport.Setting{File: main, Name: builtInGroups, Value: "P-256, P-384, P-521", Default: true})
 	}
 	return found

@@ -97,7 +97,8 @@ func versionsOn(value string, replaces bool) []string {
 // programFolders are where a service's program is, if it is installed.
 var programFolders = []string{"/usr/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin", "/sbin",
 	"/usr/libexec", "/usr/local/libexec", "/usr/lib",
-	"/usr/local/apache2/bin"} // Apache's own image, or built from source
+	"/usr/local/apache2/bin", // Apache's own image, or built from source
+	"/opt/rabbitmq/sbin"}     // RabbitMQ's own image
 
 // programFiles lists where the programs are.
 func programFiles(root string, programs []string) []string {
