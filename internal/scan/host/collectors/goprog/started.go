@@ -1,15 +1,16 @@
 package goprog
 
-// The GODEBUG and GOLANG_FIPS settings of running Go programs. The second is only
-// for programs that Red Hat's Go built to use OpenSSL (see openSSLInFIPS).
+// The GODEBUG and GOLANG_FIPS settings of running Go programs. The second is only for
+// programs that Red Hat's Go built to use OpenSSL (see openSSLInFIPS in package
+// subject/goprog).
 //
 // Both are read in running containers too. There a program has another path from the
 // one it was found at, so StartedContainer.Is says which file it is.
 //
-// GODEBUG first. A Go program's TLS depends on
-// it: a program built with "tlsmlkem=0" offers no ML-KEM, unless it is run with
-// GODEBUG=tlsmlkem=1, and the defaults built into the program (goprog.go) are
-// not what it does when it runs with the variable set.
+// GODEBUG matters because a Go program's TLS depends on it: a program built with
+// "tlsmlkem=0" offers no ML-KEM, unless it is run with GODEBUG=tlsmlkem=1, and the
+// defaults built into the program (goprog.go) are not what it does when it runs with
+// the variable set.
 
 import (
 	"debug/buildinfo"
@@ -24,8 +25,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
-
-var _ subject.Started = Finder{}
 
 // godebugVariable is the environment variable, and what its value is kept
 // under.
@@ -44,7 +43,7 @@ const maxGODEBUG = 512
 var godebugSetting = regexp.MustCompile(`^[A-Za-z0-9_]+=[A-Za-z0-9_.+-]*$`)
 
 // StartSettings asks for both, of programs built with Go.
-func (Finder) StartSettings() []processreport.StartSetting {
+func (Collector) StartSettings() []processreport.StartSetting {
 	return []processreport.StartSetting{
 		{Name: godebugVariable, Variables: []string{godebugVariable}, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return isGoFile(program.File) },
@@ -126,7 +125,7 @@ func (c *runningCopies) add(process processreport.Process) {
 // setting counts too, as it behaves as the file says. It also notes on each
 // program why a copy's setting may have been missed, so it names nothing for the
 // scan's general note.
-func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	byProgram := map[string][]processreport.Process{}
 	for _, process := range started.Processes() {
 		path := started.Same(process.Program)
@@ -143,7 +142,7 @@ func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedProg
 				copies[i].add(process)
 			}
 		}
-		MarkRunning(g, copies[i].godebug)
+		markRunning(g, copies[i].godebug)
 		g.ContainerCopies = copies[i].containers
 		if g.OpenSSL {
 			slices.Sort(copies[i].fips)
@@ -152,6 +151,24 @@ func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedProg
 		g.RunningUnchecked = unchecked(report, g, started, copies[i])
 	}
 	return nil
+}
+
+// markRunning records the GODEBUG settings of a program's running copies, one
+// string for each (an empty one is a copy with no setting). A program that
+// does not use TLS takes no notice of them.
+func markRunning(program *goreport.Program, environments []string) {
+	if !program.UsesTLS {
+		return
+	}
+	for _, text := range environments {
+		switch {
+		case text == "":
+			program.RunningWithout = true
+		case !slices.Contains(program.RunningGODEBUG, text):
+			program.RunningGODEBUG = append(program.RunningGODEBUG, text)
+		}
+	}
+	slices.Sort(program.RunningGODEBUG)
 }
 
 // names are all the paths of a program's file.

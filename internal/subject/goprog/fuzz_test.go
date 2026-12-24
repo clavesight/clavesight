@@ -21,12 +21,15 @@ func FuzzBuildSettings(f *testing.F) {
 }
 
 // Any GODEBUG a running copy has, however odd, can be applied.
-func FuzzMarkRunning(f *testing.F) {
+func FuzzRunningSettings(f *testing.F) {
 	f.Add("tlsmlkem=0", "tlsmlkem=1", "go1.25.3")
 	f.Add("", "=,,a=b=c", "devel go1.")
 	f.Fuzz(func(t *testing.T, defaults, environment, goVersion string) {
 		g := goreport.Program{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults}
-		MarkRunning(&g, []string{environment, ""})
+		g.RunningWithout = true
+		if environment != "" {
+			g.RunningGODEBUG = []string{environment}
+		}
 		answer(&g, g.OpenSSL)
 		if _, known := catalogue.GoVersion(goVersion); known != (len(g.Primitives) == 1) {
 			t.Errorf("primitives %v", g.Primitives)

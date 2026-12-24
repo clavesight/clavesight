@@ -8,7 +8,7 @@ import (
 )
 
 // Program is a program written in Go, found by the disk search (see
-// package host/goprog). Its TLS is built in, so the system's settings do
+// package scan/host/collectors/goprog). Its TLS is built in, so the system's settings do
 // not apply to it.
 type Program struct {
 	Path string `json:"path"`

@@ -2,12 +2,11 @@ package goprog
 
 // What a Go program's TLS does, worked out from the facts in the report: the
 // version of Go it was built with, its default GODEBUG settings (kept in its
-// file, goprog.go) and those its running copies have in their environment.
+// file) and those its running copies have in their environment.
 //
 // The environment's settings replace the defaults one at a time:
 // "tlsmlkem=1" turns ML-KEM on in a program built with it off, and
-// "tlsmlkem=0" does the opposite. The variable is read from the running
-// copies (started.go) and MarkRunning records it.
+// "tlsmlkem=0" does the opposite.
 
 import (
 	"fmt"
@@ -25,24 +24,6 @@ var (
 	_ subject.Answering = Finder{}
 	_ subject.Able      = Finder{}
 )
-
-// MarkRunning records the GODEBUG settings of a program's running copies, one
-// string for each (an empty one is a copy with no setting). A program that
-// does not use TLS takes no notice of them.
-func MarkRunning(program *goreport.Program, environments []string) {
-	if !program.UsesTLS {
-		return
-	}
-	for _, text := range environments {
-		switch {
-		case text == "":
-			program.RunningWithout = true
-		case !slices.Contains(program.RunningGODEBUG, text):
-			program.RunningGODEBUG = append(program.RunningGODEBUG, text)
-		}
-	}
-	slices.Sort(program.RunningGODEBUG)
-}
 
 // AnswerEntries works out what each program does.
 func (Finder) AnswerEntries(report *hostreport.Report) {
