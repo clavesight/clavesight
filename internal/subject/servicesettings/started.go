@@ -1,15 +1,21 @@
 package servicesettings
 
-// Traefik started without a settings file: its command line names the file or
-// folder that holds its TLS options. This is usual in a container, so Traefik is
-// looked for in the running ones too. The settings of other services in
-// containers are not read.
+// Where a running Traefik was told to find its settings: a settings file named
+// with --configFile, or, with no settings file at all, the file or folder that
+// holds its TLS options, named by an option or a variable. This is usual in a
+// container, so Traefik is looked for in the running ones too. The settings of
+// other services in containers are not read.
 //
-// Tried with 3.7.23: a name can follow "=" or be the next argument, after one
-// dash or two and in any capitals; a later one takes the place of an earlier one;
-// a folder is used and not a file if both are named; and a settings file of
-// Traefik's own, or one named with --configFile, has the whole command line
-// ignored.
+// Tried with 3.7.23. It uses the first of these that there is, and that one alone:
+//
+//  1. the file that --configFile names (there is no variable for it);
+//  2. a settings file in its usual places;
+//  3. its options, if it was given any at all;
+//  4. its variables, in capitals only.
+//
+// An option's value can follow "=" or be the next argument, after one dash or two
+// and in any capitals; a later one takes the place of an earlier one. A folder is
+// used and not a file if both are named.
 
 import (
 	"path"
@@ -27,24 +33,36 @@ var _ subject.Started = Subject{}
 
 // The options, which are also what their values are kept under.
 const (
+	traefikConfigOption = "configFile"
 	traefikFolderOption = "providers.file.directory"
 	traefikFileOption   = "providers.file.filename"
 )
 
-// StartSettings asks for the two options, of Traefik.
+// StartSettings asks for the options, of Traefik, and for the variables that
+// stand for two of them.
 func (Subject) StartSettings() []processreport.StartSetting {
-	setting := func(name string) processreport.StartSetting {
-		return processreport.StartSetting{Name: name, Arguments: true, InContainers: true,
+	setting := func(option string, variables ...string) processreport.StartSetting {
+		return processreport.StartSetting{Name: option, Variables: variables, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return program.Name == "traefik" },
 			Value: func(start processreport.Start) string {
-				if traefikArgument(start.Arguments, "configFile") != "" {
-					return "" // the command line is ignored
+				value := traefikArgument(start.Arguments, option)
+				if !slices.ContainsFunc(start.Arguments, isOption) {
+					for _, variable := range variables {
+						value = start.Variables[variable]
+					}
 				}
-				return start.FullName(traefikArgument(start.Arguments, name))
+				return start.FullName(value)
 			}}
 	}
-	return []processreport.StartSetting{setting(traefikFolderOption), setting(traefikFileOption)}
+	return []processreport.StartSetting{
+		setting(traefikConfigOption),
+		setting(traefikFolderOption, "TRAEFIK_PROVIDERS_FILE_DIRECTORY"),
+		setting(traefikFileOption, "TRAEFIK_PROVIDERS_FILE_FILENAME"),
+	}
 }
+
+// isOption says whether an argument is an option, and not a command or a value.
+func isOption(argument string) bool { return strings.HasPrefix(argument, "-") }
 
 // traefikArgument gives the value of an option on Traefik's command line, "" if
 // it is not there.
@@ -64,21 +82,25 @@ func traefikArgument(arguments []string, option string) string {
 	return found
 }
 
-// MarkStarted adds the TLS options of each running Traefik that names their file
-// on its command line, and all those of a Traefik in a container.
+// MarkStarted adds the TLS options that each running Traefik was told of when it
+// was started, and all those of a Traefik in a container.
 func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	if started.System == "windows" {
 		return nil // no service's settings files are read there
 	}
 	for _, process := range started.Processes() {
-		addSettings(report, namedOptions("/", process))
+		settings, _ := startedTraefik("/", process)
+		addSettings(report, settings)
 	}
 	for _, container := range started.Containers {
 		for _, process := range container.Result.Processes {
 			if path.Base(process.Program) != "traefik" {
 				continue
 			}
-			settings := append(traefikSettings(serviceconf.TraefikOptions(container.Root)), namedOptions(container.Root, process)...)
+			settings, all := startedTraefik(container.Root, process)
+			if !all {
+				settings = append(traefikSettings(serviceconf.TraefikOptions(container.Root)), settings...)
+			}
 			for i := range settings {
 				settings[i].Container = container.Name
 			}
@@ -88,21 +110,30 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 	if !installed("/", serviceconf.Traefik.Programs) {
 		return nil
 	}
-	return []string{"Traefik's `--providers.file` options"}
+	return []string{"Traefik's options"}
 }
 
-// namedOptions gives the TLS options in what a Traefik's command line names.
-// root is where the process's files are seen. A name that is not full is not
-// read: the folder it starts from is not known.
-func namedOptions(root string, process processreport.Process) []servicereport.Setting {
+// startedTraefik gives the TLS options in the files a Traefik was started with.
+// all is true if they are all it uses, whatever is in its usual places. root is
+// where the process's files are seen. A name that is not full is not read: the
+// folder it starts from is not known.
+func startedTraefik(root string, process processreport.Process) (settings []servicereport.Setting, all bool) {
+	if file := process.Settings[traefikConfigOption]; file != "" {
+		if !path.IsAbs(file) {
+			return nil, false // nor is it known whether the file is there
+		}
+		if options, local, found := serviceconf.TraefikOptionsFrom(root, file); found {
+			return traefikSettings(options, local), true
+		}
+	}
 	name := process.Settings[traefikFolderOption]
 	if name == "" {
 		name = process.Settings[traefikFileOption]
 	}
 	if !path.IsAbs(name) {
-		return nil
+		return nil, false
 	}
-	return traefikSettings(serviceconf.TraefikOptionsAt(root, name), false)
+	return traefikSettings(serviceconf.TraefikOptionsAt(root, name), false), false
 }
 
 // addSettings adds those that are not in the report yet: two processes can use

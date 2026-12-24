@@ -13,31 +13,46 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-// What each command line was seen to do is in started.go.
+// What each command line was seen to do is in started.go. The three values are
+// --configFile's, the folder's and the file's.
 func TestTraefikCommandLine(t *testing.T) {
 	t.Parallel()
-	for line, want := range map[string]string{
-		"traefik --providers.file.directory=/d":                                            "/d|",
-		"traefik --providers.file.directory /d":                                            "/d|",
-		"traefik -providers.file.directory=/d":                                             "/d|",
-		"traefik traefik --Providers.File.Directory=/d --api":                              "/d|",
-		"traefik --providers.file.filename=a/b.yml":                                        "|/srv/a/b.yml",
-		"traefik --providers.file.filename=/a.yml --providers.file.filename=/b.yml":        "|/b.yml",
-		"traefik --providers.file.filename=/a.yml --providers.file.directory=/d":           "/d|/a.yml",
-		"traefik --configFile=/t.yml --providers.file.directory=/d":                        "|",
-		"traefik --configfile /t.yml --providers.file.directory=/d":                        "|",
-		"traefik --providers.file.directory":                                               "|",
-		"traefik --providers.file.directory=":                                              "|",
-		"traefik providers.file.directory=/d":                                              "|",
-		"traefik --providers.file.directoryx=/d --providers.docker --acme.password=secret": "|",
-		"": "|",
+	both := map[string]string{"TRAEFIK_PROVIDERS_FILE_DIRECTORY": "/vd", "TRAEFIK_PROVIDERS_FILE_FILENAME": "v.yml"}
+	for _, test := range []struct {
+		line      string
+		variables map[string]string
+		want      string
+	}{
+		{"traefik --providers.file.directory=/d", nil, "|/d|"},
+		{"traefik --providers.file.directory /d", nil, "|/d|"},
+		{"traefik -providers.file.directory=/d", nil, "|/d|"},
+		{"traefik traefik --Providers.File.Directory=/d --api", nil, "|/d|"},
+		{"traefik --providers.file.filename=a/b.yml", nil, "||/srv/a/b.yml"},
+		{"traefik --providers.file.filename=/a.yml --providers.file.filename=/b.yml", nil, "||/b.yml"},
+		{"traefik --providers.file.filename=/a.yml --providers.file.directory=/d", nil, "|/d|/a.yml"},
+		{"traefik --configFile=/t.yml --providers.file.directory=/d", nil, "/t.yml|/d|"},
+		{"traefik --configfile t.yml", nil, "/srv/t.yml||"},
+		{"traefik --providers.file.directory", nil, "||"},
+		{"traefik --providers.file.directory=", nil, "||"},
+		{"traefik providers.file.directory=/d", nil, "||"},
+		{"traefik --providers.file.directoryx=/d --providers.docker --acme.password=secret", nil, "||"},
+		{"", nil, "||"},
+		{"traefik", both, "|/vd|/srv/v.yml"},
+		{"traefik traefik", both, "|/vd|/srv/v.yml"},
+		{"traefik --api", both, "||"}, // one option, and no variable counts
+		{"traefik --configFile=/t.yml", both, "/t.yml||"},
+		{"traefik --providers.file.filename=/a.yml", both, "||/a.yml"},
 	} {
 		got := []string{}
 		for _, setting := range (Subject{}).StartSettings() {
-			got = append(got, setting.Value(processreport.Start{Arguments: strings.Fields(line), Folder: "/srv"}))
+			start := processreport.Start{Arguments: strings.Fields(test.line), Folder: "/srv", Variables: map[string]string{}}
+			for _, variable := range setting.Variables { // as the scan does: its own only
+				start.Variables[variable] = test.variables[variable]
+			}
+			got = append(got, setting.Value(start))
 		}
-		if strings.Join(got, "|") != want {
-			t.Errorf("%s: got %q, want %q", line, got, want)
+		if strings.Join(got, "|") != test.want {
+			t.Errorf("%s %v: got %q, want %q", test.line, test.variables, got, test.want)
 		}
 	}
 	for name, want := range map[string]bool{"traefik": true, "nginx": false, "traefik-helper": false} {
@@ -125,5 +140,45 @@ func TestTraefikInContainers(t *testing.T) {
 	}
 	if got := rowName(report.ServiceSettings[0]); got != "Traefik setting `maxVersion` in one" {
 		t.Errorf("the row is called %q", got)
+	}
+}
+
+// The file --configFile names is used alone, unless it is not there.
+func TestTraefikConfigFile(t *testing.T) {
+	t.Parallel()
+	const (
+		names = "entryPoints:\n  w:\n    address: 127.0.0.1:443\nproviders:\n  file:\n    filename: /named.yml\n"
+		usual = "/etc/traefik/traefik.yml"
+	)
+	weakest := strings.Replace(weakTraefik, "12", "11", 1)
+	for name, test := range map[string]struct {
+		file  string
+		files map[string]string
+		want  []string
+	}{
+		"used":            {"/srv/t.yml", map[string]string{"/srv/t.yml": names, "/named.yml": weakTraefik}, []string{"/named.yml line 4 local"}},
+		"alone":           {"/srv/t.yml", map[string]string{"/srv/t.yml": names, "/named.yml": weakTraefik, usual: weakest, "/d/a.yml": weakest}, []string{"/named.yml line 4 local"}},
+		"nothing in it":   {"/srv/t.yml", map[string]string{"/srv/t.yml": "api: {}\n", usual: weakest, "/d/a.yml": weakest}, []string{}},
+		"missing":         {"/srv/t.yml", map[string]string{"/d/a.yml": weakTraefik}, []string{"/d/a.yml line 4"}},
+		"missing, usual":  {"/srv/t.yml", map[string]string{usual: weakTraefik, "/d/a.yml": weakest}, []string{usual + " line 4"}},
+		"not a full name": {"t.yml", map[string]string{"/d/a.yml": weakest}, []string{}},
+	} {
+		root := t.TempDir()
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{{Root: root, Result: processreport.Result{
+			Processes: []processreport.Process{traefikRun(map[string]string{traefikConfigOption: test.file, traefikFolderOption: "/d"})}}}}})
+		got := []string{}
+		for _, s := range report.ServiceSettings {
+			where := Where(s)
+			if s.LocalOnly {
+				where += " local"
+			}
+			got = append(got, where)
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: got %q, want %q", name, got, test.want)
+		}
 	}
 }

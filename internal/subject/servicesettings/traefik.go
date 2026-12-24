@@ -10,8 +10,8 @@ package servicesettings
 // X25519MLKEM768 from 3.5 (its source); a site whose options hold a name it does
 // not know is not served.
 //
-// The file or folder with the options can be named on the command line instead of
-// in a settings file, as is usual in a container: see started.go.
+// The files can be named when Traefik is started, as is usual in a container: see
+// started.go.
 //
 // Not read: options made by Kubernetes or a key-value store, which are not files
 // (Docker labels cannot make any: they only name them),

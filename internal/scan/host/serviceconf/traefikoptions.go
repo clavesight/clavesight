@@ -39,10 +39,18 @@ func TraefikOptions(root string) (options []TraefikOption, localOnly bool) {
 	return optionsIn(append(static, dynamic...)), traefikLocalOnly(static)
 }
 
-// TraefikOptionsAt gives the TLS options in the file or folder that Traefik's
-// command line names (--providers.file.filename, --providers.file.directory).
-// There are none if Traefik has a settings file of its own, as it then ignores
-// its command line.
+// TraefikOptionsFrom is TraefikOptions for the settings file that --configFile
+// names, which Traefik uses in place of any other. found is false if the file
+// cannot be read: Traefik then goes on as if it had not been named.
+func TraefikOptionsFrom(root, file string) (options []TraefikOption, localOnly, found bool) {
+	static, dynamic := traefikTextsIn(root, []string{file}, nil)
+	return optionsIn(append(static, dynamic...)), traefikLocalOnly(static), len(static) > 0
+}
+
+// TraefikOptionsAt gives the TLS options in the file or folder that Traefik was
+// started with (--providers.file.filename, --providers.file.directory, or their
+// variables). There are none if Traefik has a settings file of its own, as it
+// then ignores those.
 func TraefikOptionsAt(root, name string) []TraefikOption {
 	for _, file := range traefikOwnFiles {
 		if _, ok := proxyFile(root, file); ok {

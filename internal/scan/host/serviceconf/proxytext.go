@@ -46,7 +46,7 @@ var traefikFiles = []string{
 }
 
 // traefikOwnFiles are those of traefikFiles that Traefik looks for by itself. If
-// one is there, Traefik takes no notice of the options on its command line. The
+// one is there, Traefik takes no notice of its other options and variables. The
 // others are used only when --configFile names them.
 var traefikOwnFiles = traefikFiles[:3]
 
@@ -63,11 +63,17 @@ var (
 // textFile is a configuration file that was read.
 type textFile struct{ path, text string }
 
-// traefikTexts reads Traefik's configuration: the static files, and the
-// dynamic ones, each once.
+// traefikTexts reads Traefik's configuration in its usual places: the static
+// files, and the dynamic ones, each once.
 func traefikTexts(root string) (static, dynamic []textFile) {
+	return traefikTextsIn(root, traefikFiles, traefikFolders)
+}
+
+// traefikTextsIn does the same for these static files, the dynamic ones they
+// name and those in these folders.
+func traefikTextsIn(root string, files, folders []string) (static, dynamic []textFile) {
 	named := []textFile{}
-	for _, file := range traefikFiles {
+	for _, file := range files {
 		if text, ok := proxyFile(root, file); ok {
 			static = append(static, textFile{file, text})
 			// The dynamic configuration the static file points to.
@@ -79,7 +85,7 @@ func traefikTexts(root string) (static, dynamic []textFile) {
 	if len(static) == 0 {
 		return nil, nil
 	}
-	for _, folder := range traefikFolders {
+	for _, folder := range folders {
 		named = append(named, proxyFolder(root, folder)...)
 	}
 	seen := map[string]bool{}

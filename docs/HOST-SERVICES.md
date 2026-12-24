@@ -222,10 +222,11 @@ know the name, and some servers then do not start. Where the fix offers to
 remove the line instead, that is the safe choice. Caddy and Traefik do not use
 OpenSSL: they know the name from Caddy 2.10 and Traefik 3.5.
 
-**Traefik often has no settings file,** above all in a container. Clavesight then
-finds its TLS options through the `--providers.file.directory` or
-`--providers.file.filename` option it was started with. Traefik has to be running,
-and Clavesight has to run as root to see another user's.
+**Traefik can be told where its settings are when it starts,** as is usual in a
+container. Clavesight follows `--configFile`, `--providers.file.directory` and
+`--providers.file.filename`, and the variables `TRAEFIK_PROVIDERS_FILE_DIRECTORY`
+and `TRAEFIK_PROVIDERS_FILE_FILENAME`. Traefik has to be running, and Clavesight
+has to run as root to see another user's.
 
 ### Exceptions to know
 
