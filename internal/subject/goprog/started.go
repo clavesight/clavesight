@@ -1,6 +1,9 @@
 package goprog
 
-// The GODEBUG setting of running Go programs. A Go program's TLS depends on
+// The GODEBUG and GOLANG_FIPS settings of running Go programs. The second is only
+// for programs that Red Hat's Go built to use OpenSSL (see openSSLInFIPS).
+//
+// GODEBUG first. A Go program's TLS depends on
 // it: a program built with "tlsmlkem=0" offers no ML-KEM, unless it is run with
 // GODEBUG=tlsmlkem=1, and the defaults built into the program (goprog.go) are
 // not what it does when it runs with the variable set.
@@ -25,6 +28,10 @@ var _ subject.Started = Finder{}
 // under.
 const godebugVariable = "GODEBUG"
 
+// fipsVariable is the other one. What is kept is not its value but what that does,
+// one of the words of goreport.
+const fipsVariable = "GOLANG_FIPS"
+
 // maxGODEBUG is the most of a GODEBUG setting that is kept. Real settings are
 // a few dozen bytes.
 const maxGODEBUG = 512
@@ -33,11 +40,38 @@ const maxGODEBUG = 512
 // letters, digits and a few signs.
 var godebugSetting = regexp.MustCompile(`^[A-Za-z0-9_]+=[A-Za-z0-9_.+-]*$`)
 
-// StartSettings asks for GODEBUG, of programs built with Go.
+// StartSettings asks for both, of programs built with Go.
 func (Finder) StartSettings() []processreport.StartSetting {
-	return []processreport.StartSetting{{Name: godebugVariable, Variables: []string{godebugVariable},
-		UsedBy: func(program processreport.Program) bool { return isGoFile(program.File) },
-		Value:  func(start processreport.Start) string { return cleanGODEBUG(start.Variables[godebugVariable]) }}}
+	return []processreport.StartSetting{
+		{Name: godebugVariable, Variables: []string{godebugVariable},
+			UsedBy: func(program processreport.Program) bool { return isGoFile(program.File) },
+			Value:  func(start processreport.Start) string { return cleanGODEBUG(start.Variables[godebugVariable]) }},
+		{Name: fipsVariable, Variables: []string{fipsVariable},
+			UsedBy: func(program processreport.Program) bool { return isRedHatGoFile(program.File) },
+			Value: func(start processreport.Start) string {
+				value, set := start.Variables[fipsVariable]
+				return fipsEffect(value, set)
+			}},
+	}
+}
+
+// fipsEffect says what GOLANG_FIPS does, as tried with Red Hat's Go 1.24.6, 1.25.9
+// and 1.26.10, on a machine in FIPS mode and not: "1" switches the mode on, and any
+// other value, "true" and an empty one included, switches it off.
+func fipsEffect(value string, set bool) string {
+	switch {
+	case !set:
+		return goreport.FIPSMachine
+	case value == "1":
+		return goreport.FIPSOn
+	}
+	return goreport.FIPSOff
+}
+
+// isRedHatGoFile says whether a program file was built with Red Hat's Go.
+func isRedHatGoFile(path string) bool {
+	build, err := buildinfo.ReadFile(path)
+	return err == nil && strings.Contains(build.GoVersion, redHat)
 }
 
 // isGoFile says whether a program file was built with Go, as Go's build
@@ -73,10 +107,14 @@ func cleanGODEBUG(value string) string {
 // scan's general note.
 func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	byProgram := map[string][]string{}
+	fips := map[string][]string{}
 	unread := map[string]bool{}
 	for _, process := range started.Processes() {
 		path := started.Same(process.Program)
 		byProgram[path] = append(byProgram[path], process.Settings[godebugVariable])
+		if effect := process.Settings[fipsVariable]; effect != "" {
+			fips[path] = append(fips[path], effect)
+		}
 		unread[path] = unread[path] || process.EnvironmentUnread
 	}
 	for i := range report.GoPrograms {
@@ -85,13 +123,18 @@ func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedProg
 			continue
 		}
 		missed := false
-		environments := []string{}
+		environments, effects := []string{}, []string{}
 		for _, path := range append([]string{g.Path}, g.OtherPaths...) {
 			path = started.Same(path)
 			environments = append(environments, byProgram[path]...)
+			effects = append(effects, fips[path]...)
 			missed = missed || unread[path]
 		}
 		MarkRunning(g, environments)
+		if g.OpenSSL {
+			slices.Sort(effects)
+			g.RunningFIPS = slices.Compact(effects)
+		}
 		g.RunningUnchecked = unchecked(report, g, started, missed)
 	}
 	return nil

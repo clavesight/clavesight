@@ -34,6 +34,10 @@ type Program struct {
 	FIPSModule   string `json:"fips_module,omitempty"`
 	BoringCrypto bool   `json:"boring_crypto"`
 
+	// OpenSSL says that Red Hat's Go built it to use the system's OpenSSL, as
+	// it did up to Go 1.26. Such a program follows the machine's FIPS mode.
+	OpenSSL bool `json:"uses_openssl"`
+
 	// RunningGODEBUG lists the GODEBUG settings that running copies of the
 	// program have in their environment, one entry for each different
 	// setting. They replace the defaults when it runs. RunningWithout is true
@@ -42,6 +46,10 @@ type Program struct {
 	// administrator rights).
 	RunningGODEBUG []string `json:"running_godebug"`
 	RunningWithout bool     `json:"running_without_godebug"`
+
+	// RunningFIPS says what GOLANG_FIPS does to the running copies of a program
+	// with OpenSSL set: one of the words below for each different way.
+	RunningFIPS []string `json:"running_golang_fips"`
 
 	// RunningUnchecked says why the GODEBUG setting of some running copy
 	// may not have been seen (one of the words below), so that what is said
@@ -68,6 +76,13 @@ const (
 	UncheckedContainer = "container"         // copies in containers are not looked at
 	UncheckedRights    = "not-administrator" // the scan was not run as root or administrator
 	UncheckedUnread    = "not-readable"      // some running programs could not be read
+)
+
+// What GOLANG_FIPS does to a running copy (Program.RunningFIPS).
+const (
+	FIPSOn      = "on"      // it is 1: FIPS mode, whatever the machine is in
+	FIPSOff     = "off"     // it is anything else, even empty: no FIPS mode
+	FIPSMachine = "not-set" // the copy follows the machine
 )
 
 // The names the policy's verdicts use for these (judgement.Item.Part), and in

@@ -88,7 +88,8 @@ The answer takes into account:
 
 **FIPS mode** is a US government security setting. In it, Red Hat's OpenSSL
 has ML-KEM only from 3.5 (RHEL 9's FIPS provider is 3.0.7), and Red Hat's
-Java has none. GnuTLS and NSS still use ML-KEM, as checked on AlmaLinux 10.
+Java has none, nor do programs built with its Go 1.26 or older. GnuTLS and NSS
+still use ML-KEM.
 
 ### Compliance
 
@@ -347,7 +348,7 @@ not counted, as Python's own TLS uses the system's OpenSSL.
 **A new Go can keep old defaults, and `GODEBUG` can change them.** Docker built
 with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
 `GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
-`GODEBUG` from a running Go program's environment, which can hold
+[Go's own settings](HOST.md#settings-given-to-running-programs) from a running Go program's environment, which can hold
 passwords. A Go program is compliant if it offers ML-KEM.
 
 The search for code built into programs reads every program of 1 MB or more,

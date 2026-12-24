@@ -38,11 +38,28 @@ func GoVersion(goVersion string) (minor int, known bool) {
 // on unless a GODEBUG setting switches it off.
 func GoHasMLKEM(minor int) bool { return minor >= 24 }
 
+// GoFIPSWithoutMLKEM says whether these GODEBUG settings put a version of Go in
+// its FIPS 140-3 mode and that version then has no ML-KEM. Tried with 1.24.4,
+// 1.25.11, 1.26.4 and 1.27.5: the mode leaves ML-KEM out in 1.24. In 1.25 only the
+// strictest one ("only") stops it, as X25519, the other half of the group, is then
+// refused. From 1.26 every mode has it.
+func GoFIPSWithoutMLKEM(minor int, godebug map[string]string) bool {
+	switch godebug["fips140"] {
+	case "on", "debug":
+		return minor == 24
+	case "only":
+		return minor == 24 || minor == 25
+	}
+	return false
+}
+
 // GoTLS says what post-quantum key exchange crypto/tls offers in a program
 // built with a version of Go and run with these GODEBUG settings: a
 // capability, "" if there is none, and a primitive.
 func GoTLS(minor int, godebug map[string]string) (capability, primitive string) {
 	switch {
+	case GoFIPSWithoutMLKEM(minor, godebug):
+		return "", GoWithout
 	case GoHasMLKEM(minor) && godebug["tlsmlkem"] != "0":
 		return HybridGroup + " key exchange", GoMLKEM
 	case minor == 23 && godebug["tlskyber"] != "0":

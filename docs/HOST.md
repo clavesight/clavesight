@@ -309,7 +309,7 @@ Clavesight reads these from running programs:
 
 | Software | Setting |
 | --- | --- |
-| Go programs | `GODEBUG` |
+| Go programs | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
 | Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL | `OPENSSL_CONF` |
 | Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |

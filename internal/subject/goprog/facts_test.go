@@ -378,3 +378,49 @@ func TestStarted(t *testing.T) {
 		t.Errorf("%d bytes kept", len(got))
 	}
 }
+
+// FIPS modes that leave ML-KEM out, as tried with real programs (abilities.go and
+// catalogue.GoFIPSWithoutMLKEM).
+func TestFIPS(t *testing.T) {
+	const (
+		redHat24 = "go1.24.6 (Red Hat 1.24.6-1.el10_0)"
+		redHat26 = "go1.26.3 (Red Hat 1.26.3-4.el10)"
+		redHat27 = "go1.27.5 (Red Hat 1.27.5-1.el10_3)"
+	)
+	for _, test := range []struct {
+		name     string
+		program  goreport.Program
+		fipsMode scalar.Tri
+		ready    bool
+		why      string
+	}{
+		{"Red Hat's with OpenSSL", goreport.Program{GoVersion: redHat26, OpenSSL: true}, scalar.Yes, false, "Red Hat's Go built it to use OpenSSL"},
+		{"the same, not in FIPS mode", goreport.Program{GoVersion: redHat26, OpenSSL: true}, scalar.No, true, "by default"},
+		{"the same, not known", goreport.Program{GoVersion: redHat26, OpenSSL: true}, scalar.Unknown, true, "by default"},
+		{"an older one", goreport.Program{GoVersion: redHat24, OpenSSL: true}, scalar.Yes, false, "Red Hat's Go built it to use OpenSSL"},
+		{"built without cgo", goreport.Program{GoVersion: redHat26}, scalar.Yes, true, "by default"},
+		{"from 1.27", goreport.Program{GoVersion: redHat27, DefaultGODEBUG: "fips140=auto"}, scalar.Yes, true, "by default"},
+		{"any other Go", goreport.Program{GoVersion: "go1.24.4"}, scalar.Yes, true, "by default"},
+		{"too old for ML-KEM", goreport.Program{GoVersion: "go1.22.9 (Red Hat 1.22.9-2.el9_5)", OpenSSL: true}, scalar.Yes, false, "a Go version that has no ML-KEM"},
+		{"1.23's draft", goreport.Program{GoVersion: "go1.23.9 (Red Hat 1.23.9-1.el10_0)", OpenSSL: true}, scalar.Yes, false, "a Go version that has no ML-KEM"},
+		{"1.24 built for FIPS", goreport.Program{GoVersion: "go1.24.4", DefaultGODEBUG: "fips140=on"}, scalar.No, false, "GODEBUG fips140=on"},
+		{"and run without it", goreport.Program{GoVersion: "go1.24.4", DefaultGODEBUG: "fips140=on", RunningGODEBUG: []string{"fips140=off"}}, scalar.No, true, "when run"},
+		{"1.24 run with it", goreport.Program{GoVersion: "go1.24.4", RunningGODEBUG: []string{"fips140=only"}}, scalar.No, false, "GODEBUG fips140=only"},
+		{"1.24 checking itself", goreport.Program{GoVersion: "go1.24.4", RunningGODEBUG: []string{"fips140=debug"}}, scalar.No, false, "GODEBUG fips140=debug"},
+		{"1.25", goreport.Program{GoVersion: "go1.25.11", DefaultGODEBUG: "fips140=on"}, scalar.No, true, "by default"},
+		{"1.25, nothing else", goreport.Program{GoVersion: "go1.25.11", RunningGODEBUG: []string{"fips140=only"}}, scalar.No, false, "GODEBUG fips140=only"},
+		{"1.26, nothing else", goreport.Program{GoVersion: "go1.26.4", RunningGODEBUG: []string{"fips140=only"}}, scalar.No, true, "when run"},
+		{"ML-KEM off besides", goreport.Program{GoVersion: "go1.26.4", DefaultGODEBUG: "fips140=on,tlsmlkem=0"}, scalar.No, false, "built with ML-KEM switched off"},
+	} {
+		test.program.Path, test.program.UsesTLS = "/usr/bin/tool", true
+		report := &hostreport.Report{FIPSMode: test.fipsMode, GoPrograms: []goreport.Program{test.program}}
+		Finder{}.AnswerEntries(report)
+		parts := Finder{}.Stacks(report)
+		if len(parts) != 1 {
+			t.Fatalf("%s: %+v", test.name, parts)
+		}
+		if ready := parts[0].PostQuantum == hostreport.ReadyYes; ready != test.ready || !strings.Contains(parts[0].Why, test.why) {
+			t.Errorf("%s: %s, %q", test.name, parts[0].PostQuantum, parts[0].Why)
+		}
+	}
+}

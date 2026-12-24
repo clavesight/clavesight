@@ -145,9 +145,11 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `check` | a setting that was checked, with the result |
 | `go-version`, `main-module` | for a Go program, the Go version and the name of its code |
 | `uses-crypto-tls` | whether a Go program contains Go's TLS |
+| `uses-openssl` | Red Hat's Go built the program to use OpenSSL |
 | `crypto-module` | the FIPS module in a Go program |
 | `default-godebug` | the Go settings built into the program |
 | `running-godebug` | the Go settings a running copy was given |
+| `running-golang-fips` | what `GOLANG_FIPS` does to a running copy: `on`, `off` or `not-set` |
 | `running-godebug-unchecked` | running copies whose settings could not be read |
 | `image-type` | whether a Java is a full JDK or only runs programs |
 | `artifact` | the name a Java library is published under |

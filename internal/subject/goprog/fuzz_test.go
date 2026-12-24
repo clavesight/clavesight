@@ -27,7 +27,7 @@ func FuzzMarkRunning(f *testing.F) {
 	f.Fuzz(func(t *testing.T, defaults, environment, goVersion string) {
 		g := goreport.Program{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults}
 		MarkRunning(&g, []string{environment, ""})
-		answer(&g)
+		answer(&g, g.OpenSSL)
 		if _, known := catalogue.GoVersion(goVersion); known != (len(g.Primitives) == 1) {
 			t.Errorf("primitives %v", g.Primitives)
 		}
