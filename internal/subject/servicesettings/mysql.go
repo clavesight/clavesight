@@ -10,6 +10,7 @@ package servicesettings
 // know, such as "prime256v1" or "SecP256r1MLKEM768", MySQL starts without TLS.
 
 import (
+	"path"
 	"slices"
 	"strings"
 
@@ -21,6 +22,11 @@ var mySQL = service{
 	names:   []string{servicereport.MariaDB, servicereport.MySQL},
 	builtIn: servicereport.MySQLGroups,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
+		defer func() {
+			if why != "" && path.Base(s.File) == servicereport.MySQLSavedFile {
+				fix = "it was saved with `SET PERSIST`: run the SQL command `RESET PERSIST " + s.Name + "`, then restart MySQL"
+			}
+		}()
 		switch s.Name {
 		case servicereport.MySQLGroups:
 			return "has classical groups only, and MySQL 8 and 9 have no setting for them", "upgrade to MySQL 26.7 or later"

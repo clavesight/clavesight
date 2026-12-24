@@ -16,9 +16,14 @@ package servicesettings
 //     certificate it has no TLS at all.
 //
 // skip_networking closes all three.
+//
+// MySQL 8 and later also keep settings in their data folder: those made with the SQL
+// commands SET PERSIST and SET PERSIST_ONLY. They win over the configuration files, and
+// over the command line too (see mysqlSaved).
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
@@ -27,8 +32,12 @@ import (
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
-// maxVersionFile is the largest version file read.
-const maxVersionFile = 64 << 10
+// maxVersionFile is the largest version file read, and maxSavedFile the largest file of
+// saved settings.
+const (
+	maxVersionFile = 64 << 10
+	maxSavedFile   = 1 << 20
+)
 
 // mysqlName spells an option the one way: MySQL takes "-" and "_" alike, and "loose_"
 // before a name, which only says that a server without the option should start too.
@@ -92,13 +101,21 @@ func readMySQL(root string) []servicereport.Setting {
 		if data := values["datadir"].Value; strings.HasPrefix(data, "/") {
 			folders = []string{data}
 		}
+		// What was saved is not used if the configuration says so.
+		load, set := values["persisted_globals_load"]
 		for _, folder := range folders {
-			if version = mysqlVersion(root, folder); version != "" {
-				if main == "" {
-					main = folder
-				}
-				break
+			version = mysqlVersion(root, folder)
+			saved := mysqlSaved(root, folder)
+			if version == "" && len(saved) == 0 {
+				continue // not the data folder, or it cannot be read
 			}
+			if main == "" {
+				main = folder
+			}
+			if !set || !isOff(load.Value) {
+				maps.Copy(values, saved)
+			}
+			break
 		}
 	}
 	found := []servicereport.Setting{}
@@ -151,4 +168,41 @@ func mysqlVersion(root, folder string) string {
 		return ""
 	}
 	return history.Upgrades[len(history.Upgrades)-1].Version
+}
+
+// mysqlSavable are the settings used here that MySQL can save. It refuses the others,
+// such as bind_address (tried with 8.4.13 and 26.7).
+var mysqlSavable = []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites", "mysqlx_bind_address", "mysqlx_tls_kex",
+	"admin_ssl_cert", "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites"}
+
+// mysqlSaved gives the settings saved in a data folder by SET PERSIST. The file is JSON
+// on one line, in groups ("mysql_static_variables") that differ between releases:
+//
+//	{"Version": 2, "mysql_static_variables": {"tls_version": {"Value": "TLSv1.2", "Metadata": {...}}}}
+//
+// It can hold passwords, so only the settings named above are taken from it.
+func mysqlSaved(root, folder string) effective {
+	saved := effective{}
+	file := folder + "/" + servicereport.MySQLSavedFile
+	text, err := rootfs.ReadFile(root, file, maxSavedFile)
+	if err != nil {
+		return saved
+	}
+	var groups map[string]json.RawMessage
+	if json.Unmarshal(text, &groups) != nil {
+		return saved // damaged: MySQL would not start with it either
+	}
+	for _, group := range groups {
+		var settings map[string]json.RawMessage
+		if json.Unmarshal(group, &settings) != nil {
+			continue // "Version" is a number
+		}
+		for _, name := range mysqlSavable {
+			var setting struct{ Value *string }
+			if json.Unmarshal(settings[name], &setting) == nil && setting.Value != nil {
+				saved[name] = servicereport.Setting{File: file, Line: 1, Name: name, Value: *setting.Value}
+			}
+		}
+	}
+	return saved
 }

@@ -32,7 +32,7 @@ see [when you need to](SERVERS.md#protocols).
 | XMPP | `xmpp`, `xmpp-server` | Prosody |
 | LDAP | `ldap` | OpenLDAP, Active Directory |
 | PostgreSQL | `postgres` | PostgreSQL 17 |
-| MySQL, MariaDB | `mysql` | MariaDB (MySQL not tried) |
+| MySQL, MariaDB | `mysql` | MariaDB, MySQL 8.4 and 26.7 |
 | SQL Server | `mssql` | SQL Server 2022 and 2025 |
 | Oracle with TLS | `tls` | Oracle AI Database 26ai |
 | Oracle without TLS | `oracle` | Oracle 26ai (detection only) |
