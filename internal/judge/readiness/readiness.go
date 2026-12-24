@@ -172,6 +172,13 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 				own = append(own, part)
 			}
 		}
+		// What a container has set up differently is known by the container's name,
+		// as the program itself is in its image.
+		for _, part := range parts {
+			if image.Container && ofContainer(image, part) {
+				own = append(own, part)
+			}
+		}
 		// A container with no TLS or SSH files of its own says nothing.
 		if len(own) == 0 && image.Container {
 			continue
@@ -181,6 +188,16 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result
+}
+
+// ofContainer says whether a part is about this container and has its path there, not
+// in the folder of its own files. The container's entry is called "Docker container
+// web (its own files)", and the part's item "Docker container web".
+func ofContainer(image hostreport.ContainerImage, part hostreport.PQPart) bool {
+	if part.Item == "" || !strings.HasPrefix(image.Name, part.Item+" (") {
+		return false
+	}
+	return !slices.ContainsFunc(image.Layers, func(folder string) bool { return strings.HasPrefix(part.Path, folder+"/") })
 }
 
 // Overall turns the parts of one protocol into the machine's answer.

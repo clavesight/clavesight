@@ -127,3 +127,24 @@ func TestFolderNames(t *testing.T) {
 		}
 	}
 }
+
+// A container's own files over its image's: what it changed is seen, and the rest is
+// the image's.
+func TestContainerView(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"l/base/etc/a", "l/base/etc/b", "l/own/etc/b"} {
+		full := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	container := Image{Name: "Docker container web" + ownFiles, Layers: []string{"/l/own"}, Container: true, Below: []string{"/l/base"}}
+	for name, want := range map[string]string{"/etc/a": "l/base/etc/a", "/etc/b": "l/own/etc/b"} {
+		if got := container.View(root).Locate(name); got != filepath.Join(root, want) {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}

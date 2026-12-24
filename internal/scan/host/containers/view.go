@@ -54,7 +54,8 @@ type View struct {
 }
 
 // View gives the view for a file found at path, or nil if it is not inside
-// a container. For an image layer, the layers below it are included.
+// a container. For an image layer, the layers below it are included, and for a
+// container's own files its image.
 func (n *Names) View(root, path string) *View {
 	top := Top(path)
 	if top == "" {
@@ -64,9 +65,7 @@ func (n *Names) View(root, path string) *View {
 	for _, image := range n.Images {
 		for i, layer := range image.Layers {
 			if layer == top {
-				for below := i - 1; below >= 0; below-- {
-					view.layers = append(view.layers, image.Layers[below])
-				}
+				view.layers = image.from(i)
 				return view
 			}
 		}
@@ -77,9 +76,15 @@ func (n *Names) View(root, path string) *View {
 // View gives the view of a container made from the image. root is as in
 // Names.View.
 func (i Image) View(root string) *View {
-	layers := slices.Clone(i.Layers)
-	slices.Reverse(layers) // the view has the top one first
-	return &View{root: root, layers: layers}
+	return &View{root: root, layers: i.from(len(i.Layers) - 1)}
+}
+
+// from gives the layer with this number and all those below it, the top one first, as
+// a view has them.
+func (i Image) from(layer int) []string {
+	layers := append(slices.Clone(i.Below), i.Layers[:layer+1]...)
+	slices.Reverse(layers)
+	return layers
 }
 
 // notFound is a folder that no container has: what is not there is said to be in it.

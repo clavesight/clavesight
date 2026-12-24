@@ -537,6 +537,7 @@ type StartedPrograms struct {
 type StartedContainer struct {
 	Name   string // "Docker container web"
 	Root   string // the folder its files are seen under
+	Layer  string // the folder with what it has written itself, "" if not known
 	Result processreport.Result
 
 	// Unread is true if its programs could not be read: Result is then empty.

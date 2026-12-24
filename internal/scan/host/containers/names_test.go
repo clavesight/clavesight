@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -25,12 +26,36 @@ func TestNames(t *testing.T) {
 	write(d+"layerdb/sha256/aaa/cache-id", "base")
 	write(d+"layerdb/sha256/"+second+"/cache-id", "top")
 	write(d+"layerdb/mounts/c1/mount-id", "writable")
+	write(d+"layerdb/mounts/c1/parent", "sha256:"+second)
+	write(d+"layerdb/sha256/"+second+"/parent", "sha256:aaa")
+	write(d+"layerdb/mounts/c2/mount-id", "lost")
+	write(d+"layerdb/mounts/c2/parent", "sha256:gone")
 	write("var/lib/docker/containers/c1/config.v2.json", `{"Name":"/web"}`)
 	p := "var/lib/containers/storage/"
-	write(p+"overlay-layers/layers.json", `[{"id":"l1"},{"id":"l2","parent":"l1"}]`)
+	write(p+"overlay-layers/layers.json", `[{"id":"l1"},{"id":"l2","parent":"l1"},{"id":"l3","parent":"l2"},{"id":"round","parent":"round"}]`)
 	write(p+"overlay-images/images.json", `[{"id":"i","names":["quay.io/x:2"],"layer":"l2"}]`)
+	write(p+"overlay-containers/containers.json", `[{"id":"c","names":["db"],"image":"i","layer":"l3"},{"id":"d","names":["damaged"],"layer":"round"}]`)
 
 	names := Read(root)
+	// What each container lies over; not known if a layer is missing.
+	const dockerLayers, podmanLayers = "/var/lib/docker/overlay2/", "/var/lib/containers/storage/overlay/"
+	below := map[string][]string{
+		"Docker container web": {dockerLayers + "base/diff", dockerLayers + "top/diff"}, "Docker container c2": nil,
+		"Podman container db": {podmanLayers + "l1/diff", podmanLayers + "l2/diff"}, "Podman container damaged": {podmanLayers + "round/diff"},
+	}
+	for _, image := range names.Images {
+		if !image.Container {
+			continue
+		}
+		want, listed := below[image.ContainerName()]
+		if !listed || !slices.Equal(image.Below, want) {
+			t.Errorf("%s lies over %q, want %q", image.ContainerName(), image.Below, want)
+		}
+		delete(below, image.ContainerName())
+	}
+	if len(below) > 0 {
+		t.Errorf("not found: %v", below)
+	}
 	for _, image := range names.Images {
 		if image.Name == "Podman image quay.io/x:2" && !strings.Contains(strings.Join(image.Layers, " "), "l1/diff /var/lib/containers/storage/overlay/l2") {
 			t.Errorf("layers not bottom first: %v", image.Layers)

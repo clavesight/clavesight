@@ -211,7 +211,10 @@ by reading the container tools' own records (Docker, Podman, Incus,
 containerd and so on). A path inside a container is followed the way the
 container would see it, never out to the host. An image is a pile of layers, and
 a file in one counts only if no layer above it deletes or replaces the file or a
-folder it is in; a folder that two layers have is merged. For running containers, the
+folder it is in; a folder that two layers have is merged. What a container has written
+itself is one more layer, on top of its image's, and the container tools' records say
+which those are. A stopped container's settings are therefore read as it would see them,
+except for what is mounted when it starts. For running containers, the
 services' certificates are read through the container's own view of its
 files. Nothing in a container is run.
 

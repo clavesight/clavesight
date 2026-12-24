@@ -285,3 +285,22 @@ func TestReadinessBotanNotByDefault(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+// A container's row counts what it set up differently from its image, which is known
+// by the container's name, and nothing of another container or twice.
+func TestContainerAnswers(t *testing.T) {
+	images := []hostreport.ContainerImage{
+		{Name: "Docker container web (its own files)", Layers: []string{"/l/web"}, Container: true},
+		{Name: "Docker container web2 (its own files)", Layers: []string{"/l/web2"}, Container: true},
+		{Name: "image", Layers: []string{"/l/base"}},
+	}
+	parts := []hostreport.PQPart{
+		{Protocol: hostreport.AnswerSSH, Item: "Docker container web", Path: "/usr/sbin/sshd", PostQuantum: hostreport.ReadyNo},
+		{Protocol: hostreport.AnswerTLS, Item: "Docker container web", Path: "/l/web/etc/policy", PostQuantum: hostreport.ReadyNo},
+		{Protocol: hostreport.AnswerTLS, Path: "/l/base/lib", PostQuantum: hostreport.ReadyYes},
+	}
+	got := ImageAnswers(parts, images)
+	if len(got) != 2 || got[0].Name != images[0].Name || len(got[0].Parts) != 2 || got[1].Name != "image" || len(got[1].Parts) != 1 {
+		t.Errorf("got %+v", got)
+	}
+}

@@ -51,8 +51,9 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 // collectImages reads the policy of each image that has a library which follows it.
 // root is "/" except in tests.
 //
-// A policy that a container has set itself is not read here: only parts of it are in
-// the files the container has written. addRunning reads it if the container runs.
+// A container has its image's policy unless it has set one itself, which writes the
+// file that names it. That one is added with the container's name, whether or not the
+// container runs. addRunning puts what a running one really has in its place.
 func collectImages(report *hostreport.Report, root string) {
 	paths := []string{}
 	for _, library := range report.Libraries {
@@ -65,7 +66,11 @@ func collectImages(report *hostreport.Report, root string) {
 	}
 	at := map[string]int{} // by the file that names the policy
 	for _, image := range containers.Read(root).ImagesWith(paths) {
-		if image.Container || !slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(image.Layers, containers.Top(path)) }) {
+		if image.Container {
+			addChanged(report, root, image, paths)
+			continue
+		}
+		if !slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(image.Layers, containers.Top(path)) }) {
 			continue
 		}
 		view := image.View(root)
@@ -92,6 +97,39 @@ func collectImages(report *hostreport.Report, root string) {
 			p.OpenSSLConfigs = append(p.OpenSSLConfigs, config)
 		}
 	}
+}
+
+// addChanged adds the policy that a container has set itself, if it has a library
+// that follows it. paths are those of all the libraries.
+func addChanged(report *hostreport.Report, root string, container containers.Image, paths []string) {
+	view := container.View(root)
+	name := onMachine(root, view.Place(policyStateFile))
+	if len(container.Below) == 0 || !slices.Contains(container.Layers, containers.Top(name)) {
+		return
+	}
+	libraries := []string{}
+	for _, library := range report.Libraries {
+		top := containers.Top(library.Path)
+		if !slices.Contains(paths, library.Path) || !slices.Contains(container.Layers, top) && !slices.Contains(container.Below, top) ||
+			onMachine(root, view.Locate(strings.TrimPrefix(library.Path, top))) != library.Path || // replaced or deleted above
+			library.Name == "OpenSSL" && !bringsIn(view) || slices.Contains(libraries, library.Name) {
+			continue
+		}
+		libraries = append(libraries, library.Name)
+	}
+	if len(libraries) == 0 {
+		return
+	}
+	policy, err := readFrom(view.Locate)
+	if err != nil {
+		report.Problems = append(report.Problems, "could not read the crypto policy of "+container.ContainerName()+": "+err.Error())
+	}
+	if policy == nil {
+		return
+	}
+	slices.Sort(libraries)
+	report.ContainerCryptoPolicies = append(report.ContainerCryptoPolicies, cryptopolicyreport.InContainers{
+		Path: name, Container: container.ContainerName(), Libraries: libraries, OpenSSLConfigs: []string{}, Policy: describe(policy)})
 }
 
 // bringsIn says whether the openssl.cnf in a view includes the crypto policy.
@@ -126,6 +164,15 @@ func addRunning(report *hostreport.Report, container subject.StartedContainer) {
 		policy.Name, policy.Base, policy.SubPolicies = "FIPS", "FIPS", nil
 	}
 	described := describe(policy)
+	for i := range report.ContainerCryptoPolicies {
+		// One it has set itself is in the report by now, but something may be mounted
+		// over it.
+		p := &report.ContainerCryptoPolicies[i]
+		if container.Layer != "" && p.Container != "" && containers.Top(p.Path) == container.Layer {
+			p.Libraries, p.Policy = libraries, described
+			return
+		}
+	}
 	if slices.ContainsFunc(report.ContainerCryptoPolicies, func(p cryptopolicyreport.InContainers) bool {
 		return p.Container == "" && container.Is(policyStateFile, p.Path) && reflect.DeepEqual(p.Policy, described)
 	}) {
@@ -164,12 +211,12 @@ func asksForFIPS(view *containers.View) bool {
 	return false
 }
 
-// Paths are the files in images: the scan says which image each is in, and whether
-// a layer above hides it (subject.Pathed).
+// Paths are the files in images and stopped containers: the scan says which image
+// each is in, and whether a layer above hides it (subject.Pathed).
 func (Subject) Paths(report *hostreport.Report) []string {
 	paths := []string{}
 	for _, p := range report.ContainerCryptoPolicies {
-		if p.Container == "" {
+		if containers.Top(p.Path) != "" {
 			paths = append(append(paths, p.Path), p.OpenSSLConfigs...)
 		}
 	}

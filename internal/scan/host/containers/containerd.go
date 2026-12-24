@@ -23,8 +23,10 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -108,7 +110,15 @@ func (n *Names) containerd(root, base string) {
 		if !ok {
 			continue
 		}
-		folderOf := map[string]string{} // namespace/chain ID or snapshot key -> folder
+		folderOf := map[string]string{}      // namespace/chain ID or snapshot key -> folder
+		parents := map[string]string{}       // the same names -> the one below
+		own := map[string]string{}           // a container's snapshot -> what it is
+		without := func(key string) string { // the counter, from namespace/counter/name
+			if parts := strings.SplitN(key, "/", 3); len(parts) == 3 {
+				return parts[0] + "/" + parts[2]
+			}
+			return ""
+		}
 		snapshots.buckets(func(key string, record bucket) {
 			idBytes, ok := record.value("id")
 			id, size := binary.Uvarint([]byte(idBytes))
@@ -121,12 +131,22 @@ func (n *Names) containerd(root, base string) {
 			}
 			folder := base + "/" + snapshotter + "/snapshots/" + strconv.FormatUint(id, 10) + "/fs"
 			folderOf[parts[0]+"/"+parts[2]] = folder
-			if description, ok := containerOf[parts[0]+"/"+parts[2]]; ok {
-				n.add(folder, description)
+			below, _ := record.value("parent")
+			parents[parts[0]+"/"+parts[2]] = without(below)
+			description := containerOf[parts[0]+"/"+parts[2]]
+			if name := dockerSnapshot(root, parts[0], parts[2]); name != "" {
+				description = name
+			}
+			if description != "" {
+				own[parts[0]+"/"+parts[2]] = description
 			} else if images := imagesOf[parts[2]]; len(images) > 0 {
 				n.add(folder, "a layer of "+listNames(images))
 			}
 		})
+		for _, key := range slices.Sorted(maps.Keys(own)) {
+			below := layersBelow(parents[key], func(name string) string { return folderOf[name] }, func(name string) string { return parents[name] })
+			n.addContainer(own[key], folderOf[key], below)
+		}
 		// Each image as a list of folders, for judging it on its own.
 		for _, key := range names {
 			namespace, name, _ := strings.Cut(key, "\x00")
@@ -145,6 +165,21 @@ func (n *Names) containerd(root, base string) {
 		}
 	}
 }
+
+// dockerSnapshot names the Docker container that a snapshot has the files of, "" if
+// it is not one. Docker calls the snapshot by the container's number, and tells
+// containerd of the container only while it runs.
+func dockerSnapshot(root, namespace, name string) string {
+	if namespace != "moby" || !dockerNumber.MatchString(name) {
+		return ""
+	}
+	if called := dockerContainerName(root, name); called != "" {
+		return "Docker container " + called
+	}
+	return ""
+}
+
+var dockerNumber = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // containerdPods gives the Kubernetes pod ("namespace/name") of each container
 // in containerd's databases, by the container's number.

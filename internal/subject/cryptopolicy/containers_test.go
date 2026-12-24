@@ -150,3 +150,53 @@ func TestRunningPolicies(t *testing.T) {
 		}
 	}
 }
+
+// A container that set a policy itself has it read, running or not. One that did not
+// is left out, and so is one whose policy is followed by nothing it has.
+func TestContainerThatSetsAPolicy(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	root := t.TempDir()
+	write(t, root, storage+"-layers/layers.json", `[{"id":"base"},{"id":"set","parent":"base"},{"id":"left","parent":"base"},{"id":"gone","parent":"base"}]`)
+	write(t, root, storage+"-images/images.json", `[{"id":"1","names":["base:1"],"layer":"base"}]`)
+	write(t, root, storage+"-containers/containers.json", `[{"id":"a","names":["set"],"layer":"set"},{"id":"b","names":["left"],"layer":"left"},{"id":"c","names":["gone"],"layer":"gone"}]`)
+	base, set, gone := storage+"/base/diff", storage+"/set/diff", storage+"/gone/diff"
+	const library = "/usr/lib64/libssl.so.3"
+	write(t, root, base+library, "")
+	write(t, root, base+policyStateFile, "DEFAULT\n")
+	write(t, root, base+opensslBackEndFile, hybrid)
+	write(t, root, base+openSSLConfig, including)
+	write(t, root, storage+"/left/diff/etc/motd", "")
+	for _, layer := range []string{set, gone} {
+		write(t, root, layer+policyStateFile, "DEFAULT:NOPQ\n")
+		write(t, root, layer+opensslBackEndFile, classical)
+	}
+	write(t, root, gone+"/usr/lib64/.wh.libssl.so.3", "")
+
+	report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: base + library}}}
+	collectImages(report, root)
+	if len(report.ContainerCryptoPolicies) != 2 {
+		t.Fatalf("got %+v", report.ContainerCryptoPolicies)
+	}
+	i := slices.IndexFunc(report.ContainerCryptoPolicies, func(p cryptopolicyreport.InContainers) bool { return p.Container != "" })
+	if i < 0 {
+		t.Fatal("no container's")
+	}
+	p := &report.ContainerCryptoPolicies[i]
+	if p.Container != "Podman container set" || p.Path != set+policyStateFile || p.Policy.Name != "DEFAULT:NOPQ" || !slices.Equal(p.Libraries, []string{"OpenSSL"}) || strings.Contains(groupNames(p.Policy), "MLKEM") {
+		t.Errorf("%+v", p)
+	}
+	if paths := (Subject{}).Paths(report); !slices.Contains(paths, p.Path) {
+		t.Errorf("not among the paths: %q", paths)
+	}
+
+	// It runs, with something else mounted there.
+	mounted := t.TempDir()
+	write(t, mounted, policyStateFile, "DEFAULT\n")
+	write(t, mounted, opensslBackEndFile, hybrid)
+	write(t, mounted, openSSLConfig, including)
+	addRunning(report, subject.StartedContainer{Name: "Podman container set", Root: mounted, Layer: set,
+		Result: processreport.Result{Processes: []processreport.Process{{Files: []string{library}}}}, Is: func(string, string) bool { return false }})
+	if len(report.ContainerCryptoPolicies) != 2 || !strings.Contains(groupNames(p.Policy), "MLKEM") {
+		t.Errorf("as it runs: %+v", report.ContainerCryptoPolicies)
+	}
+}
