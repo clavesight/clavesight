@@ -149,8 +149,8 @@ no post-quantum key exchange, and the answer is "not ready".
 
 ## Limits
 
-- **A settings file mounted into a container** is not seen while the container is
-  stopped. The answer is then that of the files beneath it.
+- **A settings file mounted into a stopped container** is seen for Docker and Podman
+  only, and for Podman once the container has been started.
 - **Options given when `sshd` starts**, such as `SSHD_OPTS`, are not read.
 - **RHEL lets only root read `sshd_config`.** Without it, the answer comes from
   the crypto policy or the version, and says "sshd_config not read".

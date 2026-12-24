@@ -145,7 +145,11 @@ func (n *Names) containerd(root, base string) {
 		})
 		for _, key := range slices.Sorted(maps.Keys(own)) {
 			below := layersBelow(parents[key], func(name string) string { return folderOf[name] }, func(name string) string { return parents[name] })
-			n.addContainer(own[key], folderOf[key], below)
+			var mounts []Mount
+			if namespace, number, _ := strings.Cut(key, "/"); dockerSnapshot(root, namespace, number) != "" {
+				_, mounts = dockerContainer(root, "/var/lib/docker", number)
+			}
+			n.addContainer(own[key], folderOf[key], below, mounts)
 		}
 		// Each image as a list of folders, for judging it on its own.
 		for _, key := range names {

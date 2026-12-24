@@ -48,6 +48,7 @@ type Image struct {
 	// container sees it (View); none if they are not known.
 	Container bool
 	Below     []string
+	Mounts    []Mount // what is mounted over its files (mounts.go)
 }
 
 // ownFiles ends the name of an Image that is a container's own files.
@@ -57,10 +58,11 @@ const ownFiles = " (its own files)"
 // saying so.
 func (i Image) ContainerName() string { return strings.TrimSuffix(i.Name, ownFiles) }
 
-// addContainer adds a container's own files, and what they lie over.
-func (n *Names) addContainer(name, folder string, below []string) {
+// addContainer adds a container's own files, what they lie over, and what is mounted
+// over them.
+func (n *Names) addContainer(name, folder string, below []string, mounts []Mount) {
 	n.add(folder, name)
-	n.Images = append(n.Images, Image{Name: name + ownFiles, Layers: []string{folder}, Container: true, Below: below})
+	n.Images = append(n.Images, Image{Name: name + ownFiles, Layers: []string{folder}, Container: true, Below: below, Mounts: mounts})
 }
 
 // ImagesWith gives the images, and the containers with files of their own, and for
@@ -258,9 +260,7 @@ func (n *Names) docker(root, base string) {
 	containers, _ := os.ReadDir(filepath.Join(store, "layerdb/mounts"))
 	for _, entry := range containers {
 		mount := readText(filepath.Join(store, "layerdb/mounts", entry.Name(), "mount-id"))
-		var config struct{ Name string }
-		readJSON(filepath.Join(root, base, "containers", entry.Name(), "config.v2.json"), &config)
-		name := strings.TrimPrefix(config.Name, "/")
+		name, mounts := dockerContainer(root, base, entry.Name())
 		if name == "" {
 			name = short(entry.Name())
 		}
@@ -269,7 +269,7 @@ func (n *Names) docker(root, base string) {
 			below := layersBelow(parent, layerFolder, func(chain string) string {
 				return readText(filepath.Join(store, "layerdb/sha256", strings.TrimPrefix(chain, "sha256:"), "parent"))
 			})
-			n.addContainer("Docker container "+name, base+"/overlay2/"+mount+"/diff", below)
+			n.addContainer("Docker container "+name, base+"/overlay2/"+mount+"/diff", below, mounts)
 		}
 	}
 }
@@ -320,18 +320,14 @@ func (n *Names) storage(root, base string) {
 	}
 	for _, container := range storageList(root, base, "overlay-containers", "containers.json") {
 		if container.Layer != "" {
-			n.addContainer("Podman container "+container.label(), folder(container.Layer), layersBelow(parents[container.Layer], folder, parent))
+			n.addContainer("Podman container "+container.label(), folder(container.Layer), layersBelow(parents[container.Layer], folder, parent),
+				podmanMounts(root, base, container.ID))
 		}
 	}
 }
 
 // dockerContainerName reads a Docker container's name, "" if it is not known.
 func dockerContainerName(root, id string) string {
-	var config struct {
-		Name string `json:"Name"`
-	}
-	if !readJSON(filepath.Join(root, "var/lib/docker/containers", id, "config.v2.json"), &config) {
-		return ""
-	}
-	return strings.TrimPrefix(config.Name, "/")
+	name, _ := dockerContainer(root, "/var/lib/docker", id)
+	return name
 }

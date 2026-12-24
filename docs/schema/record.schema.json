@@ -5035,7 +5035,7 @@
       "description": "The openssl.cnf of an image or a container, with settings for every TLS connection.",
       "properties": {
         "container": {
-          "description": "The running container that was seen to use the file; absent for a file of an image's layers.",
+          "description": "The container that uses the file: a running one, or one that the file is mounted into; absent for a file of an image's layers.",
           "type": "string"
         },
         "default_settings": {
@@ -5050,7 +5050,7 @@
           "type": "string"
         },
         "programs": {
-          "description": "The programs seen using the file; empty without a container.",
+          "description": "The programs seen using the file; empty if none was seen.",
           "items": {
             "type": "string"
           },

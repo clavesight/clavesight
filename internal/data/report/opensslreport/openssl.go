@@ -28,7 +28,8 @@ type RunningConfig struct {
 // that OpenSSL applies to every TLS connection. One without any is not listed.
 type ContainerConfig struct {
 	// Container names the running container that was seen to use the file, and
-	// Programs what in it does. Path is then the file's place in the container.
+	// Programs what in it does; or, with no Programs, one that the file is mounted
+	// into and that need not be running. Path is then its place in the container.
 	// With no Container, the file is one of an image's layers, or of a container
 	// that need not be running, and Path is its place on the machine.
 	Path      string   `json:"path"`

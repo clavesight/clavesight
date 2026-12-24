@@ -95,14 +95,23 @@ func (r *imageReader) read(image containers.Image, name string) {
 	// The report has the place of the name, and not of what it leads to: a layer
 	// above can replace the link and leave the other file, which is then unused.
 	place, real := view.Place(name), view.Locate(name)
-	if place == "" || r.seen[place] {
+	if place == "" {
 		return
 	}
-	r.seen[place] = true
 	at := filepath.ToSlash(place)
 	if !rootfs.OwnMachine(r.root) {
 		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
 	}
+	// A file mounted into a container is outside its folders. Its place here says
+	// nothing of who uses it, so the container is named, and each that has it.
+	container := ""
+	if containers.Top(at) == "" {
+		container, at = image.ContainerName(), name
+	}
+	if r.seen[container+place] {
+		return
+	}
+	r.seen[container+place] = true
 	config, err := sysconfig.ReadOpenSSLConfigAt(real, at)
 	if err != nil && !os.IsNotExist(err) {
 		r.report.Problems = append(r.report.Problems, "could not read `"+configName+"`: "+err.Error())
@@ -113,7 +122,7 @@ func (r *imageReader) read(image containers.Image, name string) {
 	r.place(strings.TrimPrefix(at, containers.Top(at)))
 	if settings := config.DefaultSettings(); len(settings) > 0 {
 		r.report.ContainerOpenSSLConfigs = append(r.report.ContainerOpenSSLConfigs,
-			opensslreport.ContainerConfig{Path: at, Programs: []string{}, DefaultSettings: settings})
+			opensslreport.ContainerConfig{Path: at, Container: container, Programs: []string{}, DefaultSettings: settings})
 	}
 }
 
@@ -170,6 +179,13 @@ func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer
 			continue
 		}
 		sort.Strings(users[name])
+		// One mounted into it is in the report by now, without its programs.
+		if i := slices.IndexFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
+			return c.Container == container.Name && c.Path == name
+		}); i >= 0 {
+			report.ContainerOpenSSLConfigs[i].Programs = users[name]
+			continue
+		}
 		report.ContainerOpenSSLConfigs = append(report.ContainerOpenSSLConfigs, opensslreport.ContainerConfig{
 			Path: name, Container: container.Name, Programs: users[name], DefaultSettings: config.DefaultSettings()})
 	}
