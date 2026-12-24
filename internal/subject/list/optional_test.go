@@ -139,11 +139,12 @@ var offered = map[string]map[string][]string{
 		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher", "Referring"},
 	},
 	"finders": {
-		"library":        {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
-		"java":           {"Sectioned", "Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able", "Started"},
-		"java-library":   {"Stacked", "Owned", "Tabled", "Referring", "Answering", "Able"},
-		"dotnet-program": {"Stacked", "Needing", "Tabled", "Referring"},
-		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
+		"library":               {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
+		"java":                  {"Sectioned", "Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able", "Started"},
+		"java-library":          {"Stacked", "Owned", "Tabled", "Referring", "Answering", "Able"},
+		"dotnet-program":        {"Stacked", "Needing", "Tabled", "Referring"},
+		"openssh-in-containers": {"Sectioned", "Stacked", "Tabled", "Referring", "Started"},
+		"go-program":            {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
 	},
 }
 

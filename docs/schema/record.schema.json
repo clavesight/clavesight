@@ -2311,6 +2311,13 @@
           },
           "type": "array"
         },
+        "container_ssh": {
+          "description": "The OpenSSH servers and clients in images and containers, with their key exchange settings.",
+          "items": {
+            "$ref": "#/$defs/opensshreport.InContainers"
+          },
+          "type": "array"
+        },
         "coverage": {
           "anyOf": [
             {
@@ -2658,6 +2665,7 @@
         "container_crypto_policies",
         "container_folders",
         "container_openssl_configs",
+        "container_ssh",
         "coverage",
         "crypto_policy",
         "disk_encryption",
@@ -4548,6 +4556,34 @@
       ],
       "type": "object"
     },
+    "opensshreport.ContainerSetting": {
+      "description": "The key exchange setting of OpenSSH in one image or container.",
+      "properties": {
+        "kex_algorithms_setting": {
+          "description": "KexAlgorithms as written; absent if not set, and OpenSSH's default applies.",
+          "type": "string"
+        },
+        "layers": {
+          "description": "The folders of the image's layers, the bottom one first; empty for a running container.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_read": {
+          "description": "Why the setting is not known; absent if it is.",
+          "type": "string"
+        },
+        "set_in": {
+          "description": "The file that sets it, as the container sees it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layers"
+      ],
+      "type": "object"
+    },
     "opensshreport.HostCertificate": {
       "description": "A server's OpenSSH host certificate.",
       "properties": {
@@ -4694,6 +4730,41 @@
         "bits",
         "not_offered",
         "path"
+      ],
+      "type": "object"
+    },
+    "opensshreport.InContainers": {
+      "description": "An OpenSSH server or client in images or a running container.",
+      "properties": {
+        "container": {
+          "description": "The running container, whose settings are not its image's; absent for one in images.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The program: its place on the machine for one in images, and in the container for a running container's.",
+          "type": "string"
+        },
+        "server": {
+          "description": "Whether it is the server, sshd, and not the client, ssh.",
+          "type": "boolean"
+        },
+        "settings": {
+          "description": "What is set for its key exchange, for each image that holds the program.",
+          "items": {
+            "$ref": "#/$defs/opensshreport.ContainerSetting"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "The OpenSSH version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "server",
+        "settings",
+        "version"
       ],
       "type": "object"
     },

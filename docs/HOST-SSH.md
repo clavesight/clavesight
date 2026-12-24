@@ -9,6 +9,7 @@ SSH is how most servers are managed. This page explains what `clavesight host` r
 - [The SSH server](#the-ssh-server)
 - [Keys that can log in](#keys-that-can-log-in)
 - [The SSH client](#the-ssh-client)
+- [Images and containers](#images-and-containers)
 - [Limits](#limits)
 - [Next](#next)
 
@@ -128,8 +129,27 @@ Windows'. It is judged like the server, from `ssh_config`, with the rules
 The report also lists certificate authorities that the machine-wide
 `ssh_known_hosts` files trust.
 
+## Images and containers
+
+Clavesight also finds `sshd` and `ssh` inside container images. It reads
+`KexAlgorithms` there as OpenSSH in a container would, with the files it
+includes. In an image of the Red Hat family, that is the image's own crypto policy.
+AlmaLinux 9's image has a new enough OpenSSH, for example, but its `DEFAULT` policy allows
+no post-quantum key exchange, and the answer is "not ready".
+
+- **Images can share a program and set it up differently.** The program is then as
+  ready as the worst of them, and the reason says "in 1 of the 2 images that have it".
+  Each image still gets its own answer.
+- **A running container is checked too** (Linux, as root), and listed by name if its
+  `sshd` is not set up as its image is.
+- **Only the key exchange is read.** Keys, ciphers and settings for particular hosts
+  are left out.
+
 ## Limits
 
+- **An `sshd` that was installed in a container** has an "unknown" answer while the
+  container is stopped.
+- **A setting changed in a container** is not seen while the container is stopped.
 - **Options given when `sshd` starts**, such as `SSHD_OPTS`, are not read.
 - **RHEL lets only root read `sshd_config`.** Without it, the answer comes from
   the crypto policy or the version, and says "sshd_config not read".

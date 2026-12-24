@@ -169,6 +169,9 @@ table a policy that rules ML-KEM out then has a row to itself.
 On Linux, as root, Clavesight also reads the policy of each running container.
 Podman replaces it on a machine in FIPS mode.
 
+[OpenSSH in images and containers](HOST-SSH.md#images-and-containers) is judged by the
+settings it has there.
+
 As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
 their [services](HOST-SERVICES.md).

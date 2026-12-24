@@ -100,6 +100,8 @@ type Report struct {
 	SSHServers []opensshreport.Server `json:"ssh_servers"`
 	// SSHClients are the OpenSSH clients found, with their ssh_config.
 	SSHClients []opensshreport.Client `json:"ssh_clients"`
+	// ContainerSSH are the OpenSSH servers and clients in images and containers.
+	ContainerSSH []opensshreport.InContainers `json:"container_ssh"`
 
 	// OpenSSLConfigs describes the openssl.cnf file of each OpenSSL found
 	// (usually just one).

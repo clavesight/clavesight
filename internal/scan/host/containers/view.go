@@ -40,6 +40,13 @@ func Top(path string) string {
 	return ""
 }
 
+// IsLayer says whether a folder that Top gave is one layer of several, and not all
+// the files of a container (Incus). What is in it alone can then mislead: a setting
+// may be in another layer.
+func IsLayer(top string) bool {
+	return !strings.Contains(top, "/storage-pools/") && !strings.HasPrefix(top, "/run/clavesight-mount-")
+}
+
 // View is the file system a container sees.
 type View struct {
 	root   string   // "/" except in tests
@@ -75,6 +82,9 @@ func (i Image) View(root string) *View {
 	return &View{root: root, layers: layers}
 }
 
+// notFound is a folder that no container has: what is not there is said to be in it.
+const notFound = ".clavesight-not-found"
+
 // Locate gives where on this machine to read a file. path is either the
 // file's place on this machine (inside the container's folder) or a path as
 // the container sees it, such as /etc/java. Symbolic links are followed
@@ -89,7 +99,7 @@ func (v *View) Locate(path string) string {
 			break
 		}
 	}
-	missing := filepath.Join(v.root, v.layers[0], ".clavesight-not-found", inside)
+	missing := filepath.Join(v.root, v.layers[0], notFound, inside)
 
 	todo := strings.Split(inside, "/")
 	done := []string{}   // the folders passed through, links resolved
@@ -138,23 +148,58 @@ func (v *View) Locate(path string) string {
 // openssl.cnf is used, say, where Locate tells which file that leads to. "" if there
 // is none.
 func (v *View) Place(path string) string {
-	folder := v.Locate(filepath.ToSlash(filepath.Dir(path)))
-	inside := filepath.ToSlash(folder)
+	folder, found := v.folder(filepath.ToSlash(filepath.Dir(path)))
+	if !found {
+		return ""
+	}
+	name := filepath.Base(path)
+	layer, info := v.lookup(folder, name)
+	if info == nil {
+		return ""
+	}
+	return filepath.Join(v.root, layer, filepath.Join(folder...), name)
+}
+
+// Names lists what is in a folder, from all the layers, in order. The error is for
+// a layer's folder that this user may not list.
+func (v *View) Names(path string) ([]string, error) {
+	folder, found := v.folder(path)
+	if !found {
+		return nil, nil
+	}
+	names := []string{}
 	for _, layer := range v.layers {
-		top := filepath.ToSlash(filepath.Join(v.root, layer))
-		if inside == top || strings.HasPrefix(inside, top+"/") {
-			inside = strings.Trim(strings.TrimPrefix(inside, top), "/")
-			done := []string{}
-			if inside != "" {
-				done = strings.Split(inside, "/")
+		entries, err := os.ReadDir(filepath.Join(v.root, layer, filepath.Join(folder...)))
+		if os.IsPermission(err) {
+			return nil, err
+		}
+		for _, entry := range entries {
+			// What a layer above deleted, and the marks that say so, are not found.
+			if _, info := v.lookup(folder, entry.Name()); info != nil && !strings.HasPrefix(entry.Name(), ".wh.") {
+				names = append(names, entry.Name())
 			}
-			if layer, info := v.lookup(done, filepath.Base(path)); info != nil {
-				return filepath.Join(v.root, layer, inside, filepath.Base(path))
-			}
-			return ""
 		}
 	}
-	return ""
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
+// folder follows the links in a folder's path, and gives its parts from the
+// container's "/". found is false if it is in no layer.
+func (v *View) folder(path string) (parts []string, found bool) {
+	place := filepath.ToSlash(v.Locate(path))
+	for _, layer := range v.layers {
+		top := filepath.ToSlash(filepath.Join(v.root, layer))
+		inside, in := strings.CutPrefix(place+"/", strings.TrimSuffix(top, "/")+"/")
+		if !in {
+			continue
+		}
+		if inside = strings.Trim(inside, "/"); inside != "" {
+			parts = strings.Split(inside, "/")
+		}
+		return parts, len(parts) == 0 || parts[0] != notFound
+	}
+	return nil, false
 }
 
 // refused gives the place of name in the folder done if this user may not look

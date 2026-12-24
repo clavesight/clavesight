@@ -122,6 +122,7 @@ type PQPart struct {
 type AnswerInImage struct {
 	Layers           []string
 	PostQuantum, Why string
+	RestsOn          []string // as PQPart's
 }
 
 // The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
@@ -175,6 +176,12 @@ var defaultKeyExchange = map[string][]string{
 // do. One whose answer is not known is not ready either, as the best it could
 // be is not trusted. A part that is not ready already stays as it is.
 func (p *PQPart) ApplyTrust(trust judgement.Trust) {
+	for i := range p.InImages {
+		a := &p.InImages[i]
+		one := PQPart{Protocol: p.Protocol, PostQuantum: a.PostQuantum, Why: a.Why, RestsOn: a.RestsOn}
+		one.ApplyTrust(trust)
+		a.PostQuantum, a.Why = one.PostQuantum, one.Why
+	}
 	if !trust.Stricter() || p.PostQuantum == ReadyNo {
 		return
 	}

@@ -43,6 +43,21 @@ func TestApplyTrust(t *testing.T) {
 	}
 }
 
+// An answer that a part has in one image goes by what it rests on there.
+func TestApplyTrustInImages(t *testing.T) {
+	part := PQPart{Protocol: AnswerSSH, PostQuantum: ReadyNo, Why: "w", InImages: []AnswerInImage{
+		{PostQuantum: ReadyYes, Why: "one", RestsOn: []string{"ML-KEM-768"}}, {PostQuantum: ReadyYes, Why: "two", RestsOn: []string{"sntrup761"}}, {PostQuantum: ReadyNo, Why: "three"}}}
+	part.ApplyTrust(judgement.NewTrust([]policyinfo.Untrusted{{Name: "ML-KEM", Reason: "a reason"}}))
+	for i, want := range []string{ReadyNo, ReadyYes, ReadyNo} {
+		if got := part.InImages[i].PostQuantum; got != want {
+			t.Errorf("image %d: %s, want %s", i, got, want)
+		}
+	}
+	if part.InImages[1].Why != "two" || !strings.HasSuffix(part.InImages[0].Why, "by the policy file") {
+		t.Errorf("the reasons: %+v", part.InImages)
+	}
+}
+
 func TestAnswers(t *testing.T) {
 	answers := NewAnswers(AnswerTLS, ReadyYes, "own", ReadyNo, AnswerTLS, ReadyPartly)
 	if len(answers) != 2 || answers.Of(AnswerTLS) != ReadyPartly || answers.Of("own") != ReadyNo || answers.Of(AnswerSSH) != "" {

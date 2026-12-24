@@ -1,0 +1,232 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT HOST REPORT
+======================
+Machine:        box.example
+System:
+Architecture:
+Addresses:      (none)
+Administrator:  unknown
+FIPS mode:      unknown
+Packages from:  (none)
+Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
+Policy:         Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  PQ in some software (TLS none found, SSH partly, VPN none found)
+Certificates:  None found
+Overall:       Key exchange not ready
+
+SSH
+---
+  This section covers everything on this machine that makes or sets up SSH connections: the software, its
+  settings, and the crypto policy that limits which algorithms that software may use.
+
+  SOFTWARE
+    These tables show whether each can use post-quantum key exchange, and whether it meets the policy.
+    Host keys, which prove who the server is, are under SERVER SETTINGS.
+    Note: libraries inside container images are marked with their image in the PATH column, and always
+          count.
+
+    Programs (1 of 4 ready)
+      NAME                                        FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      OpenSSH client 9.9                          SSH  ready         compliant
+      OpenSSH server 9.9                          SSH  unknown       not assessed
+          Reason:      Its settings are not known: it is in a container's own files
+          Path:        [Docker container box] /var/lib/docker/overlay2/other/diff/usr/sbin/sshd
+      OpenSSH server 9.9                          SSH  not ready     non-compliant
+          Reason:      In 1 of the 2 images that have it, `KexAlgorithms` lists no post-quantum key
+                       exchange (set in /etc/crypto-policies/back-ends/opensshserver.config)
+          Path:        [a layer of Docker images base:1, top:1]
+                       /var/lib/docker/overlay2/base/diff/usr/sbin/sshd
+      OpenSSH server 9.9 in Docker container web  SSH  not ready     non-compliant
+          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in
+                       /etc/crypto-policies/back-ends/opensshserver.config)
+          Path:        /usr/sbin/sshd
+
+PLATFORMS
+---------
+  This section covers what is particular to a runtime or an operating system's cryptography, whatever the
+  programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own
+  that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is
+  not here, its programs follow the system's libraries or have nothing to configure, and they are in the
+  TLS, SSH and VPN tables as usual.
+
+  JAVA
+    Java has its own TLS code and its own list of trusted root certificate authorities, so each
+    installation is assessed on its own. A Java program follows the installation it runs on. The TLS
+    section lists each installation's post-quantum answer as well.
+    (none found)
+
+PROBLEMS
+--------
+  This section lists what the scan could not do. The report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "items": [
+    {
+      "part": "openssh_in_containers",
+      "item": "OpenSSH server 9.9 (/var/lib/docker/overlay2/base/diff/usr/sbin/sshd)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SSH-server-no-post-quantum"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
+      "part": "openssh_in_containers",
+      "item": "OpenSSH client 9.9 (/var/lib/docker/overlay2/base/diff/usr/bin/ssh)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "openssh_in_containers",
+      "item": "OpenSSH server 9.9 (/usr/sbin/sshd in Docker container web)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SSH-server-no-post-quantum"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "OpenSSH server 9.9 (/var/lib/docker/overlay2/base/diff/usr/sbin/sshd) (SSH-server-no-post-quantum: no post-quantum key exchange)",
+    "OpenSSH server 9.9 (/usr/sbin/sshd in Docker container web) (SSH-server-no-post-quantum: no post-quantum key exchange)"
+  ],
+  "not_covered": [],
+  "not_judged": [],
+  "notes": null
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "0001-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "box.example",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "linux"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": ""
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "unknown"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "openssh:/var/lib/docker/overlay2/base/diff/usr/sbin/sshd@9.9",
+      "name": "sshd",
+      "version": "9.9",
+      "properties": [
+        {
+          "name": "clavesight:path",
+          "value": "/var/lib/docker/overlay2/base/diff/usr/sbin/sshd"
+        },
+        {
+          "name": "clavesight:ssh-kex-algorithms",
+          "value": "curve25519-sha256 (set in /etc/crypto-policies/back-ends/opensshserver.config)"
+        },
+        {
+          "name": "clavesight:ssh-kex-algorithms",
+          "value": "mlkem768x25519-sha256,curve25519-sha256 (set in /etc/crypto-policies/back-ends/opensshserver.config)"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "openssh:/var/lib/docker/overlay2/base/diff/usr/bin/ssh@9.9",
+      "name": "ssh",
+      "version": "9.9",
+      "properties": [
+        {
+          "name": "clavesight:path",
+          "value": "/var/lib/docker/overlay2/base/diff/usr/bin/ssh"
+        },
+        {
+          "name": "clavesight:ssh-kex-algorithms",
+          "value": "not set (ssh's default)"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "openssh:/var/lib/docker/overlay2/other/diff/usr/sbin/sshd@9.9",
+      "name": "sshd",
+      "version": "9.9",
+      "properties": [
+        {
+          "name": "clavesight:path",
+          "value": "/var/lib/docker/overlay2/other/diff/usr/sbin/sshd"
+        },
+        {
+          "name": "clavesight:ssh-kex-algorithms",
+          "value": "not known: it is in a container's own files"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "openssh:Docker container web/usr/sbin/sshd@9.9",
+      "name": "sshd",
+      "version": "9.9",
+      "properties": [
+        {
+          "name": "clavesight:path",
+          "value": "/usr/sbin/sshd"
+        },
+        {
+          "name": "clavesight:running-in",
+          "value": "Docker container web"
+        },
+        {
+          "name": "clavesight:ssh-kex-algorithms",
+          "value": "curve25519-sha256 (set in /etc/crypto-policies/back-ends/opensshserver.config)"
+        }
+      ]
+    }
+  ]
+}

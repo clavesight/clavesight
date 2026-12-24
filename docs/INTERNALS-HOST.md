@@ -230,6 +230,12 @@ the policy that rules ML-KEM out counts by itself. In FIPS mode Podman mounts th
 container's own, but leaves the file that names the policy, so the name is then
 taken from the file that says which policy was asked for.
 
+**OpenSSH** in an image is found by the disk search, as the programs `sshd` and `ssh`.
+Its `KexAlgorithms` is read from the files that a container made from the image would
+see, the crypto policy's among them. Where images share the program and set it up
+differently, the program has the worst of their answers. A running `sshd` is listed by
+itself if the file that sets its key exchange is not an image's.
+
 A program running in a container has another path there from the one it was found
 at. Clavesight takes the two for one file if the name inside the container, the
 inode number, the size and the time of the last change are all the same: the layers

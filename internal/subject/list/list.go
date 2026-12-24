@@ -77,6 +77,7 @@ var finders = []subject.Finder{
 	java.LibraryFinder{},      // before dotnet and Go: the readiness parts keep this order
 	dotnetprog.Finder{},       // before goprog: the readiness parts keep this order
 	goprog.Finder{},
+	openssh.ContainerFinder{},
 }
 
 // hosts are the subjects of the machine's report, in the order they are judged
