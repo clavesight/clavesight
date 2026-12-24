@@ -49,7 +49,7 @@ func TestPostfixLevels(t *testing.T) {
 	const protocols = "smtpd_tls_protocols = TLSv1.3\nsmtpd_tls_mandatory_protocols = TLSv1.3\n" +
 		"smtp_tls_protocols = TLSv1.3\nsmtp_tls_mandatory_protocols = TLSv1.3\n"
 	receives, sends := []string{"smtpd_tls_protocols"}, []string{"smtp_tls_protocols"}
-	mustReceive, mustSend := append(slices.Clone(receives), "smtpd_tls_mandatory_protocols"), append(slices.Clone(sends), "smtp_tls_mandatory_protocols")
+	mustReceive, mustSend := []string{"smtpd_tls_mandatory_protocols"}, []string{"smtp_tls_mandatory_protocols"}
 	for _, test := range []struct {
 		config string
 		want   []string
@@ -66,7 +66,7 @@ func TestPostfixLevels(t *testing.T) {
 		{"smtp_tls_security_level = may", sends},
 		{"smtp_use_tls = yes", sends},
 		{"smtp_enforce_tls = yes", mustSend},
-		{"smtp_tls_security_level = dane", mustSend},
+		{"smtp_tls_security_level = dane", append(slices.Clone(sends), mustSend...)},
 		{"smtp_tls_security_level = secure", mustSend},
 		{"smtpd_tls_security_level = may\nsmtp_tls_security_level = may", append(slices.Clone(receives), sends...)},
 	} {
@@ -86,49 +86,48 @@ func TestPostfixLevels(t *testing.T) {
 	}
 }
 
-// What Postfix's curve list rules out, and the way to change it, depend on
-// its version. advice is part of the fix, "" for a list that is well.
-func TestPostfixCurvesByVersion(t *testing.T) {
-	const byName, empty, upgrade = "add `X25519MLKEM768`", "to nothing", "upgrade to Postfix 3.10"
-	unset := "unset"
+// What Postfix's lists rule out, and the way to change them, depend on its version.
+// advice is part of the fix, "" for a list that is well.
+func TestPostfixListsByVersion(t *testing.T) {
+	const byName, remove, empty, upgrade = "add `X25519MLKEM768`", "remove the line", "to nothing", "upgrade to Postfix 3.11"
 	for _, test := range []struct {
-		version, curves, ffdhe, advice string
+		version, name, value string
+		isDefault            bool
+		advice               string
 	}{
-		{"", "prime256v1", unset, byName},
-		{"", "X25519MLKEM768", unset, ""},
-		{"", "", unset, ""},
-		{"", "$other", unset, ""},
-		{"3.5.9", "", unset, upgrade},
-		{"3.6.16", "", unset, upgrade},
-		{"3.6.17", "", unset, ""},
-		{"3.7.13", "", unset, ""},
-		{"3.7.13", "X25519", unset, empty},
-		{"3.8.7", "", "", upgrade},
-		{"3.8.8", "", "", ""},
-		{"3.8.8", "", unset, empty},
-		{"3.8.8", "", "ffdhe2048", empty},
-		{"3.9.1", "", "", upgrade},
-		{"3.9.2", "", "", ""},
-		{"3.10.0", "", unset, ""},
-		{"3.10.0", "", "ffdhe2048", byName},
-		{"3.10.0", "X25519MLKEM768", unset, ""},
-		{"3.11-20250101", "X25519", unset, byName},
-		{"4.0.1", "X25519", unset, byName}, // not one whose rules are known
+		{"", postfixCurves, "prime256v1", false, byName},
+		{"", postfixCurves, "X25519MLKEM768", false, ""},
+		{"", postfixCurves, "", false, ""},
+		{"", postfixCurves, "$other", false, ""},
+		{"3.5.9", postfixCurves, "", false, upgrade},
+		{"3.6.16", postfixCurves, "", false, upgrade},
+		{"3.6.17", postfixCurves, "", false, ""},
+		{"3.7.13", postfixCurves, "", false, ""},
+		{"3.7.13", postfixCurves, "X25519", false, empty},
+		{"3.8.7", postfixCurves, "", false, upgrade},
+		{"3.8.8", postfixCurves, "", false, ""},
+		{"3.8.8", postfixCurves, postfixOldCurves, true, empty},
+		{"3.9.1", postfixCurves, "", false, upgrade},
+		{"3.9.2", postfixCurves, "", false, ""},
+		{"3.10.6", postfixCurves, postfixOldCurves, true, "set `tls_eecdh_auto_curves` to `X25519MLKEM768"},
+		{"3.10.6", postfixCurves, "X25519", false, byName},
+		{"3.10.0", postfixCurves, "X25519MLKEM768", false, ""},
+		{"3.11-20250101", postfixCurves, "X25519", false, remove},
+		{"4.0.1", postfixCurves, "X25519", false, byName}, // not one whose rules are known
+		{"3.7.13", postfixFFDHE, "", false, ""},
+		{"3.8.7", postfixFFDHE, "ffdhe2048", false, ""}, // the other list has the answer
+		{"3.8.8", postfixFFDHE, "ffdhe2048", false, empty},
+		{"3.10.6", postfixFFDHE, postfixOldFFDHE, true, empty},
+		{"3.10.6", postfixFFDHE, "", false, ""},
+		{"", postfixFFDHE, "ffdhe2048", false, ""},
 	} {
-		curves := servicereport.Setting{Service: "Postfix", Version: test.version, File: "/etc/postfix/main.cf", Name: postfixCurves, Value: test.curves}
-		// Another installation's list and another service's do not count.
-		elsewhere, other := curves, curves
-		elsewhere.File, elsewhere.Name, elsewhere.Value = "/usr/local/etc/postfix/main.cf", postfixFFDHE, "ffdhe4096"
-		other.Service, other.Name, other.Value = "nginx", postfixFFDHE, "ffdhe4096"
-		all := []servicereport.Setting{curves}
-		if test.ffdhe != unset {
-			s := curves
-			s.Name, s.Value = postfixFFDHE, test.ffdhe
-			all = append(all, s)
-		}
-		why, fix := postfixRestriction(curves, append(all, elsewhere, other))
+		s := servicereport.Setting{Service: "Postfix", Version: test.version, Name: test.name, Value: test.value, Default: test.isDefault}
+		why, fix := postfixRestriction(s, nil)
 		if (test.advice == "") != (why == "") || !strings.Contains(fix, test.advice) || (why == "") != (fix == "") {
-			t.Errorf("%q, curves %q, ffdhe %q: why %q, fix %q; want advice %q", test.version, test.curves, test.ffdhe, why, fix, test.advice)
+			t.Errorf("%q, %s %q: why %q, fix %q; want advice %q", test.version, test.name, test.value, why, fix, test.advice)
+		}
+		if test.version == "3.10.6" && strings.Contains(fix, remove) {
+			t.Errorf("%q: without the line it is no better: %q", test.version, fix)
 		}
 	}
 }

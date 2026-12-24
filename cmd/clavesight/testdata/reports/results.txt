@@ -77,7 +77,7 @@ MACHINES
         'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` (/var/lib/pgsql/data/postgresql.conf)
       * TLS: Postfix 3.8.5 setting `tls_eecdh_auto_curves`: `tls_eecdh_auto_curves` is not set, and its
         default (`X25519 X448 prime256v1 secp521r1 secp384r1`) allows no ML-KEM group, and this Postfix
-        cannot be given one. To fix: upgrade to Postfix 3.10 or later, or to 3.8.8 or later and set
+        cannot be given one. To fix: upgrade to Postfix 3.11 or later, or to 3.8.8 or later and set
         `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing (ML-KEM also needs OpenSSL 3.5 or
         later) (/etc/postfix/main.cf)
       * TLS: Java 21.0.13.1: FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519
@@ -712,7 +712,7 @@ TLS
       Postfix 3.8.5 setting `tls_eecdh_auto_curves`  TLS  not ready
           Reason:  `tls_eecdh_auto_curves` is not set, and its default (`X25519 X448 prime256v1 secp521r1
                    secp384r1`) allows no ML-KEM group, and this Postfix cannot be given one.
-                   To fix: upgrade to Postfix 3.10 or later, or to 3.8.8 or later and set
+                   To fix: upgrade to Postfix 3.11 or later, or to 3.8.8 or later and set
                    `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing (ML-KEM also needs
                    OpenSSL 3.5 or later)
           Path:    /etc/postfix/main.cf

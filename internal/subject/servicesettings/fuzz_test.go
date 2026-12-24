@@ -22,8 +22,9 @@ func FuzzRead(f *testing.F) {
 	f.Add("a: {\"@type\": x.DownstreamTlsContext, common_tls_context: {tls_params: {ecdh_curves: [X, *y], \"compliance_policies\": [FIPS_, ]}}}\nb: [{\n")
 	f.Add("net: {tls: {mode: x, disabledProtocols: [TLS1_3, ]}, bindIp: }\nlisteners.ssl. = :\nssl_options.versions.1 =\nssl_options.supported_groups. = x\n")
 	f.Add("ssl = { curveslist = { \"\", x }, protocol = \"\" }\nserver role = dc\ntls priority = :+:-\nSSLOptions Max\nListen :\n")
+	f.Add("smtp inet n - n - - smtpd -o { a = b\n  -o smtpd_tls_wrappermode=yes -o tls_eecdh_auto_curves= -o\n[::1]:1 inet n - n - - smtpd }{ -oa=\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
-		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
+		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/postfix/master.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",
 		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf", "/etc/lighttpd/lighttpd.conf", "/etc/squid/squid.conf",
 		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf",
