@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 func TestIdentifyBuiltIn(t *testing.T) {
@@ -43,7 +44,7 @@ func TestIdentifyBuiltIn(t *testing.T) {
 	// Without Chromium's resource files it is a program's own copy.
 	folder := t.TempDir()
 	path := write(folder, "../../third_party/boringssl/x.cc", "X25519MLKEM768", "Electron/43.8.13", "ECDHE-RSA-AES128-GCM-SHA256")
-	if found, _ := IdentifyBuiltIn(path, true); len(found) != 1 || found[0].Description != InsideProgram {
+	if found, _ := IdentifyBuiltIn(path, true); len(found) != 1 || found[0].Description != softwarereport.InsideProgram {
 		t.Errorf("without resources: %+v", found)
 	}
 	os.WriteFile(filepath.Join(folder, "resources.pak"), nil, 0o644)
@@ -58,7 +59,7 @@ func TestBuiltInOpenSSL(t *testing.T) {
 	data := "\x7fELF OPENSSLDIR: \"/etc/ssl\"\x00OpenSSL 1.0.2k-fips  26 Jan 2017\x00"
 	os.WriteFile(path, []byte(data), 0o755)
 	found, err := IdentifyBuiltIn(path, true)
-	if err != nil || len(found) != 1 || found[0].Version != "1.0.2k" || found[0].Description != InsideNoTLS || !found[0].NoTLS {
+	if err != nil || len(found) != 1 || found[0].Version != "1.0.2k" || found[0].Description != softwarereport.InsideNoTLS || !found[0].NoTLS {
 		t.Errorf("%v %+v", err, found)
 	}
 	// A version without the build text is only a mention.
@@ -83,7 +84,7 @@ func TestChromiumResourcesInSubfolder(t *testing.T) {
 	folder := t.TempDir()
 	path := filepath.Join(folder, "Code.exe")
 	os.WriteFile(path, []byte("MZ"+strings.Repeat(" ", 1<<20)+"X25519MLKEM768\x00Electron/43.8.13\x00ECDHE-RSA-AES128-GCM-SHA256\x00../../third_party/boringssl/x.cc\x00"), 0o644)
-	if found, _ := IdentifyBuiltIn(path, true); len(found) != 1 || found[0].Description != InsideProgram {
+	if found, _ := IdentifyBuiltIn(path, true); len(found) != 1 || found[0].Description != softwarereport.InsideProgram {
 		t.Errorf("without resources: %+v", found)
 	}
 	os.MkdirAll(filepath.Join(folder, "b26542a094"), 0o755)

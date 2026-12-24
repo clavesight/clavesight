@@ -16,10 +16,10 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -119,7 +119,7 @@ func holds(image hostreport.ContainerImage, file string) bool {
 // policy: the distribution's own copy, told by its folder, as no package manager is
 // asked about an image.
 func distributions(library softwarereport.Library) bool {
-	top := containers.Top(library.Path)
+	top := containerpaths.Top(library.Path)
 	if top == "" || !slices.Contains(cryptopolicyreport.Followers, library.Name) {
 		return false
 	}

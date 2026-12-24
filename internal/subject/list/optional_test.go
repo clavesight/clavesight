@@ -123,7 +123,7 @@ var collectorsOffer = map[string][]string{
 	"openssl-settings":     {"Started"},
 	"nodejs":               {"Started"},
 
-	// The finders'. The first still reads for itself.
+	// The finders'.
 	"library":               {"Collecting", "Searcher", "Filed", "Folders", "Owning"},
 	"java":                  {"Collecting", "Searcher", "Folders", "Owning", "Started"},
 	"java-library":          {"Recogniser", "Filed", "Owned"},

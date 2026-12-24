@@ -13,7 +13,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -127,8 +126,8 @@ func TestReadinessDebian(t *testing.T) {
 		Libraries: []softwarereport.Library{
 			{Name: "GnuTLS", UpstreamVersion: "3.8.9", FoundBy: "library folder", LibraryEvidence: withoutMLKEM},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/opt/app/libcrypto.so.1.1", FoundBy: "disk search"},
-			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: libfiles.InsideNode, Path: "/usr/bin/node"},
-			{Name: "OpenSSL", UpstreamVersion: "1.1.1w", FoundBy: "disk search", Description: libfiles.InsideCryptography},
+			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: softwarereport.InsideNode, Path: "/usr/bin/node"},
+			{Name: "OpenSSL", UpstreamVersion: "1.1.1w", FoundBy: "disk search", Description: softwarereport.InsideCryptography},
 			{Name: "LibreSSL", UpstreamVersion: "3.9.2", FoundBy: "library folder"},
 		},
 		Packages: []softwarereport.Package{{Manager: "dpkg", Name: "openssh-server", Version: "1:10.0p1-7"}},
@@ -226,14 +225,14 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 // the reason says only why (for rustls, which provider decided it).
 func TestBuiltInNames(t *testing.T) {
 	report := &hostreport.Report{Libraries: []softwarereport.Library{
-		{Name: "BoringSSL", Path: "/opt/google/chrome/chrome", Description: libfiles.InsideChromium,
+		{Name: "BoringSSL", Path: "/opt/google/chrome/chrome", Description: softwarereport.InsideChromium,
 			LibraryEvidence: withMLKEM},
-		{Name: "BoringSSL", Path: "/usr/lib/claude-desktop/claude-desktop", Description: libfiles.InsideElectron + " 45.6.1",
+		{Name: "BoringSSL", Path: "/usr/lib/claude-desktop/claude-desktop", Description: softwarereport.InsideElectron + " 45.6.1",
 			LibraryEvidence: withMLKEM},
 		{Name: "rustls", UpstreamVersion: "0.23.42", Path: "/opt/app/runtime.node",
-			Description: libfiles.InsideRust + ", with ring 0.17.14", LibraryEvidence: softwarereport.LibraryEvidence{BuiltWith: []string{"ring 0.17.14"}}},
-		{Name: "OpenSSL", UpstreamVersion: "3.0.16", Path: "/opt/app/server", FoundBy: "disk search", Description: libfiles.InsideNode},
-		{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/usr/share/code/bin/code-tunnel", FoundBy: "disk search", Description: libfiles.InsideProgram},
+			Description: softwarereport.InsideRust + ", with ring 0.17.14", LibraryEvidence: softwarereport.LibraryEvidence{BuiltWith: []string{"ring 0.17.14"}}},
+		{Name: "OpenSSL", UpstreamVersion: "3.0.16", Path: "/opt/app/server", FoundBy: "disk search", Description: softwarereport.InsideNode},
+		{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/usr/share/code/bin/code-tunnel", FoundBy: "disk search", Description: softwarereport.InsideProgram},
 	}}
 	report.PQReadiness = Assess(list.All(), report)
 	got := []string{}

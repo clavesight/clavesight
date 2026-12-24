@@ -40,7 +40,7 @@ func TestFindOwners(t *testing.T) {
 		{Name: "OpenSSL FIPS provider", Path: "/fips"}, {Name: "Open Quantum Safe provider", Path: "/oqs"}, {Name: "Nettle", Path: "/empty"},
 		{Name: "NSS", Path: inside}, {Name: "OpenSSL", Path: "/base"}, {Name: "OpenSSL", Path: "/opt/own"}, {Name: "OpenSSL", Path: "/broken"},
 	}}
-	names := Finder{}.FindOwners(report, owned)
+	names := Collector{}.FindOwners(report, owned)
 	if want := []string{"libnss3", "firefox", "libssl3t64", "openssl-fips-provider", "oqs-provider", "libnettle8"}; !slices.Equal(names, want) {
 		t.Errorf("owners %q, want %q", names, want)
 	}
@@ -88,5 +88,45 @@ func TestOwnLibraries(t *testing.T) {
 		if isCryptoFamily(name) != want {
 			t.Errorf("%s: %v", name, !want)
 		}
+	}
+}
+
+// Firefox's version is not its bundled NSS's version.
+func TestPackageVersionIsLibrarys(t *testing.T) {
+	for pkg, want := range map[string]bool{"libnss3": true, "nss": true, "firefox-esr": false, "thunderbird": false} {
+		if packageVersionIsLibrarys("NSS", pkg) != want {
+			t.Errorf("%s", pkg)
+		}
+	}
+}
+
+// Each distribution's own names for the packages, and packages that ship a
+// copy of a library and are not named after it.
+func TestPackagesNamedAfterLibraries(t *testing.T) {
+	for library, packages := range map[string]string{
+		"OpenSSL":   "openssl-libs libssl3t64 libcrypto3 libopenssl3 openssl35 FreeBSD-openssl-lib",
+		"LibreSSL":  "libressl4.4-libcrypto",
+		"AWS-LC":    "aws-lc awslc",
+		"GnuTLS":    "gnutls libgnutls30t64",
+		"NSS":       "nss libnss3 mozilla-nss",
+		"Nettle":    "nettle libnettle9",
+		"Libgcrypt": "libgcrypt libgcrypt20",
+		"libssh":    "libssh libssh-4 libssh4",
+		"liboqs":    "liboqs liboqs8",
+		"Mbed TLS":  "mbedtls libmbedcrypto16",
+		"Botan":     "botan3-libs libbotan-3-12",
+		"wolfSSL":   "wolfssl libwolfssl42t64",
+	} {
+		for _, name := range strings.Fields(packages) {
+			if !packageVersionIsLibrarys(library, name) {
+				t.Errorf("%s: %s is its package", library, name)
+			}
+		}
+		if packageVersionIsLibrarys(library, "vendor-agent") {
+			t.Errorf("%s: vendor-agent only ships a copy", library)
+		}
+	}
+	if packageVersionIsLibrarys("OpenSSL", "aws-lc") || packageVersionIsLibrarys("BoringSSL", "chromium") {
+		t.Error("another library's version")
 	}
 }

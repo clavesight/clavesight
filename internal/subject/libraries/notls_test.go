@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 )
 
 // A copy without TLS is known by its field, and in a record from before the
@@ -15,9 +14,9 @@ func TestWithoutTLS(t *testing.T) {
 		want    bool
 	}{
 		{softwarereport.Library{NoTLS: true, Description: "any wording"}, true},
-		{softwarereport.Library{Description: libfiles.InsideNoTLS}, true},
-		{softwarereport.Library{Description: libfiles.WithoutLibssl}, true},
-		{softwarereport.Library{Description: libfiles.InsideProgram}, false},
+		{softwarereport.Library{Description: softwarereport.InsideNoTLS}, true},
+		{softwarereport.Library{Description: softwarereport.WithoutLibssl}, true},
+		{softwarereport.Library{Description: softwarereport.InsideProgram}, false},
 		{softwarereport.Library{}, false},
 	} {
 		if got := withoutTLS(c.library); got != c.want {

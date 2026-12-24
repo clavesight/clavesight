@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -245,7 +246,7 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 		result.FollowsFIPSMode = result.ModulesDir != "" && bytes.Contains(contents, []byte(kernelFIPSSwitch))
 	}
 	if lacksLibssl(path) {
-		result.Description, result.NoTLS = WithoutLibssl, true
+		result.Description, result.NoTLS = softwarereport.WithoutLibssl, true
 	}
 	return result, true, nil
 }

@@ -29,7 +29,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
@@ -50,7 +49,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// The copy inside Python's cryptography package is for
 		// cryptography in general: Python's own TLS uses the ssl module's
 		// OpenSSL, so it is listed but not counted as a TLS stack.
-		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || withoutTLS(library) {
+		if !tlsLibraries[library.Name] || library.Description == softwarereport.InsideCryptography || withoutTLS(library) {
 			continue
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
@@ -121,7 +120,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			}
 		}
 		switch {
-		case library.Description == libfiles.InsideNode || library.Description == libfiles.InsideProgram:
+		case library.Description == softwarereport.InsideNode || library.Description == softwarereport.InsideProgram:
 			part.What = builtInName(library) // says where it is already
 		case library.FoundBy == "disk search":
 			part.Bundled = true
@@ -133,7 +132,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	for _, library := range report.Libraries {
 		names := append([]string{library.Path}, library.OtherPaths...)
 		judged := slices.ContainsFunc(names, func(path string) bool { return openssh.JudgedByConfig(report, path) })
-		if library.Description != libfiles.InsideSSHClient || judged {
+		if library.Description != softwarereport.InsideSSHClient || judged {
 			continue
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
@@ -179,7 +178,7 @@ func erlangStacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)},
-			File: libfiles.ErlangFolder(library.Path), Folder: true}
+			File: softwarereport.ErlangFolder(library.Path), Folder: true}
 		seen := evidence(library.Name, library.UpstreamVersion, library.LibraryEvidence)
 		switch {
 		case seen.Undecided(catalogue.MLKEM):
@@ -246,7 +245,7 @@ func withoutTLS(library softwarereport.Library) bool {
 
 // hasNoTLS says whether a copy of a TLS library has only its cryptography.
 func hasNoTLS(library softwarereport.Library) bool {
-	return library.NoTLS || library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
+	return library.NoTLS || library.Description == softwarereport.InsideNoTLS || library.Description == softwarereport.WithoutLibssl
 }
 
 // builtInName names a TLS library built into a program's file: "BoringSSL
@@ -259,10 +258,10 @@ func hasNoTLS(library softwarereport.Library) bool {
 func builtInName(library softwarereport.Library) string {
 	file := filepath.Base(library.Path)
 	name := softwarereport.VersionText(library.Name, library.UpstreamVersion) + " in " + file
-	if electron, found := strings.CutPrefix(library.Description, libfiles.InsideElectron+" "); found {
+	if electron, found := strings.CutPrefix(library.Description, softwarereport.InsideElectron+" "); found {
 		name += " (Electron " + electron + ")"
 	}
-	if library.Description == libfiles.InsideNode && file != "node" && file != "node.exe" {
+	if library.Description == softwarereport.InsideNode && file != "node" && file != "node.exe" {
 		name += " (Node.js)"
 	}
 	return name
@@ -287,7 +286,7 @@ func noMLKEM(library softwarereport.Library) string {
 // ", through aws-lc-rs 1.17.1" or ": built with both ring and aws-lc-rs". It is "" for
 // anything that is not rustls.
 func rustlsProvider(library softwarereport.Library, words string) string {
-	provider, found := strings.CutPrefix(library.Description, libfiles.InsideRust+", with ")
+	provider, found := strings.CutPrefix(library.Description, softwarereport.InsideRust+", with ")
 	if !found {
 		return ""
 	}

@@ -26,6 +26,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnetprog"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/goprog"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/java"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/libraries"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/opensslsettings"
@@ -43,6 +44,7 @@ import (
 	dotnetprogsubject "github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	goprogsubject "github.com/clavesight/clavesight/internal/subject/goprog"
 	javasubject "github.com/clavesight/clavesight/internal/subject/java"
+	librariessubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	machinecertssubject "github.com/clavesight/clavesight/internal/subject/machinecerts"
 	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
 	opensslsettingssubject "github.com/clavesight/clavesight/internal/subject/opensslsettings"
@@ -72,6 +74,7 @@ var bySubject = map[string]any{
 	goprogsubject.Name:            goprog.Collector{},
 	javasubject.InstallationsName: java.Installations{},
 	javasubject.LibraryName:       java.Libraries{},
+	librariessubject.Name:         libraries.Collector{},
 	schannelsubject.Name:          schannel.Collector{},
 	vpnsubject.Name:               vpn.Collector{},
 	wincryptosubject.Name:         wincrypto.Collector{},

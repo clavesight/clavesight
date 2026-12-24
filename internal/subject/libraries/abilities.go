@@ -9,7 +9,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -17,11 +16,6 @@ var (
 	_ subject.Answering = Finder{}
 	_ subject.Able      = Finder{}
 )
-
-// EvidenceOf is what was seen in a library's file, in the report's form.
-func EvidenceOf(f libfiles.Found) softwarereport.LibraryEvidence {
-	return softwarereport.LibraryEvidence{LookedFor: orEmpty(f.LookedFor), FoundInFile: orEmpty(f.FoundInFile), BuiltWith: orEmpty(f.BuiltWith)}
-}
 
 // evidence puts what was seen of a library in the catalogue's form.
 func evidence(name, version string, seen softwarereport.LibraryEvidence) catalogue.Evidence {

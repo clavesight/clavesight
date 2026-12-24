@@ -9,10 +9,10 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -54,7 +54,7 @@ func (Collector) Recognise(report *hostreport.Report, path, full string, found s
 func addProgram(report *hostreport.Report, program Program, path string, found subject.Found) {
 	program.Path = path
 	report.GoPrograms = append(report.GoPrograms, reportProgram(program))
-	if program.RootList && containers.Top(path) == "" {
+	if program.RootList && containerpaths.Top(path) == "" {
 		found.Note(rootfinds.GoLists, path)
 	}
 }

@@ -27,10 +27,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/libraries"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
 // collectRunning reads the running programs. It returns nil if they could

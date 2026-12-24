@@ -8,21 +8,19 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
-
-var _ subject.Owning = Finder{}
 
 // FindOwners asks the package manager which package each library came from,
 // and gives the names of the packages that own one. A library no package
 // owns is marked, for the report's PATH column.
-func (Finder) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) []string {
+func (Collector) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) []string {
 	names := []string{}
 	for i := range report.Libraries {
 		library := &report.Libraries[i]
-		if containers.Top(library.Path) != "" {
+		if containerpaths.Top(library.Path) != "" {
 			continue // in a container or image: this machine's packages do not own it
 		}
 		owner, found, err := lookup.Owner(library.Path)

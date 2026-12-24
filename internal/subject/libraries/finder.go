@@ -4,12 +4,11 @@
 // (in a bundled copy, built into a program, or an SSH client with its own
 // cryptography).
 //
-// What it does so far is the part every finder has downstream of the search:
-// judging, the rows of the TLS AND SSH SOFTWARE table and of the table of
-// other libraries, the CBOM components and what each provides, and the files
-// the scan watches. Finding them (package libfiles, driven by the disk
-// search), the readiness parts and the linking analysis are still done by
-// the scan itself.
+// This package works only from the report, so a saved one is judged in the same way:
+// what each library can do (abilities.go), the readiness parts (readiness.go), the
+// verdicts, the rows of the tables of software and the CBOM components (this file), and
+// the OpenSSL settings files (config.go). Finding the libraries, what needs them and
+// which package owns each is in scan/host/collectors/libraries.
 package libraries
 
 import (
@@ -21,7 +20,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -33,7 +31,6 @@ type Finder struct{}
 
 var (
 	_ subject.Finder    = Finder{}
-	_ subject.Filed     = Finder{}
 	_ subject.Tabled    = Finder{}
 	_ subject.Providing = Finder{}
 )
@@ -70,32 +67,6 @@ func (Finder) ReplacedStack(fileName string) (name, protocol string, ok bool) {
 func (Finder) Name() string { return Name }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.Libraries) > 0 }
-
-// Files are the libraries' paths, which the search tells containers and
-// running programs about.
-func (Finder) Files(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, l := range report.Libraries {
-		if l.Path != "" {
-			paths = append(paths, l.Path)
-		}
-	}
-	return paths
-}
-
-var _ subject.Folders = Finder{}
-
-// Folders are the Erlangs whose TLS was found: anything in one that a running
-// program uses means that Erlang is running (see erlangStacks).
-func (Finder) Folders(report *hostreport.Report) []string {
-	folders := []string{}
-	for _, l := range report.Libraries {
-		if l.Name == catalogue.ErlangTLS {
-			folders = append(folders, libfiles.ErlangFolder(l.Path))
-		}
-	}
-	return folders
-}
 
 // Judge classifies the libraries. Only those with primitives are
 // classified: for the others (GnuTLS, NSS and so on) the built-in policy has

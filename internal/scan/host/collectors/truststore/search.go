@@ -6,8 +6,8 @@ package truststore
 import (
 	"io/fs"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -37,7 +37,7 @@ func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subj
 // certificates for rubygems.org, one file each. Those in containers are not
 // read.
 func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() || containers.Top(path) != "" {
+	if !entry.Type().IsRegular() || containerpaths.Top(path) != "" {
 		return
 	}
 	if MayBeBundle(path) {

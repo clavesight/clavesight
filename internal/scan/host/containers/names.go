@@ -26,6 +26,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -78,7 +79,7 @@ func (n *Names) ImagesWith(paths []string) []Image {
 		}
 	}
 	for _, path := range paths {
-		if top := Top(path); top != "" && !listed[top] {
+		if top := containerpaths.Top(path); top != "" && !listed[top] {
 			listed[top] = true
 			images = append(images, Image{Layers: []string{top}})
 		}

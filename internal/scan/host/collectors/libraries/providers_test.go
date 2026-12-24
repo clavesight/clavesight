@@ -32,7 +32,7 @@ func TestSearchReadsProviderFoldersOnce(t *testing.T) {
 	}
 
 	report := &hostreport.Report{}
-	search := Finder{}.Search(report, root, nil)
+	search := Collector{}.Search(report, root, nil)
 	for _, entry := range entries {
 		full := filepath.Join(modules, entry.Name())
 		search.ByName(full, full, entry)

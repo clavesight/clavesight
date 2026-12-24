@@ -20,12 +20,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-)
 
-// What OpenSSL was found inside; shown as the library's description.
-const (
-	InsideNode         = "built into Node.js"
-	InsideCryptography = "built into Python's cryptography package"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // embeddedVersionText is OpenSSL's own version line, with its date
@@ -39,11 +35,11 @@ func MayEmbed(path string) (inside string, ok bool) {
 	name := filepath.Base(path)
 	switch {
 	case name == "node" || name == "node.exe" || strings.HasPrefix(name, "libnode.so"):
-		return InsideNode, true
+		return softwarereport.InsideNode, true
 	case (strings.HasPrefix(name, "_rust") || strings.HasPrefix(name, "_openssl")) &&
 		(strings.HasSuffix(name, ".so") || strings.HasSuffix(name, ".pyd")) &&
 		strings.Contains(filepath.ToSlash(path), "/cryptography/"):
-		return InsideCryptography, true
+		return softwarereport.InsideCryptography, true
 	}
 	return "", false
 }

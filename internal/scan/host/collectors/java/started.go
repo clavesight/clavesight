@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -283,7 +283,7 @@ func installationInContainer(process processreport.Process, installations []java
 // insideContainer gives the path that a folder in a container's or an image's files
 // has there, "" for one that is in none.
 func insideContainer(path string) string {
-	top := containers.Top(path)
+	top := containerpaths.Top(path)
 	if top == "" {
 		return ""
 	}

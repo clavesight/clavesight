@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -232,7 +233,7 @@ func unchecked(report *hostreport.Report, g *goreport.Program, started subject.S
 		return goreport.UncheckedNoList
 	case !report.Machine.Administrator.IsYes():
 		return goreport.UncheckedRights
-	case copies.unmatched || containers.Top(g.Path) != "" && (started.System != "linux" ||
+	case copies.unmatched || containerpaths.Top(g.Path) != "" && (started.System != "linux" ||
 		slices.ContainsFunc(started.Containers, func(c subject.StartedContainer) bool { return c.Unread || c.Result.Hidden > 0 })):
 		return goreport.UncheckedContainer
 	case copies.unread || started.Result.Hidden > 0 || slices.ContainsFunc(started.Result.Refused, refused):

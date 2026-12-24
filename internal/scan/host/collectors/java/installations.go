@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path/filepath"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
@@ -142,7 +143,7 @@ func (Installations) FindOwners(report *hostreport.Report, lookup subject.OwnerL
 		if file == "" && len(j.SettingsFiles) > 0 {
 			file = j.SettingsFiles[0]
 		}
-		if file == "" || containers.Top(file) != "" {
+		if file == "" || containerpaths.Top(file) != "" {
 			continue
 		}
 		owner, found, err := lookup.Owner(file)

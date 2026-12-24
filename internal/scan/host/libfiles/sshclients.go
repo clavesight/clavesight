@@ -17,10 +17,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
-
-// InsideSSHClient is the description of these.
-const InsideSSHClient = "SSH client with its own cryptography"
 
 // sshClients maps a file name (without ".exe", in small letters) to the
 // program.
@@ -93,7 +91,7 @@ func IdentifySSHClient(path string) (result Found, found bool, err error) {
 	if err != nil || contents == nil || !bytes.Contains(contents, []byte("curve25519-sha256@libssh.org")) {
 		return Found{}, false, err
 	}
-	result = Found{Name: name, Path: path, Description: InsideSSHClient}
+	result = Found{Name: name, Path: path, Description: softwarereport.InsideSSHClient}
 	if match := fzsshLibrary.FindStringSubmatch(filepath.Base(path)); match != nil {
 		result.Version = match[1]
 	} else if name == "WinSCP" || name == "MobaXterm" || name == "KiTTY" {
