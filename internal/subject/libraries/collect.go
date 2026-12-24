@@ -126,7 +126,9 @@ func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLF
 		report.OpenSSLConfigs = append(report.OpenSSLConfigs, opensslreport.Config{
 			Path: config.Path, Libraries: users[folder], UsesCryptoPolicy: config.UsesCryptoPolicy,
 			Includes: config.Includes, Providers: config.Providers, AutomaticProviders: automatic,
-			Settings: config.Settings, DefaultSettings: config.DefaultSettings(),
+			Settings: sysconfig.SettingTexts(config.Settings), DefaultSettings: sysconfig.SettingTexts(config.Defaults),
+			IncludedSettings: config.IncludedSettings(),
 		})
+		report.Problems = append(report.Problems, config.Unread...)
 	}
 }

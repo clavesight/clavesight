@@ -1,0 +1,122 @@
+package sysconfig
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+)
+
+// opensslChain leads to the section [c], in which a text put after it then is.
+const opensslChain = "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\n"
+
+// TestOpenSSLIncludes follows included files as OpenSSL 3.5 was seen to. Each case
+// has the openssl.cnf, other files by name, and the settings that count with the
+// file that has them.
+func TestOpenSSLIncludes(t *testing.T) {
+	const own = " @/ssl/openssl.cnf"
+	for name, test := range map[string]struct {
+		text   string
+		files  map[string]string
+		want   []string
+		unread string // part of the one message, "" for none
+	}{
+		"in the section of the line": {opensslChain + ".include /x/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"with = and quotes":          {opensslChain + ".include = \"/x/a.cnf\"\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"a section of its own":       {opensslChain + "[z]\n.include /x/a.cnf\n", map[string]string{"/x/a.cnf": "[c]\nGroups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"its last section goes on":   {opensslChain + ".include /x/a.cnf\nGroups = X25519\n", map[string]string{"/x/a.cnf": "[z]\nq = 1\n"}, nil, ""},
+		"the later one counts":       {opensslChain + "Groups = X448\n.include /x/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"one after the line":         {opensslChain + ".include /x/a.cnf\nGroups = X448\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X448" + own}, ""},
+		"the whole chain":            {".include /x/a.cnf\n", map[string]string{"/x/a.cnf": opensslChain + "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"one includes another":       {opensslChain + ".include /x/a.cnf\n", map[string]string{"/x/a.cnf": ".include /x/b.cnf\n", "/x/b.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/b.cnf"}, ""},
+		"itself":                     {opensslChain + ".include /ssl/openssl.cnf\nGroups = X448\n", nil, []string{"Groups = X448" + own}, ""},
+		"not there":                  {opensslChain + ".include /x/a.cnf\nGroups = X448\n", nil, []string{"Groups = X448" + own}, ""},
+		"no such directive":          {opensslChain + ".included /x/a.cnf\n.include/x/a.cnf\n.include\n.include =\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, nil, ""},
+		"a folder": {opensslChain + ".include /x\n", map[string]string{"/x/a.CONF": "Groups = X25519\n", "/x/b.txt": "MaxProtocol = TLSv1.2\n", "/x/c.cnf/d.cnf": "MaxProtocol = TLSv1.2\n"},
+			[]string{"Groups = X25519 @/x/a.CONF"}, ""},
+		"a folder that a folder's file includes": {opensslChain + ".include /x\n", map[string]string{"/x/a.cnf": ".include /y\n.include /y/b.cnf\n", "/y/a.cnf": "Groups = X25519\n", "/y/b.cnf": "MaxProtocol = TLSv1.2\n"},
+			[]string{"MaxProtocol = TLSv1.2 @/y/b.cnf"}, ""},
+		"includedir": {".pragma includedir:/x\n" + opensslChain + ".include a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"a relative name": {opensslChain + ".include a.cnf\n", map[string]string{"/ssl/a.cnf": "Groups = X25519\n"}, nil,
+			"`a.cnf`, which `/ssl/openssl.cnf` includes, was not read: its name is not a full path"},
+		"a variable": {"d = /x\n" + opensslChain + ".include $d/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, nil, "has a variable in it"},
+		"another section's setting, and a line in two parts": {opensslChain + "[z]\nc::Groups = X25519:\\\nX448\n", nil, []string{"Groups = X25519:X448" + own}, ""},
+		// Red Hat's policy file ends in a section of its own, and what comes before the
+		// line is set again by the policy.
+		"after the crypto policy": {opensslChain + "MinProtocol = TLSv1.2\nGroups = X448\n.include /etc/crypto-policies/back-ends/o.config\nMaxProtocol = TLSv1.2\n",
+			map[string]string{"/etc/crypto-policies/back-ends/o.config": "Groups = X25519\n[req]\ndefault_bits = 2048\n"}, []string{"MinProtocol = TLSv1.2" + own}, ""},
+	} {
+		root := t.TempDir()
+		write(t, root, "/ssl/openssl.cnf", test.text)
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		// Read as a folder with a system's files in it, and as a container's.
+		for _, read := range []func() (*OpenSSLConfig, error){
+			func() (*OpenSSLConfig, error) { return ReadOpenSSLConfig(root, "/ssl") },
+			func() (*OpenSSLConfig, error) {
+				return ReadOpenSSLConfigIn(containers.Rooted(root), "/ssl/openssl.cnf")
+			},
+		} {
+			config, err := read()
+			if err != nil || config == nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			got := []string{}
+			for _, setting := range config.Defaults {
+				got = append(got, setting.Text+" @"+filepath.ToSlash(setting.File))
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("%s: got %q, want %q", name, got, test.want)
+			}
+			if (test.unread == "") != (len(config.Unread) == 0) || !strings.Contains(strings.ReplaceAll(strings.Join(config.Unread, "\n"), `\`, "/"), test.unread) {
+				t.Errorf("%s: unread %q", name, config.Unread)
+			}
+			if name == "itself" && len(config.Settings) != 1 {
+				t.Errorf("%s: read again: %q", name, config.Settings)
+			}
+			for _, included := range config.IncludedSettings() {
+				if included.Path == config.Path {
+					t.Errorf("%s: %+v is not included", name, included)
+				}
+			}
+		}
+	}
+}
+
+// This machine's own files are read by their real names.
+func TestOpenSSLIncludesOnThisMachine(t *testing.T) {
+	root := filepath.ToSlash(t.TempDir())
+	write(t, root, "/openssl.cnf", opensslChain+".include "+root+"/more\n")
+	write(t, root, "/more/a.cnf", "Groups = X25519\n")
+	config, err := ReadNamedOpenSSLConfig("/", root+"/openssl.cnf")
+	if err != nil || config == nil || len(config.Defaults) != 1 || config.Defaults[0].File != root+"/more/a.cnf" {
+		t.Errorf("%+v, %v", config, err)
+	}
+}
+
+// A provider that an included file switches on counts: OpenSSL's own FIPS settings
+// are made as such a file (fipsmodule.cnf).
+func TestOpenSSLIncludedProvider(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/ssl/openssl.cnf", "openssl_conf = i\n.include /ssl/fipsmodule.cnf\n[i]\nproviders = p\n[p]\nfips = fips_sect\nbase = base_sect\n[base_sect]\nactivate = 1\n")
+	write(t, root, "/ssl/fipsmodule.cnf", "[fips_sect]\nactivate = 1\nmodule-mac = 00\n")
+	config, err := ReadOpenSSLConfig(root, "/ssl")
+	if err != nil || !slices.Equal(config.Providers, []string{"base", "fips"}) {
+		t.Errorf("%+v, %v", config, err)
+	}
+}
+
+// Files that include each other many times over are given up on, once.
+func TestOpenSSLManyIncludes(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/ssl/openssl.cnf", strings.Repeat(".include /x/a.cnf\n", 1000))
+	write(t, root, "/x/a.cnf", strings.Repeat(".include /x/b.cnf\n", 1000))
+	write(t, root, "/x/b.cnf", "")
+	config, err := ReadOpenSSLConfig(root, "/ssl")
+	if err != nil || len(config.Unread) != 1 || !strings.Contains(config.Unread[0], "too many files") {
+		t.Errorf("%q, %v", config.Unread, err)
+	}
+}

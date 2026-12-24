@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
@@ -93,6 +94,26 @@ func TestExtraRows(t *testing.T) {
 		}
 		if got != test.want {
 			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
+	}
+}
+
+// The file to change is the one that has the setting, and the reason names the
+// configuration that includes it.
+func TestIncludedSettingIsPlaced(t *testing.T) {
+	included := []opensslreport.IncludedSetting{{Setting: "Groups = X25519", Path: "/etc/ssl/openssl.conf.d/a.cnf"}, {Setting: "MinProtocol = TLSv1.2", Path: "/other.cnf"}}
+	bad := []string{"Groups = X25519"}
+	report := &hostreport.Report{
+		OpenSSLConfigs:        []opensslreport.Config{{Path: "/etc/ssl/openssl.cnf", DefaultSettings: bad, IncludedSettings: included}},
+		RunningOpenSSLConfigs: []opensslreport.RunningConfig{{Path: "/srv/run.cnf", Programs: []string{"app"}, Read: true, DefaultSettings: bad, IncludedSettings: included}},
+	}
+	parts := Subject{}.Stacks(report)
+	if len(parts) != 2 {
+		t.Fatalf("parts: %+v", parts)
+	}
+	for i, want := range []string{"included by `/etc/ssl/openssl.cnf`: `Groups = X25519` allows no", "included by `/srv/run.cnf`, which `OPENSSL_CONF` names: `Groups = X25519` allows no"} {
+		if parts[i].Path != "/etc/ssl/openssl.conf.d/a.cnf" || !strings.HasPrefix(parts[i].Why, want) {
+			t.Errorf("part %d: %s: %s", i, parts[i].Path, parts[i].Why)
 		}
 	}
 }

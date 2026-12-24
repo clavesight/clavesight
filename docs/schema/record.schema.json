@@ -4982,6 +4982,13 @@
           },
           "type": "array"
         },
+        "included_settings": {
+          "description": "Which of the settings are in a file that this one includes, and in which.",
+          "items": {
+            "$ref": "#/$defs/opensslreport.IncludedSetting"
+          },
+          "type": "array"
+        },
         "includes": {
           "description": "The files it includes.",
           "items": {
@@ -5008,7 +5015,7 @@
           "type": "array"
         },
         "settings": {
-          "description": "TLS settings made in the file itself.",
+          "description": "TLS settings made in the file, or in one it includes, and not by the crypto policy.",
           "items": {
             "type": "string"
           },
@@ -5022,6 +5029,7 @@
       "required": [
         "automatic_providers",
         "default_settings",
+        "included_settings",
         "includes",
         "libraries",
         "path",
@@ -5032,7 +5040,7 @@
       "type": "object"
     },
     "opensslreport.ContainerConfig": {
-      "description": "The openssl.cnf of an image or a container, with settings for every TLS connection.",
+      "description": "The openssl.cnf of an image or a container, or a file it includes, with settings for every TLS connection.",
       "properties": {
         "container": {
           "description": "The container that uses the file: a running one, or one that the file is mounted into; absent for a file of an image's layers.",
@@ -5064,6 +5072,24 @@
       ],
       "type": "object"
     },
+    "opensslreport.IncludedSetting": {
+      "description": "A TLS setting in a file that an OpenSSL configuration file includes.",
+      "properties": {
+        "path": {
+          "description": "The file that has it.",
+          "type": "string"
+        },
+        "setting": {
+          "description": "The setting.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "setting"
+      ],
+      "type": "object"
+    },
     "opensslreport.RunningConfig": {
       "description": "A configuration file named by the OPENSSL_CONF of running programs.",
       "properties": {
@@ -5075,6 +5101,13 @@
           "description": "Those of the settings that OpenSSL applies to every TLS connection.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "included_settings": {
+          "description": "Which of the settings are in a file that this one includes, and in which.",
+          "items": {
+            "$ref": "#/$defs/opensslreport.IncludedSetting"
           },
           "type": "array"
         },
@@ -5094,7 +5127,7 @@
           "type": "boolean"
         },
         "settings": {
-          "description": "The TLS settings written in the file.",
+          "description": "The TLS settings written in the file, or in one it includes.",
           "items": {
             "type": "string"
           },
@@ -5107,6 +5140,7 @@
       },
       "required": [
         "default_settings",
+        "included_settings",
         "path",
         "programs",
         "read",

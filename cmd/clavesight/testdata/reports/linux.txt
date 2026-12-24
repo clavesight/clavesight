@@ -89,9 +89,10 @@ TLS
                    server may not start)
           Path:    /etc/nginx/nginx.conf
       OpenSSL configuration                             TLS  not ready
-          Reason:  `Groups = X25519` allows no ML-KEM group, for programs that do not set their own.
+          Reason:  Included by `/etc/ssl/openssl.cnf`: `Groups = X25519` allows no ML-KEM group, for
+                   programs that do not set their own.
                    To fix: remove the line, or add `X25519MLKEM768` to it
-          Path:    /etc/ssl/openssl.cnf
+          Path:    /etc/ssl/more.cnf
       OpenSSL configuration of one, two, three, others  TLS  not ready
           Reason:  Named by `OPENSSL_CONF`: `Groups = X25519` allows no ML-KEM group
           Path:    [Podman volume srv] /srv/run.cnf
@@ -165,7 +166,8 @@ TLS
       Loaded automatically:    oqs (the system is in FIPS mode, and this OpenSSL then loads them itself
                                and uses only the fips provider's algorithms)
       Includes:                /etc/ssl/more.cnf
-      Own TLS settings:        MinProtocol = TLSv1.2
+      Own TLS settings:        MinProtocol = TLSv1.2; Groups = X25519
+      Set in included files:   Groups = X25519 (/etc/ssl/more.cnf)
 
     /opt/app/openssl.cnf
       Used by:

@@ -7,33 +7,68 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
 // OpenSSLConfig is what matters in OpenSSL's configuration file
-// (openssl.cnf) for cryptography.
+// (openssl.cnf), and the files it includes, for cryptography.
 type OpenSSLConfig struct {
-	// Defaults are the settings for every TLS connection (systemDefaults).
-	Defaults map[string]string
+	// Defaults are the TLS settings that OpenSSL applies to every connection
+	// (systemDefaults), by name. Those of the crypto policy are not in it.
+	Defaults []OpenSSLSetting
 
 	// Path is the file read, for example /etc/pki/tls/openssl.cnf.
 	Path string
 
 	// Includes lists the files and folders it includes (".include"
-	// lines), and UsesCryptoPolicy says whether one of them is the
-	// system crypto policy's OpenSSL settings, so that the policy applies.
+	// lines, those of the included files too), and UsesCryptoPolicy says
+	// whether one of them is the system crypto policy's OpenSSL settings, so
+	// that the policy applies.
 	Includes         []string
 	UsesCryptoPolicy bool
+
+	// Unread says which included files could not be read, and why, each as a
+	// sentence without its full stop. One that does not exist is not among
+	// them: OpenSSL passes over it, and so does this.
+	Unread []string
 
 	// Providers lists the OpenSSL 3 providers the file switches on
 	// ("default", "legacy", "fips", "oqsprovider"), in alphabetical order.
 	Providers []string
 
-	// Settings lists TLS settings made in the file itself, rather than
-	// through the crypto policy, as "name = value" (MinProtocol,
-	// CipherString, Groups and the like).
-	Settings []string
+	// Settings lists the TLS settings made in the file and those it includes,
+	// rather than through the crypto policy (MinProtocol, CipherString, Groups
+	// and the like).
+	Settings []OpenSSLSetting
+}
+
+// OpenSSLSetting is one TLS setting.
+type OpenSSLSetting struct {
+	Text string // "Groups = X25519"
+	File string // the file that has it: OpenSSLConfig.Path, or one it includes
+}
+
+// SettingTexts gives the settings without their files.
+func SettingTexts(settings []OpenSSLSetting) []string {
+	texts := []string{}
+	for _, setting := range settings {
+		texts = append(texts, setting.Text)
+	}
+	return texts
+}
+
+// IncludedSettings gives those of Settings that are in an included file.
+func (c *OpenSSLConfig) IncludedSettings() []opensslreport.IncludedSetting {
+	included := []opensslreport.IncludedSetting{}
+	for _, setting := range c.Settings {
+		if setting.File != c.Path {
+			included = append(included, opensslreport.IncludedSetting{Setting: setting.Text, Path: setting.File})
+		}
+	}
+	return included
 }
 
 // tlsSettingNames are the openssl.cnf settings that change what TLS
@@ -68,109 +103,89 @@ func settingName(name string) string {
 //	[default_sect]
 //	activate = 1
 //
-// Only the file itself is read, not the files it includes: the crypto
-// policy's settings are read separately (ReadCryptoPolicy).
+// The files it includes are read too (opensslinclude.go). The crypto policy's
+// settings are left out: they are read separately (ReadCryptoPolicy).
 func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
-	path := filepath.Join(openSSLDir, "openssl.cnf")
-	return ReadOpenSSLConfigAt(filepath.Join(root, path), path)
+	return ReadNamedOpenSSLConfig(root, filepath.Join(openSSLDir, "openssl.cnf"))
 }
 
 // ReadNamedOpenSSLConfig is ReadOpenSSLConfig for a file named in full, as
 // OPENSSL_CONF does. root is "/", or the folder a running container's files are
 // seen under: links are then followed as the container would.
 func ReadNamedOpenSSLConfig(root, path string) (*OpenSSLConfig, error) {
-	return ReadOpenSSLConfigAt(rootfs.Locate(root, path), path)
+	if rootfs.OwnMachine(root) {
+		return readOpenSSLConfig(machineFiles{}, path)
+	}
+	return readOpenSSLConfig(containers.Rooted(root), path)
 }
 
-// ReadOpenSSLConfigAt is ReadOpenSSLConfig for the file at real, which the report
-// is to call path: one in a container, whose links have been followed already.
-func ReadOpenSSLConfigAt(real, path string) (*OpenSSLConfig, error) {
-	data, err := regularfile.Read(real)
+// ReadOpenSSLConfigIn is ReadNamedOpenSSLConfig for a file of a container or an
+// image. The files named in the answer are the container's.
+func ReadOpenSSLConfigIn(view *containers.View, path string) (*OpenSSLConfig, error) {
+	return readOpenSSLConfig(view, path)
+}
+
+func readOpenSSLConfig(files openSSLFiles, path string) (*OpenSSLConfig, error) {
+	data, err := regularfile.Read(files.Locate(path))
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	reader := &openSSLReader{files: files, sections: map[string]map[string]openSSLValue{},
+		config: &OpenSSLConfig{Path: path, Includes: []string{}, Providers: []string{}, Settings: []OpenSSLSetting{}}}
+	reader.read(path, string(data), place{})
 
-	config := &OpenSSLConfig{Path: path, Includes: []string{}, Providers: []string{}, Settings: []string{}}
-	section := ""
-	providerSections := map[string]string{} // section name -> provider name
-	providerListSections := map[string]bool{}
-	activated := map[string]bool{} // section names with "activate = 1"
-	sectionValues := map[string]map[string]string{}
-
-	for _, line := range strings.Split(string(data), "\n") {
-		if comment := strings.Index(line, "#"); comment >= 0 {
-			line = line[:comment]
-		}
-		line = strings.TrimSpace(line)
-		switch {
-		case line == "":
-		case strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]"):
-			section = strings.TrimSpace(line[1 : len(line)-1])
-		case strings.HasPrefix(line, ".include"):
-			// ".include /path" or ".include = /path"
-			included := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, ".include")), "="))
-			config.Includes = append(config.Includes, included)
-			if strings.Contains(included, "/crypto-policies/") {
-				config.UsesCryptoPolicy = true
-			}
-		default:
-			name, value, found := strings.Cut(line, "=")
-			if !found {
-				continue
-			}
-			name, value = strings.TrimSpace(name), strings.Trim(strings.TrimSpace(value), "\"'")
-			if sectionValues[section] == nil {
-				sectionValues[section] = map[string]string{}
-			}
-			sectionValues[section][name] = value
-			if name == "providers" {
-				providerListSections[value] = true
-			}
-			if name == "activate" && slices.Contains([]string{"1", "yes", "true", "on"}, strings.ToLower(value)) {
-				activated[section] = true
-			}
-			if tlsSettingNames[settingName(name)] {
-				config.Settings = append(config.Settings, name+" = "+value)
-			}
-		}
-	}
-
-	// The provider list section names each provider's own section.
-	for listSection := range providerListSections {
-		for provider, providerSection := range sectionValues[listSection] {
-			providerSections[providerSection] = provider
-		}
-	}
-	for providerSection, provider := range providerSections {
-		if activated[providerSection] {
-			config.Providers = append(config.Providers, provider)
-		}
-	}
-	sort.Strings(config.Providers)
-	config.Defaults = systemDefaults(sectionValues)
+	config := reader.config
+	config.Providers = reader.providers()
+	config.Defaults = systemDefaults(reader.sections)
 	return config, nil
 }
 
-// systemDefaults gives the settings OpenSSL applies to every TLS connection
+// openSSLValue is the value of a name in a section, and where it was set.
+type openSSLValue struct {
+	text   string
+	file   string
+	policy bool // it is the crypto policy's
+}
+
+// providers gives the providers that are switched on. A "providers" line names the
+// section with the list of them, which names each one's own section.
+func (r *openSSLReader) providers() []string {
+	found := []string{}
+	for _, section := range r.sections {
+		for provider, own := range r.sections[section["providers"].text] {
+			on := strings.ToLower(r.sections[own.text]["activate"].text)
+			if slices.Contains([]string{"1", "yes", "true", "on"}, on) && !slices.Contains(found, provider) {
+				found = append(found, provider)
+			}
+		}
+	}
+	sort.Strings(found)
+	return found
+}
+
+// systemDefaults gives the TLS settings OpenSSL applies to every connection
 // of a program that reads the file. They are found by a chain of names: the
 // line "openssl_conf = A" before any section (Node.js reads "nodejs_conf"),
 // then "ssl_conf = B" in [A], "system_default = C" in [B], and the settings
-// in [C]. A setting in a section nothing leads to does nothing. Included
-// files are not followed.
-func systemDefaults(sections map[string]map[string]string) map[string]string {
-	defaults := map[string]string{}
+// in [C]. A setting in a section nothing leads to does nothing, and nor does one
+// that the crypto policy sets again further on.
+func systemDefaults(sections map[string]map[string]openSSLValue) []OpenSSLSetting {
+	defaults := []OpenSSLSetting{}
 	for _, application := range []string{"openssl_conf", "nodejs_conf"} {
-		top := sections[""][application]
+		top := sections[""][application].text
 		if top == "" {
-			top = sections["default"][application]
+			top = sections["default"][application].text
 		}
-		section := sections[sections[sections[top]["ssl_conf"]]["system_default"]]
-		for name, value := range section {
-			defaults[name] = value
+		for name, value := range sections[sections[sections[top]["ssl_conf"].text]["system_default"].text] {
+			setting := OpenSSLSetting{Text: name + " = " + value.text, File: value.file}
+			if tlsSettingNames[settingName(name)] && !value.policy && !slices.Contains(defaults, setting) {
+				defaults = append(defaults, setting)
+			}
 		}
 	}
+	slices.SortFunc(defaults, func(a, b OpenSSLSetting) int { return strings.Compare(a.Text, b.Text) })
 	return defaults
 }

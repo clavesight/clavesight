@@ -47,18 +47,39 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range report.OpenSSLConfigs {
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
-			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: "OpenSSL configuration", Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: restriction.Why + ", for programs that do not set their own" + subject.ToFix(report.Trust, "remove the line, or "+restriction.Fix)})
+			file := fileWith(restriction.Setting, c.Path, c.IncludedSettings)
+			why := restriction.Why
+			if file != c.Path {
+				why = "included by `" + c.Path + "`: " + why
+			}
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: "OpenSSL configuration", Path: file,
+				PostQuantum: hostreport.ReadyNo, Why: why + ", for programs that do not set their own" + subject.ToFix(report.Trust, "remove the line, or "+restriction.Fix)})
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
-			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: c.Path, Item: c.Container,
-				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
+			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), "named by `OPENSSL_CONF`: "
+			if file != c.Path {
+				how = "included by `" + c.Path + "`, which `OPENSSL_CONF` names: "
+			}
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: file, Item: c.Container,
+				PostQuantum: hostreport.ReadyNo, Why: how + restriction.Why})
 		}
 	}
 	parts = append(parts, containerParts(report)...)
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
+}
+
+// fileWith gives the file to change for a setting: the configuration itself, or the
+// file it includes that has the setting. The last one counts, as it does for OpenSSL.
+func fileWith(setting, config string, included []opensslreport.IncludedSetting) string {
+	file := config
+	for _, one := range included {
+		if one.Setting == setting {
+			file = one.Path
+		}
+	}
+	return file
 }
 
 // restricts says whether settings rule post-quantum key exchange out.
