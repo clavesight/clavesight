@@ -301,7 +301,7 @@ func TestStackWords(t *testing.T) {
 		{"go1.25.1", "Go-TLS-ML-KEM", nil, "", "yes: offers X25519MLKEM768 by default"},
 		{"go1.23.1", catalogue.GoKyberDraft, nil, "", "no: offers only the pre-standard Kyber draft"},
 		{"go1.22.1", "Go-TLS-no-post-quantum", []string{"a=1", "b=1"}, "", "no: offers no post-quantum key exchange (GODEBUG a=1 or b=1 when run)"},
-		{"go1.25.1", "Go-TLS-ML-KEM", nil, goreport.UncheckedContainer, "yes: offers X25519MLKEM768 by default (GODEBUG of running copies not checked: copies in containers are not looked at)"},
+		{"go1.25.1", "Go-TLS-ML-KEM", nil, goreport.UncheckedContainer, "yes: offers X25519MLKEM768 by default (GODEBUG of running copies not checked: a copy in a container could not be looked at)"},
 	} {
 		parts := Finder{}.Stacks(&hostreport.Report{GoPrograms: []goreport.Program{{Path: "/no-tls"},
 			{Path: "/a", UsesTLS: true, GoVersion: test.version, Primitives: []string{test.primitive}, RunningGODEBUG: test.running, RunningUnchecked: test.unchecked}}})
@@ -363,8 +363,12 @@ func TestStarted(t *testing.T) {
 	}
 	report.GoPrograms[0].Path = "/var/lib/docker/overlay2/0123/diff/a"
 	Finder{}.MarkStarted(report, subject.StartedPrograms{System: "linux", Same: strings.ToLower, Result: &processreport.Result{}})
+	if got := report.GoPrograms[0].RunningUnchecked; got != "" {
+		t.Errorf("in an image that no container runs: %q", got)
+	}
+	Finder{}.MarkStarted(report, subject.StartedPrograms{System: "freebsd", Same: strings.ToLower, Result: &processreport.Result{}})
 	if got := report.GoPrograms[0].RunningUnchecked; got != goreport.UncheckedContainer {
-		t.Errorf("in a container: %q", got)
+		t.Errorf("in an image, on a system whose containers are not looked at: %q", got)
 	}
 	setting := Finder{}.StartSettings()[0]
 	self, _ := os.Executable()

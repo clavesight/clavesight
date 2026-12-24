@@ -177,6 +177,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 				part.NotReady(reason)
 			}
 		}
+		part.Why += weakContainers(&g, report.FIPSMode.IsYes())
 		if g.RunningUnchecked != "" {
 			part.Why += " (GODEBUG of running copies not checked: " + uncheckedText(g.RunningUnchecked) + ")"
 		}
@@ -259,6 +260,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		for _, setting := range g.RunningGODEBUG {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})
+		}
+		for _, one := range g.ContainerCopies {
+			properties = append(properties, subject.Property{Name: "clavesight:running-in", Value: one.Container})
 		}
 		if g.RunningUnchecked != "" {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: uncheckedText(g.RunningUnchecked)})

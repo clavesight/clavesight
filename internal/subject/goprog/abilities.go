@@ -10,6 +10,7 @@ package goprog
 // copies (started.go) and MarkRunning records it.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -149,6 +150,45 @@ func fipsReason(g *goreport.Program, fipsMode bool) string {
 	return ""
 }
 
+// weakContainers names the containers whose own settings leave ML-KEM out of the
+// program, for the end of a reason: "; seen in Docker container web". "" if there are
+// none, or if the program has no ML-KEM without them either.
+func weakContainers(g *goreport.Program, fipsMode bool) string {
+	hasIt := func(godebug, effect string) bool {
+		one := goreport.Program{GoVersion: g.GoVersion, UsesTLS: true, DefaultGODEBUG: g.DefaultGODEBUG, OpenSSL: g.OpenSSL}
+		if godebug != "" {
+			one.RunningGODEBUG = []string{godebug}
+		}
+		if effect != "" {
+			one.RunningFIPS = []string{effect}
+		}
+		answer(&one, fipsMode)
+		return slices.Contains(one.Primitives, catalogue.GoMLKEM)
+	}
+	if !hasIt("", "") {
+		return ""
+	}
+	weak := []string{}
+	for _, one := range g.ContainerCopies {
+		if !hasIt(one.GODEBUG, one.GolangFIPS) && !slices.Contains(weak, one.Container) {
+			weak = append(weak, one.Container)
+		}
+	}
+	if len(weak) == 0 {
+		return ""
+	}
+	slices.Sort(weak)
+	more := ""
+	if len(weak) > maxContainers {
+		more = fmt.Sprintf(" and %d more", len(weak)-maxContainers)
+		weak = weak[:maxContainers]
+	}
+	return "; seen in " + strings.Join(weak, ", ") + more
+}
+
+// maxContainers is how many containers a reason names.
+const maxContainers = 3
+
 // waysRun gives the settings in force for each way the program is run: its
 // defaults alone, if no running copy has settings of its own.
 func waysRun(g *goreport.Program) []map[string]string {
@@ -186,7 +226,7 @@ func uncheckedText(why string) string {
 	case goreport.UncheckedNoList:
 		return "running programs could not be listed"
 	case goreport.UncheckedContainer:
-		return "copies in containers are not looked at"
+		return "a copy in a container could not be looked at"
 	case goreport.UncheckedRights:
 		return "the scan was not run as root or administrator"
 	case goreport.UncheckedUnread:

@@ -164,6 +164,12 @@ As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
 their [services](HOST-SERVICES.md).
 
+On Linux it also reads the
+[settings](#settings-given-to-running-programs) that Go programs and Traefik were
+given in running containers. Several containers can run one image with different
+settings. The program then gets the weaker answer, and the report names the
+containers whose settings cause it.
+
 | Incus, by state and storage | What happens |
 | --- | --- |
 | running, or stopped on `dir` or `btrfs` storage | searched where it is |
@@ -309,7 +315,7 @@ Clavesight reads these from running programs:
 
 | Software | Setting |
 | --- | --- |
-| Go programs | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
+| Go programs, in containers too | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
 | Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL | `OPENSSL_CONF` |
 | Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |

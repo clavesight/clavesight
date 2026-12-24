@@ -946,8 +946,14 @@ uses_openssl: Whether Red Hat's Go built it to use the system's OpenSSL. Such a 
 running_without_godebug: Whether a running copy had no GODEBUG setting, so that the defaults apply to it.
 running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at. {not-supported|not-listed|container|not-administrator|not-readable}
 running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.
+container_copies: The different ways the program runs in containers. Their settings are in running_godebug and running_golang_fips too. Empty if no container was seen running it.
 running_golang_fips: What GOLANG_FIPS does to the running copies of a program that has uses_openssl, one entry for each different way. With not-set, a copy follows the machine's FIPS mode. {on|off|not-set}
 crypto_modules: Cryptography modules built in.
+
+== goreport.ContainerCopy: A Go program running in a container.
+container: What the container is called.
+godebug: The GODEBUG settings in its environment; absent if it has none.
+golang_fips: What GOLANG_FIPS does to it; absent if the program does not have uses_openssl. {on|off|not-set}
 
 == javareport.Library: A cryptography library inside a Java archive.
 name: The library's name.
