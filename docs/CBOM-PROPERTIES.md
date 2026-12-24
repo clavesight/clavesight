@@ -119,6 +119,7 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `crypto-policy` | the system-wide cryptography policy (Red Hat family) |
 | `openssl-config` | an OpenSSL configuration file, and what it changes |
 | `openssl-run-config` | one that running programs were told to use, and which programs |
+| `node-run-option` | a running Node.js with an option that switches TLS 1.3 off, and the option |
 | `openssl-container-config` | an `openssl.cnf` in an image or a container, or a file it includes, that rules out post-quantum key exchange, and how |
 | `tls-setting` | a service's TLS setting, with its file and line |
 | `listening-port-not-checked` | a port in use that was not checked, and why |

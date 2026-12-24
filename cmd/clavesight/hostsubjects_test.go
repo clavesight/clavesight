@@ -20,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/nodereport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -51,7 +52,7 @@ type hostSample struct {
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true,
-	"openssl-settings": true, "winhttp": true, "macos-tls": true, "windows-crypto": true, "packages": true}
+	"openssl-settings": true, "nodejs": true, "winhttp": true, "macos-tls": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
@@ -121,6 +122,9 @@ var hostSamples = []hostSample{
 	{"openssl-settings", "sample-run.cnf", func(r *hostreport.Report) {
 		r.RunningOpenSSLConfigs = []opensslreport.RunningConfig{{Path: "/srv/sample-run.cnf", Programs: []string{"sample-app"},
 			Read: true, Settings: []string{"Groups = X25519"}, DefaultSettings: []string{"Groups = X25519"}}}
+	}},
+	{"nodejs", "sample-node", func(r *hostreport.Report) {
+		r.NodePrograms = []nodereport.Program{{Path: "/srv/sample-node", Option: "--tls-max-v1.2"}}
 	}},
 	{"openssl-settings", "sample-main.cnf", func(r *hostreport.Report) {
 		r.OpenSSLConfigs = []opensslreport.Config{{Path: "/srv/sample-main.cnf", Libraries: []string{},

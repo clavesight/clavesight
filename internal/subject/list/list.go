@@ -20,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/macostls"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
+	"github.com/clavesight/clavesight/internal/subject/nodejs"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
@@ -106,6 +107,7 @@ var hosts = []subject.Host{
 	certfiles.Subject{},
 	servicesettings.Subject{},
 	opensslsettings.Subject{},
+	nodejs.Subject{},
 	services.Subject{},
 }
 

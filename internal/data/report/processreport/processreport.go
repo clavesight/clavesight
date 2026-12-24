@@ -4,7 +4,10 @@
 // does not need the code that reads it.
 package processreport
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"strings"
+)
 
 // Process is one running program.
 type Process struct {
@@ -68,6 +71,11 @@ func (p Process) Called() string {
 		return p.JavaName
 	}
 	return filepath.Base(p.Program)
+}
+
+// FileName is its file's name, in lower case, without the folder, as in Program.
+func (p Process) FileName() string {
+	return strings.ToLower(p.Program[strings.LastIndexAny(p.Program, `/\`)+1:])
 }
 
 // UnknownProgram stands for the program of a listening port whose owner

@@ -333,12 +333,13 @@ Clavesight reads these from running programs:
 | Go programs, in containers too | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
 | Java, in containers too | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL, in containers too | `OPENSSL_CONF` |
+| Node.js, in containers too | `--tls-max-v1.2` and `--openssl-config`, in `NODE_OPTIONS` |
 | Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |
 
 It keeps nothing else from a program's environment or command line. Run as
 root or administrator to read the programs of other users. A program that is
 not running is not covered, and nor are Java options kept in a file
-(`java @options.txt`).
+(`java @options.txt`) or Node.js options on its command line.
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`

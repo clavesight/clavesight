@@ -71,6 +71,32 @@ func TestStartSettings(t *testing.T) {
 	}
 }
 
+// Node.js's own option for the file comes before OPENSSL_CONF, and is named.
+func TestNodeConfig(t *testing.T) {
+	settings := Subject{}.StartSettings()
+	for value, want := range map[string]string{
+		"--openssl-config=/a.cnf":                         "/a.cnf",
+		"--openssl_config b.cnf --x":                      "/srv/b.cnf",
+		"--openssl-config=/a.cnf --openssl-config=/c.cnf": "/c.cnf",
+		"--openssl-config":                                "",
+		"--openssl-shared-config":                         "",
+		"--require /srv/secret.js":                        "",
+	} {
+		if got := settings[1].Value(processreport.Start{Variables: map[string]string{"NODE_OPTIONS": value}, Folder: "/srv"}); got != want {
+			t.Errorf("%q: %q", value, got)
+		}
+	}
+	report := &hostreport.Report{}
+	Subject{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
+		{Program: "/usr/bin/node", Settings: map[string]string{"OPENSSL_CONF": "/a.cnf", "--openssl-config": "/b.cnf"}},
+		{Program: "/usr/bin/tool", Settings: map[string]string{"OPENSSL_CONF": "/b.cnf"}}}}})
+	rows := Subject{}.extraRows(report)
+	if len(rows) != 2 || rows[0].Name != "OpenSSL configuration of tool" || !strings.HasPrefix(rows[0].Reason, "named by `OPENSSL_CONF`") ||
+		rows[1].Name != "OpenSSL configuration of node" || !strings.HasPrefix(rows[1].Reason, "named by `--openssl-config`") {
+		t.Errorf("rows: %+v", rows)
+	}
+}
+
 // Programs in containers: the name is the container's, a link in it leads to a file
 // of the container's and never to one of this machine's, and two containers with a
 // file of the same name are told apart.

@@ -1,14 +1,16 @@
 package opensslsettings
 
 // The configuration files that running programs were started with
-// (OPENSSL_CONF), in place of OpenSSL's own. In a running container the name is
+// (OPENSSL_CONF, or Node.js's option in NODE_OPTIONS), in place of OpenSSL's own. In a running container the name is
 // the container's, and so is the file: one of its image, or one mounted into it.
 
 import (
+	"cmp"
 	"path"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
@@ -23,15 +25,39 @@ var _ subject.Started = Subject{}
 // under.
 const configVariable = "OPENSSL_CONF"
 
+// nodeOption is Node.js's option for the same, which counts before the variable
+// (tried with 22.22.1 and 24.24.0). It is read from NODE_OPTIONS only.
+const nodeOption = "--openssl-config"
+
 // StartSettings asks for OPENSSL_CONF, of programs that read OpenSSL's
 // configuration: those that have libcrypto loaded, and Node.js, which has
-// OpenSSL built in.
+// OpenSSL built in; and of Node.js for its option.
 func (Subject) StartSettings() []processreport.StartSetting {
-	return []processreport.StartSetting{{Name: configVariable, Variables: []string{configVariable}, InContainers: true,
-		UsedBy: func(program processreport.Program) bool {
-			return program.Name == "node" || program.Name == "node.exe" || program.Uses("libcrypto")
-		},
-		Value: func(start processreport.Start) string { return start.FullName(start.Variables[configVariable]) }}}
+	return []processreport.StartSetting{
+		{Name: configVariable, Variables: []string{configVariable}, InContainers: true,
+			UsedBy: func(program processreport.Program) bool {
+				return program.IsNode() || program.Uses("libcrypto")
+			},
+			Value: func(start processreport.Start) string { return start.FullName(start.Variables[configVariable]) }},
+		{Name: nodeOption, Variables: []string{processreport.NodeOptionsVariable}, InContainers: true,
+			UsedBy: processreport.Program.IsNode,
+			Value: func(start processreport.Start) string {
+				return start.FullName(nodeConfig(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable])))
+			}},
+	}
+}
+
+// nodeConfig gives the file that these options name, "" for none. The last counts.
+func nodeConfig(options []string) string {
+	file := ""
+	for i, option := range options {
+		if value, found := strings.CutPrefix(option, nodeOption+"="); found {
+			file = value
+		} else if option == nodeOption && i+1 < len(options) {
+			file = options[i+1]
+		}
+	}
+	return file
 }
 
 // MarkStarted reads each file the running programs' OPENSSL_CONF names, on this
@@ -52,19 +78,25 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 // container is the running container they are in, "" for none, and root the folder
 // its files are seen under.
 func addConfigs(report *hostreport.Report, container, root string, processes []processreport.Process) {
-	users := map[string][]string{}
+	type named struct{ name, by string } // by is "" for OPENSSL_CONF
+	users := map[named][]string{}
 	for _, process := range processes {
-		if name := process.Settings[configVariable]; name != "" && !slices.Contains(users[name], process.Called()) {
-			users[name] = append(users[name], process.Called())
+		file := named{name: process.Settings[configVariable]}
+		if option := process.Settings[nodeOption]; option != "" {
+			file = named{option, nodeOption}
+		}
+		if file.name != "" && !slices.Contains(users[file], process.Called()) {
+			users[file] = append(users[file], process.Called())
 		}
 	}
-	names := []string{}
-	for name := range users {
-		names = append(names, name)
+	files := []named{}
+	for file := range users {
+		files = append(files, file)
 	}
-	sort.Strings(names)
-	for _, name := range names {
-		found := opensslreport.RunningConfig{Path: name, Container: container, Programs: users[name], Settings: []string{}, DefaultSettings: []string{}, IncludedSettings: []opensslreport.IncludedSetting{}}
+	slices.SortFunc(files, func(a, b named) int { return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.by, b.by)) })
+	for _, file := range files {
+		name := file.name
+		found := opensslreport.RunningConfig{Path: name, Container: container, Programs: users[file], NamedBy: file.by, Settings: []string{}, DefaultSettings: []string{}, IncludedSettings: []opensslreport.IncludedSetting{}}
 		sort.Strings(found.Programs)
 		// A name that is not full is not read: the folder is not known. (Only
 		// Linux's containers are looked into, whose names start with "/".)

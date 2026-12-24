@@ -7,6 +7,7 @@
 package opensslsettings
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -58,9 +59,9 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
-			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), "named by `OPENSSL_CONF`: "
+			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), "named by `"+namedBy(c)+"`: "
 			if file != c.Path {
-				how = "included by `" + c.Path + "`, which `OPENSSL_CONF` names: "
+				how = "included by `" + c.Path + "`, which `" + namedBy(c) + "` names: "
 			}
 			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: file, Item: c.Container,
 				PostQuantum: hostreport.ReadyNo, Why: how + restriction.Why})
@@ -102,10 +103,10 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		if restricts(c.DefaultSettings) {
 			continue
 		}
-		reason := "named by `OPENSSL_CONF`: nothing seen that holds it back"
+		reason := "named by `" + namedBy(c) + "`: nothing seen that holds it back"
 		switch {
 		case !c.Read:
-			reason = "named by `OPENSSL_CONF`, and could not be read"
+			reason = "named by `" + namedBy(c) + "`, and could not be read"
 		case len(c.Settings) > 0:
 			reason += " (" + strings.Join(c.Settings, "; ") + ")"
 		}
@@ -120,6 +121,9 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 // rowName names the programs a file was given to, the first few of them, and the
 // container they are in.
 func rowName(c opensslreport.RunningConfig) string { return configOf(c.Programs, c.Container) }
+
+// namedBy is what told the programs to use the file.
+func namedBy(c opensslreport.RunningConfig) string { return cmp.Or(c.NamedBy, configVariable) }
 
 // configOf is rowName for these programs in a container, "" for none.
 func configOf(names []string, container string) string {
@@ -154,8 +158,8 @@ func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadine
 // (MachineProperties).
 func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
 
-// MachineProperties gives a property of the machine for each file named by
-// OPENSSL_CONF (the libraries give openssl.cnf's).
+// MachineProperties gives a property of the machine for each file that a
+// running program was told to use (the libraries give openssl.cnf's).
 func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {

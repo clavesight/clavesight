@@ -9,8 +9,8 @@ type IncludedSetting struct {
 	Path    string `json:"path"`    // the file that has it
 }
 
-// RunningConfig is a configuration file named by the OPENSSL_CONF of
-// running programs.
+// RunningConfig is a configuration file that running programs were told to use, by
+// OPENSSL_CONF or an option.
 type RunningConfig struct {
 	Path string `json:"path"`
 
@@ -19,6 +19,9 @@ type RunningConfig struct {
 	Container string `json:"container,omitempty"`
 
 	Programs []string `json:"programs"`
+
+	// NamedBy is what named it, if not OPENSSL_CONF: Node.js's "--openssl-config".
+	NamedBy string `json:"named_by,omitempty"`
 
 	// Read is false if the file could not be read, when nothing below says
 	// anything.

@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/nodereport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -108,8 +109,13 @@ type Report struct {
 	OpenSSLConfigs []opensslreport.Config `json:"openssl_configs"`
 
 	// RunningOpenSSLConfigs are the configuration files running programs
-	// were started with (OPENSSL_CONF), in place of openssl.cnf.
+	// were started with (OPENSSL_CONF, or Node.js's --openssl-config), in place
+	// of openssl.cnf.
 	RunningOpenSSLConfigs []opensslreport.RunningConfig `json:"running_openssl_configs"`
+
+	// NodePrograms are the running Node.js programs with an option that
+	// switches TLS 1.3 off.
+	NodePrograms []nodereport.Program `json:"node_programs"`
 
 	// ContainerOpenSSLConfigs are the openssl.cnf files of images and
 	// containers, where they change every TLS connection.

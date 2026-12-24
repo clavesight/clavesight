@@ -27,7 +27,7 @@ type environmentOpener func() (io.Reader, func(), error)
 // not known). arguments gives its command line (on Windows a Java program's
 // only); it is called only if a setting of this program's can be there.
 func describeStart(process *Process, file string, arguments func() []string, open environmentOpener, anyCase bool, folder string, settings []StartSetting) {
-	name := strings.ToLower(process.Program[strings.LastIndexAny(process.Program, `/\`)+1:])
+	name := process.FileName()
 	program := processreport.Program{Name: name, File: file, Files: process.Files,
 		Java: process.JavaName != "" || strings.HasPrefix(name, "java")}
 	used, variables := []StartSetting{}, []string{}
