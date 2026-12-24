@@ -23,6 +23,11 @@ type RunningConfig struct {
 	// NamedBy is what named it, if not OPENSSL_CONF: Node.js's "--openssl-config".
 	NamedBy string `json:"named_by,omitempty"`
 
+	// StartsFrom is "nodejs_conf" for programs that read only the part of the file
+	// that this name leads to, as most builds of Node.js do. DefaultSettings are
+	// then those of that part.
+	StartsFrom string `json:"starts_from,omitempty"`
+
 	// Read is false if the file could not be read, when nothing below says
 	// anything.
 	Read             bool     `json:"read"`

@@ -221,7 +221,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
 		"OPENSSL_CONF from OPENSSL_CONF",
-		"--openssl-config from NODE_OPTIONS", // this and the next are Node.js's
+		"--openssl-config from NODE_OPTIONS", // this and the next two are Node.js's
+		"--openssl-shared-config from NODE_OPTIONS",
 		"--tls-max-v1.2 from NODE_OPTIONS",
 	}
 	if !slices.Equal(got, want) {

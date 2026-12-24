@@ -333,7 +333,7 @@ Clavesight reads these from running programs:
 | Go programs, in containers too | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
 | Java, in containers too | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL, in containers too | `OPENSSL_CONF` |
-| Node.js, in containers too | `--tls-max-v1.2` and `--openssl-config`, in `NODE_OPTIONS` |
+| Node.js, in containers too | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, in `NODE_OPTIONS` |
 | Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |
 
 It keeps nothing else from a program's environment or command line. Run as
@@ -344,6 +344,8 @@ not running is not covered, and nor are Java options kept in a file
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`
 or `Protocol`) counts against the TLS answer. A program can still set its own.
+Most builds of Node.js read only the part of such a file that `nodejs_conf` names, and
+Clavesight judges them by that part.
 Clavesight also reads the files it includes, such as those in Ubuntu's
 `/etc/ssl/openssl.conf.d`, and names the one with the setting.
 
