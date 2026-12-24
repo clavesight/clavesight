@@ -1,4 +1,4 @@
-package diskcrypt
+package diskreport
 
 import (
 	"strconv"

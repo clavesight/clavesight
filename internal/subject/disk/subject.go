@@ -3,10 +3,10 @@
 // their data cipher, and whether any can be unlocked with public-key
 // cryptography, which a quantum computer could break.
 //
-// Everything about it is here: reading the volumes (diskcrypt/ and
-// collect.go), judging them, the readiness answer ("data at rest"), the
-// DISK ENCRYPTION section of the report and its CBOM components (this
-// file).
+// This package works only from the report, so a saved one is judged in the same
+// way: the verdicts, the DISK ENCRYPTION section of the report and its CBOM
+// components (this file), and the readiness answer, "data at rest" (parts.go).
+// Reading the volumes is in scan/host/collectors/disk.
 package disk
 
 import (
@@ -65,11 +65,6 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer {
 }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.DiskEncryption != nil }
-
-// Collect lists the volumes, on the real Linux or Windows machine only.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	collectDiskEncryption(report, root)
-}
 
 // Readiness gives a part for each volume, and one for what could not be
 // looked at.

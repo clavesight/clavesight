@@ -13,13 +13,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
-	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // volume is a LUKS volume unlocked by a TPM-sealed key and a passphrase.
 func volume() diskreport.Volume {
-	algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
+	algorithm, primitives := diskreport.CipherName("aes-xts-plain64", 512)
 	return diskreport.Volume{
 		Device: "/dev/sda3", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
 		Algorithm: algorithm, Primitives: primitives,

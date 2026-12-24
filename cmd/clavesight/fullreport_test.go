@@ -48,7 +48,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
-	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -87,7 +86,7 @@ func linuxMachine() *hostreport.Report {
 		Machine: hostreport.Machine{HostName: "linux.example", OS: "linux", OSName: "Example Linux 10", Architecture: "amd64", Addresses: []string{"192.0.2.10"}},
 		Running: &hostreport.RunningPrograms{Complete: true}}
 
-	aes, aesPrimitives := diskcrypt.CipherName("aes-xts-plain64", 512)
+	aes, aesPrimitives := diskreport.CipherName("aes-xts-plain64", 512)
 	r.DiskEncryption = &diskreport.Encryption{DisksNotReadable: 2, Volumes: []diskreport.Volume{
 		{Device: "/dev/sda3", MappedAs: "root", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512, Algorithm: aes, Primitives: aesPrimitives, Unlock: []diskreport.UnlockMethod{
 			{Type: "passphrase", PublicKey: scalar.No}, {Type: "tpm2", Detail: "bound to PCR 7", PublicKey: scalar.Yes, Primitives: []string{"P-256"}}, {Type: "token", PublicKey: scalar.Unknown}}},
@@ -245,7 +244,7 @@ func windowsMachine() *hostreport.Report {
 	named := entry("secp256r1 (P-256)", "", windowsreport.StatusEnabled, "P-256")
 	named.WindowsName = "NistP256"
 	key := rsaKey(2048)
-	aes, aesPrimitives := diskcrypt.CipherName("aes-xts-plain64", 256)
+	aes, aesPrimitives := diskreport.CipherName("aes-xts-plain64", 256)
 	off := func(e windowsreport.SChannelEntry) windowsreport.SChannelEntry { // by the registry
 		e.Status, e.Setting = windowsreport.StatusDisabled, `Enabled=0 in SCHANNEL\`+e.Name
 		return e

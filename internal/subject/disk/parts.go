@@ -1,74 +1,19 @@
 package disk
 
-// This file reports encrypted volumes (diskcrypt/: LUKS on Linux,
-// BitLocker on Windows) and answers "data at rest": is any volume unlocked by a method that
+// This file answers "data at rest": is any volume unlocked by a method that
 // uses public-key cryptography, which a quantum computer could break?
 //
 // It is answered separately from TLS and SSH, and does not affect them.
 
 import (
-	"errors"
-	"runtime"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
-
-// collectDiskEncryption lists the encrypted volumes of a Linux or Windows
-// machine. It looks only at the real machine (root "/" on Linux, "" on
-// Windows), never at the sample files of a test.
-func collectDiskEncryption(report *hostreport.Report, root string) {
-	if !(runtime.GOOS == "linux" && root == "/") && !(runtime.GOOS == "windows" && root == "") {
-		return
-	}
-	var result diskcrypt.Result
-	var err error
-	if runtime.GOOS == "windows" {
-		result, err = diskcrypt.ReadBitLocker()
-	} else {
-		result, err = diskcrypt.Read(root)
-	}
-	record(report, result, err)
-}
-
-// record puts what was read in the report. It is apart from
-// collectDiskEncryption so that a test needs no encrypted disk.
-func record(report *hostreport.Report, result diskcrypt.Result, err error) {
-	report.DiskEncryption = &diskreport.Encryption{Volumes: []diskreport.Volume{}, DisksNotReadable: result.Unreadable}
-	if err != nil {
-		report.DiskEncryption.NotChecked = err.Error()
-		if !errors.Is(err, diskcrypt.ErrNeedsAdministrator) {
-			report.Problems = append(report.Problems, "could not look for encrypted volumes: "+err.Error())
-		}
-		return
-	}
-	for _, found := range result.Volumes {
-		volume := diskreport.Volume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
-			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []diskreport.UnlockMethod{}}
-		volume.Algorithm, volume.Primitives = diskcrypt.CipherName(found.Cipher, found.KeyBits)
-		for _, m := range found.Unlock {
-			method := diskreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}
-			switch {
-			case m.Unknown:
-				method.PublicKey = scalar.Unknown
-			case m.PublicKey:
-				method.PublicKey = scalar.Yes
-			}
-			// Only names the policy knows; a volume's header is not trusted.
-			switch m.Primitive {
-			case "P-256", "P-384", "P-521", "RSA-2048":
-				method.Primitives = []string{m.Primitive}
-			}
-			volume.Unlock = append(volume.Unlock, method)
-		}
-		report.DiskEncryption.Volumes = append(report.DiskEncryption.Volumes, volume)
-	}
-}
 
 // addNew adds a text to a list that does not have it yet: a volume can have two
 // unlock methods of one kind (two Tang servers).

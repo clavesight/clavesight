@@ -38,6 +38,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/subject/vpn/ikeproposal"
 )
 
 // IPsecConfResult is what was found in one ipsec.conf.
@@ -91,7 +92,7 @@ func ReadIPsecConf(root, path, software string) *IPsecConfResult {
 		if esp, _ := get("esp"); esp != "" {
 			connection.ESPProposals = []string{esp}
 		}
-		connection.Parsed = ParseProposals(software, connection.Proposals)
+		connection.Parsed = ikeproposal.ParseProposals(software, connection.Proposals)
 		if software == "strongSwan" {
 			connection.AddsDefault = connection.Proposals != "" && !strings.HasSuffix(connection.Proposals, "!")
 		}

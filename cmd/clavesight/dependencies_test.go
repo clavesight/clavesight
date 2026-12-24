@@ -80,9 +80,10 @@ func TestCollectorsUseOnlyTheirOwnSubject(t *testing.T) {
 		if !isCollector {
 			continue // the table of the collectors, which names every subject
 		}
+		name, _, _ = strings.Cut(name, "/") // a package inside a collector's folder
 		seen++
 		for _, imported := range imports {
-			if other, isSubject := strings.CutPrefix(imported, internal+"subject/"); isSubject && other != name {
+			if other, isSubject := strings.CutPrefix(imported, internal+"subject/"); isSubject && other != name && !strings.HasPrefix(other, name+"/") {
 				t.Errorf("collector %s imports subject %s", name, other)
 			}
 		}
@@ -101,7 +102,7 @@ var stillScanning = []string{
 	// The host's.
 	"certfiles", "cryptopolicy", "dotnetprog", "goprog", "java", "libraries",
 	"machinecerts", "openssh", "opensslsettings", "services", "servicesettings",
-	"signingkeys", "truststore", "vpn/vpnconfig",
+	"signingkeys", "truststore",
 	// The network's.
 	"dtls", "openvpn", "quic", "vnc",
 }

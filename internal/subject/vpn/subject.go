@@ -3,10 +3,11 @@
 // allow, and whether each connection would keep recorded traffic secret from
 // a quantum computer.
 //
-// Everything about it is here: finding the software (software.go), reading
-// the settings (vpnconfig/ and collect.go), judging them, the readiness
-// answer, the CONNECTIONS section of the report and its CBOM components
-// (this file).
+// This package works only from the report, so a saved one is judged in the same
+// way: whether the software can do ML-KEM (software.go), each connection's
+// answer (answers.go), the verdicts, the CONNECTIONS section of the report and
+// its CBOM components (this file). Reading the machine is in
+// scan/host/collectors/vpn; ikeproposal/, which both use, reads the proposals.
 package vpn
 
 import (
@@ -73,13 +74,6 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer {
 
 func (Subject) Present(report *hostreport.Report) bool { return report.VPN != nil }
 
-// Collect finds the IPsec software and reads the settings. It needs the
-// FIPS mode and the packages, so it runs after both are in the report.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	collectSoftware(report, root)
-	collectVPN(report, root)
-}
-
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
@@ -89,7 +83,7 @@ func (Subject) AnswerEntries(report *hostreport.Report) {
 	if report.VPN == nil {
 		return
 	}
-	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
+	libreswan, _ := PackageVersion(report, LibreswanPackage)
 	for i := range report.VPN.IPsec {
 		answerIPsec(report.Trust, &report.VPN.IPsec[i], report.FIPSMode.IsYes(), libreswan)
 	}
