@@ -100,6 +100,7 @@ func answersInImages(report *hostreport.Report, library softwarereport.Library, 
 		case one.policy == nil:
 		case one.answer.allowed:
 			answer.Why += policyAllowsPhrase
+			answer.RestsOn = one.answer.restsOn
 		default:
 			answer.PostQuantum, answer.Why = hostreport.ReadyNo, one.answer.why
 		}

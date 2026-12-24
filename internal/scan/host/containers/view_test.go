@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -94,5 +95,35 @@ func TestPlace(t *testing.T) {
 	}
 	if got, want := view.Locate("/etc/alias/name"), filepath.Join(root, base, "etc/real/target"); got != want {
 		t.Errorf("Locate = %q, want %q", got, want)
+	}
+}
+
+// TestFolderNames: a folder's names come from every layer, without what a layer above
+// deleted, and through links that stay inside.
+func TestFolderNames(t *testing.T) {
+	root := t.TempDir()
+	write := func(name string) {
+		full := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"l/base/etc/d/b.conf", "l/base/etc/d/gone.conf", "l/base/etc/d/a.conf", "l/top/etc/d/.wh.gone.conf", "l/top/etc/d/c.conf",
+		"l/top/etc/d/a.conf", "l/base/etc/e/old", "l/top/etc/e/.wh..wh..opq", "l/top/etc/e/new", "etc/d/host.conf"} {
+		write(name)
+	}
+	if err := os.Symlink("/etc/d", filepath.Join(root, "l/top/etc/link")); err != nil {
+		t.Skip(err) // Windows without the right to make links
+	}
+	view := Image{Layers: []string{"/l/base", "/l/top"}}.View(root)
+	for folder, want := range map[string][]string{
+		"/etc/d": {"a.conf", "b.conf", "c.conf"}, "/etc/link/": {"a.conf", "b.conf", "c.conf"}, "/etc/e": {"new"}, "/etc/none": nil,
+	} {
+		if got, err := view.Names(folder); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q, %v, want %q", folder, got, err, want)
+		}
 	}
 }

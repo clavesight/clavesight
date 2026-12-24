@@ -86,6 +86,25 @@ func closedSSHMachine() *hostreport.Report {
 	return r
 }
 
+// containerSSHMachine has OpenSSH in two images that share it and are set up
+// differently, in one that nothing explains, and in a container that was changed.
+func containerSSHMachine() *hostreport.Report {
+	r := emptyHost()
+	const base, top, other = "/var/lib/docker/overlay2/base/diff", "/var/lib/docker/overlay2/top/diff", "/var/lib/docker/overlay2/other/diff"
+	const policyFile = "/etc/crypto-policies/back-ends/opensshserver.config"
+	classical := opensshreport.ContainerSetting{Layers: []string{base}, KexSetting: "curve25519-sha256", KexSetIn: policyFile}
+	hybrid := opensshreport.ContainerSetting{Layers: []string{base, top}, KexSetting: "mlkem768x25519-sha256,curve25519-sha256", KexSetIn: policyFile}
+	r.ContainerSSH = []opensshreport.InContainers{
+		{Path: base + "/usr/sbin/sshd", Server: true, Version: "9.9", Settings: []opensshreport.ContainerSetting{classical, hybrid}},
+		{Path: base + "/usr/bin/ssh", Version: "9.9", Settings: []opensshreport.ContainerSetting{{Layers: []string{base}}, {Layers: []string{base, top}}}},
+		{Path: other + "/usr/sbin/sshd", Server: true, Version: "9.9", Settings: []opensshreport.ContainerSetting{{Layers: []string{other}, NotRead: "it is in a container's own files"}}},
+		{Path: "/usr/sbin/sshd", Server: true, Version: "9.9", Container: "Docker container web", Settings: []opensshreport.ContainerSetting{{Layers: []string{}, KexSetting: "curve25519-sha256", KexSetIn: policyFile}}}}
+	r.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}, Images: []hostreport.ContainerImage{
+		{Name: "Docker image base:1", Layers: classical.Layers}, {Name: "Docker image top:1", Layers: hybrid.Layers}}}
+	r.ContainerFolders = []hostreport.ContainerFolder{{Folder: base, Is: "a layer of Docker images base:1, top:1"}, {Folder: other, Is: "Docker container box"}}
+	return r
+}
+
 // javaMachine has a Java in each state, and programs that run on them.
 func javaMachine() *hostreport.Report {
 	r := emptyHost()
@@ -123,7 +142,7 @@ func javaMachine() *hostreport.Report {
 }
 
 func TestFullSSHAndJava(t *testing.T) {
-	for name, machine := range map[string]func() *hostreport.Report{"ssh": sshMachine, "ssh-closed": closedSSHMachine, "java": javaMachine} {
+	for name, machine := range map[string]func() *hostreport.Report{"ssh": sshMachine, "ssh-closed": closedSSHMachine, "ssh-containers": containerSSHMachine, "java": javaMachine} {
 		for _, use := range []string{policy.Standard, policy.Strict} {
 			compareUnderPolicy(t, fmt.Sprintf("%s-%s.txt", name, use), machine(), use)
 		}

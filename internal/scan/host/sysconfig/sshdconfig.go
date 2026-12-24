@@ -84,9 +84,11 @@ const maxIncludes = 16
 
 // ReadSSHDConfig reads the sshd_config at path. It returns nil if there is
 // no such file.
-func ReadSSHDConfig(root, path string) *SSHDConfig {
+func ReadSSHDConfig(root, path string) *SSHDConfig { return readSSHDConfig(filesUnder(root), path) }
+
+func readSSHDConfig(files sshFiles, path string) *SSHDConfig {
 	config := &SSHDConfig{Path: path, Files: []string{}}
-	err := config.read(root, path, 0)
+	err := config.read(files, path, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -102,8 +104,8 @@ func ReadSSHDConfig(root, path string) *SSHDConfig {
 
 // read reads one file, to its end or its first Match line. After a file that
 // could not be read, settings not yet found stay unknown.
-func (c *SSHDConfig) read(root, path string, depth int) error {
-	data, err := regularfile.Read(filepath.Join(root, path))
+func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
+	data, err := regularfile.Read(files.locate(path))
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && c.Unreadable == "" {
 			c.Unreadable = path
@@ -157,7 +159,7 @@ func (c *SSHDConfig) read(root, path string, depth int) error {
 		case "include":
 			if depth < maxIncludes {
 				for _, pattern := range strings.Fields(value) {
-					c.include(root, strings.Trim(pattern, `"`), depth)
+					c.include(files, strings.Trim(pattern, `"`), depth)
 				}
 			}
 		}
@@ -166,7 +168,7 @@ func (c *SSHDConfig) read(root, path string, depth int) error {
 }
 
 // include reads the files an Include line names, in name order.
-func (c *SSHDConfig) include(root, pattern string, depth int) {
+func (c *SSHDConfig) include(files sshFiles, pattern string, depth int) {
 	// Windows' own sshd_config writes its folder this way.
 	folder := filepath.Dir(c.Path)
 	pattern = strings.Replace(pattern, "__PROGRAMDATA__", filepath.Dir(folder), 1)
@@ -174,24 +176,15 @@ func (c *SSHDConfig) include(root, pattern string, depth int) {
 		pattern = filepath.Join(folder, pattern)
 	}
 
-	// A folder that cannot be listed would otherwise look empty.
-	parent := filepath.Dir(pattern)
-	if _, err := os.ReadDir(filepath.Join(root, parent)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		if c.Unreadable == "" {
-			c.Unreadable = parent
-		}
-		return
-	}
-	matches, err := filepath.Glob(filepath.Join(root, pattern))
+	matches, err := files.match(pattern)
 	if err != nil {
+		if c.Unreadable == "" {
+			c.Unreadable = filepath.Dir(pattern)
+		}
 		return
 	}
-	for _, match := range matches {
-		path := match
-		if root != "" && root != "/" {
-			path = "/" + strings.TrimPrefix(filepath.ToSlash(strings.TrimPrefix(match, filepath.Clean(root))), "/")
-		}
-		c.read(root, path, depth+1)
+	for _, path := range matches {
+		c.read(files, path, depth+1)
 	}
 }
 
@@ -247,7 +240,11 @@ var sshdVersionText = []*regexp.Regexp{
 // false if there is no such file.
 // windowsBuild says it is Microsoft's build, which differs in what it has.
 func SSHDVersion(root, path string) (version string, windowsBuild, found bool) {
-	file := filepath.Join(root, path)
+	return SSHDVersionAt(filepath.Join(root, path))
+}
+
+// SSHDVersionAt is SSHDVersion for a file whose place on this machine is known.
+func SSHDVersionAt(file string) (version string, windowsBuild, found bool) {
 	info, err := os.Stat(file)
 	if err != nil || !info.Mode().IsRegular() {
 		return "", false, false

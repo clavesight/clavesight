@@ -41,7 +41,7 @@ func TestImageAnswers(t *testing.T) {
 }
 
 // One library has the answer of each image it is in, and the usual one in an image
-// that has none of its own. Nothing makes ready what is not.
+// that has none of its own.
 func TestImageAnswersThatDiffer(t *testing.T) {
 	yes, no := hostreport.ReadyYes, hostreport.ReadyNo
 	base, top, other := []string{"/store/base"}, []string{"/store/base", "/store/top"}, []string{"/store/base", "/store/other"}
@@ -49,7 +49,7 @@ func TestImageAnswersThatDiffer(t *testing.T) {
 	images := []hostreport.ContainerImage{{Name: "base", Layers: base}, {Name: "other", Layers: other}, {Name: "top", Layers: top}}
 	for library, want := range map[string][3]string{
 		yes: {no + " forbidden", yes + " usual", yes + " allowed"},
-		no:  {no + " usual", no + " usual", no + " usual"},
+		no:  {no + " forbidden", no + " usual", yes + " allowed"},
 	} {
 		got := ImageAnswers([]hostreport.PQPart{{Protocol: "TLS", Path: "/store/base/lib", PostQuantum: library, Why: "usual", InImages: inImages}}, images)
 		for i, image := range got {

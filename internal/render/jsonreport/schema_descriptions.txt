@@ -501,6 +501,7 @@ crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
 container_crypto_policies: The crypto policies of images, and of running containers whose policy is not their image's.
 ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
+container_ssh: The OpenSSH servers and clients in images and containers, with their key exchange settings.
 openssl_configs: The configuration file of each OpenSSL found.
 container_openssl_configs: The openssl.cnf files of images and containers that change every TLS connection.
 schannel: Windows' own TLS settings; null on other systems.
@@ -734,6 +735,19 @@ host_certificates: The OpenSSH host certificates configured.
 authorized_keys: A summary of users' keys that can log in; null if not looked at.
 host_keys_unreadable: A file that could not be read, so host_keys may be incomplete.
 unreadable: A file that could not be read, so the setting is not known.
+
+== opensshreport.InContainers: An OpenSSH server or client in images or a running container.
+path: The program: its place on the machine for one in images, and in the container for a running container's.
+server: Whether it is the server, sshd, and not the client, ssh.
+version: The OpenSSH version.
+container: The running container, whose settings are not its image's; absent for one in images.
+settings: What is set for its key exchange, for each image that holds the program.
+
+== opensshreport.ContainerSetting: The key exchange setting of OpenSSH in one image or container.
+layers: The folders of the image's layers, the bottom one first; empty for a running container.
+kex_algorithms_setting: KexAlgorithms as written; absent if not set, and OpenSSH's default applies.
+set_in: The file that sets it, as the container sees it.
+not_read: Why the setting is not known; absent if it is.
 
 == opensshreport.Client: An SSH client's settings.
 software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}

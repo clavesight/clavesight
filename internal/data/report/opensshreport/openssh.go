@@ -326,6 +326,7 @@ const (
 	PartSSHDHostKey         = "sshd_host_key"                  // HostKey.Path
 	PartOpenSSHServer       = "openssh_server"                 // Server.Path
 	PartOpenSSHClient       = "openssh_client"                 // Client.Path
+	PartOpenSSHInContainers = "openssh_in_containers"          // ContainersItem
 	PartHostCertKey         = "ssh_host_certificate_key"       // HostCertificate.Path
 	PartHostCertAuthority   = "ssh_host_certificate_authority" // HostCertificate.Path
 	PartUserCA              = "ssh_user_ca"                    // AuthorityItem
@@ -347,6 +348,54 @@ func ClientItem(c Client) string {
 	return softwarereport.VersionText("OpenSSH client", c.Version) + " (" + c.Path + ")"
 }
 
+// ContainersItem names an OpenSSH program of images or a container in the findings.
+func ContainersItem(p InContainers) string {
+	name := "OpenSSH client"
+	if p.Server {
+		name = "OpenSSH server"
+	}
+	where := p.Path
+	if p.Container != "" {
+		where += " in " + p.Container
+	}
+	return softwarereport.VersionText(name, p.Version) + " (" + where + ")"
+}
+
 // AuthorityItem is a trusted certificate authority key, as judged: the file
 // that trusts it and what the key is.
 func AuthorityItem(file, key string) string { return file + ": " + key }
+
+// InContainers is an OpenSSH program in images or a container, and what is set there
+// for its key exchange. Unlike the machine's own, only that is read.
+type InContainers struct {
+	// Path is the program: its place on the machine for one in images, and in the
+	// container for a running container's.
+	Path string `json:"path"`
+
+	// Server is true for sshd, and false for ssh.
+	Server  bool   `json:"server"`
+	Version string `json:"version"`
+
+	// Container names the running container, whose settings are not its image's: they
+	// were changed there, or something is mounted over them. It is empty for images.
+	Container string `json:"container,omitempty"`
+
+	// Settings has one for each image that holds the program, as images that share it
+	// can set it up differently, and a single one for a running container.
+	Settings []ContainerSetting `json:"settings"`
+}
+
+// ContainerSetting is the key exchange setting of OpenSSH in one image or container.
+type ContainerSetting struct {
+	// Layers are the image's folders, the bottom one first; none for a running
+	// container.
+	Layers []string `json:"layers"`
+
+	// KexSetting is KexAlgorithms as written ("" if not set: the default), and
+	// KexSetIn the file it is in, as the container sees it.
+	KexSetting string `json:"kex_algorithms_setting,omitempty"`
+	KexSetIn   string `json:"set_in,omitempty"`
+
+	// NotRead says why the setting is not known.
+	NotRead string `json:"not_read,omitempty"`
+}

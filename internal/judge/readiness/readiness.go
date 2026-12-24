@@ -143,11 +143,10 @@ func containerOf(folders []hostreport.ContainerFolder, path string) string {
 	return is
 }
 
-// answerIn gives a part the answer it has in one image (PQPart.InImages). It never
-// makes ready what is not: a policy file that does not trust ML-KEM still counts.
+// answerIn gives a part the answer it has in one image (PQPart.InImages).
 func answerIn(image hostreport.ContainerImage, part hostreport.PQPart) hostreport.PQPart {
 	i := slices.IndexFunc(part.InImages, func(a hostreport.AnswerInImage) bool { return slices.Equal(a.Layers, image.Layers) })
-	if i >= 0 && part.PostQuantum == hostreport.ReadyYes {
+	if i >= 0 {
 		part.PostQuantum, part.Why = part.InImages[i].PostQuantum, part.InImages[i].Why
 	}
 	return part

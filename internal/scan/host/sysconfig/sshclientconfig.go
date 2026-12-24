@@ -34,7 +34,6 @@ package sysconfig
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -123,8 +122,12 @@ func setFirst(value, file *string, newValue, path string) {
 // ReadSSHClientConfig reads the ssh_config at path. It returns nil if there
 // is no such file.
 func ReadSSHClientConfig(root, path string) *SSHClientConfig {
+	return readSSHClientConfig(filesUnder(root), path)
+}
+
+func readSSHClientConfig(files sshFiles, path string) *SSHClientConfig {
 	config := &SSHClientConfig{Path: path, Files: []string{}}
-	err := config.read(root, path, sshBlock{everyone: true}, 0)
+	err := config.read(files, path, sshBlock{everyone: true}, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -147,8 +150,8 @@ func ReadSSHClientConfig(root, path string) *SSHClientConfig {
 
 // read reads one file. outer is the block in force where the file is
 // included. A block started in the file ends with it.
-func (c *SSHClientConfig) read(root, path string, outer sshBlock, depth int) error {
-	data, err := regularfile.Read(filepath.Join(root, path))
+func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, depth int) error {
+	data, err := regularfile.Read(files.locate(path))
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && c.Unreadable == "" {
 			c.Unreadable = path
@@ -179,7 +182,7 @@ func (c *SSHClientConfig) read(root, path string, outer sshBlock, depth int) err
 						c.UserIncludes = append(c.UserIncludes, pattern)
 						continue
 					}
-					c.include(root, pattern, block, depth)
+					c.include(files, pattern, block, depth)
 				}
 			}
 		}
@@ -262,29 +265,20 @@ func namesEveryConnection(line string) (everyone, final bool) {
 // include reads the files an Include line names, in name order. A name that
 // is not complete is under the main ssh_config's folder, whichever file holds
 // the line.
-func (c *SSHClientConfig) include(root, pattern string, block sshBlock, depth int) {
+func (c *SSHClientConfig) include(files sshFiles, pattern string, block sshBlock, depth int) {
 	// Windows' own ssh_config writes its folder this way.
 	pattern = strings.Replace(pattern, "__PROGRAMDATA__", filepath.Dir(filepath.Dir(c.Path)), 1)
 	if !filepath.IsAbs(pattern) && !strings.HasPrefix(pattern, "/") {
 		pattern = filepath.Join(filepath.Dir(c.Path), pattern)
 	}
-	// A folder that cannot be listed would otherwise look empty.
-	parent := filepath.Dir(pattern)
-	if _, err := os.ReadDir(filepath.Join(root, parent)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		if c.Unreadable == "" {
-			c.Unreadable = parent
-		}
-		return
-	}
-	matches, err := filepath.Glob(filepath.Join(root, pattern))
+	matches, err := files.match(pattern)
 	if err != nil {
+		if c.Unreadable == "" {
+			c.Unreadable = filepath.Dir(pattern)
+		}
 		return
 	}
-	for _, match := range matches {
-		path := match
-		if root != "" && root != "/" {
-			path = "/" + strings.TrimPrefix(filepath.ToSlash(strings.TrimPrefix(match, filepath.Clean(root))), "/")
-		}
-		c.read(root, path, block, depth+1)
+	for _, path := range matches {
+		c.read(files, path, block, depth+1)
 	}
 }

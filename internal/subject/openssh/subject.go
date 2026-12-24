@@ -7,7 +7,8 @@
 // judging them, its readiness part, the CLIENT SETTINGS section of the
 // report and its CBOM component (this file). The server's is in
 // server.go (reading), authorizedkeys.go (the keys that can log in) and
-// server_subject.go (judging, the section, the CBOM component). shared.go
+// server_subject.go (judging, the section, the CBOM component). Both programs in
+// images and containers are in containers.go. shared.go
 // holds what both use.
 package openssh
 
@@ -120,11 +121,16 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 // exchanges the policy file does not trust is judged by those, so that the
 // verdict says which.
 func primitivesOf(report *hostreport.Report, path, pq, noPQ string) []string {
+	return primitivesOfItem(report, path, "", pq, noPQ)
+}
+
+// primitivesOfItem is primitivesOf for a path that is in a container, which item names.
+func primitivesOfItem(report *hostreport.Report, path, item, pq, noPQ string) []string {
 	if report.PQReadiness == nil {
 		return nil
 	}
 	for _, part := range report.PQReadiness.Parts {
-		if part.Protocol != hostreport.AnswerSSH || part.Path != path {
+		if part.Protocol != hostreport.AnswerSSH || part.Path != path || part.Item != item {
 			continue
 		}
 		switch {
