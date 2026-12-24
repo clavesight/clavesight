@@ -36,11 +36,9 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-var _ subject.Searcher = Finder{}
-
 // Search starts the libraries' part of a disk search, knowing the libraries
 // already found in the usual places.
-func (Finder) Search(report *hostreport.Report, root string, found subject.Found) subject.Search {
+func (Collector) Search(report *hostreport.Report, root string, found subject.Found) subject.Search {
 	if libfiles.Uses32BitView() {
 		report.Notes = append(report.Notes,
 			"This is the 32-bit Clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")

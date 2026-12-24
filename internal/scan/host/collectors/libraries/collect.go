@@ -1,3 +1,7 @@
+// Package libraries finds the cryptography libraries: in the system's library folders
+// (this file), and by the disk search (search.go), which also works out what needs each
+// and whether its TLS is used (tlsuse.go). owners.go asks which package each is from.
+// What a library can do is worked out from the report, by package subject/libraries.
 package libraries
 
 // The libraries in the usual places: the system's library folders (package
@@ -7,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
@@ -16,7 +21,16 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-var _ subject.Collecting = Finder{}
+// Collector finds the libraries. It holds nothing.
+type Collector struct{}
+
+var (
+	_ subject.Collecting = Collector{}
+	_ subject.Searcher   = Collector{}
+	_ subject.Filed      = Collector{}
+	_ subject.Folders    = Collector{}
+	_ subject.Owning     = Collector{}
+)
 
 // ReadsFolders says whether this system's library folders are searched yet:
 // Linux, FreeBSD and Windows. macOS comes in a later phase.
@@ -27,7 +41,7 @@ func ReadsFolders() bool {
 // Collect finds the libraries in the system's library folders, then reads the
 // openssl.cnf of each OpenSSL among them. The machine's FIPS mode must be in
 // the report already.
-func (Finder) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
+func (Collector) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	if !ReadsFolders() {
 		report.Notes = append(report.Notes, // only macOS, of the systems Clavesight is built for
 			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on macOS (the disk search covers every system).")
@@ -121,4 +135,34 @@ func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLF
 		})
 		report.Problems = append(report.Problems, config.Unread...)
 	}
+}
+
+// Files are the libraries' paths, which the search tells containers and
+// running programs about.
+func (Collector) Files(report *hostreport.Report) []string {
+	paths := []string{}
+	for _, l := range report.Libraries {
+		if l.Path != "" {
+			paths = append(paths, l.Path)
+		}
+	}
+	return paths
+}
+
+// Folders are the Erlangs whose TLS was found: anything in one that a running
+// program uses means that Erlang is running (see erlangStacks in
+// package subject/libraries).
+func (Collector) Folders(report *hostreport.Report) []string {
+	folders := []string{}
+	for _, l := range report.Libraries {
+		if l.Name == catalogue.ErlangTLS {
+			folders = append(folders, softwarereport.ErlangFolder(l.Path))
+		}
+	}
+	return folders
+}
+
+// EvidenceOf is what was seen in a library's file, in the report's form.
+func EvidenceOf(f libfiles.Found) softwarereport.LibraryEvidence {
+	return softwarereport.LibraryEvidence{LookedFor: orEmpty(f.LookedFor), FoundInFile: orEmpty(f.FoundInFile), BuiltWith: orEmpty(f.BuiltWith)}
 }

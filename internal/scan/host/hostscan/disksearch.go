@@ -6,7 +6,7 @@ package hostscan
 //
 //   - library file names, OpenSSL built into Node.js or Python's
 //     cryptography package, and what is built into any program (package
-//     subject/libraries, with the rest of the finders that take part in the
+//     collectors/libraries, with the rest of the finders that take part in the
 //     search: subject.Searcher);
 //   - "java" or "java.exe" in a "bin" folder: a Java installation
 //     (package java), such as one bundled inside an application;

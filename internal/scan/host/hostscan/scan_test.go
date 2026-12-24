@@ -21,7 +21,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -124,7 +124,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the sample is a Linux machine; a Windows build also reads this machine's registry and certificate stores")
 	}
-	if !libsubject.ReadsFolders() {
+	if !libraries.ReadsFolders() {
 		t.Skip("library folders are not searched on " + runtime.GOOS)
 	}
 	root := t.TempDir()
@@ -273,7 +273,7 @@ func TestScanSampleDiskSearch(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the sample is a Linux machine; on Windows the disk search looks at whole drives")
 	}
-	if !libsubject.ReadsFolders() {
+	if !libraries.ReadsFolders() {
 		t.Skip("the sample layout is a Linux one")
 	}
 	root := t.TempDir()

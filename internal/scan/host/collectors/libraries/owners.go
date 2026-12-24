@@ -13,12 +13,10 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-var _ subject.Owning = Finder{}
-
 // FindOwners asks the package manager which package each library came from,
 // and gives the names of the packages that own one. A library no package
 // owns is marked, for the report's PATH column.
-func (Finder) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) []string {
+func (Collector) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) []string {
 	names := []string{}
 	for i := range report.Libraries {
 		library := &report.Libraries[i]
