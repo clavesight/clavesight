@@ -7,10 +7,7 @@ package serviceconf
 //
 // Tried 2026-12-24 with Prosody 13.0 (AlmaLinux 10) and ejabberd 26.12 (its image).
 
-import (
-	"slices"
-	"strings"
-)
+import "slices"
 
 // The ports of XMPP. Only these are given names: a chat server on another port is
 // not connected to, as neither the port nor the program ("lua", "beam.smp") says
@@ -19,10 +16,6 @@ var (
 	xmppClientPorts = []int{5222, 5223} // 5223 is TLS from the first byte
 	xmppServerPorts = []int{5269}
 )
-
-// ejabberdFiles are the settings of the distributions' packages, of ejabberd's own
-// installer and image, and of FreeBSD's package.
-var ejabberdFiles = []string{"/etc/ejabberd/ejabberd.yml", "/opt/ejabberd/conf/ejabberd.yml", "/usr/local/etc/ejabberd/ejabberd.yml"}
 
 // chatSites gives the domains for each XMPP port.
 func chatSites(root string) []site {
@@ -33,10 +26,8 @@ func chatSites(root string) []site {
 			site{ports: xmppClientPorts, names: domains},
 			site{ports: xmppServerPorts, names: slices.Concat(domains, components)})
 	}
-	for _, file := range ejabberdFiles {
-		if text, ok := proxyFile(root, file); ok {
-			sites = append(sites, site{ports: slices.Concat(xmppClientPorts, xmppServerPorts), names: ejabberdDomains(text)})
-		}
+	for _, config := range EjabberdConfigs(root) {
+		sites = append(sites, site{ports: slices.Concat(xmppClientPorts, xmppServerPorts), names: config.domains()})
 	}
 	return slices.DeleteFunc(sites, func(s site) bool { return len(s.names) == 0 })
 }
@@ -72,38 +63,4 @@ func prosodyDomains(config *Config) (domains, components []string) {
 		}
 	}
 	return domains, components
-}
-
-// ejabberdDomains gives the "hosts" of an ejabberd.yml. One may be the name of a
-// macro, defined in the same file:
-//
-//	define_macro:
-//	  HOST: example.com
-//	hosts:
-//	  - HOST
-//
-// A macro can also be written "@HOST@", inside a longer name too.
-func ejabberdDomains(text string) []string {
-	names := []string{}
-	macros := map[string]string{}
-	for _, s := range yamlSettings(text) {
-		switch {
-		case s.unread:
-		case len(s.keys) == 1 && s.keys[0] == "hosts":
-			names = append(names, s.values...)
-		case len(s.keys) == 2 && s.keys[0] == "define_macro" && len(s.values) == 1:
-			macros[s.keys[1]] = s.values[0]
-		}
-	}
-	for i, name := range names {
-		if value, is := macros[name]; is {
-			names[i] = value
-			continue
-		}
-		for macro, value := range macros {
-			names[i] = strings.ReplaceAll(names[i], "@"+macro+"@", value)
-		}
-	}
-	// What is left is a macro set elsewhere, such as in the environment.
-	return slices.DeleteFunc(names, func(name string) bool { return strings.Contains(name, "@") })
 }

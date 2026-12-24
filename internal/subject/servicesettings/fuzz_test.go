@@ -29,10 +29,10 @@ func FuzzRead(f *testing.F) {
 		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf",
 		"/etc/caddy/Caddyfile", "/etc/traefik/traefik.yml", "/etc/traefik/dynamic/a.toml", "/etc/envoy/envoy.yaml",
 		"/etc/mongod.conf", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/a.conf",
-		"/etc/prosody/prosody.cfg.lua", "/etc/samba/smb.conf", "/etc/cups/cupsd.conf"}
+		"/etc/prosody/prosody.cfg.lua", "/etc/ejabberd/ejabberd.yml", "/etc/samba/smb.conf", "/etc/cups/cupsd.conf"}
 	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
 		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel",
-		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy", "mongod", "rabbitmq-server", "prosody", "samba", "cupsd"}
+		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy", "mongod", "rabbitmq-server", "prosody", "ejabberdctl", "samba", "cupsd"}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		for _, program := range programs {

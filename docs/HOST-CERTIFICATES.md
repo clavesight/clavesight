@@ -302,7 +302,7 @@ an RSA key, so such a key is judged as RSA alone.
 ### Services whose settings are read for certificates
 
 Clavesight reads the settings of nginx, Apache, Postfix, Dovecot, HAProxy, OpenVPN,
-PostgreSQL, MariaDB, MySQL, Exim, OpenLDAP, Prosody, Cockpit, coturn, Mosquitto,
+PostgreSQL, MariaDB, MySQL, Exim, OpenLDAP, Prosody, ejabberd, Cockpit, coturn, Mosquitto,
 vsftpd, ProFTPD, Samba, Squid, stunnel, lighttpd, Redis, Valkey, MongoDB,
 RabbitMQ, Caddy, Traefik and Envoy. For Caddy, that includes the certificates it gets by itself. On Windows, it reads
 those of Remote Desktop, IIS and other users of HTTP.sys.
