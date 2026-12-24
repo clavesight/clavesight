@@ -19,7 +19,7 @@ func TestEnvironmentIsReadOnlyWhenWanted(t *testing.T) {
 	}
 	read := func(program string, files ...string) Process {
 		process := Process{Program: "/usr/bin/tool", Files: files}
-		describeStart(&process, program, nil, linuxEnvironment(folder), false, "/srv/app", testSettings)
+		describeStart(&process, program, func() []string { return nil }, linuxEnvironment(folder), false, "/srv/app", testSettings)
 		return process
 	}
 	if p := read("/none/exe"); len(p.Settings) != 0 {

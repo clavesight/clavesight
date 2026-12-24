@@ -74,11 +74,22 @@ func TestListenStopped(t *testing.T) {
 	if err := self.Signal(os.Interrupt); err != nil {
 		t.Skipf("no Ctrl-C can be sent here: %v", err)
 	}
+	// Each one is waited for: a late one would stop the next listener as soon
+	// as it starts.
+	arrived := func() {
+		select {
+		case <-caught:
+		case <-time.After(10 * time.Second):
+			t.Error("a Ctrl-C did not arrive")
+		}
+	}
+	arrived()
 
 	for clients, want := range map[int]string{0: "No client connected, so there is nothing to report.", 1: "Client 1: 127.0.0.1 port "} {
 		address := freeAddress(t)
-		ended := make(chan struct{})
+		ended, sent := make(chan struct{}), make(chan struct{})
 		go func() {
+			defer close(sent)
 			connectClients(address, clients)
 			// Until it stops: the first may come before it listens for them.
 			for {
@@ -86,12 +97,15 @@ func TestListenStopped(t *testing.T) {
 				case <-ended:
 					return
 				case <-time.After(300 * time.Millisecond):
-					_ = self.Signal(os.Interrupt)
+					if self.Signal(os.Interrupt) == nil {
+						arrived()
+					}
 				}
 			}
 		}()
 		o := runAll(t, "listen", address, "--count", "0", "--format", "html", "--no-save")
 		close(ended)
+		<-sent
 		if o.code != 0 {
 			t.Errorf("%d clients: exit code %d", clients, o.code)
 		}

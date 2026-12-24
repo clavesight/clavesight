@@ -132,7 +132,7 @@ var offered = map[string]map[string][]string{
 		"winhttp":              {"Stacked"},
 		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
-		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
+		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring", "Started"},
 		"openssl-settings":     {"Described", "Showing", "Stacked", "Tabled", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "AfterRunning", "Pathed", "Showing", "Answering"},
@@ -193,7 +193,11 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 	add := func(s any) {
 		if started, ok := s.(subject.Started); ok {
 			for _, setting := range started.StartSettings() {
-				got = append(got, setting.Name+" from "+strings.Join(setting.Variables, ", "))
+				from := setting.Variables
+				if setting.Arguments {
+					from = append([]string{"the command line"}, from...)
+				}
+				got = append(got, setting.Name+" from "+strings.Join(from, ", "))
 			}
 		}
 	}
@@ -204,11 +208,14 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		add(host)
 	}
 	want := []string{
-		"jdk.tls.namedGroups from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
-		"jdk.tls.client.protocols from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
-		"jdk.tls.server.protocols from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
-		"java.security.properties from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"jdk.tls.namedGroups from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"jdk.tls.client.protocols from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"jdk.tls.server.protocols from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"java.security.properties from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"GODEBUG from GODEBUG",
+		"configFile from the command line", // this and the next two are Traefik's
+		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
+		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
 		"OPENSSL_CONF from OPENSSL_CONF",
 	}
 	if !slices.Equal(got, want) {

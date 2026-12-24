@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 )
 
 // readCommand splits a command line at its zero bytes, stops at its limit,
@@ -34,7 +36,7 @@ func TestReadCommand(t *testing.T) {
 // ReadContainer lists those who share a process's view of the file system.
 // The test asks about its own parent, so it needs no container.
 func TestReadContainer(t *testing.T) {
-	result, err := ReadContainer(os.Getppid())
+	result, err := ReadContainer(os.Getppid(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +68,7 @@ func TestReadContainerOnly(t *testing.T) {
 		"10/ns/mnt": "->mnt:[1]", "10/exe": "->/usr/sbin/sshd", "10/maps": mapped("/usr/sbin/sshd"),
 		"11/exe": "->/unknown", "11/maps": mapped("/unknown"),
 	})
-	result, err := readContainer(proc, 7, 9)
+	result, err := readContainer(proc, 7, 9, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,10 +80,36 @@ func TestReadContainerOnly(t *testing.T) {
 	if !slices.Equal(got, []string{"/srv [443]", "/worker []"}) {
 		t.Errorf("got %q", got)
 	}
-	if result, err := readContainer(proc, 99, 9); err != nil || len(result.Processes) != 0 {
+	if result, err := readContainer(proc, 99, 9, nil); err != nil || len(result.Processes) != 0 {
 		t.Errorf("a container that has ended: %+v %v", result, err)
 	}
-	if _, err := readContainer(proc+"/gone", 7, 9); err == nil {
+	if _, err := readContainer(proc+"/gone", 7, 9, nil); err == nil {
 		t.Error("no /proc: no error")
+	}
+}
+
+// A setting that can be on the command line gets it for any program, in a
+// container too, and nothing else of it is kept.
+func TestReadContainerSettings(t *testing.T) {
+	proc := fakeProc(t, map[string]string{
+		"7/ns/mnt": "->mnt:[7]", "7/exe": "->/proxy", "7/maps": mapped("/proxy"), "7/cmdline": "/proxy\x00--file=/a.yml\x00--password=hunter2\x00",
+		"8/ns/mnt": "->mnt:[7]", "8/exe": "->/worker", "8/maps": mapped("/worker"), "8/cmdline": "/worker\x00--file=/b.yml\x00",
+	})
+	settings := []StartSetting{{Name: "file", Arguments: true,
+		UsedBy: func(p processreport.Program) bool { return p.Name == "proxy" },
+		Value: func(s processreport.Start) string {
+			return strings.TrimPrefix(s.Arguments[1], "--file=")
+		}}}
+	result, err := readContainer(proc, 7, 9, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, process := range result.Processes {
+		got = append(got, process.Program+" "+fmt.Sprint(process.Settings))
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"/proxy map[file:/a.yml]", "/worker map[]"}) {
+		t.Errorf("got %q", got)
 	}
 }

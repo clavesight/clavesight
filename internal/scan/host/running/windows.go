@@ -69,7 +69,7 @@ func Read(settings []StartSetting) (Result, error) {
 		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
 		// Settings it was started with that override files (start.go). The
 		// folder it was started in is not read.
-		describeStart(&process, files[0], javaArguments(pid, process), windowsEnvironment(pid), true, "", settings)
+		describeStart(&process, files[0], func() []string { return javaArguments(pid, process) }, windowsEnvironment(pid), true, "", settings)
 		result.Processes = append(result.Processes, process)
 	}
 	return result, nil
@@ -195,7 +195,7 @@ func tableRows(call *windows.LazyProc, family, class, rowSize int) [][]byte {
 }
 
 // ReadContainer is not supported on this system.
-func ReadContainer(init int) (Result, error) { return Result{}, ErrNotSupported }
+func ReadContainer(int, []StartSetting) (Result, error) { return Result{}, ErrNotSupported }
 
 // javaProgram says which Java web server or application a listening program
 // is, and its home folder, or "" if it is not one that is recognised. Only a

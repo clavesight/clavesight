@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 func expect(t *testing.T, name string, files map[string]string, want ...string) {
@@ -84,7 +85,11 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 		for _, setting := range everyKind() {
 			setting.Service = s.names[0]
 			_, fix := s.restriction(setting, nil)
-			if strings.Contains(fix, "MLKEM") && !strings.Contains(fix, "3.5") {
+			needs := "3.5" // OpenSSL's version, and by chance Traefik's
+			if setting.Service == serviceconf.Caddy.Name {
+				needs = "2.10"
+			}
+			if strings.Contains(strings.ToUpper(fix), "MLKEM") && !strings.Contains(fix, needs) {
 				t.Errorf("%s %s: %q", setting.Service, setting.Name, fix)
 			}
 		}
@@ -96,7 +101,7 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 func everyKind() []servicereport.Setting {
 	found := []servicereport.Setting{}
 	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
-		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", postfixCurves} {
+		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "curvePreferences", postfixCurves} {
 		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
 			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
 		}

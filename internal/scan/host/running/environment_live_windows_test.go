@@ -6,6 +6,6 @@ package running
 // the test.
 func readProcessMode(pid int, program string) (string, bool) {
 	process := Process{Program: program}
-	describeStart(&process, program, nil, windowsEnvironment(uint32(pid)), true, "", testSettings)
+	describeStart(&process, program, func() []string { return nil }, windowsEnvironment(uint32(pid)), true, "", testSettings)
 	return process.Settings["MODE"], process.EnvironmentUnread
 }

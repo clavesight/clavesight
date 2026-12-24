@@ -1003,6 +1003,7 @@ value: Its value.
 version: The service's version, where the meaning depends on it.
 default: Whether the setting is not in the file, so value is the service's default.
 local_only: Whether the service takes connections from this machine only.
+container: The running container the service is in, whose own file this is; absent for a service of the machine itself.
 
 == trustreport.Store: A list of trusted certificate authorities.
 kind: Whose list it is. {system|OpenSSL CA file|OpenSSL CA folder|Java cacerts|Java jssecacerts|application CA bundle}

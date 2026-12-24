@@ -5171,6 +5171,10 @@
     "servicereport.Setting": {
       "description": "A TLS setting of an installed service.",
       "properties": {
+        "container": {
+          "description": "The running container the service is in, whose own file this is; absent for a service of the machine itself.",
+          "type": "string"
+        },
         "default": {
           "description": "Whether the setting is not in the file, so value is the service's default.",
           "type": "boolean"

@@ -147,7 +147,12 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			// them would not help.
 		} else if answer.Answer == hostreport.ReadyNo && s.Container != "" {
 			// The libraries and settings compared are the machine's own.
-			why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
+			// Only a Traefik's settings are read there.
+			if lines := settingLines(report, s.service); lines != "" {
+				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
+			} else {
+				why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
+			}
 		} else if answer.Answer == hostreport.ReadyNo {
 			why += ". " + cause(report, s.service, parts)
 			if lines := settingLines(report, s.service); lines != "" {
@@ -231,7 +236,7 @@ func settingLines(report *hostreport.Report, s servicereport.Service) string {
 	for _, r := range servicesettings.Restrictions(report) {
 		// A layout may give a program with its folder ("postfix/master");
 		// a running one is named by its file alone.
-		if r.Counts() && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, path.Base(p)) }) {
+		if r.Counts() && r.Setting.Container == s.Container && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, path.Base(p)) }) {
 			lines = append(lines, servicesettings.SettingName(r.Setting)+" at "+servicesettings.Where(r.Setting)+": to fix, "+r.Fix)
 		}
 	}

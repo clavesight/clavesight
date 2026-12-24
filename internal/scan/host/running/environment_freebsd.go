@@ -28,5 +28,5 @@ func freebsdEnvironment(pid int) environmentOpener {
 // describeFreeBSD fills in the settings a process was started with. The folder it was
 // started in is not read, so relative file names stay as they are.
 func describeFreeBSD(pid int, process *Process, arguments []string, settings []StartSetting) {
-	describeStart(process, process.Program, arguments, freebsdEnvironment(pid), false, "", settings)
+	describeStart(process, process.Program, func() []string { return arguments }, freebsdEnvironment(pid), false, "", settings)
 }

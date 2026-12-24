@@ -102,7 +102,7 @@ TLS
                        'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
           In use by:   postgres; listening on 5432
 
-    Settings (5 holding back post-quantum key exchange, 6 with no effect seen)
+    Settings (6 holding back post-quantum key exchange, 7 with no effect seen)
       These settings were read from the configuration of each installed service. A setting that is not
       listed is left to the TLS library, unless a row says the service has its own default.
       NAME                                    FOR  POST-QUANTUM
@@ -118,6 +118,11 @@ TLS
                    TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
                    server may not start)
           Path:    /etc/nginx/sites/new
+      Caddy setting `curves`                  TLS  not ready
+          Reason:  Line 4 (`curves x25519`) allows no ML-KEM group.
+                   To fix: remove the line, or add `x25519mlkem768` to it if Caddy is 2.10 or later (an
+                   older one does not start with that name)
+          Path:    /etc/caddy/Caddyfile
       HAProxy setting `bind no-tlsv13`        TLS  not ready
           Reason:  Line 8 (`bind no-tlsv13 (on)`) switches TLS 1.3 off, which post-quantum key exchange
                    needs.
@@ -137,6 +142,9 @@ TLS
       nginx setting `ssl_protocols`           TLS  no effect seen
           Reason:  Line 6 (`ssl_protocols TLSv1.2 TLSv1.3`): nothing seen that holds it back
           Path:    /etc/nginx/sites/new
+      Dovecot setting `ssl_min_protocol`      TLS  no effect seen
+          Reason:  Line 11 (`ssl_min_protocol TLSv1.2`): nothing seen that holds it back
+          Path:    /etc/dovecot/dovecot.conf
       HAProxy setting `bind curves`           TLS  no effect seen
           Reason:  Line 8 (`bind curves X25519MLKEM768:X25519`): nothing seen that holds it back
           Path:    /etc/haproxy/haproxy.cfg

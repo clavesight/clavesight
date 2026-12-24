@@ -107,7 +107,8 @@ variables and IP addresses cannot be sent, and are listed as skipped.
 
 On Linux, as root, Clavesight checks the services in running containers too,
 with their own settings files. They are marked "in *container*". The cause of
-a problem is not worked out for them.
+a problem is worked out only for Traefik, whose TLS options Clavesight reads in
+running containers, with or without `--probe-services`.
 
 A container usually has a network of its own. Clavesight connects to its
 services from inside that network, not from the machine's own:
@@ -204,6 +205,8 @@ These are read on Linux and FreeBSD, whether or not the service is running:
 | Squid | `options`, `tls-dh`, `tls-min-version` and `cipher` on `https_port` lines, and on `http_port` lines with `ssl-bump` |
 | Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
 | coturn | `ec-curve-name`, `cipher-list` |
+| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
+| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -216,7 +219,14 @@ Clavesight read the setting and found nothing wrong.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
 know the name, and some servers then do not start. Where the fix offers to
-remove the line instead, that is the safe choice.
+remove the line instead, that is the safe choice. Caddy and Traefik do not use
+OpenSSL: they know the name from Caddy 2.10 and Traefik 3.5.
+
+**Traefik can be told where its settings are when it starts,** as is usual in a
+container. Clavesight follows `--configFile`, `--providers.file.directory` and
+`--providers.file.filename`, and the variables `TRAEFIK_PROVIDERS_FILE_DIRECTORY`
+and `TRAEFIK_PROVIDERS_FILE_FILENAME`. Traefik has to be running, and Clavesight
+has to run as root to see another user's.
 
 ### Exceptions to know
 
@@ -273,8 +283,8 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.
-- **Some sites are not found:** from Traefik's Docker labels or Kubernetes
-  resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
+- **Some sites are not found:** from Traefik's Docker labels, command line or
+  Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.
 - **A port open only inside a container** is not checked.
 

@@ -16,14 +16,18 @@ func FuzzRead(f *testing.F) {
 	f.Add("curves = X\n[a]\naccept = :1\noptions = -NO_\n[\nconfig = MaxProtocol:\nclient = yes\ntls-version-max\n")
 	f.Add("ssl.engine=\"enable\"\nssl.openssl.ssl-conf-cmd=(\"Protocol\"=>\"-\",\"x\"\nserver.bind=\"\"\n")
 	f.Add("https_port\nhttps_port : options tls-dh=:\ntls-port 1\nbind -\ntls-protocols\ncert\nec-curve-name\nlistening-ip\n")
+	f.Add("{\n default_bind localhost\n}\na {\n tls {\n curves\n protocols x\n protocols tls1.2 tls1.2\n }\n}\ntls {\nbind\n}\n")
+	f.Add("tls:\n  options:\n    a:\n      curvePreferences:\n      - X\n      maxVersion: [\n- - a: b\n\"x: y\n---\n")
+	f.Add("[tls.options.\"a.b\"]\ncurvePreferences = [\n\"X\", #\n]\n[[x]]\n= [\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
 		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",
 		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf", "/etc/lighttpd/lighttpd.conf", "/etc/squid/squid.conf",
-		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf"}
+		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf",
+		"/etc/caddy/Caddyfile", "/etc/traefik/traefik.yml", "/etc/traefik/dynamic/a.toml"}
 	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
 		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel",
-		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver"}
+		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik"}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		for _, program := range programs {
@@ -50,6 +54,8 @@ func FuzzJudge(f *testing.F) {
 	f.Add("OpenVPN", "tls-version-min", "", "")
 	f.Add("lighttpd", "ssl.openssl.ssl-conf-cmd", "Protocol", "")
 	f.Add("Squid", "https_port tls-dh", ":", "")
+	f.Add("Caddy", "protocols", "tls1.2 {", "")
+	f.Add("Traefik", "maxVersion", "{{", "")
 	f.Fuzz(func(t *testing.T, service, name, value, version string) {
 		s := servicereport.Setting{Service: service, Name: name, Value: value, Version: version}
 		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{s}}
