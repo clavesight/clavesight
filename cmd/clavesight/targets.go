@@ -29,8 +29,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
-	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/util/crash"
 	"github.com/clavesight/clavesight/internal/util/textfile"
 )

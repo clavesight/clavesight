@@ -3,7 +3,7 @@ package vncreport
 import "fmt"
 
 // The table of VNC security types: the numbers a server sends, what each is
-// called and its building blocks. The vncscan package reads the numbers
+// called and its building blocks. The scanner (scan/protocols/vnc) reads the numbers
 // from the server and uses DescribeType and DescribeSubtype to report them;
 // the policy uses AllAlgorithmNames to check a policy file's names.
 

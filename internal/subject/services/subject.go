@@ -4,7 +4,7 @@
 // switch post-quantum key exchange off, and only asking it shows that.
 //
 // It is filled only when asked for (--probe-services): the host scan connects
-// to the ports this package chooses (targets.go; hostscan/services.go).
+// to the ports its collector chooses (scan/host/collectors/services).
 // Here the results are turned into readiness parts, each saying what stops a
 // service that is not ready, judged by the policy, and drawn.
 package services
@@ -37,7 +37,6 @@ type Subject struct{}
 
 var (
 	_ subject.Host       = Subject{}
-	_ subject.Probing    = Subject{}
 	_ subject.Concluding = Subject{}
 	_ subject.Showing    = Subject{}
 )

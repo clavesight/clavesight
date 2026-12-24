@@ -24,16 +24,6 @@ func (s scannedServer) Greeting() string   { return s.greeting }
 func (s scannedServer) Ports() []string    { return s.tcp }
 func (s scannedServer) UDPPorts() []string { return s.udp }
 
-type madeUpCarrier struct {
-	Carrier
-	name            string
-	fallback, probe []string
-}
-
-func (c madeUpCarrier) Protocol() string        { return c.name }
-func (c madeUpCarrier) FallbackPorts() []string { return c.fallback }
-func (c madeUpCarrier) ProbePorts() []string    { return c.probe }
-
 type madeUpHost struct {
 	Host
 	answer MachineAnswer
@@ -47,19 +37,12 @@ func TestFindingByPort(t *testing.T) {
 	set := Set{
 		Servers: []Server{plainServer{}, scannedServer{name: "quiet", udp: []string{"500", "4500"}},
 			scannedServer{name: "loud", greeting: "HELLO ", tcp: []string{"5900", "5901"}}},
-		Carriers: []Carrier{madeUpCarrier{name: "first", fallback: []string{"443"}}, madeUpCarrier{name: "second", fallback: []string{"4433"}, probe: []string{"1194"}}},
 	}
 	protocol := func(s Scannable) string {
 		if s == nil {
 			return ""
 		}
 		return s.Protocol()
-	}
-	carrier := func(c Carrier) string {
-		if c == nil {
-			return ""
-		}
-		return c.Protocol()
 	}
 	for _, c := range []struct{ what, got, want string }{
 		{"by name", protocol(set.Scannable("loud")), "loud"},
@@ -71,11 +54,6 @@ func TestFindingByPort(t *testing.T) {
 		{"greeting", protocol(set.ScannableByGreeting("HELLO there")), "loud"},
 		{"another greeting", protocol(set.ScannableByGreeting("220 mail")), ""},
 		{"no greeting", protocol(set.ScannableByGreeting("")), ""},
-		{"carrier by name", carrier(set.Carrier("second")), "second"},
-		{"fallback 4433", carrier(set.CarrierOnFallbackPort("4433")), "second"},
-		{"fallback 1194", carrier(set.CarrierOnFallbackPort("1194")), ""},
-		{"probe 1194", carrier(set.CarrierOnProbePort("1194")), "second"},
-		{"probe 443", carrier(set.CarrierOnProbePort("443")), ""},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %q, want %q", c.what, c.got, c.want)

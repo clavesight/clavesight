@@ -1,7 +1,9 @@
+// Package vnc is VNC (remote desktop) as a subject.
 package vnc
 
 // This file makes VNC a subject (see package subject): everything about VNC
-// except how a report is laid out is here. The scan itself is in scan.go.
+// except how a report is laid out is here. The scan itself is in package
+// scan/protocols/vnc.
 //
 // A VNC server's report has two parts: the VNC one (its security types) and,
 // if it offers TLS (VeNCrypt), a TLS one, which the TLS subject knows how to
@@ -60,11 +62,6 @@ func (Subject) Ports() []string {
 	return []string{"5900", "5901", "5902", "5903", "5904", "5905", "5906", "5907", "5908", "5909"}
 }
 
-func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
-	report.VNC, report.TLS = s.Scan()
-}
-
 // Judge classifies each security type. A type with no building blocks
 // (VeNCrypt with a certificate) is judged by the TLS scan, which the TLS
 // subject judges.
@@ -80,18 +77,6 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	}
 }
 
-// usesScannedTLS says whether a VNC security type is protected by the TLS
-// the scan examined: VeNCrypt itself (a wrapper around its subtypes) and
-// its subtypes with a certificate (260 to 262). The VeNCrypt markers 116
-// and 117 of UltraVNC are not ways in at all.
-func usesScannedTLS(t vncreport.TypeReport) bool {
-	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
-}
-
-// subtypesProblem starts the problem recorded when a server has VeNCrypt but
-// its subtypes could not be listed. tlsNotRead looks for it.
-const subtypesProblem = "could not list the VeNCrypt subtypes"
-
 // tlsNotRead is why nothing is known of the TLS a server offers, or "" if the
 // scan read it or there is none to read. That TLS may have post-quantum key
 // exchange, so the answer is then "unknown", not "no". The summary and the
@@ -103,9 +88,9 @@ func tlsNotRead(report *netreport.Server) string {
 	switch {
 	case report.TLS != nil:
 		return ""
-	case slices.ContainsFunc(report.VNC.SecurityTypes, func(t vncreport.TypeReport) bool { return t.Subtype && usesScannedTLS(t) }):
+	case slices.ContainsFunc(report.VNC.SecurityTypes, func(t vncreport.TypeReport) bool { return t.Subtype && vncreport.UsesScannedTLS(t) }):
 		return "it offers TLS, but the TLS handshake failed"
-	case slices.ContainsFunc(report.VNC.Problems, func(problem string) bool { return strings.HasPrefix(problem, subtypesProblem) }):
+	case slices.ContainsFunc(report.VNC.Problems, func(problem string) bool { return strings.HasPrefix(problem, vncreport.SubtypesProblem) }):
 		return "it offers VeNCrypt, but its types could not be listed"
 	}
 	return ""
@@ -127,24 +112,10 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
 	}
 	others := [][]string{}
-	for _, t := range otherWays(report.VNC.SecurityTypes) {
+	for _, t := range vncreport.OtherWays(report.VNC.SecurityTypes) {
 		others = append(others, t.Primitives)
 	}
 	return tlsanswer.SummariseWith(report.Trust, report.TLS, others)
-}
-
-// otherWays gives the security types that are a way in without the TLS the
-// scan examined. The summary and the readiness answer both use it, so they
-// cannot disagree.
-func otherWays(types []vncreport.TypeReport) []vncreport.TypeReport {
-	others := []vncreport.TypeReport{}
-	for _, t := range types {
-		marker := !t.Subtype && (t.ID == 116 || t.ID == 117)
-		if !usesScannedTLS(t) && !marker {
-			others = append(others, t)
-		}
-	}
-	return others
 }
 
 // Readiness answers for a VNC server. Only its TLS types can use
@@ -162,7 +133,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	}
 	answered := tlsanswer.Answer(report.Trust, report.TLS)
 	others := []string{}
-	for _, t := range otherWays(types) {
+	for _, t := range vncreport.OtherWays(types) {
 		others = append(others, t.Name)
 	}
 	if answered.Answer == hostreport.ReadyYes && len(others) > 0 {
@@ -205,9 +176,9 @@ func (s Subject) Draw(report *netreport.Server, v *judgement.Report, all subject
 		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
 		// the TLS scan; anything else without a verdict is not assessed.
 		verdict := d.NotAssessed("")
-		if usesScannedTLS(t) && tlsReport == nil {
+		if vncreport.UsesScannedTLS(t) && tlsReport == nil {
 			verdict = d.NotAssessed("its TLS was not read")
-		} else if usesScannedTLS(t) {
+		} else if vncreport.UsesScannedTLS(t) {
 			verdict = "see the TLS sections below"
 		}
 		if judged := v.Of(vncreport.PartSecurityType, t.Name); judged.Classification != "" {

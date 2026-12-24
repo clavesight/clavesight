@@ -8,6 +8,7 @@
 //
 // A collector may also take part in the disk search (subject.Recogniser,
 // subject.Searcher), be told what is running (subject.AfterRunning, subject.Started),
+// say which ports to connect to (subject.Probing),
 // or say which files are its own and take the packages that own them (subject.Filed,
 // subject.Folders, subject.Owned, subject.Owning): the scan asks what Asked gives.
 //
@@ -31,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/opensslsettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/schannel"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/services"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/servicesettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/signingkeys"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
@@ -50,6 +52,7 @@ import (
 	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
 	opensslsettingssubject "github.com/clavesight/clavesight/internal/subject/opensslsettings"
 	schannelsubject "github.com/clavesight/clavesight/internal/subject/schannel"
+	servicessubject "github.com/clavesight/clavesight/internal/subject/services"
 	servicesettingssubject "github.com/clavesight/clavesight/internal/subject/servicesettings"
 	signingkeyssubject "github.com/clavesight/clavesight/internal/subject/signingkeys"
 	truststoresubject "github.com/clavesight/clavesight/internal/subject/truststore"
@@ -78,6 +81,7 @@ var bySubject = map[string]any{
 	javasubject.LibraryName:       java.Libraries{},
 	librariessubject.Name:         libraries.Collector{},
 	servicesettingssubject.Name:   servicesettings.Collector{},
+	servicessubject.Name:          services.Collector{},
 	schannelsubject.Name:          schannel.Collector{},
 	vpnsubject.Name:               vpn.Collector{},
 	wincryptosubject.Name:         wincrypto.Collector{},

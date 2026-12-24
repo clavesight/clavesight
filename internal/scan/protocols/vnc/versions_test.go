@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 )
 
 // serve runs one conversation on each connection made to a new local port,
@@ -205,7 +206,7 @@ func TestVeNCryptGoingWrong(t *testing.T) {
 			conn.Write([]byte{0, 2})
 			readBytes(conn, 2)
 			conn.Write([]byte{0, 2, 0, 0, 1, 2, 0})
-		}, []string{"VNC password"}, subtypesProblem},
+		}, []string{"VNC password"}, vncreport.SubtypesProblem},
 		{"subtype refused", func(conn net.Conn) {
 			veNCrypt(conn, 260)
 			readBytes(conn, 4)

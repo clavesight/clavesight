@@ -49,6 +49,7 @@ var (
 		meets[subject.Conditional]("Conditional"),
 		meets[subject.Ranked]("Ranked"),
 		meets[subject.Scannable]("Scannable"),
+		meets[subject.Scanning]("Scanning"),
 	}
 	clientOptions = []offers{
 		meets[subject.Ranked]("Ranked"),
@@ -63,7 +64,6 @@ var (
 		meets[subject.Needing]("Needing"),
 		meets[subject.Pathed]("Pathed"),
 		meets[subject.Showing]("Showing"),
-		meets[subject.Probing]("Probing"),
 		meets[subject.Concluding]("Concluding"),
 		meets[subject.Stacked]("Stacked"),
 		meets[subject.Tabled]("Tabled"),
@@ -97,6 +97,7 @@ var (
 	collectorOptions = []offers{
 		meets[subject.Searcher]("Searcher"),
 		meets[subject.AfterRunning]("AfterRunning"),
+		meets[subject.Probing]("Probing"),
 		meets[subject.Started]("Started"),
 	}
 	finderReaderOptions = []offers{
@@ -121,6 +122,7 @@ var collectorsOffer = map[string][]string{
 	"service-settings":     {"Started"},
 	"openssl-settings":     {"Started"},
 	"nodejs":               {"Started"},
+	"services":             {"Probing"},
 
 	// The finders'.
 	"library":               {"Collecting", "Searcher", "Filed", "Folders", "Owning"},
@@ -139,10 +141,10 @@ var offered = map[string]map[string][]string{
 		"vnc":          {"Embedding", "Scannable"},
 		"mssql_strict": {"Embedding", "Certificated", "Conditional", "Ranked"},
 		"tls":          {"Certificated", "Ranked"},
-		"ssh":          {"Ranked", "Scannable"},
-		"ike":          {"Ranked", "Scannable"},
-		"oracle":       {"Scannable"},
-		"pptp":         {"Scannable"},
+		"ssh":          {"Ranked", "Scannable", "Scanning"},
+		"ike":          {"Ranked", "Scannable", "Scanning"},
+		"oracle":       {"Scannable", "Scanning"},
+		"pptp":         {"Scannable", "Scanning"},
 	},
 	"clients": {
 		"tls": {"Ranked"},
@@ -164,7 +166,7 @@ var offered = map[string]map[string][]string{
 		"dotnet-framework":     {"Sectioned", "Described", "Stacked"},
 		"winhttp":              {"Stacked"},
 		"macos-tls":            {"Stacked"},
-		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
+		"services":             {"Sectioned", "Showing", "Concluding", "Tabled"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
 		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"nodejs":               {"Described", "Showing", "Stacked"},
