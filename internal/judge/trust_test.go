@@ -31,6 +31,7 @@ var factsOnly = map[string]string{
 	"subject/schannel/subject.go":          "what the part rests on (ApplyTrust)",
 	"subject/summary.go":                   "telling an untrusted one from a classical one",
 	"subject/tls/judge.go":                 "beside the policy's verdict",
+	"subject/vnc/scan.go":                  "what to offer next, from what was chosen",
 	"subject/vpn/vpnconfig/proposals.go":   "what a proposal names",
 }
 

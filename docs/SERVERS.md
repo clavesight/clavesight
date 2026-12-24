@@ -236,8 +236,8 @@ network that loses many packets, it can miss results.
 
 ### Other notes
 
-- **VNC:** each security type is reported, and no password is sent. TLS gets one
-  handshake only, as VNC servers block addresses that keep connecting without
+- **VNC:** each security type is reported, and no password is sent. TLS gets two
+  handshakes at most, as VNC servers block addresses that keep connecting without
   logging in (TigerVNC after 5 times). Anonymous TLS counts as classical.
 - **IKEv1** is non-compliant only if the server accepts an IKEv1 offer. Its
   algorithms are not listed.

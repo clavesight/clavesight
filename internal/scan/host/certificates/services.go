@@ -167,6 +167,19 @@ var serviceSpecs = []serviceSpec{
 		cert:   []string{"cert"}, key: []string{"key"},
 	},
 	{
+		// "cert" and "key", for all its services or for one; the key may
+		// be in the certificate's file.
+		layout: serviceconf.Stunnel,
+		cert:   []string{"cert"}, key: []string{"key"},
+	},
+	{
+		// The key is often in the certificate's file ("pemfile").
+		layout: serviceconf.Lighttpd,
+		cert:   []string{"ssl.pemfile"}, key: []string{"ssl.privkey"},
+	},
+	redisSpec(serviceconf.Redis),
+	redisSpec(serviceconf.Valkey),
+	{
 		// Relative names are under the data folder, which Debian keeps apart
 		// from the configuration (data_directory).
 		layout: serviceconf.PostgreSQL, folder: []string{"data_directory"}, lastWins: true,
@@ -201,6 +214,17 @@ var serviceSpecs = []serviceSpec{
 		layout: serviceconf.Prosody,
 		cert:   []string{"certificate"}, key: []string{"key"},
 	},
+}
+
+// redisSpec is the lines of Redis, and of Valkey, the open fork of it. The
+// client's certificate is the one it shows to other servers of its kind.
+// Relative names are under "dir", the folder it works in.
+func redisSpec(layout serviceconf.Layout) serviceSpec {
+	return serviceSpec{
+		layout: layout, folder: []string{"dir"},
+		cert: []string{"tls-cert-file", "tls-alt-cert-file", "tls-client-cert-file"},
+		key:  []string{"tls-key-file", "tls-alt-key-file", "tls-client-key-file"},
+	}
 }
 
 // ReadServices reads the services' configuration under root and lists the

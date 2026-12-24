@@ -129,8 +129,10 @@ These are TLS carried over UDP.
   code. With `tls-auth` or `tls-crypt` the server's key file is needed. The
   key is never reported.
 - **VNC:** the security types are listed before any login. VNC servers
-  block repeated connections, so at most two connections are made and the
-  TLS part is one handshake.
+  block repeated connections, so at most three connections are made. The TLS
+  part is one handshake, which shows only what the server chose. Where that
+  leaves the answer open, a second offers only the other kind of key exchange:
+  classical if the server chose ML-KEM, and ML-KEM if it chose classical.
 - **RDP:** TLS after RDP's own short opening exchange.
 - **Oracle Net and PPTP** are only recognised. Neither has public-key
   cryptography to list, so each is classified as a whole.

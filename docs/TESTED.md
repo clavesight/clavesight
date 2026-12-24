@@ -251,10 +251,12 @@ VNC is scanned with `--protocol vnc`.
 
 - TigerVNC 1.15.0 with certificate TLS, anonymous TLS, password and RSA-AES types: the list matched its settings; the TLS handshake chose X25519, no ML-KEM; it refused the address after repeated scans, as expected.
 - x11vnc 0.9.17 with `-ssl -vencrypt`: types listed, ML-KEM chosen.
+- x11vnc on FreeBSD 15.1 with certificate TLS only (2026-12-23), where the second handshake decides the answer: *PQ with fallback* with OpenSSL's own list, *PQ only* with ML-KEM as its only group, and *Classical preferred* with X25519 first.
+- TigerVNC 1.16.2 on FreeBSD 15.1 (2026-12-23), whose GnuTLS has no ML-KEM: *No PQ*, and not blocked after three scans in a row.
 - x11vnc without TLS did not answer in the test container, even to a bare connection, so it is untested.
 - On Windows: TightVNC 2.8.91 (VNC password and Tight, both unencrypted) and UltraVNC 1.8.3.2 without its encryption plugin (UltraVNC's own type and VNC password, both unencrypted).
 - TightVNC 4.1.0 with the free licence accepted no connections.
-- TigerVNC 1.16.2 with GnuTLS 3.8.14 (Fedora 45, 2026-12-22), certificate TLS with X25519MLKEM768: *PQ only* on its own, *PQ with fallback* beside RSA-AES, and *Encryption optional* beside a password only or no login.
+- TigerVNC 1.16.2 with GnuTLS 3.8.14 (Fedora 45, 2026-12-22), certificate TLS with X25519MLKEM768: *PQ with fallback* beside RSA-AES, and *Encryption optional* beside a password only or no login.
 - RealVNC, Apple Screen Sharing and UltraVNC's encryption plugin have not been tried (RSA-AES with other servers and Apple's type are tested only with a stand-in)
 
 ### IKEv2 and IPsec

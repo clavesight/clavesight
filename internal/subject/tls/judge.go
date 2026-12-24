@@ -41,7 +41,7 @@ func FallbackOf(kex tlsreport.KeyExchangeReport, c subject.Classifier) subject.F
 		return any // no post-quantum group at all
 	case kex.TLS13GroupsPreference == tlsreport.PreferenceClient:
 		return any
-	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer:
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer, kex.TLS13GroupsPreference == tlsreport.PreferenceUnknownFirst:
 		return subject.FallbackInOrder(c, Name, groups)
 	case !slices.ContainsFunc(kex.TLS13Groups, func(g tlsreport.GroupReport) bool { return !g.IsPostQuantum() }):
 		return any // only post-quantum groups, so any order gives one
