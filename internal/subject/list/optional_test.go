@@ -134,6 +134,7 @@ var offered = map[string]map[string][]string{
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring", "Started"},
 		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled", "Started"},
+		"nodejs":               {"Described", "Showing", "Stacked", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher", "Referring"},
@@ -220,6 +221,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
 		"OPENSSL_CONF from OPENSSL_CONF",
+		"--openssl-config from NODE_OPTIONS", // this and the next are Node.js's
+		"--tls-max-v1.2 from NODE_OPTIONS",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("settings read:\n%s\nagreed:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

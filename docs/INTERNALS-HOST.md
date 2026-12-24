@@ -89,7 +89,7 @@ finds:
   `-Djava.security.properties` (on the command line or in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`),
   and `OPENSSL_CONF`. On Red Hat's older Java the crypto policy still wins
   over the program's own security file. Only these are kept. They can make an answer worse,
-  never better. An `OPENSSL_CONF` file is judged by the key exchange groups
+  never better. Node.js's are read from `NODE_OPTIONS`. An `OPENSSL_CONF` file is judged by the key exchange groups
   and highest TLS version it sets for every connection, in the file itself or in
   one it includes. Traefik's `--configFile`, and its
   `--providers.file.directory` and `--providers.file.filename` or their variables,
