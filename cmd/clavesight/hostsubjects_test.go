@@ -37,7 +37,6 @@ import (
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -67,7 +66,7 @@ var answerOnly = map[string]bool{"tls-stacks": true, "ssh-stacks": true}
 
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
-		algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
+		algorithm, primitives := diskreport.CipherName("aes-xts-plain64", 512)
 		r.DiskEncryption = &diskreport.Encryption{Volumes: []diskreport.Volume{{
 			Device: "/dev/sda3", MappedAs: "root", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
 			Algorithm: algorithm, Primitives: primitives,

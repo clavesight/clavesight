@@ -10,21 +10,27 @@
 package collectors
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/disk"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnet"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/schannel"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/vpn"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/wincrypto"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/winhttp"
 	"github.com/clavesight/clavesight/internal/subject"
+	disksubject "github.com/clavesight/clavesight/internal/subject/disk"
 	dotnetsubject "github.com/clavesight/clavesight/internal/subject/dotnet"
 	schannelsubject "github.com/clavesight/clavesight/internal/subject/schannel"
+	vpnsubject "github.com/clavesight/clavesight/internal/subject/vpn"
 	wincryptosubject "github.com/clavesight/clavesight/internal/subject/wincrypto"
 	winhttpsubject "github.com/clavesight/clavesight/internal/subject/winhttp"
 )
 
 // bySubject are the collectors, by the name of the subject each reads for.
 var bySubject = map[string]subject.Collecting{
+	disksubject.Name:      disk.Collector{},
 	dotnetsubject.Name:    dotnet.Collector{},
 	schannelsubject.Name:  schannel.Collector{},
+	vpnsubject.Name:       vpn.Collector{},
 	wincryptosubject.Name: wincrypto.Collector{},
 	winhttpsubject.Name:   winhttp.Collector{},
 }

@@ -1,17 +1,4 @@
-// Package vpnconfig reads the settings of the VPN software on a machine:
-// strongSwan (swanctl.conf, and its older ipsec.conf), Libreswan
-// (ipsec.conf) and WireGuard (wg-quick, systemd-networkd and NetworkManager
-// files). It only reads files: no program is run, nothing is changed, and
-// private keys are never read, only whether a setting is there.
-//
-// The question it helps answer is the "harvest now, decrypt later" one:
-// can traffic recorded today be decrypted once quantum computers exist?
-// For IPsec that depends on whether the connection's key exchange always
-// includes ML-KEM; for WireGuard, whether each peer has a pre-shared key
-// mixed in.
-package vpnconfig
-
-// This file reads IKE proposals, the lists of algorithms an IPsec
+// Package ikeproposal reads IKE proposals, the lists of algorithms an IPsec
 // connection offers or accepts, as strongSwan and Libreswan write them.
 //
 // Both write a list of proposals separated by commas. Within a proposal:
@@ -30,6 +17,11 @@ package vpnconfig
 //
 // Only the key exchanges are taken out, because they alone decide the
 // answer; the whole proposal is kept as written in the report.
+//
+// Both halves of the VPN subject use it: the collector names the key exchanges
+// a connection allows, and the subject works out the answer from the proposals
+// kept in the report, so a saved report gets the same one.
+package ikeproposal
 
 import (
 	"regexp"

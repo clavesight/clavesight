@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/subject/vpn/ikeproposal"
 )
 
 // IKEConnection is one IPsec connection from strongSwan's or Libreswan's
@@ -50,7 +51,7 @@ type IKEConnection struct {
 	// AddsDefault is true when strongSwan adds its default proposals to
 	// the ones written (ipsec.conf without "!").
 	AddsDefault bool
-	Parsed      []Proposal
+	Parsed      []ikeproposal.Proposal
 
 	// ESPProposals are the ESP proposals as written, for the record. They
 	// do not change the answer: the keys of the IPsec traffic are derived
@@ -122,7 +123,7 @@ func ReadSwanctl(root, path string) *SwanctlResult {
 			connection.IKEVersion = "IKEv2"
 		}
 		connection.Proposals, connection.ProposalsFile = lookup(tree, c, "proposals")
-		connection.Parsed = ParseStrongSwan(connection.Proposals)
+		connection.Parsed = ikeproposal.ParseStrongSwan(connection.Proposals)
 		children := c.find("children")
 		if children == nil {
 			children = newSwanSection("children")

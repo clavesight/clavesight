@@ -9,6 +9,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
 // writeFile makes a file under root, with its folders.
@@ -24,7 +25,7 @@ func writeFile(t *testing.T, root, path, text string) {
 }
 
 // TestVPNAnswers checks the answer for each kind of connection and tunnel,
-// and the machine's VPN answer.
+// from the files to the answer that the subject works out from the report.
 func TestVPNAnswers(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the VPN settings read here are those of Linux and FreeBSD")
@@ -79,11 +80,11 @@ conn old
 	}
 	report := &hostreport.Report{FIPSMode: scalar.No}
 	collectVPN(report, root)
-	Subject{}.AnswerEntries(report)
+	vpn.Subject{}.AnswerEntries(report)
 	if report.VPN == nil {
 		t.Fatal("no VPN settings found")
 	}
-	parts := vpnParts(report.VPN)
+	parts := vpn.Subject{}.Stacks(report)
 	if len(parts) != len(want) {
 		t.Errorf("%d parts, want %d: %+v", len(parts), len(want), parts)
 	}
@@ -104,8 +105,8 @@ conn old
 	// In FIPS mode, Libreswan refuses ML-KEM; strongSwan does not.
 	report = &hostreport.Report{FIPSMode: scalar.Yes}
 	collectVPN(report, root)
-	Subject{}.AnswerEntries(report)
-	for _, part := range vpnParts(report.VPN) {
+	vpn.Subject{}.AnswerEntries(report)
+	for _, part := range (vpn.Subject{}).Stacks(report) {
 		switch part.What {
 		case "Libreswan connection pq":
 			if part.PostQuantum != hostreport.ReadyNo {
@@ -123,8 +124,8 @@ conn old
 	for version, answer := range map[string]string{"5.4.2-1.el10_3": hostreport.ReadyYes, "5.4.1-1.fc43": hostreport.ReadyNo, "4.12_4": hostreport.ReadyNo, "1:5.5.0-1": hostreport.ReadyYes} {
 		report = &hostreport.Report{FIPSMode: scalar.No, Packages: []softwarereport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
 		collectVPN(report, root)
-		Subject{}.AnswerEntries(report)
-		for _, part := range vpnParts(report.VPN) {
+		vpn.Subject{}.AnswerEntries(report)
+		for _, part := range (vpn.Subject{}).Stacks(report) {
 			if part.What == "Libreswan connection pq" && part.PostQuantum != answer {
 				t.Errorf("Libreswan %s: %s (%s), want %s", version, part.PostQuantum, part.Why, answer)
 			}

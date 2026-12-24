@@ -1,3 +1,14 @@
+// Package vpnconfig reads the settings of the VPN software on a machine:
+// strongSwan (swanctl.conf, and its older ipsec.conf), Libreswan
+// (ipsec.conf) and WireGuard (wg-quick, systemd-networkd and NetworkManager
+// files). It only reads files: no program is run, nothing is changed, and
+// private keys are never read, only whether a setting is there.
+//
+// The question it helps answer is the "harvest now, decrypt later" one:
+// can traffic recorded today be decrypted once quantum computers exist?
+// For IPsec that depends on whether the connection's key exchange always
+// includes ML-KEM; for WireGuard, whether each peer has a pre-shared key
+// mixed in.
 package vpnconfig
 
 // This file reads WireGuard tunnels' settings. WireGuard always agrees its

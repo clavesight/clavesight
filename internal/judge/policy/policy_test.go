@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +18,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
-	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
@@ -30,7 +30,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default(list.All())
 
 	used := map[string]bool{}
-	for _, list := range [][]string{catalogue.AllPrimitives(), tlsreport.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), dotnetprog.AllPrimitives(), schannel.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{catalogue.AllPrimitives(), tlsreport.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), dotnetprog.AllPrimitives(), schannel.AllPrimitives(), diskreport.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
