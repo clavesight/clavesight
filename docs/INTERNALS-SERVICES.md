@@ -184,6 +184,10 @@ rules reach saved results. Connecting and reading complete each other: the
 first shows what a running service does, the second names the line to change
 and covers a service that is stopped.
 
+In a running container the same files are read as the container sees them, with what is
+mounted there. Only the services that run in it count: an image often holds more than
+its containers use. Each container's settings are judged on their own.
+
 ---
 
 ## Next

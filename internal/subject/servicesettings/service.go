@@ -26,7 +26,8 @@ type service struct {
 	read func(root string) []servicereport.Setting
 	// restriction says what one of its settings rules out, and how to
 	// change it; "" for a setting that does not. all is every setting in
-	// the report, for a program whose settings are judged together.
+	// the report from the same machine or container, for a program whose
+	// settings are judged together.
 	restriction func(s servicereport.Setting, all []servicereport.Setting) (why, fix string)
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
@@ -77,12 +78,16 @@ func (r Restriction) Counts() bool { return !r.Setting.LocalOnly }
 // server or virtual host block wins is not worked out: each counts.
 func Restrictions(report *hostreport.Report) []Restriction {
 	found := []Restriction{}
+	together := map[string][]servicereport.Setting{} // by container, "" for the machine's own
+	for _, s := range report.ServiceSettings {
+		together[s.Container] = append(together[s.Container], s)
+	}
 	for _, s := range report.ServiceSettings {
 		of := serviceOf(s)
 		if of == nil {
 			continue
 		}
-		if why, fix := of.restriction(s, report.ServiceSettings); why != "" {
+		if why, fix := of.restriction(s, together[s.Container]); why != "" {
 			found = append(found, Restriction{Setting: s, Why: why, Fix: fix})
 		}
 	}

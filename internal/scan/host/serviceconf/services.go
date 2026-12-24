@@ -15,6 +15,8 @@ var (
 			{Glob: "/etc/httpd/conf/httpd.conf", Base: "/etc/httpd"},         // Red Hat family
 			{Glob: "/usr/local/etc/apache24/httpd.conf", Base: "/usr/local"}, // FreeBSD
 			{Glob: "/etc/apache2/httpd.conf"},                                // SUSE
+			// Docker's official image, and built from source.
+			{Glob: "/usr/local/apache2/conf/httpd.conf", Base: "/usr/local/apache2"},
 		},
 		Include: []string{"include", "includeoptional"}, Blocks: BlocksTags, Backslash: true,
 	}
@@ -29,7 +31,8 @@ var (
 	}
 	HAProxy = Layout{
 		Name: "HAProxy", Programs: []string{"haproxy"},
-		Files: []File{{Glob: "/etc/haproxy/haproxy.cfg"}, {Glob: "/usr/local/etc/haproxy.conf"}},
+		Files: []File{{Glob: "/etc/haproxy/haproxy.cfg"}, {Glob: "/usr/local/etc/haproxy.conf"},
+			{Glob: "/usr/local/etc/haproxy/haproxy.cfg"}}, // Docker's official image
 	}
 	Mosquitto = Layout{
 		Name: "Mosquitto", Programs: []string{"mosquitto"},
@@ -62,13 +65,15 @@ var (
 	}
 	Redis = Layout{
 		Name: "Redis", Programs: []string{"redis-server"},
-		Files:   []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"}},
+		Files: []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"},
+			{Glob: "/usr/local/etc/redis/*.conf"}}, // as the official image's page says to
 		Include: []string{"include"},
 	}
 	// Valkey is the open fork of Redis, with the same settings and more.
 	Valkey = Layout{
 		Name: "Valkey", Programs: []string{"valkey-server"},
-		Files:   []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"}},
+		Files: []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"},
+			{Glob: "/usr/local/etc/valkey/*.conf"}}, // as the official image's page says to
 		Include: []string{"include"},
 	}
 	// Coturn is the TURN server of Jitsi Meet and of many other WebRTC and
@@ -99,6 +104,9 @@ var (
 			{Glob: "/var/lib/pgsql/*/data/postgresql.conf"},  // Red Hat family, PGDG packages
 			{Glob: "/var/db/postgres/data*/postgresql.conf"}, // FreeBSD
 			{Glob: "/usr/local/pgsql/data/postgresql.conf"},  // built from source
+			// Docker's official image: to version 17, and from 18.
+			{Glob: "/var/lib/postgresql/data/postgresql.conf"},
+			{Glob: "/var/lib/postgresql/*/docker/postgresql.conf"},
 		},
 		Include: []string{"include", "include_if_exists", "include_dir"}, FolderFiles: ".conf",
 	}

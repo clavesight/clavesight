@@ -3,8 +3,10 @@ package servicesettings
 // Where a running Traefik was told to find its settings: a settings file named
 // with --configFile, or, with no settings file at all, the file or folder that
 // holds its TLS options, named by an option or a variable. This is usual in a
-// container, so Traefik is looked for in the running ones too. The settings of
-// other services in containers are not read.
+// container, so Traefik is looked for in the running ones too.
+//
+// The settings of other services in running containers are read here as well, from
+// their usual places in the container (containerSettings).
 //
 // Tried with 3.7.23. It uses the first of these that there is, and that one alone:
 //
@@ -83,7 +85,7 @@ func traefikArgument(arguments []string, option string) string {
 }
 
 // MarkStarted adds the TLS options that each running Traefik was told of when it
-// was started, and all those of a Traefik in a container.
+// was started, and all those of the services that run in containers.
 func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	if started.System == "windows" {
 		return nil // no service's settings files are read there
@@ -93,6 +95,7 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 		addSettings(report, settings)
 	}
 	for _, container := range started.Containers {
+		addSettings(report, containerSettings(container))
 		for _, process := range container.Result.Processes {
 			if path.Base(process.Program) != "traefik" {
 				continue
@@ -111,6 +114,32 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 		return nil
 	}
 	return []string{"Traefik's options"}
+}
+
+// containerSettings gives the TLS settings of the services that run in a container,
+// read as the container sees its files, so with those mounted there. A service that
+// is installed there and does not run is left out, unlike one of the machine's own: an
+// image often has more in it than its containers use. Traefik's are not among them,
+// as they depend on how it was started.
+//
+// Tried 2026-12-24 with the official images of nginx, Apache, HAProxy, Caddy, Valkey
+// and PostgreSQL 17 and 19 on Docker 29. A file named on the command line is read only
+// if it is in a usual place.
+func containerSettings(container subject.StartedContainer) []servicereport.Setting {
+	runs := map[string]bool{} // the names of the programs
+	for _, process := range container.Result.Processes {
+		runs[path.Base(process.Program)] = true
+	}
+	found := []servicereport.Setting{}
+	for _, setting := range Read(container.Root) {
+		// A layout may give a program with its folder ("postfix/master").
+		running := slices.ContainsFunc(setting.Programs, func(program string) bool { return runs[path.Base(program)] })
+		if running && setting.Service != serviceconf.Traefik.Name {
+			setting.Container = container.Name
+			found = append(found, setting)
+		}
+	}
+	return found
 }
 
 // startedTraefik gives the TLS options in the files a Traefik was started with.
