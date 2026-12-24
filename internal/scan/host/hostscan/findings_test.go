@@ -78,7 +78,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 
 // TestBouncyCastleTLSPart checks that Bouncy Castle's TLS part counts in
 // the TLS answer and is judged by the policy on what its TLS offers by
-// default (java/bctls.go), and that the other parts stay out of the answer.
+// default (collectors/java/bctls.go), and that the other parts stay out of the answer.
 func TestBouncyCastleTLSPart(t *testing.T) {
 	report := &hostreport.Report{JavaLibraries: []javareport.Library{
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bctls.jar",

@@ -93,7 +93,7 @@ func TestFollowsCryptoPolicy(t *testing.T) {
 		}
 		s, err := settingsOf(t, "25", false, test.files)
 		if err != nil || s.followsPolicy != test.want || !strings.Contains(s.policyHow, test.how) || (test.how == "") != (s.policyHow == "") ||
-			s.values[tlsSetting] != test.tls {
+			s.values[javareport.TLSSetting] != test.tls {
 			t.Errorf("%s: %+v %v", name, s, err)
 		}
 	}
@@ -122,24 +122,6 @@ func TestProviders(t *testing.T) {
 		if err != nil || strings.Join(s.providers, "|") != test.want || !strings.Contains(s.providersNote, test.note) ||
 			(test.note == "") != (s.providersNote == "") || s.fipsLimited != test.limited {
 			t.Errorf("%s: %+v %v", name, s, err)
-		}
-	}
-}
-
-// What each entry of jdk.tls.disabledAlgorithms does to X25519MLKEM768, as
-// Java 27 did it.
-func TestHybridRefusal(t *testing.T) {
-	const both = "X25519MLKEM768"
-	for text, want := range map[string]string{
-		"": "", "SSLv3, X25519": "", "XDH": "", "ML-KEM": "", "ML-KEM-768": "", "MLKEM768": "", "TLSv1.2": "",
-		"X25519MLKEM768 usage TLSServer": "",
-		"SSLv3, x25519mlkem768":          both, "KEM": both, `"X25519MLKEM768, SSLv3"`: both, ` "SSLv3, X25519MLKEM768" `: both,
-		"include " + "jdk.disabled.namedCurves": both,
-		"TLSv1.3":                               "TLS 1.3, which X25519MLKEM768 needs",
-	} {
-		values := map[string]string{tlsSetting: text, "jdk.disabled.namedCurves": "secp256k1, X25519MLKEM768"}
-		if got := hybridRefusal(inForce(values, tlsSetting)); got != want {
-			t.Errorf("%q: %q, want %q", text, got, want)
 		}
 	}
 }
@@ -182,5 +164,22 @@ func TestRunFile(t *testing.T) {
 		if run.SecurityStatus != test.status || strings.Join(run.TLSDisabledAlgorithms, ",") != test.tls || strings.Join(run.CertPathDisabledAlgorithms, ",") != test.chains {
 			t.Errorf("%s: %+v", name, run)
 		}
+	}
+}
+
+// The list as Java takes it: without the quotes around it, and with what its include
+// items stand for.
+func TestInForce(t *testing.T) {
+	for text, want := range map[string]string{
+		`"a, b"`: "a|b", `"a, b`: `"a|b`, `a, b"`: `a|b"`, `"`: `"`, "a,, b  c ,": "a|b c",
+		` "a, b" `: "a|b", "a, INCLUDE more, b": "a|m|b", "include": "include", "include none, a": "a",
+	} {
+		if got := strings.Join(inForce(map[string]string{"x": text, "more": "m"}, "x"), "|"); got != want {
+			t.Errorf("%s: %s, want %s", text, got, want)
+		}
+	}
+	// A list that includes itself comes to an end.
+	if got := inForce(map[string]string{"x": "a, include x"}, "x"); len(got) == 0 || len(got) > 20 {
+		t.Errorf("a list in itself: %q", got)
 	}
 }

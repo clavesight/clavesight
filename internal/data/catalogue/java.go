@@ -37,7 +37,7 @@ const (
 	// groups X25519MLKEM768 (on by default, first), SecP256r1MLKEM768 and
 	// SecP384r1MLKEM1024 in Java 27 (JEP 527). Vendors are backporting it
 	// (Oracle: 17.0.22, 21.0.14, 25.0.5), so the Java's own files are read
-	// (subject/java) and the version only decides when they tell nothing.
+	// (collectors/java) and the version only decides when they tell nothing.
 	JavaTLSMLKEM = "ML-KEM in TLS"
 
 	// JavaTLSMLKEMBackport is the capability of a Java older than 27 whose

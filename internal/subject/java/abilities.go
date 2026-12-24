@@ -8,8 +8,8 @@ package java
 // -Djdk.tls.namedGroups, which chooses the key exchange groups,
 // -Djdk.tls.client.protocols and -Djdk.tls.server.protocols, which choose the
 // TLS versions (ML-KEM needs TLS 1.3), and -Djava.security.properties, which
-// names a file to add to java.security or to replace it with. They are read from the running programs (started.go), and
-// MarkRunning records them on the installation they run on.
+// names a file to add to java.security or to replace it with. The report has them on
+// the installation that the programs run on (Installation.Running).
 //
 // They only ever weaken the answer: an installation is shared, so one
 // program that switches ML-KEM on says nothing of the others.
@@ -22,7 +22,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
-	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -33,77 +32,12 @@ var (
 	_ subject.Able      = LibraryFinder{}
 )
 
-// RunSettings are one running program's.
-type RunSettings struct {
-	Program          string
-	Container        string // "Docker container web", "" for one of the machine's own
-	NamedGroups      string
-	ClientProtocols  string
-	ServerProtocols  string
-	SecurityFile     string
-	SecurityReplaces bool // the file replaces java.security
-}
-
-// MarkRunning records what the programs running on an installation were
-// started with, each different set of settings once. The files they name are
-// read now, while they are there: a container's under its folder in roots.
-func MarkRunning(installation *javareport.Installation, runs []RunSettings, roots map[string]string, fipsOn bool) {
-	done := []RunSettings{}
-	for _, run := range runs {
-		if slices.Contains(done, run) {
-			continue
-		}
-		done = append(done, run)
-		record := javareport.Run{Program: run.Program, Container: run.Container, NamedGroups: run.NamedGroups,
-			ClientProtocols: run.ClientProtocols, ServerProtocols: run.ServerProtocols,
-			SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
-			TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}}
-		if run.SecurityFile != "" && len(installation.SettingsFiles) > 0 {
-			if run.Container == "" {
-				// The machine's own files, wherever the installation was found.
-				readRunFile(func(path string) string { return path }, &record, installation, installation.Path, installation.SettingsFiles[0], fipsOn)
-			} else {
-				// The container's, where java.security may not be its image's either.
-				locate := func(path string) string { return rootfs.Locate(roots[run.Container], path) }
-				home := insideContainer(installation.Path)
-				readRunFile(locate, &record, installation, home, findSecurityFile(locate, home), fipsOn)
-			}
-		}
-		installation.Running = append(installation.Running, record)
-	}
-}
-
-// readRunFile reads the security file a program was started with, on top of
-// the installation's own settings or in their place. home and securityFile are where
-// locate finds the installation and its java.security.
-func readRunFile(locate locator, run *javareport.Run, installation *javareport.Installation, home, securityFile string, fipsOn bool) {
-	settings, err := readSecurityFile(locate, home, installation.Version, securityFile, fipsOn)
-	if err != nil {
-		run.SecurityStatus = javareport.SecurityNotRead
-		return
-	}
-	if !settings.isTrue("security.overridePropertiesFile") {
-		run.SecurityStatus = javareport.SecurityIgnored
-		return
-	}
-	if run.SecurityReplaces {
-		settings.values, settings.files = map[string]string{}, []string{}
-	}
-	// The crypto policy comes last, where Red Hat's older Java puts it.
-	if settings.load(locate, run.SecurityFile, 0) != nil || settings.addCryptoPolicy(locate) != nil {
-		run.SecurityStatus = javareport.SecurityNotRead
-		return
-	}
-	run.SecurityStatus = javareport.SecurityRead
-	run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms = inForce(settings.values, tlsSetting), inForce(settings.values, certPathSetting)
-}
-
 // The notes on what limits a Java (catalogue.JavaLimit), but for JavaRefuses,
 // whose note says what is refused (answer). The web page adds a longer
 // explanation to the last (render/output/help.go).
 var limitNotes = map[catalogue.JavaLimit]string{
 	catalogue.JavaWithoutGroup: catalogue.HybridGroup + " is not in this Java's TLS code",
-	catalogue.JavaNotByDefault: catalogue.HybridGroup + " is in this Java but off by default: a program must ask for it with `" + namedGroupsProperty + "`",
+	catalogue.JavaNotByDefault: catalogue.HybridGroup + " is in this Java but off by default: a program must ask for it with `" + javareport.NamedGroupsProperty + "`",
 	catalogue.JavaInFIPSMode:   "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519",
 }
 
@@ -136,7 +70,7 @@ func answer(j *javareport.Installation) {
 	can, limit := catalogue.Java(seen)
 	j.CapabilitiesNote, j.MLKEMSwitchedOff = limitNotes[limit], limit == catalogue.JavaRefuses || limit == catalogue.JavaNotByDefault
 	if limit == catalogue.JavaRefuses {
-		j.CapabilitiesNote = "`" + tlsSetting + "` refuses " + hybridRefusal(j.TLSDisabledAlgorithms) + ", so TLS offers no ML-KEM"
+		j.CapabilitiesNote = "`" + javareport.TLSSetting + "` refuses " + hybridRefusal(j.TLSDisabledAlgorithms) + ", so TLS offers no ML-KEM"
 	}
 
 	j.Checks = []settingreport.Check{}
@@ -152,10 +86,10 @@ func answer(j *javareport.Installation) {
 			off = append(off, called(run)+" is run with `-Djdk.tls.namedGroups`, which names no ML-KEM group")
 		}
 		if offers && leavesOutTLS13(run.ClientProtocols) {
-			off = append(off, called(run)+" is run with `-D"+clientProtocolsProperty+"`, which leaves out TLS 1.3, so it offers no ML-KEM as a client")
+			off = append(off, called(run)+" is run with `-D"+javareport.ClientProtocolsProperty+"`, which leaves out TLS 1.3, so it offers no ML-KEM as a client")
 		}
 		if offers && leavesOutTLS13(run.ServerProtocols) {
-			off = append(off, called(run)+" is run with `-D"+serverProtocolsProperty+"`, which leaves out TLS 1.3, so it accepts no ML-KEM as a server")
+			off = append(off, called(run)+" is run with `-D"+javareport.ServerProtocolsProperty+"`, which leaves out TLS 1.3, so it accepts no ML-KEM as a server")
 		}
 		switch run.SecurityStatus {
 		case javareport.SecurityNotRead:

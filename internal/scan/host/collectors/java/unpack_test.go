@@ -203,7 +203,7 @@ func TestRecogniseKeepsWhatWasRead(t *testing.T) {
 
 	report := &hostreport.Report{}
 	f := &partFound{}
-	taken := LibraryFinder{}.Recognise(report, "/home/someone/app.jar", path, f)
+	taken := Libraries{}.Recognise(report, "/home/someone/app.jar", path, f)
 	if taken || f.unreadable != 1 || len(report.JavaLibraries) == 0 {
 		t.Errorf("taken %v, unreadable %d, libraries %d", taken, f.unreadable, len(report.JavaLibraries))
 	}

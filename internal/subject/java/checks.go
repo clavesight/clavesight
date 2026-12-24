@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
@@ -30,12 +31,6 @@ const (
 	Disabled       = "disabled"
 	PartlyDisabled = "partly disabled"
 	Allowed        = "allowed"
-)
-
-// The two settings checked.
-const (
-	tlsSetting      = "jdk.tls.disabledAlgorithms"
-	certPathSetting = "jdk.certpath.disabledAlgorithms"
 )
 
 // entry is one item of a disabled-algorithms list: the algorithm, and
@@ -90,32 +85,6 @@ func (l list) limited(name string) []string {
 		}
 	}
 	return found
-}
-
-// inForce gives the items of a disabled-algorithms setting. An item
-// "include <property>" stands for that property's own list, as in Java:
-// Red Hat's crypto policy refuses curves with "include
-// jdk.disabled.namedCurves". Includes are followed at most a few deep.
-func inForce(values map[string]string, setting string) []string {
-	// Java drops quotes around the whole of the list.
-	value := strings.TrimSpace(values[setting])
-	if len(value) > 1 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
-		value = value[1 : len(value)-1]
-	}
-	return expandIncludes(values, splitList(value), 0)
-}
-
-func expandIncludes(values map[string]string, items []string, depth int) []string {
-	expanded := []string{}
-	for _, item := range items {
-		word, property, _ := strings.Cut(item, " ")
-		if strings.EqualFold(word, "include") && property != "" && depth < 5 {
-			expanded = append(expanded, expandIncludes(values, splitList(values[property]), depth+1)...)
-			continue
-		}
-		expanded = append(expanded, item)
-	}
-	return expanded
 }
 
 // hybridRefusal says what jdk.tls.disabledAlgorithms refuses that stops TLS
@@ -196,12 +165,12 @@ func runChecks(tlsDisabled, certPathDisabled []string) []settingreport.Check {
 	}
 
 	// TLS connections.
-	simple("SSL 3.0", tlsSetting, tls, []string{"SSL-3.0"}, "SSLv3")
-	simple("TLS 1.0", tlsSetting, tls, []string{"TLS-1.0"}, "TLSv1")
-	simple("TLS 1.1", tlsSetting, tls, []string{"TLS-1.1"}, "TLSv1.1")
+	simple("SSL 3.0", javareport.TLSSetting, tls, []string{"SSL-3.0"}, "SSLv3")
+	simple("TLS 1.0", javareport.TLSSetting, tls, []string{"TLS-1.0"}, "TLSv1")
+	simple("TLS 1.1", javareport.TLSSetting, tls, []string{"TLS-1.1"}, "TLSv1.1")
 	// RSA key exchange: refused by "TLS_RSA_*", or (as RHEL 10's crypto
 	// policy does) by naming each TLS_RSA suite Java would otherwise use.
-	rsa := settingreport.Check{Name: "RSA key exchange (TLS_RSA_* cipher suites)", Setting: tlsSetting, Primitives: []string{"RSA-key-transport"}, Status: Allowed}
+	rsa := settingreport.Check{Name: "RSA key exchange (TLS_RSA_* cipher suites)", Setting: javareport.TLSSetting, Primitives: []string{"RSA-key-transport"}, Status: Allowed}
 	named := []string{}
 	for _, suite := range javaRSASuites {
 		if tls.fully([]string{suite}) {
@@ -216,17 +185,17 @@ func runChecks(tlsDisabled, certPathDisabled []string) []settingreport.Check {
 		rsa.Detail = "refused only for: " + strings.Join(named, ", ")
 	}
 	checks = append(checks, rsa)
-	simple("Static ECDH key exchange", tlsSetting, tls, []string{"ECDH-static"}, "ECDH")
-	anonymous := settingreport.Check{Name: "Anonymous key exchange", Setting: tlsSetting, Primitives: []string{"anonymous"}, Status: Allowed}
+	simple("Static ECDH key exchange", javareport.TLSSetting, tls, []string{"ECDH-static"}, "ECDH")
+	anonymous := settingreport.Check{Name: "Anonymous key exchange", Setting: javareport.TLSSetting, Primitives: []string{"anonymous"}, Status: Allowed}
 	if tls.fully([]string{"anon"}) || (tls.fully([]string{"DH_anon"}) && tls.fully([]string{"ECDH_anon"})) {
 		anonymous.Status = Disabled
 	}
 	checks = append(checks, anonymous)
-	keySize("Diffie-Hellman groups under 2048 bits", tlsSetting, tls, []string{"FFDH-1024"}, "DH", 2048)
+	keySize("Diffie-Hellman groups under 2048 bits", javareport.TLSSetting, tls, []string{"FFDH-1024"}, "DH", 2048)
 
 	// SHA-1 signatures in the TLS handshake: refused by "SHA1", or by
 	// both the RSA and ECDSA forms (by either of their names).
-	sha1Handshake := settingreport.Check{Name: "SHA-1 handshake signatures", Setting: tlsSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
+	sha1Handshake := settingreport.Check{Name: "SHA-1 handshake signatures", Setting: javareport.TLSSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
 	handshake := "usage HandshakeSignature"
 	if tls.fully([]string{"SHA1"}, handshake) ||
 		(tls.fully([]string{"SHA1withRSA", "rsa_pkcs1_sha1"}, handshake) && tls.fully([]string{"SHA1withECDSA", "ecdsa_sha1"}, handshake)) {
@@ -235,7 +204,7 @@ func runChecks(tlsDisabled, certPathDisabled []string) []settingreport.Check {
 	checks = append(checks, sha1Handshake)
 
 	// Certificate chains.
-	sha1Certificates := settingreport.Check{Name: "SHA-1 certificate signatures", Setting: certPathSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
+	sha1Certificates := settingreport.Check{Name: "SHA-1 certificate signatures", Setting: javareport.CertPathSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
 	switch partial := certPath.limited("SHA1"); {
 	case certPath.fully([]string{"SHA1"}) || (certPath.fully([]string{"SHA1withRSA"}) && certPath.fully([]string{"SHA1withECDSA"})):
 		sha1Certificates.Status = Disabled
@@ -244,8 +213,8 @@ func runChecks(tlsDisabled, certPathDisabled []string) []settingreport.Check {
 		sha1Certificates.Detail = "refused only for: " + strings.Join(partial, "; ")
 	}
 	checks = append(checks, sha1Certificates)
-	simple("MD5 certificate signatures", certPathSetting, certPath, []string{"MD5"}, "MD5", "MD5withRSA")
-	keySize("RSA certificate keys under 2048 bits", certPathSetting, certPath, []string{"RSA-1024"}, "RSA", 2048)
-	keySize("EC certificate keys under 256 bits", certPathSetting, certPath, []string{"P-224"}, "EC", 256)
+	simple("MD5 certificate signatures", javareport.CertPathSetting, certPath, []string{"MD5"}, "MD5", "MD5withRSA")
+	keySize("RSA certificate keys under 2048 bits", javareport.CertPathSetting, certPath, []string{"RSA-1024"}, "RSA", 2048)
+	keySize("EC certificate keys under 256 bits", javareport.CertPathSetting, certPath, []string{"P-224"}, "EC", 256)
 	return checks
 }

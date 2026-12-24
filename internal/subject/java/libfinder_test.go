@@ -1,36 +1,14 @@
 package java_test
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/java"
 )
-
-// found counts what a finder tells the search.
-type found struct{ unreadable int }
-
-func (f *found) Note(subject.Topic, string) {}
-func (f *found) Unreadable()                { f.unreadable++ }
-
-// TestRecogniseCountsDamagedArchives checks an archive that is no archive is
-// counted and taken, so the search stops with it.
-func TestRecogniseCountsDamagedArchives(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "broken.jar")
-	if err := os.WriteFile(file, []byte("not a zip"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f := &found{}
-	if !(java.LibraryFinder{}).Recognise(&hostreport.Report{}, "/x/broken.jar", file, f) || f.unreadable != 1 {
-		t.Errorf("damaged archive: unreadable %d", f.unreadable)
-	}
-}
 
 // sample is two libraries in one archive and Bouncy Castle's TLS part in
 // another.
@@ -42,20 +20,6 @@ func sample() *hostreport.Report {
 	}}
 	java.LibraryFinder{}.AnswerEntries(report)
 	return report
-}
-
-// TestOwnership checks the package manager is asked once for an archive,
-// and the answer goes to every library inside it.
-func TestOwnership(t *testing.T) {
-	report := sample()
-	paths := java.LibraryFinder{}.Paths(report)
-	if len(paths) != 2 || paths[0] != "/opt/app.war" || paths[1] != "/opt/tls.jar" {
-		t.Fatalf("paths %v", paths)
-	}
-	java.LibraryFinder{}.SetPackage(report, "/opt/app.war", &softwarereport.Package{Name: "app"})
-	if report.JavaLibraries[0].Package == nil || report.JavaLibraries[1].Package == nil || report.JavaLibraries[2].Package != nil {
-		t.Errorf("packages %+v", report.JavaLibraries)
-	}
 }
 
 // plain is a Drawing that writes no verdicts.
