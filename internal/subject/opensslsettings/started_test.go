@@ -5,9 +5,11 @@ package opensslsettings
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
@@ -66,5 +68,73 @@ func TestStartSettings(t *testing.T) {
 	}
 	if got := setting.Value(processreport.Start{Variables: map[string]string{"OPENSSL_CONF": "my.cnf"}, Folder: "/srv"}); got != "/srv/my.cnf" {
 		t.Errorf("a relative name: %q", got)
+	}
+}
+
+// Programs in containers: the name is the container's, a link in it leads to a file
+// of the container's and never to one of this machine's, and two containers with a
+// file of the same name are told apart.
+func TestRunningConfigsInContainers(t *testing.T) {
+	chain := "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\n"
+	top := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(top, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("web/srv/app.cnf", chain+"Groups = P-256\n")
+	write("api/srv/app.cnf", chain+"Groups = X25519MLKEM768:P-256\n")
+	write("outside.cnf", chain+"MaxProtocol = TLSv1.2\n")
+	for link, target := range map[string]string{"link.cnf": "/srv/app.cnf", "out.cnf": filepath.Join(top, "outside.cnf"), "up.cnf": "../../outside.cnf"} {
+		if err := os.Symlink(target, filepath.Join(top, "web/srv", link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	container := func(name string, files ...string) subject.StartedContainer {
+		c := subject.StartedContainer{Name: "Docker container " + name, Root: filepath.Join(top, name)}
+		for _, file := range files {
+			c.Result.Processes = append(c.Result.Processes, processreport.Process{Program: "/usr/sbin/tool", Settings: map[string]string{"OPENSSL_CONF": file}})
+		}
+		return c
+	}
+	report := &hostreport.Report{}
+	Subject{}.MarkStarted(report, subject.StartedPrograms{Containers: []subject.StartedContainer{
+		container("web", "/srv/app.cnf", "/srv/app.cnf", "/srv/link.cnf", "/srv/out.cnf", "/srv/up.cnf", "app.cnf"), container("api", "/srv/app.cnf")}})
+	got := []string{}
+	for _, c := range report.RunningOpenSSLConfigs {
+		state := "not read"
+		if c.Read {
+			state = strings.Join(c.DefaultSettings, "; ")
+		}
+		got = append(got, c.Container+" "+c.Path+": "+state)
+	}
+	want := []string{
+		"Docker container web /srv/app.cnf: Groups = P-256",
+		"Docker container web /srv/link.cnf: Groups = P-256",
+		"Docker container web /srv/out.cnf: not read",
+		"Docker container web /srv/up.cnf: not read",
+		"Docker container web app.cnf: not read",
+		"Docker container api /srv/app.cnf: Groups = X25519MLKEM768:P-256",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	report.CryptoPolicy = &cryptopolicyreport.Policy{}
+	parts := Subject{}.Stacks(report)
+	if len(parts) != 2 || parts[0].What != "OpenSSL configuration of tool in Docker container web" || parts[0].Item != "Docker container web" {
+		t.Errorf("parts: %+v", parts)
+	}
+	for _, row := range (Subject{}).extraRows(report) {
+		if !strings.Contains(row.Name, " in Docker container ") || strings.Contains(row.Reason, "crypto policy") {
+			t.Errorf("row: %+v", row)
+		}
+	}
+	if properties := (Subject{}).MachineProperties(report); !strings.Contains(properties[0].Value, "used by tool in Docker container web; `Groups = P-256`") {
+		t.Errorf("CBOM: %q", properties[0].Value)
 	}
 }

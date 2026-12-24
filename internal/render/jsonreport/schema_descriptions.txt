@@ -1177,6 +1177,7 @@ include_caches: Whether -include-caches was given.
 
 == opensslreport.RunningConfig: A configuration file named by the OPENSSL_CONF of running programs.
 path: The file.
+container: The running container the programs are in, where path is the file's place; absent if they are in none.
 programs: The programs that were started with the file.
 read: Whether the file could be read.
 uses_crypto_policy: Whether it brings in the system's crypto policy.

@@ -53,7 +53,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
-			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: c.Path,
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: c.Path, Item: c.Container,
 				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
 		}
 	}
@@ -87,21 +87,30 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		case len(c.Settings) > 0:
 			reason += " (" + strings.Join(c.Settings, "; ") + ")"
 		}
-		if c.Read && !c.UsesCryptoPolicy && report.CryptoPolicy != nil {
+		if c.Read && !c.UsesCryptoPolicy && report.CryptoPolicy != nil && c.Container == "" { // a container has a policy of its own, or none
 			reason += ". It does not bring in the system's crypto policy"
 		}
-		rows = append(rows, subject.ExtraRow{Name: rowName(c), Kind: hostreport.KindSetting, Reason: reason, Path: c.Path})
+		rows = append(rows, subject.ExtraRow{Name: rowName(c), Kind: hostreport.KindSetting, Reason: reason, Path: c.Path, Item: c.Container})
 	}
 	return rows
 }
 
-// rowName names the programs a file was given to, the first few of them.
+// rowName names the programs a file was given to, the first few of them, and the
+// container they are in.
 func rowName(c opensslreport.RunningConfig) string {
 	names := c.Programs
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")
 	}
-	return "OpenSSL configuration of " + strings.Join(names, ", ")
+	return "OpenSSL configuration of " + strings.Join(names, ", ") + inContainer(c)
+}
+
+// inContainer is " in Docker container web" for a file there.
+func inContainer(c opensslreport.RunningConfig) string {
+	if c.Container == "" {
+		return ""
+	}
+	return " in " + c.Container
 }
 
 // Shown says no findings are its own.
@@ -123,7 +132,7 @@ func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
 func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {
-		text := c.Path + ": used by " + strings.Join(c.Programs, ", ")
+		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c)
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
 			text += "; " + restriction.Why
 		}

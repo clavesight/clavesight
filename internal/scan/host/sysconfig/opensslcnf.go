@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
 // OpenSSLConfig is what matters in OpenSSL's configuration file
@@ -70,17 +71,20 @@ func settingName(name string) string {
 // Only the file itself is read, not the files it includes: the crypto
 // policy's settings are read separately (ReadCryptoPolicy).
 func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
-	return readOpenSSLFile(root, filepath.Join(openSSLDir, "openssl.cnf"))
+	path := filepath.Join(openSSLDir, "openssl.cnf")
+	return readOpenSSLFile(filepath.Join(root, path), path)
 }
 
 // ReadNamedOpenSSLConfig is ReadOpenSSLConfig for a file named in full, as
-// OPENSSL_CONF does.
-func ReadNamedOpenSSLConfig(path string) (*OpenSSLConfig, error) {
-	return readOpenSSLFile("", path)
+// OPENSSL_CONF does. root is "/", or the folder a running container's files are
+// seen under: links are then followed as the container would.
+func ReadNamedOpenSSLConfig(root, path string) (*OpenSSLConfig, error) {
+	return readOpenSSLFile(rootfs.Locate(root, path), path)
 }
 
-func readOpenSSLFile(root, path string) (*OpenSSLConfig, error) {
-	data, err := regularfile.Read(filepath.Join(root, path))
+// readOpenSSLFile reads the file at real, which the report is to call path.
+func readOpenSSLFile(real, path string) (*OpenSSLConfig, error) {
+	data, err := regularfile.Read(real)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
