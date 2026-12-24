@@ -1,18 +1,16 @@
-package wincrypto
-
-// The Windows cryptography subject (see package subject): Windows' own
+// Package wincrypto is the Windows cryptography subject (see package subject): Windows' own
 // cryptography files and the public-key algorithms CNG offers. It holds
 // facts only (no verdicts and no readiness answer): the files are shown with
 // their versions, and the algorithms show whether this Windows has ML-KEM
 // and ML-DSA.
 //
-// Reading is in wincrypto.go and wincrypto_windows.go; this file puts it in
-// the report, draws the WINDOWS CRYPTOGRAPHY section and adds the CBOM
-// components.
+// This package works only from the report: it draws the WINDOWS CRYPTOGRAPHY
+// section and adds the CBOM components. Reading is in
+// scan/host/collectors/wincrypto.
+package wincrypto
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -38,35 +36,6 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.WindowsCrypto != nil }
-
-// Collect lists the system files and CNG's algorithms. On other systems
-// than Windows there is nothing, and the report has no such part.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	if runtime.GOOS != "windows" {
-		return
-	}
-	files, problems := SystemFiles()
-	algorithms, err := Algorithms()
-	record(report, files, problems, algorithms, err)
-}
-
-// record puts what was read in the report. problems and err are what could
-// not be read. It is apart from Collect so that any system can test it.
-func record(report *hostreport.Report, files []SystemFile, problems []string, algorithms []Algorithm, err error) {
-	report.Problems = append(report.Problems, problems...)
-	windowsCrypto := &windowsreport.Crypto{SystemFiles: []windowsreport.File{}, CNGAlgorithms: []windowsreport.CNGAlgorithm{}}
-	for _, f := range files {
-		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, windowsreport.File{
-			Name: f.Name, Path: f.Path, Version: f.Version, Description: f.Description, Role: f.Role})
-	}
-	if err != nil {
-		report.Problems = append(report.Problems, "could not list CNG's algorithms: "+err.Error())
-	}
-	for _, a := range algorithms {
-		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, windowsreport.CNGAlgorithm{Name: a.Name, Kind: a.Kind})
-	}
-	report.WindowsCrypto = windowsCrypto
-}
 
 // Abilities says which post-quantum algorithms CNG has.
 func (Subject) Abilities(report *hostreport.Report) []hostreport.Ability {

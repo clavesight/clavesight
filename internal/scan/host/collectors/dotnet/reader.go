@@ -2,7 +2,7 @@ package dotnet
 
 // This file reads the .NET Framework's TLS settings. .NET Framework
 // programs use SChannel, but an old one picks the TLS versions itself, and so
-// never uses TLS 1.3, where ML-KEM is (limit.go). Two registry values change
+// never uses TLS 1.3, where ML-KEM is (subject/dotnet, limit.go). Two registry values change
 // that for every program
 // (learn.microsoft.com/dotnet/framework/network-programming/tls):
 //

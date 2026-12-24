@@ -7,12 +7,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/schannel"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/schannel"
 )
 
 // sampleSChannel is SChannel as Windows Server 2025 (build 26100) has it
-// with nothing changed (shortened lists), as package sysconfig gives it.
+// with nothing changed (shortened lists), as ReadSChannel gives it.
 func sampleSChannel() *schannel.SChannel {
 	defaultSetting := "Windows default (build 26100)"
 	s := &schannel.SChannel{

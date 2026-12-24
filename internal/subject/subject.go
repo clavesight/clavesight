@@ -333,14 +333,6 @@ type Host interface {
 	// Name is the subject's short name ("vpn").
 	Name() string
 
-	// Collect reads the subject's facts from the machine, under root ("/"
-	// for the real machine, or the folder of a test's sample files), and
-	// puts them in the report. It runs once the machine's FIPS mode and
-	// packages are in the report; a subject that needs another's facts as
-	// well says which (see Needing). work is what the scan's parts leave for
-	// each other (see Workspace).
-	Collect(report *hostreport.Report, root string, work *Workspace)
-
 	// Present says whether the report holds this subject's part.
 	Present(report *hostreport.Report) bool
 
@@ -744,11 +736,24 @@ type Finder interface {
 	AddToCBOM(report *hostreport.Report, b CBOM)
 }
 
-// Collecting is implemented by a finder that also looks in the usual places
-// before the disk search (the libraries in the system's library folders, and
-// the configuration they use). It is called once, after the machine's FIPS
-// mode is known.
+// Collecting is what reads facts from the machine and puts them in the report.
+//
+// For a host subject, it is a collector of its own, a package under
+// scan/host/collectors: the subject then works only from the report, and a
+// program that judges saved results does not carry the code that reads
+// machines. Some host subjects still implement it themselves; no new one
+// should (cmd/clavesight/dependencies_test.go lists them).
+//
+// A finder implements it if it also looks in the usual places before the disk
+// search (the libraries in the system's library folders, and the configuration
+// they use).
 type Collecting interface {
+	// Collect reads the facts under root ("/" for the real machine, or the
+	// folder of a test's sample files). It is called once, after the
+	// machine's FIPS mode is known, and for a host subject after its
+	// packages are too, unless a finder needs it earlier. A subject that
+	// needs another's facts as well says which (see Needing). work is what
+	// the scan's parts leave for each other (see Workspace).
 	Collect(report *hostreport.Report, root string, work *Workspace)
 }
 

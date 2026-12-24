@@ -4,7 +4,7 @@
 package dotnetreport
 
 // Framework is the installed .NET Framework and the registry values
-// that decide the TLS its older programs use (sysconfig/dotnet.go).
+// that decide the TLS its older programs use (scan/host/collectors/dotnet).
 type Framework struct {
 	Version   string    `json:"version,omitempty"` // the 4.x version
 	Version35 bool      `json:"has_3_5"`

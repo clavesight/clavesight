@@ -9,7 +9,7 @@ import "strconv"
 const NameSChannel = "Windows SChannel"
 
 // WinHTTPSetting is a DefaultSecureProtocols value that is set: it limits
-// the TLS versions of the programs that use WinHTTP (sysconfig/winhttp.go).
+// the TLS versions of the programs that use WinHTTP (scan/host/collectors/winhttp).
 type WinHTTPSetting struct {
 	Programs    string   `json:"programs"`  // "64-bit" or "32-bit"
 	Protocols   []string `json:"protocols"` // the versions it allows
