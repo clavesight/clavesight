@@ -6,9 +6,9 @@ package libraries
 //
 // A library is one file, which images made from one another share, and one of them
 // can have set another policy. Where every image says the same, that is the
-// library's answer. Where they differ the library is left as it is, and the policy
-// that rules ML-KEM out is a part of its own, which counts for the images that have
-// it.
+// library's answer. Where they differ the library is left as it is, with the answer
+// for each image beside it (PQPart.InImages), and the policy that rules ML-KEM out is
+// a part of its own, which counts for the machine.
 
 import (
 	"path"
@@ -25,7 +25,7 @@ import (
 
 // imageAnswer is what the crypto policies of the images that hold a library say of
 // it. said is false if one of them has none, or they do not agree; differ is then
-// true if some allow a post-quantum key exchange and some do not.
+// true if some rule a post-quantum key exchange out and some leave it on.
 type imageAnswer struct {
 	policyAnswer
 	said, differ bool
@@ -50,12 +50,14 @@ func imagePolicyAnswer(report *hostreport.Report, library softwarereport.Library
 	if allow == len(answers) || forbid == len(answers) {
 		return imageAnswer{policyAnswer: answers[0].answer, said: true}
 	}
-	return imageAnswer{differ: allow > 0 && forbid > 0}
+	// Without a policy GnuTLS offers no ML-KEM, and the others do.
+	return imageAnswer{differ: forbid > 0 && (allow > 0 || library.Name != "GnuTLS")}
 }
 
 // oneImage is the policy that a library follows in one image, nil for none, and
 // what that says of the library.
 type oneImage struct {
+	layers []string
 	policy *cryptopolicyreport.InContainers
 	answer policyAnswer
 }
@@ -70,7 +72,7 @@ func imagePolicies(report *hostreport.Report, library softwarereport.Library) []
 		if image.Container || !holds(image, library.Path) {
 			continue
 		}
-		one := oneImage{}
+		one := oneImage{layers: image.Layers}
 		for i := range report.ContainerCryptoPolicies {
 			p := &report.ContainerCryptoPolicies[i]
 			if p.Container != "" || p.Policy == nil || !holds(image, p.Path) {
@@ -79,11 +81,31 @@ func imagePolicies(report *hostreport.Report, library softwarereport.Library) []
 			if library.Name == "OpenSSL" && !slices.ContainsFunc(p.OpenSSLConfigs, func(config string) bool { return holds(image, config) }) {
 				continue
 			}
-			one = oneImage{p, containerPolicyAllows(p.Policy, library.Name)}
+			one.policy, one.answer = p, containerPolicyAllows(p.Policy, library.Name)
 		}
 		found = append(found, one)
 	}
 	return found
+}
+
+// answersInImages gives a library's answer in each image that holds it, for one whose
+// images differ. ready is the reason why the library is ready.
+func answersInImages(report *hostreport.Report, library softwarereport.Library, ready string) []hostreport.AnswerInImage {
+	answers := []hostreport.AnswerInImage{}
+	for _, one := range imagePolicies(report, library) {
+		answer := hostreport.AnswerInImage{Layers: one.layers, PostQuantum: hostreport.ReadyYes, Why: ready}
+		switch {
+		case one.policy == nil && library.Name == "GnuTLS":
+			answer.PostQuantum, answer.Why = hostreport.ReadyUnknown, gnuTLSUnasked
+		case one.policy == nil:
+		case one.answer.allowed:
+			answer.Why += policyAllowsPhrase
+		default:
+			answer.PostQuantum, answer.Why = hostreport.ReadyNo, one.answer.why
+		}
+		answers = append(answers, answer)
+	}
+	return answers
 }
 
 // holds says whether a container made from the image would see a file.

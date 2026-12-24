@@ -163,8 +163,9 @@ a later step of the image's build deleted or replaced does not count. Its
 
 An image of the Red Hat family also has a crypto policy of its own, whatever the
 machine's is. RHEL 9's and AlmaLinux 9's images have an OpenSSL that knows ML-KEM and
-a policy that does not allow it, so they are not ready. Where images share a library
-and their policies differ, the policy that rules ML-KEM out has a row of its own.
+a policy that does not allow it, so they are not ready. Images can share a library
+and have different policies. Each image's answer goes by its own, and in the machine's
+table a policy that rules ML-KEM out then has a row to itself.
 On Linux, as root, Clavesight also reads the policy of each running container.
 Podman replaces it on a machine in FIPS mode.
 

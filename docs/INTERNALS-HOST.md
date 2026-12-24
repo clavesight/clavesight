@@ -224,9 +224,9 @@ policy's.
 A **crypto policy** in an image or a container is found the same way, and applies to the
 distribution's own OpenSSL, GnuTLS, NSS and libssh there: to OpenSSL only if its
 `openssl.cnf` includes the policy. One library file can be in several images. If their
-policies all say the same, that is the library's answer. If they differ, the library
-stays ready and the policy that rules ML-KEM out counts by itself, so an image with
-that policy is shown as partly ready. In FIPS mode Podman mounts the FIPS settings over a
+policies all say the same, that is the library's answer. If they differ, each image's
+answer goes by its own policy; for the machine as a whole the library stays ready, and
+the policy that rules ML-KEM out counts by itself. In FIPS mode Podman mounts the FIPS settings over a
 container's own, but leaves the file that names the policy, so the name is then
 taken from the file that says which policy was asked for.
 
