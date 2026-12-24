@@ -163,6 +163,7 @@ This is the STARTTLS that XMPP clients use.
 - Same comparison.
 - Scanning by IP address needs `--sni DOMAIN`, with the XMPP domain.
 - ejabberd 26.12 (its Docker image, 2026-12-24), found by `host --probe-services`, which took its domain from its settings: ports 5222, 5223 and 5269 all answered.
+- The same ejabberd with `no_tlsv1_3` in `c2s_protocol_options`: *No PQ* on its client ports, and still *PQ with fallback* on 5269.
 
 ### XMPP server to server
 

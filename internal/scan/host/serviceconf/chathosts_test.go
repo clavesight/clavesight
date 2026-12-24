@@ -55,3 +55,14 @@ func TestEjabberdDomains(t *testing.T) {
 		t.Errorf("no hosts: %s", got)
 	}
 }
+
+func TestEjabberdCertificates(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/ejabberd/ejabberd.yml", "define_macro:\n  DIR: /srv/tls\ncertfiles:\n  - \"@DIR@/*.pem\"\n  - /srv/tls/a.pem\n  - b.pem\n  - /srv/none.pem\n")
+	write(t, root, "/srv/tls/a.pem", "")
+	write(t, root, "/srv/tls/b.pem", "")
+	got := fmt.Sprint(EjabberdCertificates(root))
+	if want := "[{/etc/ejabberd/ejabberd.yml /srv/tls/a.pem } {/etc/ejabberd/ejabberd.yml /srv/tls/b.pem }]"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

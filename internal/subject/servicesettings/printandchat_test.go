@@ -57,6 +57,25 @@ func TestCUPS(t *testing.T) {
 	expect(t, "one address for others", map[string]string{program: gnu, main: "Listen localhost:631\nListen *:631\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 restricts")
 }
 
+func TestEjabberd(t *testing.T) {
+	const main = "/etc/ejabberd/ejabberd.yml"
+	with := func(text string) map[string]string { return map[string]string{"/usr/sbin/ejabberdctl": "", main: text} }
+	expect(t, "nothing set", with("hosts:\n  - a.example\nlisten:\n  -\n    port: 5222\n"))
+	expect(t, "TLS 1.3 off", with("c2s_protocol_options: [\"no_sslv3\", \"no_tlsv1_3\"]\ns2s_protocol_options:\n  - no_sslv3\n"),
+		"c2s_protocol_options no_sslv3 no_tlsv1_3 restricts", "s2s_protocol_options no_sslv3")
+	expect(t, "a macro, as in Debian", with("define_macro:\n  'TLS_OPTIONS':\n    - \"no_sslv3\"\n    - \"no_tlsv1_3\"\nc2s_protocol_options: 'TLS_OPTIONS'\n"),
+		"c2s_protocol_options no_sslv3 no_tlsv1_3 restricts")
+	expect(t, "one text", with("c2s_protocol_options: \"no_sslv3|no_tlsv1_3\"\n"), "c2s_protocol_options no_sslv3|no_tlsv1_3 restricts")
+	expect(t, "one domain", with("host_config:\n  a.example:\n    c2s_protocol_options: [no_tlsv1_3]\n"),
+		"host_config.a.example.c2s_protocol_options no_tlsv1_3 restricts")
+	expect(t, "a listener's", with("listen:\n  -\n    port: 443\n    module: ejabberd_http\n    protocol_options: [no_tlsv1_3]\n  -\n    port: 5222\n"),
+		"listen.protocol_options no_tlsv1_3 restricts")
+	expect(t, "ciphers", with("c2s_ciphers: \"HIGH:!aNULL\"\n"), "c2s_ciphers HIGH:!aNULL")
+	expect(t, "not installed", map[string]string{main: "c2s_protocol_options: [no_tlsv1_3]\n"})
+	expect(t, "its own installer", map[string]string{"/opt/ejabberd-26.12/bin/ejabberdctl": "", "/opt/ejabberd/conf/ejabberd.yml": "c2s_protocol_options: [no_tlsv1_3]\n"},
+		"c2s_protocol_options no_tlsv1_3 restricts")
+}
+
 // As gnutls-cli --list of 3.8.10 answered.
 func TestGnuTLSPriority(t *testing.T) {
 	for value, want := range map[string][2]bool{
