@@ -248,6 +248,7 @@ func ReadServices(root string) []ServiceUse {
 		}
 	}
 	uses = append(uses, readCockpit(root)...)
+	uses = append(uses, readProxies(root)...)
 	uses = addMadeFiles(root, uses)
 	return addProsodyFolder(root, uses)
 }
@@ -335,6 +336,21 @@ func readCockpit(root string) []ServiceUse {
 		uses = append(uses, ServiceUse{Service: "Cockpit", Config: folder, Certificate: last, Key: key,
 			Programs: []string{"cockpit-ws"}})
 	}
+	return uses
+}
+
+// readProxies says which certificates Caddy, Traefik and Envoy use. Their files are
+// not lines that name one (see serviceconf/proxycerts.go).
+func readProxies(root string) []ServiceUse {
+	uses := []ServiceUse{}
+	add := func(layout serviceconf.Layout, named []serviceconf.NamedCertificate) {
+		for _, n := range named {
+			uses = append(uses, ServiceUse{Service: layout.Name, Config: n.Config, Programs: layout.Programs, Certificate: n.Certificate, Key: n.Key})
+		}
+	}
+	add(serviceconf.Caddy, serviceconf.CaddyCertificates(root))
+	add(serviceconf.Traefik, serviceconf.TraefikCertificates(root))
+	add(serviceconf.Envoy, serviceconf.EnvoyCertificates(root))
 	return uses
 }
 

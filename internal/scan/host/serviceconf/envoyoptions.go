@@ -79,21 +79,16 @@ type envoyContext struct {
 // envoyConfig reads one file. hasTLS is false if no listener in it uses TLS.
 func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 	settings := yamlSettings(text)
-	contexts := map[int]*envoyContext{} // by the number of the map it is
-	order := []int{}
-	for _, s := range settings {
-		if len(s.ids) > 0 && s.keys[len(s.keys)-1] == "@type" && len(s.values) == 1 && strings.HasSuffix(s.values[0], ".DownstreamTlsContext") {
-			id := s.ids[len(s.ids)-1]
-			contexts[id] = &envoyContext{}
-			order = append(order, id)
-		}
+	contexts, order := map[int]*envoyContext{}, envoyContexts(settings)
+	for _, id := range order {
+		contexts[id] = &envoyContext{}
 	}
 	addresses, elsewhere := 0, false
 	for _, s := range settings {
 		if envoySwitch(s) {
 			config.Switch = &EnvoyOption{Line: s.line, Name: EnvoySwitch, Values: s.values}
 		}
-		if envoyIn(s.keys, "address", "socket_address", "address") && slices.Contains(s.keys, "listeners") {
+		if keysEnd(s.keys, "address", "socket_address", "address") && slices.Contains(s.keys, "listeners") {
 			addresses++
 			elsewhere = elsewhere || s.unread || !loopback(s.values[0])
 		}
@@ -122,31 +117,43 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 	return config, len(order) > 0
 }
 
+// envoyContexts gives the numbers of the maps (keyedSetting.ids) that are a
+// DownstreamTlsContext.
+func envoyContexts(settings []keyedSetting) []int {
+	ids := []int{}
+	for _, s := range settings {
+		if len(s.ids) > 0 && s.keys[len(s.keys)-1] == "@type" && len(s.values) == 1 && strings.HasSuffix(s.values[0], ".DownstreamTlsContext") {
+			ids = append(ids, s.ids[len(s.ids)-1])
+		}
+	}
+	return ids
+}
+
 // add keeps one of the settings that are in the context, if it is about TLS. A list
 // with nothing in it is the same as none.
 func (c *envoyContext) add(s keyedSetting) {
 	last := s.keys[len(s.keys)-1]
 	if s.unread {
-		c.unsure = c.unsure || last == "<<" || envoyIn(s.keys, "common_tls_context") || envoyIn(s.keys, "tls_params") || envoyIn(s.keys, "tls_params", EnvoyCurves)
+		c.unsure = c.unsure || last == "<<" || keysEnd(s.keys, "common_tls_context") || keysEnd(s.keys, "tls_params") || keysEnd(s.keys, "tls_params", EnvoyCurves)
 		return
 	}
 	for _, name := range envoyNames {
-		if envoyIn(s.keys, "common_tls_context", "tls_params", name) && len(s.values) > 0 {
+		if keysEnd(s.keys, "common_tls_context", "tls_params", name) && len(s.values) > 0 {
 			c.options = append(c.options, EnvoyOption{Line: s.line, Name: name, Values: s.values})
 		}
 	}
 }
 
-// envoyIn says whether the last keys are these, in either way of writing them.
-func envoyIn(keys []string, last ...string) bool {
+// keysEnd says whether the last keys are these, in any capitals and with or without "_".
+func keysEnd(keys []string, last ...string) bool {
 	if len(keys) < len(last) {
 		return false
 	}
-	return slices.EqualFunc(keys[len(keys)-len(last):], last, func(a, b string) bool { return envoyKey(a) == envoyKey(b) })
+	return slices.EqualFunc(keys[len(keys)-len(last):], last, func(a, b string) bool { return bareKey(a) == bareKey(b) })
 }
 
-// envoyKey makes "tls_params" and "tlsParams" the same.
-func envoyKey(key string) string { return strings.ToLower(strings.ReplaceAll(key, "_", "")) }
+// bareKey makes "tls_params" and "tlsParams" the same.
+func bareKey(key string) string { return strings.ToLower(strings.ReplaceAll(key, "_", "")) }
 
 // envoySwitch says whether a setting is EnvoySwitch. Its name can be written whole, or
 // as maps in each other.

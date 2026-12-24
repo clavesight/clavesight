@@ -1,0 +1,121 @@
+package serviceconf
+
+// The certificates named in Envoy's, Traefik's and Caddy's files. Only names in full
+// are given: a relative one starts from the folder the program was started in, which
+// its files do not say.
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
+)
+
+// NamedCertificate is a certificate file that a settings file names.
+type NamedCertificate struct {
+	Config      string // the settings file
+	Certificate string
+	Key         string // "" if no key file is named for it
+}
+
+// EnvoyCertificates gives those of Envoy's listeners ("tls_certificates"). Those it
+// gets as secrets from elsewhere, or that are written into the file, are not files.
+func EnvoyCertificates(root string) []NamedCertificate {
+	found := []NamedCertificate{}
+	for _, file := range envoyFiles {
+		text, ok := proxyFile(root, file)
+		if !ok {
+			continue
+		}
+		settings := yamlSettings(text)
+		contexts := envoyContexts(settings)
+		ours := slices.DeleteFunc(settings, func(s keyedSetting) bool {
+			return !slices.ContainsFunc(s.ids, func(id int) bool { return slices.Contains(contexts, id) })
+		})
+		found = append(found, pairs(file, ours, []string{"tls_certificates", "certificate_chain", "filename"}, []string{"tls_certificates", "private_key", "filename"})...)
+	}
+	return found
+}
+
+// TraefikCertificates gives those of Traefik's dynamic files: a list of them, and the
+// default of each store.
+func TraefikCertificates(root string) []NamedCertificate {
+	found := []NamedCertificate{}
+	static, dynamic := traefikTexts(root)
+	for _, file := range append(static, dynamic...) {
+		settings := []keyedSetting{}
+		switch strings.ToLower(path.Ext(file.path)) {
+		case ".toml":
+			settings = tomlSettings(file.text)
+		case ".yml", ".yaml":
+			settings = yamlSettings(file.text)
+		}
+		for _, of := range []string{"certificates", "defaultCertificate"} {
+			found = append(found, pairs(file.path, settings, []string{of, "certFile"}, []string{of, "keyFile"})...)
+		}
+	}
+	return found
+}
+
+// pairs gives the certificates and keys named by the settings whose last keys are
+// these. They are matched in order, if there are as many of each.
+func pairs(file string, settings []keyedSetting, certificate, key []string) []NamedCertificate {
+	certificates, keys := []string{}, []string{}
+	for _, s := range settings {
+		switch {
+		case s.unread || len(s.values) != 1:
+		case keysEnd(s.keys, certificate...):
+			certificates = append(certificates, s.values[0])
+		case keysEnd(s.keys, key...):
+			keys = append(keys, s.values[0])
+		}
+	}
+	found := []NamedCertificate{}
+	for i, name := range certificates {
+		if !path.IsAbs(name) || strings.Contains(name, "{{") {
+			continue // relative, a template, or the certificate itself
+		}
+		one := NamedCertificate{Config: file, Certificate: name}
+		if len(keys) == len(certificates) && path.IsAbs(keys[i]) {
+			one.Key = keys[i]
+		}
+		found = append(found, one)
+	}
+	return found
+}
+
+// caddyStores are where Caddy keeps the certificates it gets by itself: the packages'
+// place on Linux, FreeBSD's, and the official container image's.
+var caddyStores = []string{"/var/lib/caddy/.local/share/caddy", "/var/db/caddy/data/caddy", "/data/caddy"}
+
+// CaddyCertificates gives those that a "tls" line names, and those that Caddy got by
+// itself for the names of its sites. A site that was taken away can leave one of its
+// own behind, so the others in that folder are not given.
+func CaddyCertificates(root string) []NamedCertificate {
+	found := []NamedCertificate{}
+	for _, config := range Caddy.Open(root) {
+		for _, line := range config.InOrder() {
+			if line.Word == "tls" && len(line.Values) >= 2 && path.IsAbs(line.Values[0]) && path.IsAbs(line.Values[1]) &&
+				!strings.ContainsAny(line.Values[0]+line.Values[1], "{}") {
+				found = append(found, NamedCertificate{Config: line.Path, Certificate: line.Values[0], Key: line.Values[1]})
+			}
+		}
+		// Read again: a Config can be gone through once.
+		for _, site := range caddySites(Caddy.File(root, config.Main)) {
+			for _, name := range site.names {
+				// Caddy's name for "*.example.com" in files.
+				name = strings.ReplaceAll(strings.ToLower(name), "*", "wildcard_")
+				if strings.ContainsAny(name, `/\?[]`) {
+					continue
+				}
+				for _, store := range caddyStores {
+					for _, file := range rootfs.Glob(root, store+"/certificates/*/"+name+"/"+name+".crt") {
+						found = append(found, NamedCertificate{Config: config.Main, Certificate: file, Key: strings.TrimSuffix(file, ".crt") + ".key"})
+					}
+				}
+			}
+		}
+	}
+	return found
+}

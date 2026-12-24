@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -367,5 +368,41 @@ func TestLinksInsideTheRoot(t *testing.T) {
 	}
 	if !found {
 		t.Error("the certificate behind an absolute link inside the root was not found with its key and service")
+	}
+}
+
+// The proxies' certificates: in lines, YAML and TOML, and those Caddy gets itself.
+func TestProxyServices(t *testing.T) {
+	root := t.TempDir()
+	const context = `"@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.`
+	for file, text := range map[string]string{
+		"/etc/caddy/Caddyfile":        "a.test {\n tls /srv/caddy.pem /srv/caddy.key {\n  curves x25519\n }\n}\nb.test, *.c.test {\n tls internal\n}\nd.test {\n tls {$CERT} {$KEY}\n}\ne.test {\n tls e.pem e.key\n}\n",
+		"/etc/traefik/traefik.yml":    "entryPoints:\n  w:\n    address: :443\n",
+		"/etc/traefik/dynamic/a.yml":  "tls:\n  certificates:\n    - certFile: /srv/t1.pem\n      keyFile: /srv/t1.key\n    - certFile: /srv/t2.pem\n      keyFile: /srv/t2.key\n",
+		"/etc/traefik/dynamic/b.toml": "[tls.stores.default.defaultCertificate]\ncertFile = \"/srv/t3.pem\"\nkeyFile = \"/srv/t3.key\"\n",
+		"/etc/envoy/envoy.yaml": "a:\n  " + context + "DownstreamTlsContext\n  common_tls_context:\n    tls_certificates:\n    - certificate_chain: { filename: /srv/e1.pem }\n      private_key: { filename: /srv/e1.key }\n" +
+			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n",
+	} {
+		write(t, root, file, []byte(text))
+	}
+	got := []string{}
+	const store = "/var/lib/caddy/.local/share/caddy/certificates/acme/"
+	for _, name := range []string{"b.test", "wildcard_.c.test", "gone.test"} {
+		write(t, root, store+name+"/"+name+".crt", nil)
+	}
+	for _, use := range ReadServices(root) {
+		got = append(got, use.Service+" "+use.Config+" "+use.Certificate+" "+use.Key)
+	}
+	want := []string{
+		"Caddy /etc/caddy/Caddyfile /srv/caddy.pem /srv/caddy.key",
+		"Caddy /etc/caddy/Caddyfile " + store + "b.test/b.test.crt " + store + "b.test/b.test.key",
+		"Caddy /etc/caddy/Caddyfile " + store + "wildcard_.c.test/wildcard_.c.test.crt " + store + "wildcard_.c.test/wildcard_.c.test.key",
+		"Traefik /etc/traefik/dynamic/a.yml /srv/t1.pem /srv/t1.key",
+		"Traefik /etc/traefik/dynamic/a.yml /srv/t2.pem /srv/t2.key",
+		"Traefik /etc/traefik/dynamic/b.toml /srv/t3.pem /srv/t3.key",
+		"Envoy /etc/envoy/envoy.yaml /srv/e1.pem /srv/e1.key",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
