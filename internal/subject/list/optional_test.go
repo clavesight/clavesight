@@ -205,6 +205,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 	}
 	want := []string{
 		"jdk.tls.namedGroups from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"jdk.tls.client.protocols from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"jdk.tls.server.protocols from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"java.security.properties from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"GODEBUG from GODEBUG",
 		"OPENSSL_CONF from OPENSSL_CONF",

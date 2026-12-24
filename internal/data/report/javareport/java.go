@@ -125,6 +125,12 @@ type Run struct {
 	// groups the program was told to use.
 	NamedGroups string `json:"named_groups,omitempty"`
 
+	// ClientProtocols and ServerProtocols are the values of
+	// -Djdk.tls.client.protocols and -Djdk.tls.server.protocols, the TLS
+	// versions the program was told to use, such as "TLSv1.2,TLSv1.3".
+	ClientProtocols string `json:"client_protocols,omitempty"`
+	ServerProtocols string `json:"server_protocols,omitempty"`
+
 	// SecurityFile is the file that -Djava.security.properties names, which
 	// adds to java.security or, if SecurityReplaces is true, takes its place.
 	SecurityFile     string `json:"security_file,omitempty"`

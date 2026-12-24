@@ -911,6 +911,8 @@ certpath_disabled_algorithms: The setting that refuses algorithms in certificate
 == javareport.Run: Options a running Java program was started with.
 program: The program.
 named_groups: The key exchange groups it was told to use (-Djdk.tls.namedGroups).
+client_protocols: The TLS versions it was told to use as a client (-Djdk.tls.client.protocols).
+server_protocols: The TLS versions it was told to use as a server (-Djdk.tls.server.protocols).
 security_file: The settings file it was told to read (-Djava.security.properties).
 security_file_replaces: Whether that file takes the place of Java's own settings, rather than adding to them.
 security_file_status: What came of that file; absent without one. {read|not read|ignored}

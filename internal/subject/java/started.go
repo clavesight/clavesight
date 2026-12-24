@@ -19,10 +19,12 @@ import (
 
 var _ subject.Started = InstallationFinder{}
 
-// The two properties, which are also what their values are kept under.
+// The properties, which are also what their values are kept under.
 const (
-	namedGroupsProperty  = "jdk.tls.namedGroups"
-	securityFileProperty = "java.security.properties"
+	namedGroupsProperty     = "jdk.tls.namedGroups"
+	clientProtocolsProperty = "jdk.tls.client.protocols"
+	serverProtocolsProperty = "jdk.tls.server.protocols"
+	securityFileProperty    = "java.security.properties"
 )
 
 // replacesMark goes before a security file's name when the file takes the place
@@ -33,14 +35,20 @@ const replacesMark = "="
 // apply in is in option.
 var optionVariables = []string{"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
 
-// StartSettings asks for the two properties, of Java programs.
+// StartSettings asks for the properties, of Java programs.
 func (InstallationFinder) StartSettings() []processreport.StartSetting {
 	setting := func(property string, value func(processreport.Start) string) processreport.StartSetting {
 		return processreport.StartSetting{Name: property, Variables: optionVariables, Arguments: true,
 			UsedBy: func(program processreport.Program) bool { return program.Java }, Value: value}
 	}
+	// asWritten is a property whose value is kept as it was given.
+	asWritten := func(property string) processreport.StartSetting {
+		return setting(property, func(start processreport.Start) string { return option(start, property) })
+	}
 	return []processreport.StartSetting{
-		setting(namedGroupsProperty, func(start processreport.Start) string { return option(start, namedGroupsProperty) }),
+		asWritten(namedGroupsProperty),
+		asWritten(clientProtocolsProperty),
+		asWritten(serverProtocolsProperty),
 		setting(securityFileProperty, securityFile),
 	}
 }
@@ -127,18 +135,22 @@ func fileOfURL(name string) string {
 func (InstallationFinder) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	runs := map[string][]RunSettings{}
 	for _, process := range started.Processes() {
-		groups := process.Settings[namedGroupsProperty]
 		file, replaces := strings.CutPrefix(process.Settings[securityFileProperty], replacesMark)
-		if process.JavaName == "" && groups == "" && file == "" {
+		run := RunSettings{NamedGroups: process.Settings[namedGroupsProperty],
+			ClientProtocols: process.Settings[clientProtocolsProperty], ServerProtocols: process.Settings[serverProtocolsProperty],
+			SecurityFile: file, SecurityReplaces: replaces}
+		// A bare "==" names no file, so it is no setting.
+		hasSettings := run != RunSettings{SecurityReplaces: replaces}
+		if process.JavaName == "" && !hasSettings {
 			continue
 		}
 		installation := installationOfProcess(process, report.Java, started.Same)
 		if process.JavaName != "" && report.Running != nil {
 			report.Running.JavaPrograms = addJavaProgram(report.Running.JavaPrograms, process, installation)
 		}
-		if groups != "" || file != "" {
-			runs[installation] = append(runs[installation], RunSettings{Program: process.Called(),
-				NamedGroups: groups, SecurityFile: file, SecurityReplaces: replaces})
+		if hasSettings {
+			run.Program = process.Called()
+			runs[installation] = append(runs[installation], run)
 		}
 	}
 	for i := range report.Java {
