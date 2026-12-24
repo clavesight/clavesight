@@ -1,0 +1,175 @@
+//go:build !windows
+
+package opensslsettings
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+const chain = "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\n"
+
+// files writes these files under a folder; a text of "-> x" is a link to x.
+func files(t *testing.T, folder string, texts map[string]string) {
+	t.Helper()
+	for name, text := range texts {
+		path := filepath.Join(folder, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		if target, link := strings.CutPrefix(text, "-> "); link {
+			err = os.Symlink(target, path)
+		} else {
+			err = os.WriteFile(path, []byte(text), 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// found are the files in the report, as "container path: settings".
+func found(report *hostreport.Report) []string {
+	list := []string{}
+	for _, c := range report.ContainerOpenSSLConfigs {
+		list = append(list, strings.TrimSpace(c.Container+" "+c.Path)+": "+strings.Join(c.DefaultSettings, "; "))
+	}
+	return list
+}
+
+// The openssl.cnf of images: the topmost layer's counts, a link is followed inside
+// the image, a container's own copy is found, and one that sets nothing is left out.
+func TestImageConfigs(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	root := t.TempDir()
+	files(t, root, map[string]string{
+		storage + "-layers/layers.json": `[{"id":"base"},{"id":"bad","parent":"base"},{"id":"link","parent":"base"},{"id":"mended","parent":"bad"},{"id":"quiet"},{"id":"own","parent":"base"}]`,
+		storage + "-images/images.json": `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["bad:1"],"layer":"bad"},{"id":"3","names":["link:1"],"layer":"link"},
+			{"id":"4","names":["mended:1"],"layer":"mended"},{"id":"5","names":["quiet:1"],"layer":"quiet"}]`,
+		storage + "-containers/containers.json":                                      `[{"id":"c1","names":["changed"],"image":"1","layer":"own"}]`,
+		storage + "/base/diff/etc/pki/tls/openssl.cnf":                               chain + "MinProtocol = TLSv1.2\n",
+		storage + "/bad/diff/etc/pki/tls/openssl.cnf":                                chain + "Groups = P-256\n",
+		storage + "/link/diff/etc/pki/tls/openssl.cnf":                               "-> /etc/moved/o.cnf",
+		storage + "/link/diff/etc/moved/o.cnf":                                       chain + "Groups = X25519\n",
+		storage + "/mended/diff/etc/pki/tls/openssl.cnf":                             chain + "Groups = X25519MLKEM768\n",
+		storage + "/quiet/diff/etc/pki/tls/openssl.cnf":                              "[other]\nGroups = P-256\n",
+		storage + "/own/diff/etc/pki/tls/openssl.cnf":                                chain + "MaxProtocol = TLSv1.2\n",
+		"/var/lib/incus/storage-pools/p/containers/i/rootfs/etc/pki/tls/openssl.cnf": chain + "Groups = P-384\n",
+		"/etc/moved/o.cnf": chain + "Groups = this machine's own\n",
+	})
+	library := func(path, name, folder string) softwarereport.Library {
+		return softwarereport.Library{Name: name, Path: path + "/usr/lib64/libcrypto.so.3", ConfigFolder: folder}
+	}
+	const incus = "/var/lib/incus/storage-pools/p/containers/i/rootfs"
+	report := &hostreport.Report{Libraries: []softwarereport.Library{
+		library("", "OpenSSL", "/etc/pki/tls"), // this machine's: read with the libraries
+		library(storage+"/base/diff", "OpenSSL", "/etc/pki/tls"), library(storage+"/quiet/diff", "OpenSSL", "/etc/pki/tls"),
+		library(incus, "OpenSSL", "/etc/pki/tls"), library(storage+"/quiet/diff", "OpenSSL", "")}}
+	Subject{}.Collect(report, root, nil)
+	got := found(report)
+	slices.Sort(got)
+	want := []string{
+		storage + "/bad/diff/etc/pki/tls/openssl.cnf: Groups = P-256",
+		storage + "/base/diff/etc/pki/tls/openssl.cnf: MinProtocol = TLSv1.2",
+		storage + "/link/diff/etc/moved/o.cnf: Groups = X25519",
+		storage + "/mended/diff/etc/pki/tls/openssl.cnf: Groups = X25519MLKEM768",
+		storage + "/own/diff/etc/pki/tls/openssl.cnf: MaxProtocol = TLSv1.2",
+		incus + "/etc/pki/tls/openssl.cnf: Groups = P-384",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if len(report.Problems) > 0 {
+		t.Errorf("problems: %q", report.Problems)
+	}
+	if paths := (Subject{}).Paths(report); len(paths) != len(want) {
+		t.Errorf("paths: %q", paths)
+	}
+	// Four of them rule ML-KEM out.
+	if parts := (Subject{}).Stacks(report); len(parts) != 4 || parts[0].PostQuantum != hostreport.ReadyNo || !strings.Contains(parts[0].Why, "for programs that do not set their own") {
+		t.Errorf("parts: %+v", parts)
+	}
+	if properties := (Subject{}).MachineProperties(report); len(properties) != 4 || !(Subject{}).Present(report) {
+		t.Errorf("properties: %+v", properties)
+	}
+}
+
+// The openssl.cnf that a running container's programs read: not that of a program
+// with OPENSSL_CONF or without TLS, and not one that is an image's file, which is
+// in the report already.
+func TestRunningContainerOwnConfigs(t *testing.T) {
+	const ssl, crypto, layer = "/lib/libssl.so.3", "/lib/libcrypto.so.3", "/x/overlay2/abc/diff"
+	program := func(name, conf string, libraries ...string) processreport.Process {
+		p := processreport.Process{Program: "/usr/sbin/" + name, Files: libraries, Settings: map[string]string{}}
+		if conf != "" {
+			p.Settings[configVariable] = conf
+		}
+		return p
+	}
+	for _, test := range []struct {
+		name      string
+		text      string // the openssl.cnf
+		imageFile bool   // it is the image's own
+		processes []processreport.Process
+		want      []string
+	}{
+		{"mounted over the image's", "Groups = P-256\n", false, []processreport.Process{program("nginx", "", ssl, crypto), program("app", "", ssl, crypto), program("nginx", "", ssl, crypto)},
+			[]string{"web /etc/ssl/openssl.cnf: Groups = P-256"}},
+		{"the image's own", "Groups = P-256\n", true, []processreport.Process{program("nginx", "", ssl, crypto)}, []string{}},
+		{"with OPENSSL_CONF", "Groups = P-256\n", false, []processreport.Process{program("nginx", "/other.cnf", ssl, crypto)}, []string{}},
+		{"no TLS", "Groups = P-256\n", false, []processreport.Process{program("sshd", "", crypto)}, []string{}},
+		{"no settings", "", false, []processreport.Process{program("nginx", "", ssl, crypto)}, []string{}},
+	} {
+		root := t.TempDir()
+		files(t, root, map[string]string{"etc/ssl/openssl.cnf": chain + test.text, "usr/lib/ssl": "-> /etc/ssl"})
+		report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: layer + crypto, ConfigFolder: "/usr/lib/ssl"}}}
+		before := 0
+		if test.imageFile {
+			report.ContainerOpenSSLConfigs = []opensslreport.ContainerConfig{{Path: layer + "/etc/ssl/openssl.cnf", DefaultSettings: []string{"Groups = P-256"}}}
+			before = 1
+		}
+		is := func(program, path string) bool {
+			return containers.IsAt(program, path) && (program == crypto || test.imageFile)
+		}
+		addOwnConfigs(report, subject.StartedContainer{Name: "web", Root: root, Is: is, Result: processreport.Result{Processes: test.processes}})
+		report.ContainerOpenSSLConfigs = report.ContainerOpenSSLConfigs[before:]
+		got := found(report)
+		for i := range test.want { // the name is the one OpenSSL uses
+			test.want[i] = strings.Replace(test.want[i], "/etc/ssl/", "/usr/lib/ssl/", 1)
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: got %q, want %q", test.name, got, test.want)
+		}
+		if len(got) == 1 {
+			if part := (Subject{}).Stacks(report)[0]; part.What != "OpenSSL configuration of app, nginx in web" || part.Item != "web" {
+				t.Errorf("%s: %+v", test.name, part)
+			}
+			if len((Subject{}).Paths(report)) != 0 {
+				t.Errorf("%s: a path in a running container is not one of this machine's", test.name)
+			}
+		}
+	}
+}
+
+// A library that the disk search did not read is read in the container.
+func TestConfigFolderFromFile(t *testing.T) {
+	root := t.TempDir()
+	files(t, root, map[string]string{"lib/libcrypto.so.3": "\x7fELF OpenSSL 3.5.9 9 Dec 2026\x00OPENSSLDIR: \"/opt/ssl\"\x00", "lib/libcrypto.so.1": "nothing"})
+	container := subject.StartedContainer{Root: root, Is: func(string, string) bool { return false }}
+	for file, want := range map[string]string{"/lib/libcrypto.so.3": "/opt/ssl", "/lib/libcrypto.so.1": "", "/lib/missing.so": ""} {
+		if got := configFolder(&hostreport.Report{}, container, file); got != want {
+			t.Errorf("%s: %q, want %q", file, got, want)
+		}
+	}
+}

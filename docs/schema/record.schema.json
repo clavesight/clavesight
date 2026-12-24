@@ -2246,6 +2246,13 @@
           },
           "type": "array"
         },
+        "container_openssl_configs": {
+          "description": "The openssl.cnf files of images and containers that change every TLS connection.",
+          "items": {
+            "$ref": "#/$defs/opensslreport.ContainerConfig"
+          },
+          "type": "array"
+        },
         "coverage": {
           "anyOf": [
             {
@@ -2591,6 +2598,7 @@
         "certificate_files_left_out",
         "certificates",
         "container_folders",
+        "container_openssl_configs",
         "coverage",
         "crypto_policy",
         "disk_encryption",
@@ -4889,6 +4897,39 @@
       ],
       "type": "object"
     },
+    "opensslreport.ContainerConfig": {
+      "description": "The openssl.cnf of an image or a container, with settings for every TLS connection.",
+      "properties": {
+        "container": {
+          "description": "The running container that was seen to use the file; absent for a file of an image's layers.",
+          "type": "string"
+        },
+        "default_settings": {
+          "description": "The TLS settings that OpenSSL applies to every TLS connection.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The file: its place in the container if there is one, and on the machine otherwise.",
+          "type": "string"
+        },
+        "programs": {
+          "description": "The programs seen using the file; empty without a container.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "default_settings",
+        "path",
+        "programs"
+      ],
+      "type": "object"
+    },
     "opensslreport.RunningConfig": {
       "description": "A configuration file named by the OPENSSL_CONF of running programs.",
       "properties": {
@@ -5708,6 +5749,10 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "config_folder": {
+          "description": "Where this OpenSSL looks for its openssl.cnf; in a container, a folder of the container's. Absent for other libraries.",
+          "type": "string"
         },
         "description": {
           "description": "Extra text from the file.",

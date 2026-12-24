@@ -35,7 +35,7 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool {
-	return len(report.RunningOpenSSLConfigs) > 0 ||
+	return len(report.RunningOpenSSLConfigs) > 0 || len(report.ContainerOpenSSLConfigs) > 0 ||
 		slices.ContainsFunc(report.OpenSSLConfigs, func(c opensslreport.Config) bool { return restricts(c.DefaultSettings) })
 }
 
@@ -57,6 +57,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
 		}
 	}
+	parts = append(parts, containerParts(report)...)
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }
 
@@ -97,20 +98,22 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 
 // rowName names the programs a file was given to, the first few of them, and the
 // container they are in.
-func rowName(c opensslreport.RunningConfig) string {
-	names := c.Programs
+func rowName(c opensslreport.RunningConfig) string { return configOf(c.Programs, c.Container) }
+
+// configOf is rowName for these programs in a container, "" for none.
+func configOf(names []string, container string) string {
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")
 	}
-	return "OpenSSL configuration of " + strings.Join(names, ", ") + inContainer(c)
+	return "OpenSSL configuration of " + strings.Join(names, ", ") + inContainer(container)
 }
 
 // inContainer is " in Docker container web" for a file there.
-func inContainer(c opensslreport.RunningConfig) string {
-	if c.Container == "" {
+func inContainer(container string) string {
+	if container == "" {
 		return ""
 	}
-	return " in " + c.Container
+	return " in " + container
 }
 
 // Shown says no findings are its own.
@@ -132,15 +135,11 @@ func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
 func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {
-		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c)
+		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c.Container)
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
 			text += "; " + restriction.Why
 		}
 		properties = append(properties, subject.Property{Name: "clavesight:openssl-run-config", Value: text})
 	}
-	return properties
+	return append(properties, containerProperties(report)...)
 }
-
-// Collect reads nothing: the files are those the running programs name, so
-// the host scan reads them once it has the programs.
-func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}

@@ -288,7 +288,7 @@ func mayEmbed(path string) bool {
 func diskLibrary(f libfiles.Found) softwarereport.Library {
 	return softwarereport.Library{
 		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description, NoTLS: f.NoTLS,
-		FoundBy: "disk search", LibraryEvidence: EvidenceOf(f),
+		FoundBy: "disk search", LibraryEvidence: EvidenceOf(f), ConfigFolder: f.OpenSSLDir,
 	}
 }
 

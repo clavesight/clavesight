@@ -215,6 +215,11 @@ folder it is in; a folder that two layers have is merged. For running containers
 services' certificates are read through the container's own view of its
 files. Nothing in a container is run.
 
+Each OpenSSL says where its `openssl.cnf` is. For an image, that name is looked up
+through all its layers, so the file read is the one a container would get. For a
+running container it is looked up in the container's own view, which also finds a
+file mounted over the image's. The files it includes are not followed.
+
 A program running in a container has another path there from the one it was found
 at. Clavesight takes the two for one file if the name inside the container, the
 inode number, the size and the time of the last change are all the same: the layers

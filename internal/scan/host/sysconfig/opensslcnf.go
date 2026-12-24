@@ -72,18 +72,19 @@ func settingName(name string) string {
 // policy's settings are read separately (ReadCryptoPolicy).
 func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
 	path := filepath.Join(openSSLDir, "openssl.cnf")
-	return readOpenSSLFile(filepath.Join(root, path), path)
+	return ReadOpenSSLConfigAt(filepath.Join(root, path), path)
 }
 
 // ReadNamedOpenSSLConfig is ReadOpenSSLConfig for a file named in full, as
 // OPENSSL_CONF does. root is "/", or the folder a running container's files are
 // seen under: links are then followed as the container would.
 func ReadNamedOpenSSLConfig(root, path string) (*OpenSSLConfig, error) {
-	return readOpenSSLFile(rootfs.Locate(root, path), path)
+	return ReadOpenSSLConfigAt(rootfs.Locate(root, path), path)
 }
 
-// readOpenSSLFile reads the file at real, which the report is to call path.
-func readOpenSSLFile(real, path string) (*OpenSSLConfig, error) {
+// ReadOpenSSLConfigAt is ReadOpenSSLConfig for the file at real, which the report
+// is to call path: one in a container, whose links have been followed already.
+func ReadOpenSSLConfigAt(real, path string) (*OpenSSLConfig, error) {
 	data, err := regularfile.Read(real)
 	if os.IsNotExist(err) {
 		return nil, nil

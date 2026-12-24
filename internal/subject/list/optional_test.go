@@ -133,7 +133,7 @@ var offered = map[string]map[string][]string{
 		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring", "Started"},
-		"openssl-settings":     {"Described", "Showing", "Stacked", "Tabled", "Started"},
+		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher", "Referring"},

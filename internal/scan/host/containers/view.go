@@ -67,6 +67,14 @@ func (n *Names) View(root, path string) *View {
 	return view
 }
 
+// View gives the view of a container made from the image. root is as in
+// Names.View.
+func (i Image) View(root string) *View {
+	layers := slices.Clone(i.Layers)
+	slices.Reverse(layers) // the view has the top one first
+	return &View{root: root, layers: layers}
+}
+
 // Locate gives where on this machine to read a file. path is either the
 // file's place on this machine (inside the container's folder) or a path as
 // the container sees it, such as /etc/java. Symbolic links are followed

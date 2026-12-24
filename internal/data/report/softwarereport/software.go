@@ -60,6 +60,10 @@ type Library struct {
 	// the disk search did not run.
 	LinkedBy []string `json:"linked_by"`
 
+	// ConfigFolder is where an OpenSSL looks for its openssl.cnf (its
+	// OPENSSLDIR). In a container it is a folder of the container's.
+	ConfigFolder string `json:"config_folder,omitempty"`
+
 	// ProviderFolder is where an OpenSSL in a library folder loads its
 	// providers from, and FollowsFIPSMode says that it switches to its
 	// FIPS provider by itself when the system is in FIPS mode (Red Hat's

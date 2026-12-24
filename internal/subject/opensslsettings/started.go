@@ -40,6 +40,7 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 	addConfigs(report, "", "/", started.Processes())
 	for _, container := range started.Containers {
 		addConfigs(report, container.Name, container.Root, container.Result.Processes)
+		addOwnConfigs(report, container)
 	}
 	if len(report.OpenSSLConfigs) == 0 {
 		return nil
