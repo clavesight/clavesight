@@ -171,8 +171,8 @@ file is read.
 
 The host scan also reads the TLS settings of nginx, Apache, PostgreSQL,
 MariaDB, MySQL, Postfix, Dovecot, HAProxy, Exim, ProFTPD, vsftpd, OpenLDAP,
-OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey and coturn from their
-configuration files. Only what rules post-quantum key
+OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey, coturn, Caddy and Traefik from
+their configuration files. Only what rules post-quantum key
 exchange out changes an answer. For most of them that takes a setting, as
 their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is

@@ -204,6 +204,8 @@ These are read on Linux and FreeBSD, whether or not the service is running:
 | Squid | `options`, `tls-dh`, `tls-min-version` and `cipher` on `https_port` lines, and on `http_port` lines with `ssl-bump` |
 | Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
 | coturn | `ec-curve-name`, `cipher-list` |
+| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
+| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
@@ -216,7 +218,8 @@ Clavesight read the setting and found nothing wrong.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
 know the name, and some servers then do not start. Where the fix offers to
-remove the line instead, that is the safe choice.
+remove the line instead, that is the safe choice. Caddy and Traefik do not use
+OpenSSL: they know the name from Caddy 2.10 and Traefik 3.5.
 
 ### Exceptions to know
 

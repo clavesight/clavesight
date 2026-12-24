@@ -42,6 +42,7 @@ const (
 var traefikFiles = []string{
 	"/etc/traefik/traefik.yml", "/etc/traefik/traefik.yaml", "/etc/traefik/traefik.toml",
 	"/usr/local/etc/traefik/traefik.yml", "/usr/local/etc/traefik/traefik.yaml", "/usr/local/etc/traefik/traefik.toml",
+	"/usr/local/etc/traefik.toml", "/usr/local/etc/traefik.yml", // FreeBSD's package
 }
 
 // traefikFolders are where its dynamic files are usually kept.
@@ -54,33 +55,53 @@ var (
 	traefikProvider = regexp.MustCompile(`(?m)^\s*"?(?:directory|filename)"?\s*[:=]\s*["']?(/[^"'\s]+)["']?`)
 )
 
-// traefikSites gives Traefik's one site: all its names on all its ports. nil
-// if there is no Traefik configuration.
-func traefikSites(root string) []site {
-	texts, found := []string{}, false
+// textFile is a configuration file that was read.
+type textFile struct{ path, text string }
+
+// traefikTexts reads Traefik's configuration: the static files, and the
+// dynamic ones, each once.
+func traefikTexts(root string) (static, dynamic []textFile) {
+	named := []textFile{}
 	for _, file := range traefikFiles {
 		if text, ok := proxyFile(root, file); ok {
-			texts, found = append(texts, text), true
+			static = append(static, textFile{file, text})
 			// The dynamic configuration the static file points to.
 			for _, match := range traefikProvider.FindAllStringSubmatch(text, -1) {
-				texts = append(texts, proxyFileOrFolder(root, match[1])...)
+				named = append(named, proxyFileOrFolder(root, match[1])...)
 			}
 		}
 	}
-	if !found {
-		return nil
+	if len(static) == 0 {
+		return nil, nil
 	}
 	for _, folder := range traefikFolders {
-		texts = append(texts, proxyFolder(root, folder)...)
+		named = append(named, proxyFolder(root, folder)...)
 	}
+	seen := map[string]bool{}
+	for _, file := range static {
+		seen[file.path] = true
+	}
+	for _, file := range named {
+		if !seen[file.path] {
+			seen[file.path] = true
+			dynamic = append(dynamic, file)
+		}
+	}
+	return static, dynamic
+}
+
+// traefikSites gives Traefik's one site: all its names on all its ports. nil
+// if there is no Traefik configuration.
+func traefikSites(root string) []site {
+	static, dynamic := traefikTexts(root)
 	entry := site{}
-	for _, text := range texts {
-		for _, match := range traefikAddress.FindAllStringSubmatch(text, -1) {
+	for _, file := range append(static, dynamic...) {
+		for _, match := range traefikAddress.FindAllStringSubmatch(file.text, -1) {
 			if port := portAfterColon(match[1]); port > 0 {
 				entry.ports = appendNew(entry.ports, port)
 			}
 		}
-		for _, rule := range traefikRule.FindAllStringSubmatch(text, -1) {
+		for _, rule := range traefikRule.FindAllStringSubmatch(file.text, -1) {
 			for _, name := range quoted.FindAllStringSubmatch(rule[1], -1) {
 				// In a TOML string the quotes are themselves escaped (\").
 				entry.names = append(entry.names, strings.TrimSuffix(name[1], `\`))
@@ -177,18 +198,37 @@ func proxyFile(root, file string) (string, bool) {
 	return string(data), true
 }
 
-// proxyFolder reads the YAML, TOML and JSON files of a folder.
-func proxyFolder(root, folder string) []string {
-	entries, err := rootfs.ReadDir(root, folder)
-	if err != nil {
+// maxProxyDepth is how many folders deep a folder of files is read.
+const maxProxyDepth = 4
+
+// proxyFolder reads the YAML, TOML and JSON files of a folder, and of the
+// folders in it, as Traefik does. nil if it is not a folder.
+func proxyFolder(root, folder string) []textFile {
+	if _, err := rootfs.ReadDir(root, folder); err != nil {
 		return nil
 	}
-	texts := []string{}
+	return addProxyFolder([]textFile{}, root, folder, maxProxyDepth)
+}
+
+// addProxyFolder adds a folder's files to those found, down to a depth.
+func addProxyFolder(texts []textFile, root, folder string, depth int) []textFile {
+	entries, err := rootfs.ReadDir(root, folder)
+	if err != nil || depth == 0 {
+		return texts
+	}
 	for _, entry := range entries {
+		name := path.Join(folder, entry.Name())
+		if entry.IsDir() {
+			texts = addProxyFolder(texts, root, name, depth-1)
+			continue
+		}
 		switch strings.ToLower(path.Ext(entry.Name())) {
 		case ".yml", ".yaml", ".toml", ".json":
-			if text, ok := proxyFile(root, path.Join(folder, entry.Name())); ok && len(texts) < maxProxyFiles {
-				texts = append(texts, text)
+			if len(texts) >= maxProxyFiles {
+				return texts
+			}
+			if text, ok := proxyFile(root, name); ok {
+				texts = append(texts, textFile{name, text})
 			}
 		}
 	}
@@ -196,12 +236,12 @@ func proxyFolder(root, folder string) []string {
 }
 
 // proxyFileOrFolder reads what a provider names, a file or a folder of them.
-func proxyFileOrFolder(root, name string) []string {
+func proxyFileOrFolder(root, name string) []textFile {
 	if texts := proxyFolder(root, name); texts != nil {
 		return texts
 	}
 	if text, ok := proxyFile(root, name); ok {
-		return []string{text}
+		return []textFile{{name, text}}
 	}
 	return nil
 }

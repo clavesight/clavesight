@@ -36,7 +36,7 @@ const (
 var Caddy = Layout{
 	Name: "Caddy", Programs: []string{"caddy"},
 	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
-	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true,
+	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true, Backslash: true,
 }
 
 // caddySites gives the TLS sites of a Caddyfile, one for each address.

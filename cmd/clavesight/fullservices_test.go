@@ -100,6 +100,9 @@ func linuxServices() *hostreport.Report {
 		setting("nginx", "nginx", "/etc/nginx/nginx.conf", 5, "ssl_protocols", "TLSv1 TLSv1.2"),
 		setting("nginx", "nginx", "/etc/nginx/sites/new", 6, "ssl_protocols", "TLSv1.2 TLSv1.3"),
 		setting("nginx", "nginx", "/etc/nginx/sites/new", 7, "ssl_ecdh_curve", ""),
+		// The lowest version: TLS 1.3 is on too, so TLS 1.2 is a fallback.
+		setting("Dovecot", "dovecot", "/etc/dovecot/dovecot.conf", 11, "ssl_min_protocol", "TLSv1.2"),
+		setting("Caddy", "caddy", "/etc/caddy/Caddyfile", 4, "curves", "x25519"),
 		// Three settings on one line, of which one names an old version.
 		setting("HAProxy", "haproxy", proxy, 8, "bind curves", "X25519MLKEM768:X25519"),
 		setting("HAProxy", "haproxy", proxy, 8, "bind ssl-min-ver", "TLSv1.0"),

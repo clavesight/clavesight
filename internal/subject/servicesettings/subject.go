@@ -13,7 +13,6 @@ package servicesettings
 
 import (
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -139,14 +138,24 @@ func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{tit
 // Judge classifies the TLS versions the settings switch on by name. Cipher
 // lists are shown but not judged.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	alone := map[string]bool{} // the settings that switch TLS 1.3 off
+	for _, r := range Restrictions(report) {
+		if r.Why == noTLS13 {
+			alone[settingKey(r.Setting)] = true
+		}
+	}
 	for _, s := range report.ServiceSettings {
 		// TLS 1.2 is a fallback only beside TLS 1.3, which alone has
-		// post-quantum key exchange, and only if the software has it.
-		versions, fallback := versionsNamed(s), subject.NotFallback
-		if slices.Contains(versions, "TLS 1.3") {
-			fallback = subject.MachineTLSFallback(report)
+		// post-quantum key exchange, and only if the software has it. A
+		// setting that does not name TLS 1.3 may still leave it on: it gives
+		// the lowest version ("ssl_min_protocol = TLSv1.2"), or is a switch
+		// for one version (vsftpd). One that gives the highest is reported
+		// by itself.
+		fallback := subject.MachineTLSFallback(report)
+		if alone[settingKey(s)] {
+			fallback = subject.NotFallback
 		}
-		for _, version := range versions {
+		for _, version := range versionsNamed(s) {
 			verdict := fallback.Classify(c, subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
 			if !s.LocalOnly {
