@@ -27,10 +27,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -43,7 +43,7 @@ var mySQL = service{
 		case builtInGroups:
 			return "has classical groups only, and MySQL 8 and 9 have no setting for them", "upgrade to MySQL 26.7 or later"
 		case "tls_kex", "mysqlx_tls_kex", "admin_tls_kex":
-			if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
+			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "remove the line, or add `X25519MLKEM768` to it"
 			}
 		case "tls_version", "admin_tls_version":

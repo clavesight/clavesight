@@ -22,10 +22,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 const (
@@ -124,7 +124,7 @@ func readProsody(root string) []servicereport.Setting {
 func prosodyWithoutMLKEM(root string) string {
 	for _, file := range prosodyCode {
 		code, err := rootfs.ReadFile(root, file, 1<<20)
-		if err == nil && strings.Contains(string(code), "curveslist") && !sysconfig.AllowsMLKEM(luaTexts(string(code))) {
+		if err == nil && strings.Contains(string(code), "curveslist") && !opensslrules.AllowsMLKEM(luaTexts(string(code))) {
 			return file
 		}
 	}

@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 var haproxy = service{
@@ -129,7 +129,7 @@ func haproxyRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 	name, onBind := strings.CutPrefix(s.Name, "bind ")
 	switch {
 	case name == "ssl-default-bind-curves" || onBind && name == "curves":
-		if !sysconfig.AllowsMLKEM(s.Value) {
+		if !opensslrules.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove it, or " + addMLKEM
 		}
 	case slices.Contains(haproxyFlags, name),

@@ -22,11 +22,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // envoyOldCurves are the curves used before 1.40 when none are set.
@@ -45,7 +45,7 @@ var envoy = service{
 			if s.Default {
 				return noMLKEM, "upgrade to Envoy 1.40 or later, or set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` in `tls_params` if Envoy is 1.33 or later (an older one does not start with that name)"
 			}
-			if !sysconfig.AllowsMLKEM(s.Value) {
+			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, name + ", or upgrade to 1.40 or later and remove the setting"
 			}
 		case serviceconf.EnvoyMaxVersion:

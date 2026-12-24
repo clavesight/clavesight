@@ -1,7 +1,9 @@
-package sysconfig
-
-// What an OpenSSL setting rules out, for openssl.cnf, a file named by
-// OPENSSL_CONF and the services' own settings.
+// Package opensslrules says what an OpenSSL setting rules out, for openssl.cnf, a
+// file named by OPENSSL_CONF and the services' own settings.
+//
+// It works on the text of a setting alone, so that a saved result can be judged
+// without the code that read it (package scan/host/sysconfig).
+package opensslrules
 
 import (
 	"slices"
@@ -35,6 +37,17 @@ func AllowsMLKEM(list string) bool {
 	return len(on) > 0
 }
 
+// SettingName gives the plain name of a TLS setting. OpenSSL takes capitals
+// and small letters alike, and leaves out whatever is before the first dot,
+// which is there so that a name can be used twice ("TLS.MinProtocol" and
+// "DTLS.MinProtocol").
+func SettingName(name string) string {
+	if _, after, dotted := strings.Cut(name, "."); dotted {
+		name = after
+	}
+	return strings.ToLower(name)
+}
+
 // Restriction is a setting that leaves OpenSSL no post-quantum key exchange.
 type Restriction struct {
 	Setting string // "Groups = X25519"
@@ -43,7 +56,7 @@ type Restriction struct {
 }
 
 // Restricts says how the settings that OpenSSL applies to every connection
-// (OpenSSLConfig.Defaults) rule out post-quantum key exchange; found is
+// (DefaultSettings in the report) rule out post-quantum key exchange; found is
 // false if they do not. A value with a variable in it is not judged. A program
 // can still set its own.
 func Restricts(defaults []string) (result Restriction, found bool) {
@@ -52,7 +65,7 @@ func Restricts(defaults []string) (result Restriction, found bool) {
 		if value == "" || strings.Contains(value, "$") {
 			continue
 		}
-		switch settingName(name) {
+		switch SettingName(name) {
 		case "groups", "curves":
 			if !AllowsMLKEM(value) {
 				return Restriction{Setting: setting, Why: "`" + setting + "` allows no ML-KEM group", Fix: "add `" + catalogue.HybridGroup + "` to it"}, true

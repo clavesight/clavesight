@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // The words the answers share.
@@ -29,7 +29,7 @@ const (
 // groupList judges an OpenSSL list of key exchange groups. One with a
 // variable in it is not judged.
 func groupList(value string) (why, fix string) {
-	if strings.Contains(value, "$") || sysconfig.AllowsMLKEM(value) {
+	if strings.Contains(value, "$") || opensslrules.AllowsMLKEM(value) {
 		return "", ""
 	}
 	return noMLKEM, groupFix

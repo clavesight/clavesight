@@ -23,9 +23,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 var caddy = service{
@@ -37,7 +37,7 @@ var caddy = service{
 		}
 		switch s.Name {
 		case "curves":
-			if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
+			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "remove the line, or add `x25519mlkem768` to it if Caddy is 2.10 or later (an older one does not start with that name)"
 			}
 		case "protocols":

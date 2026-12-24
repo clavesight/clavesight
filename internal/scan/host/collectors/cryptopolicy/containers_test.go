@@ -14,7 +14,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
+	policysubject "github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 )
 
 const (
@@ -53,13 +55,13 @@ func TestImagePolicies(t *testing.T) {
 	write(t, root, storage+"-images/images.json", `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["pq:1"],"layer":"pq"},
 		{"id":"3","names":["plain:1"],"layer":"plain"},{"id":"4","names":["debian:1"],"layer":"debian"}]`)
 	base, pq, plain, debian := storage+"/base/diff", storage+"/pq/diff", storage+"/plain/diff", storage+"/debian/diff"
-	write(t, root, base+policyStateFile, "DEFAULT\n")
+	write(t, root, base+cryptopolicyreport.StateFile, "DEFAULT\n")
 	write(t, root, base+settings, classical)
-	link(t, root, base+opensslBackEndFile, settings)
+	link(t, root, base+policyfiles.OpenSSLFile, settings)
 	write(t, root, base+openSSLConfig, including)
 	write(t, root, settings, "Groups = P-521\n") // this machine's, which must not be read
-	write(t, root, pq+policyStateFile, "DEFAULT:PQ\n")
-	write(t, root, pq+opensslBackEndFile, hybrid)
+	write(t, root, pq+cryptopolicyreport.StateFile, "DEFAULT:PQ\n")
+	write(t, root, pq+policyfiles.OpenSSLFile, hybrid)
 	write(t, root, plain+openSSLConfig, "# no policy\n")
 	write(t, root, debian+"/etc/ssl/openssl.cnf", "")
 
@@ -74,13 +76,13 @@ func TestImagePolicies(t *testing.T) {
 	}
 	slices.Sort(got)
 	want := []string{
-		base + policyStateFile + " DEFAULT x25519,secp256r1 (P-256) " + base + openSSLConfig,
-		pq + policyStateFile + " DEFAULT:PQ X25519MLKEM768,secp256r1 (P-256) " + base + openSSLConfig,
+		base + cryptopolicyreport.StateFile + " DEFAULT x25519,secp256r1 (P-256) " + base + openSSLConfig,
+		pq + cryptopolicyreport.StateFile + " DEFAULT:PQ X25519MLKEM768,secp256r1 (P-256) " + base + openSSLConfig,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if paths := (Subject{}).Paths(report); len(paths) != 4 {
+	if paths := (policysubject.Subject{}).Paths(report); len(paths) != 4 {
 		t.Errorf("paths: %q", paths)
 	}
 	if len(report.Problems) > 0 {
@@ -120,18 +122,18 @@ func TestRunningPolicies(t *testing.T) {
 		{"no TLS", []string{"/lib64/libc.so.6"}, hybrid, "DEFAULT", including, false, false, "", ""},
 	} {
 		root := t.TempDir()
-		write(t, root, policyStateFile, "DEFAULT\n")
-		write(t, root, opensslBackEndFile, test.settings)
+		write(t, root, cryptopolicyreport.StateFile, "DEFAULT\n")
+		write(t, root, policyfiles.OpenSSLFile, test.settings)
 		write(t, root, policyConfigFile, test.config+"\n")
 		write(t, root, openSSLConfig, test.openssl)
 		imageRoot := t.TempDir()
-		write(t, imageRoot, policyStateFile, "DEFAULT\n")
-		write(t, imageRoot, opensslBackEndFile, classical)
-		image, err := Read(imageRoot)
+		write(t, imageRoot, cryptopolicyreport.StateFile, "DEFAULT\n")
+		write(t, imageRoot, policyfiles.OpenSSLFile, classical)
+		image, err := policyfiles.Read(imageRoot)
 		if err != nil {
 			t.Fatal(err)
 		}
-		report := &hostreport.Report{ContainerCryptoPolicies: []cryptopolicyreport.InContainers{{Path: layer + policyStateFile, Policy: describe(image)}}}
+		report := &hostreport.Report{ContainerCryptoPolicies: []cryptopolicyreport.InContainers{{Path: layer + cryptopolicyreport.StateFile, Policy: describe(image)}}}
 		if test.fips {
 			report.FIPSMode = scalar.Yes
 		}
@@ -141,7 +143,7 @@ func TestRunningPolicies(t *testing.T) {
 		name, libraries := "", ""
 		if added := report.ContainerCryptoPolicies[1:]; len(added) == 1 {
 			name, libraries = added[0].Policy.Name, strings.Join(added[0].Libraries, ",")
-			if added[0].Container != "Podman container web" || added[0].Path != policyStateFile {
+			if added[0].Container != "Podman container web" || added[0].Path != cryptopolicyreport.StateFile {
 				t.Errorf("%s: %+v", test.name, added[0])
 			}
 		}
@@ -162,13 +164,13 @@ func TestContainerThatSetsAPolicy(t *testing.T) {
 	base, set, gone := storage+"/base/diff", storage+"/set/diff", storage+"/gone/diff"
 	const library = "/usr/lib64/libssl.so.3"
 	write(t, root, base+library, "")
-	write(t, root, base+policyStateFile, "DEFAULT\n")
-	write(t, root, base+opensslBackEndFile, hybrid)
+	write(t, root, base+cryptopolicyreport.StateFile, "DEFAULT\n")
+	write(t, root, base+policyfiles.OpenSSLFile, hybrid)
 	write(t, root, base+openSSLConfig, including)
 	write(t, root, storage+"/left/diff/etc/motd", "")
 	for _, layer := range []string{set, gone} {
-		write(t, root, layer+policyStateFile, "DEFAULT:NOPQ\n")
-		write(t, root, layer+opensslBackEndFile, classical)
+		write(t, root, layer+cryptopolicyreport.StateFile, "DEFAULT:NOPQ\n")
+		write(t, root, layer+policyfiles.OpenSSLFile, classical)
 	}
 	write(t, root, gone+"/usr/lib64/.wh.libssl.so.3", "")
 
@@ -182,17 +184,17 @@ func TestContainerThatSetsAPolicy(t *testing.T) {
 		t.Fatal("no container's")
 	}
 	p := &report.ContainerCryptoPolicies[i]
-	if p.Container != "Podman container set" || p.Path != set+policyStateFile || p.Policy.Name != "DEFAULT:NOPQ" || !slices.Equal(p.Libraries, []string{"OpenSSL"}) || strings.Contains(groupNames(p.Policy), "MLKEM") {
+	if p.Container != "Podman container set" || p.Path != set+cryptopolicyreport.StateFile || p.Policy.Name != "DEFAULT:NOPQ" || !slices.Equal(p.Libraries, []string{"OpenSSL"}) || strings.Contains(groupNames(p.Policy), "MLKEM") {
 		t.Errorf("%+v", p)
 	}
-	if paths := (Subject{}).Paths(report); !slices.Contains(paths, p.Path) {
+	if paths := (policysubject.Subject{}).Paths(report); !slices.Contains(paths, p.Path) {
 		t.Errorf("not among the paths: %q", paths)
 	}
 
 	// It runs, with something else mounted there.
 	mounted := t.TempDir()
-	write(t, mounted, policyStateFile, "DEFAULT\n")
-	write(t, mounted, opensslBackEndFile, hybrid)
+	write(t, mounted, cryptopolicyreport.StateFile, "DEFAULT\n")
+	write(t, mounted, policyfiles.OpenSSLFile, hybrid)
 	write(t, mounted, openSSLConfig, including)
 	addRunning(report, subject.StartedContainer{Name: "Podman container set", Root: mounted, Layer: set,
 		Result: processreport.Result{Processes: []processreport.Process{{Files: []string{library}}}}, Is: func(string, string) bool { return false }})

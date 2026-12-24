@@ -1,3 +1,6 @@
+// Package cryptopolicy reads Red Hat's system-wide crypto policy into the report,
+// for the subject of the same name: this machine's (this file) and those of images
+// and containers (containers.go). Package policyfiles reads the files themselves.
 package cryptopolicy
 
 import (
@@ -9,14 +12,23 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Collector reads the crypto policies. It holds nothing.
+type Collector struct{}
+
+var (
+	_ subject.Collecting = Collector{}
+	_ subject.Started    = Collector{}
 )
 
 // Collect reads the crypto policy and puts it in the report. A system
 // without crypto policies (Debian, for example) has none, and the report has
 // no such part.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	policy, err := Read(root)
+func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
+	policy, err := policyfiles.Read(root)
 	if err != nil {
 		report.Problems = append(report.Problems, "could not read the crypto policy: "+err.Error())
 	}
@@ -37,7 +49,7 @@ func orEmpty(list []string) []string {
 // describe turns the crypto policy's settings into lists of
 // algorithms named as the network scan names them, with their primitives.
 // (They are classified later, with everything else.)
-func describe(policy *Policy) *cryptopolicyreport.Policy {
+func describe(policy *policyfiles.Policy) *cryptopolicyreport.Policy {
 	described := &cryptopolicyreport.Policy{
 		Name: policy.Name, Base: policy.Base, SubPolicies: policy.SubPolicies,
 		TLSVersions: []settingreport.Algorithm{}, TLSGroups: []settingreport.Algorithm{}, TLSSignatureSchemes: []settingreport.Algorithm{},

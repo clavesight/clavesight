@@ -6,11 +6,9 @@
 // what it does not cover: programs with their own TLS, and libraries
 // installed by hand or bundled.
 //
-// Everything about it is here: reading the policy's files (reader.go),
-// putting it in the report's words (collect.go), judging it, the CRYPTO
-// POLICY section of the report and its CBOM components (this file). Other
-// parts of the scan read the finished part of the report (the readiness of
-// the libraries, which they judge by what the policy allows).
+// This package judges it, draws its lists and adds its CBOM components. Reading
+// it is package collectors/cryptopolicy. Other subjects use the finished part of
+// the report: the libraries are judged by what the policy allows.
 package cryptopolicy
 
 import (
@@ -33,6 +31,7 @@ var (
 	_ subject.Host      = Subject{}
 	_ subject.Described = Subject{}
 	_ subject.Showing   = Subject{}
+	_ subject.Pathed    = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -41,6 +40,18 @@ func (Subject) Name() string { return Name }
 // subject.Showing).
 func (Subject) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"Crypto policy "}}
+}
+
+// Paths are the files in images and stopped containers: the scan says which image
+// each is in, and whether a layer above hides it (subject.Pathed).
+func (Subject) Paths(report *hostreport.Report) []string {
+	paths := []string{}
+	for _, p := range report.ContainerCryptoPolicies {
+		if p.Path != cryptopolicyreport.StateFile { // else a running container's own name for it
+			paths = append(append(paths, p.Path), p.OpenSSLConfigs...)
+		}
+	}
+	return paths
 }
 
 // ReadinessAnswer is empty: the policy gives no readiness part of its own.

@@ -1,9 +1,11 @@
-package cryptopolicy
+package policyfiles
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 )
 
 // FuzzPolicyFiles reads the same bytes as each file of a crypto policy.
@@ -14,7 +16,7 @@ func FuzzPolicyFiles(f *testing.F) {
 	f.Add([]byte("[overrides]\nsecure-sig = ecdsa-secp256r1-sha256\nenabled-curve = x25519\nlibrary allow=curve25519:sha256 disable=md5\n"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		root := t.TempDir()
-		for _, file := range []string{policyStateFile, opensslBackEndFile, opensshServerFile, gnutlsBackEndFile, nssBackEndFile, libsshBackEndFile, opensshClientFile} {
+		for _, file := range []string{cryptopolicyreport.StateFile, OpenSSLFile, SSHServerFile, GnuTLSFile, NSSFile, LibsshFile, SSHClientFile} {
 			full := filepath.Join(root, file)
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				t.Fatal(err)

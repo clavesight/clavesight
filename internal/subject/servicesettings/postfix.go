@@ -23,10 +23,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -216,7 +216,7 @@ func postfixSettings(names []string, values effective, main, curves, ffdhe strin
 	switch {
 	case set:
 		found = append(found, list)
-	case curves != "" && !sysconfig.AllowsMLKEM(curves):
+	case curves != "" && !opensslrules.AllowsMLKEM(curves):
 		found = append(found, servicereport.Setting{File: main, Name: postfixCurves, Value: curves, Default: true})
 	}
 	// The second list has no post-quantum groups. It matters if the first is empty:
@@ -265,11 +265,11 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 	}
 	switch {
 	case !known:
-		if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
+		if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
 	case emptyListsWork(minor, patch) && s.Value == "": // postfixFFDHE has the answer
-	case minor >= 10 && sysconfig.AllowsMLKEM(s.Value):
+	case minor >= 10 && opensslrules.AllowsMLKEM(s.Value):
 	case minor >= 10 && s.Default:
 		return noMLKEM, "set " + setList
 	case minor == 10: // its own list, without the line, is no better

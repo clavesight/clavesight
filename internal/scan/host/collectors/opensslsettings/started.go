@@ -1,8 +1,9 @@
 package opensslsettings
 
 // The configuration files that running programs were started with
-// (OPENSSL_CONF, or Node.js's option in NODE_OPTIONS), in place of OpenSSL's own. In a running container the name is
-// the container's, and so is the file: one of its image, or one mounted into it.
+// (OPENSSL_CONF, or Node.js's option in NODE_OPTIONS), in place of OpenSSL's own. In
+// a running container the name is the container's, and so is the file: one of its
+// image, or one mounted into it.
 
 import (
 	"cmp"
@@ -17,13 +18,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
 )
-
-var _ subject.Started = Subject{}
-
-// configVariable is the environment variable, and what its value is kept
-// under.
-const configVariable = "OPENSSL_CONF"
 
 // nodeOption is Node.js's option for the same, which counts before the variable
 // (tried with 22.22.1 and 24.24.0). It is read from NODE_OPTIONS only.
@@ -32,13 +28,15 @@ const nodeOption = "--openssl-config"
 // StartSettings asks for OPENSSL_CONF, of programs that read OpenSSL's
 // configuration: those that have libcrypto loaded, and Node.js, which has
 // OpenSSL built in; and of Node.js for its option.
-func (Subject) StartSettings() []processreport.StartSetting {
+func (Collector) StartSettings() []processreport.StartSetting {
 	return []processreport.StartSetting{
-		{Name: configVariable, Variables: []string{configVariable}, InContainers: true,
+		{Name: opensslsettings.ConfigVariable, Variables: []string{opensslsettings.ConfigVariable}, InContainers: true,
 			UsedBy: func(program processreport.Program) bool {
 				return program.IsNode() || program.Uses("libcrypto")
 			},
-			Value: func(start processreport.Start) string { return start.FullName(start.Variables[configVariable]) }},
+			Value: func(start processreport.Start) string {
+				return start.FullName(start.Variables[opensslsettings.ConfigVariable])
+			}},
 		{Name: nodeOption, Variables: []string{processreport.NodeOptionsVariable}, InContainers: true,
 			UsedBy: processreport.Program.IsNode,
 			Value: func(start processreport.Start) string {
@@ -63,7 +61,7 @@ func nodeConfig(options []string) string {
 
 // MarkStarted reads each file the running programs' OPENSSL_CONF names, on this
 // machine and in its running containers.
-func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	addConfigs(report, "", "/", started.Processes())
 	for _, container := range started.Containers {
 		addConfigs(report, container.Name, container.Root, container.Result.Processes)
@@ -72,7 +70,7 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 	if len(report.OpenSSLConfigs) == 0 {
 		return nil
 	}
-	return []string{"`" + configVariable + "`"}
+	return []string{"`" + opensslsettings.ConfigVariable + "`"}
 }
 
 // addConfigs adds the files that these programs name to the report, each once.
@@ -84,7 +82,7 @@ func addConfigs(report *hostreport.Report, container, root string, processes []p
 	nodes := nodeReader{root: root, known: map[string]string{}}
 	users := map[named][]string{}
 	for _, process := range processes {
-		file := named{name: process.Settings[configVariable]}
+		file := named{name: process.Settings[opensslsettings.ConfigVariable]}
 		if option := process.Settings[nodeOption]; option != "" {
 			file = named{name: option, by: nodeOption}
 		}

@@ -1,57 +1,13 @@
-//go:build !windows
-
 package opensslsettings
 
 import (
-	"os"
-	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
-	"github.com/clavesight/clavesight/internal/data/report/processreport"
-	"github.com/clavesight/clavesight/internal/subject"
 )
-
-// TestWhoUsesWhichFile: each file is listed once, in order, with each program
-// that uses it once.
-func TestWhoUsesWhichFile(t *testing.T) {
-	folder := t.TempDir()
-	a, b := filepath.Join(folder, "a.cnf"), filepath.Join(folder, "b.cnf")
-	if err := os.WriteFile(a, []byte("x = 1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	process := func(program, path string) processreport.Process {
-		return processreport.Process{Program: "/bin/" + program, Settings: map[string]string{configVariable: path}}
-	}
-	report := &hostreport.Report{}
-	started := subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
-		process("z", b), process("z", a), process("c", a), process("z", a), {Program: "/bin/none"},
-	}}}
-	if got := (Subject{}).MarkStarted(report, started); got != nil {
-		t.Errorf("with no settings of OpenSSL's own: %q", got)
-	}
-	files := [][]string{}
-	for _, c := range report.RunningOpenSSLConfigs {
-		files = append(files, append([]string{c.Path}, c.Programs...))
-		if c.Read != (c.Path == a) { // b is not there
-			t.Errorf("%s: read %v", c.Path, c.Read)
-		}
-	}
-	if want := [][]string{{a, "c", "z"}, {b, "z"}}; !reflect.DeepEqual(files, want) {
-		t.Errorf("got %q, want %q", files, want)
-	}
-	report.OpenSSLConfigs = []opensslreport.Config{{}}
-	if got := (Subject{}).MarkStarted(report, started); len(got) != 1 {
-		t.Errorf("with settings of OpenSSL's own: %q", got)
-	}
-	if uses := (Subject{}).StartSettings()[0].UsedBy; !uses(processreport.Program{Name: "node.exe"}) {
-		t.Error("Node.js on Windows has OpenSSL built in")
-	}
-}
 
 func TestPresent(t *testing.T) {
 	bad := []string{"MaxProtocol = TLSv1.2"}

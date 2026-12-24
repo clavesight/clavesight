@@ -17,14 +17,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
-)
-
-var (
-	_ subject.Started = Subject{}
-	_ subject.Pathed  = Subject{}
 )
 
 const (
@@ -33,11 +29,11 @@ const (
 )
 
 // StartSettings asks for none: MarkStarted is for the running containers.
-func (Subject) StartSettings() []processreport.StartSetting { return nil }
+func (Collector) StartSettings() []processreport.StartSetting { return nil }
 
 // MarkStarted reads the policies of the images that the disk search found
 // libraries in, and then those of the running containers.
-func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
 	if started.System == "windows" {
 		return nil
 	}
@@ -74,13 +70,13 @@ func collectImages(report *hostreport.Report, root string) {
 			continue
 		}
 		view := image.View(root)
-		name := onMachine(root, view.Place(policyStateFile))
+		name := onMachine(root, view.Place(cryptopolicyreport.StateFile))
 		if name == "" {
 			continue // no crypto policy
 		}
 		i, known := at[name]
 		if !known {
-			policy, err := readFrom(view.Locate)
+			policy, err := policyfiles.ReadFrom(view.Locate)
 			if err != nil {
 				report.Problems = append(report.Problems, "could not read the crypto policy of an image: "+err.Error())
 			}
@@ -103,7 +99,7 @@ func collectImages(report *hostreport.Report, root string) {
 // that follows it. paths are those of all the libraries.
 func addChanged(report *hostreport.Report, root string, container containers.Image, paths []string) {
 	view := container.View(root)
-	name := onMachine(root, view.Place(policyStateFile))
+	name := onMachine(root, view.Place(cryptopolicyreport.StateFile))
 	if len(container.Below) == 0 || !slices.Contains(container.Layers, containers.Top(name)) {
 		return
 	}
@@ -120,7 +116,7 @@ func addChanged(report *hostreport.Report, root string, container containers.Ima
 	if len(libraries) == 0 {
 		return
 	}
-	policy, err := readFrom(view.Locate)
+	policy, err := policyfiles.ReadFrom(view.Locate)
 	if err != nil {
 		report.Problems = append(report.Problems, "could not read the crypto policy of "+container.ContainerName()+": "+err.Error())
 	}
@@ -154,7 +150,7 @@ func addRunning(report *hostreport.Report, container subject.StartedContainer) {
 	if len(libraries) == 0 {
 		return
 	}
-	policy, err := readFrom(view.Locate)
+	policy, err := policyfiles.ReadFrom(view.Locate)
 	if err != nil || policy == nil {
 		return
 	}
@@ -174,12 +170,12 @@ func addRunning(report *hostreport.Report, container subject.StartedContainer) {
 		}
 	}
 	if slices.ContainsFunc(report.ContainerCryptoPolicies, func(p cryptopolicyreport.InContainers) bool {
-		return p.Container == "" && container.Is(policyStateFile, p.Path) && reflect.DeepEqual(p.Policy, described)
+		return p.Container == "" && container.Is(cryptopolicyreport.StateFile, p.Path) && reflect.DeepEqual(p.Policy, described)
 	}) {
 		return
 	}
 	report.ContainerCryptoPolicies = append(report.ContainerCryptoPolicies, cryptopolicyreport.InContainers{
-		Path: policyStateFile, Container: container.Name, Libraries: libraries, OpenSSLConfigs: []string{}, Policy: described})
+		Path: cryptopolicyreport.StateFile, Container: container.Name, Libraries: libraries, OpenSSLConfigs: []string{}, Policy: described})
 }
 
 // loaded gives the libraries that follow the policy and that some program has
@@ -209,16 +205,4 @@ func asksForFIPS(view *containers.View) bool {
 		}
 	}
 	return false
-}
-
-// Paths are the files in images and stopped containers: the scan says which image
-// each is in, and whether a layer above hides it (subject.Pathed).
-func (Subject) Paths(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, p := range report.ContainerCryptoPolicies {
-		if containers.Top(p.Path) != "" {
-			paths = append(append(paths, p.Path), p.OpenSSLConfigs...)
-		}
-	}
-	return paths
 }

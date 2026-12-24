@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // squidOptions are the options of a port line that are kept.
@@ -33,7 +33,7 @@ var squid = service{
 				return noTLS13, "remove `NO_TLSv1_3` from it"
 			}
 		case "tls-dh":
-			if curve, _, named := strings.Cut(s.Value, ":"); named && curve != "" && !sysconfig.AllowsMLKEM(curve) {
+			if curve, _, named := strings.Cut(s.Value, ":"); named && curve != "" && !opensslrules.AllowsMLKEM(curve) {
 				return noMLKEM, "remove the curve and the colon after it"
 			}
 		}

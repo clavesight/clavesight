@@ -495,9 +495,9 @@ type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work *Workspace, processes *processreport.Result)
 }
 
-// Started is implemented by a finder or host subject for which it matters how
-// running programs were started: a variable in the environment, or an option,
-// can override the files on the disk.
+// Started is implemented by a finder, or by what collects for a host subject, for
+// which it matters how running programs were started: a variable in the
+// environment, or an option, can override the files on the disk.
 type Started interface {
 	// StartSettings are the settings it wants to know. Nothing else is read
 	// from an environment or kept of a command line.

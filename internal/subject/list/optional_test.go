@@ -72,7 +72,6 @@ var (
 		meets[subject.Rooting]("Rooting"),
 		meets[subject.Answering]("Answering"),
 		meets[subject.Able]("Able"),
-		meets[subject.Started]("Started"),
 	}
 	finderOptions = []offers{
 		meets[subject.Sectioned]("Sectioned"),
@@ -99,10 +98,11 @@ var (
 )
 
 // collectorOptions are what the scan asks of what reads for a host subject
-// (collectors.For), beyond the reading itself.
+// (collectors.Asked), beyond the reading itself.
 var collectorOptions = []offers{
 	meets[subject.Searcher]("Searcher"),
 	meets[subject.AfterRunning]("AfterRunning"),
+	meets[subject.Started]("Started"),
 }
 
 // collectorsOffer is what the collectors offer of those, by their subject's name.
@@ -111,6 +111,10 @@ var collectorsOffer = map[string][]string{
 	"trust-stores":         {"Searcher"},
 	"machine-certificates": {"AfterRunning"},
 	"certificate-files":    {"Searcher"},
+	"crypto-policy":        {"Started"},
+	"service-settings":     {"Started"},
+	"openssl-settings":     {"Started"},
+	"nodejs":               {"Started"},
 }
 
 // offered is what each subject offers, by its name. When a subject gains or
@@ -133,10 +137,10 @@ var offered = map[string]map[string][]string{
 	},
 	"hosts": {
 		"packages":             {"Sectioned", "Referring"},
-		"signing-keys":         {"Split", "Placed", "Collecting", "Showing", "Referring"},
+		"signing-keys":         {"Split", "Placed", "Showing", "Referring"},
 		"trust-stores":         {"Sectioned", "Placed", "Showing", "Rooting"},
 		"disk":                 {"Sectioned", "Placed", "Pathed", "Showing"},
-		"crypto-policy":        {"Split", "Described", "Collecting", "Pathed", "Showing", "Started"},
+		"crypto-policy":        {"Split", "Described", "Pathed", "Showing"},
 		"openssh-server":       {"Sectioned", "Described", "Collecting", "Pathed", "Showing", "Stacked", "Tabled"},
 		"openssh-client":       {"Sectioned", "Described", "Collecting", "Pathed", "Showing", "Stacked", "Tabled"},
 		"tls-stacks":           {},
@@ -147,9 +151,9 @@ var offered = map[string]map[string][]string{
 		"winhttp":              {"Stacked"},
 		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding", "Tabled"},
-		"service-settings":     {"Sectioned", "Collecting", "Showing", "Stacked", "Tabled", "Referring", "Started"},
-		"openssl-settings":     {"Described", "Collecting", "Pathed", "Showing", "Stacked", "Tabled", "Started"},
-		"nodejs":               {"Described", "Showing", "Stacked", "Started"},
+		"service-settings":     {"Sectioned", "Collecting", "Showing", "Stacked", "Tabled", "Referring"},
+		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
+		"nodejs":               {"Described", "Showing", "Stacked"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Referring"},
@@ -175,7 +179,7 @@ func TestEachSubjectOffersWhatItShould(t *testing.T) {
 // makes sure that no subject offers what only its collector is asked for.
 func TestEachCollectorOffersWhatItShould(t *testing.T) {
 	for _, host := range All().Hosts {
-		collector, _ := collectors.For(host)
+		collector := collectors.Asked(host)
 		var got []string
 		for _, option := range collectorOptions {
 			if option.asks(collector) {
@@ -242,7 +246,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		add(finder)
 	}
 	for _, host := range All().Hosts {
-		add(host)
+		add(collectors.Asked(host))
 	}
 	want := []string{
 		"jdk.tls.namedGroups from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",

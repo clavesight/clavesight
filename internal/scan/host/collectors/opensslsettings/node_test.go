@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
 )
 
 // Each case was tried with a real Node.js, but for the one that cannot be read.
@@ -37,7 +38,7 @@ func TestWhichPartNodeReads(t *testing.T) {
 			}
 		}
 		write("my.cnf", test.config)
-		process := processreport.Process{Program: "/node", Settings: map[string]string{configVariable: "/my.cnf"}}
+		process := processreport.Process{Program: "/node", Settings: map[string]string{opensslsettings.ConfigVariable: "/my.cnf"}}
 		if test.program != "" {
 			write("node", test.program)
 		}
@@ -49,9 +50,9 @@ func TestWhichPartNodeReads(t *testing.T) {
 			process.Settings[sharedOption] = sharedOption
 		}
 		report := &hostreport.Report{}
-		Subject{}.MarkStarted(report, subject.StartedPrograms{Containers: []subject.StartedContainer{
+		Collector{}.MarkStarted(report, subject.StartedPrograms{Containers: []subject.StartedContainer{
 			{Name: "Docker container web", Root: root, Result: processreport.Result{Processes: []processreport.Process{process}}}}})
-		if got := len(Subject{}.Stacks(report)) == 1; got != test.restricts {
+		if got := len(opensslsettings.Subject{}.Stacks(report)) == 1; got != test.restricts {
 			t.Errorf("%s: %+v", name, report.RunningOpenSSLConfigs)
 		}
 	}
@@ -67,10 +68,10 @@ func TestNodeBesideAnother(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	settings := map[string]string{configVariable: "/my.cnf"}
+	settings := map[string]string{opensslsettings.ConfigVariable: "/my.cnf"}
 	report := &hostreport.Report{}
 	addConfigs(report, "Docker container web", root, []processreport.Process{{Program: "/node", Settings: settings}, {Program: "/tool", Settings: settings}})
-	parts, rows := Subject{}.Stacks(report), Subject{}.extraRows(report)
+	parts, rows := opensslsettings.Subject{}.Stacks(report), opensslsettings.Subject{}.Rows(report, nil, nil).Extra
 	if len(parts) != 1 || !strings.Contains(parts[0].What, "of tool in") || len(rows) != 1 || !strings.Contains(rows[0].Name, "of node in") ||
 		!strings.Contains(rows[0].Reason, "only the part that `nodejs_conf` names") {
 		t.Errorf("parts %+v\nrows %+v", parts, rows)

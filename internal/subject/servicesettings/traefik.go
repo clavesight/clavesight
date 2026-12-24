@@ -21,9 +21,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // traefikVersions are Traefik's names for the versions.
@@ -38,7 +38,7 @@ var traefik = service{
 		}
 		switch s.Name {
 		case "curvePreferences":
-			if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
+			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "remove the setting, or add `X25519MLKEM768` to it if Traefik is 3.5 or later (an older one does not serve a site with that name)"
 			}
 		case "maxVersion":

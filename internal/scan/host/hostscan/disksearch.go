@@ -101,7 +101,7 @@ func newDiskVisitor(report *hostreport.Report, found *subject.Workspace, root st
 		}
 	}
 	for _, host := range subjects.Hosts { // the collectors' parts (the trust stores' CA bundles)
-		collector, _ := collectors.For(host)
+		collector := collectors.Asked(host)
 		if searcher, ok := collector.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
