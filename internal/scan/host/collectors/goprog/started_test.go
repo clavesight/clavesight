@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/subject/goprog"
+
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -19,12 +21,12 @@ func TestRunningGODEBUG(t *testing.T) {
 		return goreport.Program{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0"}
 	}
 	report := &hostreport.Report{GoPrograms: []goreport.Program{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
-	Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/bin/on", Settings: map[string]string{"GODEBUG": "tlsmlkem=1"}},
 		{Program: "/usr/bin/plain"},
 		{Program: "/usr/bin/other", Settings: map[string]string{"GODEBUG": "tlsmlkem=1"}},
 	}}, Same: func(path string) string { return path }})
-	Finder{}.AnswerEntries(report)
+	goprog.Finder{}.AnswerEntries(report)
 	if got := report.GoPrograms[0].Primitives; got[0] != "Go-TLS-ML-KEM" || report.GoPrograms[0].RunningGODEBUG[0] != "tlsmlkem=1" {
 		t.Errorf("the program run with a setting: %v %v", got, report.GoPrograms[0].RunningGODEBUG)
 	}
@@ -64,7 +66,7 @@ func TestGoUnchecked(t *testing.T) {
 			{Path: c.path, UsesTLS: true}, {Path: "/usr/bin/no-tls"},
 		}}
 		report.Machine.Administrator = c.root
-		Finder{}.MarkStarted(report, subject.StartedPrograms{Result: c.result, System: c.goos, Same: func(path string) string { return path }})
+		Collector{}.MarkStarted(report, subject.StartedPrograms{Result: c.result, System: c.goos, Same: func(path string) string { return path }})
 		if got := report.GoPrograms[0].RunningUnchecked; got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
@@ -107,7 +109,7 @@ func FuzzCleanGODEBUG(f *testing.F) {
 // GOLANG_FIPS, as each value was seen to work (fipsEffect), on machines in FIPS
 // mode and not. Two copies run in different ways get the weaker answer.
 func TestRunningFIPS(t *testing.T) {
-	setting := Finder{}.StartSettings()[1]
+	setting := Collector{}.StartSettings()[1]
 	effect := func(value string) string {
 		variables := map[string]string{}
 		if value != "unset" {
@@ -142,17 +144,17 @@ func TestRunningFIPS(t *testing.T) {
 		report := &hostreport.Report{FIPSMode: test.machine, GoPrograms: []goreport.Program{
 			{Path: "/usr/bin/tool", GoVersion: "go1.26.3 (Red Hat 1.26.3-4.el10)", UsesTLS: true, OpenSSL: true}}}
 		report.Machine.Administrator = scalar.Yes
-		Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, System: "linux",
+		Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, System: "linux",
 			Same: func(path string) string { return path }})
-		Finder{}.AnswerEntries(report)
-		part := Finder{}.Stacks(report)[0]
+		goprog.Finder{}.AnswerEntries(report)
+		part := goprog.Finder{}.Stacks(report)[0]
 		if ready := part.PostQuantum == hostreport.ReadyYes; ready != test.ready || !strings.Contains(part.Why, test.why) {
 			t.Errorf("%q, machine %v: %s, %q", test.copies, test.machine, part.PostQuantum, part.Why)
 		}
 	}
 	// A program that does not use OpenSSL takes no notice of it.
 	report := &hostreport.Report{GoPrograms: []goreport.Program{{Path: "/usr/bin/tool", GoVersion: "go1.26.4", UsesTLS: true}}}
-	Finder{}.MarkStarted(report, subject.StartedPrograms{Same: func(path string) string { return path }, Result: &processreport.Result{
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Same: func(path string) string { return path }, Result: &processreport.Result{
 		Processes: []processreport.Process{{Program: "/usr/bin/tool", Settings: map[string]string{fipsVariable: goreport.FIPSOn}}}}})
 	if got := report.GoPrograms[0].RunningFIPS; len(got) != 0 {
 		t.Errorf("another Go's program: %q", got)
@@ -214,10 +216,10 @@ func TestContainers(t *testing.T) {
 		report := &hostreport.Report{FIPSMode: scalar.No, GoPrograms: []goreport.Program{{Path: layers + "a/diff/app", GoVersion: test.version,
 			UsesTLS: true, DefaultGODEBUG: test.defaults, OpenSSL: test.version == redHatGo}}}
 		report.Machine.Administrator = scalar.Yes
-		Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux",
+		Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux",
 			Same: func(path string) string { return path }, Containers: test.containers})
-		Finder{}.AnswerEntries(report)
-		part := Finder{}.Stacks(report)[0]
+		goprog.Finder{}.AnswerEntries(report)
+		part := goprog.Finder{}.Stacks(report)[0]
 		if ready := part.PostQuantum == hostreport.ReadyYes; ready != test.ready || part.Why != test.why {
 			t.Errorf("%s: %s, %q", test.name, part.PostQuantum, part.Why)
 		}
@@ -239,7 +241,7 @@ func TestContainersApart(t *testing.T) {
 	}
 	report := &hostreport.Report{GoPrograms: []goreport.Program{program("a"), program("b")}}
 	report.Machine.Administrator = scalar.Yes
-	Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux", Same: func(p string) string { return p },
+	Collector{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{}, System: "linux", Same: func(p string) string { return p },
 		Containers: []subject.StartedContainer{run("one", "a", "tlsmlkem=0"), run("two", "b", ""), run("three", "b", "tlsmlkem=1")}})
 	a, b := report.GoPrograms[0], report.GoPrograms[1]
 	if len(a.ContainerCopies) != 1 || a.ContainerCopies[0] != (goreport.ContainerCopy{Container: "one", GODEBUG: "tlsmlkem=0"}) || a.RunningWithout {

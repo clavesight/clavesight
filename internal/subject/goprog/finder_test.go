@@ -66,7 +66,13 @@ func TestCrowd(t *testing.T) {
 // is, given the GODEBUG settings of its running copies.
 func ranWith(defaults string, version string, environments ...string) goreport.Program {
 	g := goreport.Program{Path: "/usr/bin/tool", GoVersion: version, UsesTLS: true, DefaultGODEBUG: defaults, FIPSModule: "v1.0.0"}
-	goprog.MarkRunning(&g, environments)
+	for _, environment := range environments { // as the collector records them
+		if environment == "" {
+			g.RunningWithout = true
+		} else {
+			g.RunningGODEBUG = append(g.RunningGODEBUG, environment)
+		}
+	}
 	return answered(g)
 }
 
@@ -137,11 +143,8 @@ func TestRunningSettingsChangeNothingElse(t *testing.T) {
 	if g := ranWith("", "go1.22.1", "tlsmlkem=1"); g.Primitives[0] != "Go-TLS-no-post-quantum" {
 		t.Errorf("Go 1.22: %v", g.Primitives)
 	}
-	g := goreport.Program{GoVersion: "go1.25.3", UsesTLS: false}
-	goprog.MarkRunning(&g, []string{"tlsmlkem=1"})
-	g = answered(g)
-	if len(g.RunningGODEBUG) != 0 || len(g.Primitives) != 0 {
-		t.Errorf("a program with no TLS changed: %+v", g)
+	if g := answered(goreport.Program{GoVersion: "go1.25.3", UsesTLS: false}); len(g.Primitives) != 0 {
+		t.Errorf("a program with no TLS: %+v", g)
 	}
 }
 

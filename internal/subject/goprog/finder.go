@@ -1,14 +1,16 @@
+// Package goprog is the Go programs that the disk search finds, as a finder (see
+// subject.Finder): each is an item of the machine's inventory, with its readiness
+// part, verdicts, row of the TLS AND SSH SOFTWARE table and CBOM component (this
+// file).
+//
+// This package works only from the report, so a saved one is judged in the same way.
+// What a program's TLS does is worked out in abilities.go, and the older behaviours it
+// still allows in checks.go. Reading the programs, and how running ones were started,
+// is in scan/host/collectors/goprog.
 package goprog
 
-// The Go programs as a finder (see subject.Finder): the disk search offers
-// every executable file, and what Read recognises as a Go program becomes
-// an item of the machine's inventory, with its readiness part, verdicts, row
-// of the TLS AND SSH SOFTWARE table and CBOM component.
-
 import (
-	"io/fs"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -17,9 +19,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
-	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -36,14 +35,11 @@ const (
 type Finder struct{}
 
 var (
-	_ subject.Finder     = Finder{}
-	_ subject.Recogniser = Finder{}
-	_ subject.Filed      = Finder{}
-	_ subject.Owned      = Finder{}
-	_ subject.Stacked    = Finder{}
-	_ subject.Tabled     = Finder{}
-	_ subject.Providing  = Finder{}
-	_ subject.Crowded    = Finder{}
+	_ subject.Finder    = Finder{}
+	_ subject.Stacked   = Finder{}
+	_ subject.Tabled    = Finder{}
+	_ subject.Providing = Finder{}
+	_ subject.Crowded   = Finder{}
 )
 
 var _ subject.Referring = Finder{}
@@ -56,65 +52,6 @@ func (Finder) MachineRefs() []subject.MachineRef {
 func (Finder) Name() string { return Name }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.GoPrograms) > 0 }
-
-// Wants says whether a file is worth checking for a Go program: on Windows
-// a .exe, elsewhere a file marked executable.
-func (Finder) Wants(path string, entry fs.DirEntry) bool {
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(filepath.Ext(entry.Name()), ".exe")
-	}
-	info, err := entry.Info()
-	return err == nil && info.Mode().Perm()&0o111 != 0
-}
-
-// Recognise reads the file; a Go program is added to the report. A Go
-// program that carries Go's list of root certificates is noted for the trust
-// stores (not one inside a container, whose roots are not the machine's). The
-// file is not taken: a Go program can have OpenSSL built in too.
-func (Finder) Recognise(report *hostreport.Report, path, full string, found subject.Found) bool {
-	program, isGo := Read(full)
-	if !isGo {
-		return false
-	}
-	addProgram(report, program, path, found)
-	return false
-}
-
-// addProgram adds a Go program to the report under its path on the machine.
-func addProgram(report *hostreport.Report, program Program, path string, found subject.Found) {
-	program.Path = path
-	report.GoPrograms = append(report.GoPrograms, reportProgram(program))
-	if program.RootList && containers.Top(path) == "" {
-		found.Note(rootfinds.GoLists, path)
-	}
-}
-
-// reportProgram turns a Go program into the report's form.
-func reportProgram(p Program) goreport.Program {
-	return goreport.Program{
-		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
-		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto, OpenSSL: p.OpenSSL,
-	}
-}
-
-func (Finder) Files(report *hostreport.Report) []string {
-	paths := []string{}
-	for _, g := range report.GoPrograms {
-		paths = append(paths, g.Path)
-	}
-	return paths
-}
-
-func (Finder) Paths(report *hostreport.Report) []string { return Finder{}.Files(report) }
-
-func (Finder) SetPackage(report *hostreport.Report, path string, p *softwarereport.Package) {
-	for i := range report.GoPrograms {
-		if report.GoPrograms[i].Path == path {
-			report.GoPrograms[i].Package = p
-		}
-	}
-}
 
 // Judge classifies what each program's TLS offers by default, and each older
 // behaviour it still allows.
