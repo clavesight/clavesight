@@ -145,7 +145,7 @@ func TestReadinessDebian(t *testing.T) {
 	if got := answers(r); got != want || r.Answer(hostreport.AnswerTLS) != hostreport.ReadyPartly || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyYes {
 		t.Errorf("\n got %s (TLS %s, SSH %s)\nwant %s", got, r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH), want)
 	}
-	if r.Parts[0].Why != "built without ML-KEM (no leancrypto or liboqs)" {
+	if r.Parts[0].Why != "this copy was compiled without ML-KEM support" {
 		t.Errorf("why: %q", r.Parts[0].Why)
 	}
 }
