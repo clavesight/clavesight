@@ -2,7 +2,8 @@ package servicesettings
 
 // Dovecot. Its own defaults leave ML-KEM to OpenSSL, so only what is written
 // can rule it out. A setting given twice takes its last value; one made for a
-// single address or name in a block is treated the same way.
+// single address or name in a block is treated the same way. Version 2.4 kept the
+// names of these settings (tried with 2.3.21 and 2.4.2).
 
 import (
 	"slices"
@@ -30,7 +31,7 @@ var dovecot = service{
 }
 
 // dovecotSettings are the settings that are kept.
-var dovecotSettings = []string{"ssl_curve_list", "ssl_min_protocol", "ssl_cipher_list"}
+var dovecotSettings = []string{"ssl_curve_list", "ssl_min_protocol", "ssl_cipher_list", "ssl_cipher_suites"}
 
 // readDovecot gives the TLS settings of a Dovecot that has TLS on. A setting
 // inside a block ("local_name x {") is for part of the server: it is listed

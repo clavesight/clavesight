@@ -7,8 +7,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
-// found is like summary, but judges each setting beside the others, as
-// Postfix's need.
+// found is like summary, but judges each setting beside the others.
 func found(root string) []string {
 	report := &hostreport.Report{ServiceSettings: Read(root)}
 	restricts := map[string]bool{}
@@ -50,7 +49,10 @@ func TestPostfix(t *testing.T) {
 			[]string{"tls_eecdh_auto_curves " + bad, "tls_ffdhe_auto_groups "}},
 		{"both empty", "3.8.8", tlsOn + "tls_eecdh_auto_curves =\ntls_ffdhe_auto_groups =\n",
 			[]string{"tls_eecdh_auto_curves ", "tls_ffdhe_auto_groups "}},
-		{"one empty, before 3.10", "3.8.8", tlsOn + "tls_eecdh_auto_curves =\n", []string{"tls_eecdh_auto_curves " + bad}},
+		{"one empty, before 3.11", "3.8.8", tlsOn + "tls_eecdh_auto_curves =\n",
+			[]string{"tls_eecdh_auto_curves ", "tls_ffdhe_auto_groups ffdhe2048 ffdhe3072 default" + bad}},
+		{"one empty, before there was another", "3.7.13", tlsOn + "tls_eecdh_auto_curves =\n", []string{"tls_eecdh_auto_curves "}},
+		{"3.10, by default", "3.10.6", tlsOn, []string{oldDefault + bad}},
 		{"new, by default", "3.11.7", tlsOn, []string{}},
 		{"new, both empty", "3.11.7", tlsOn + "tls_eecdh_auto_curves =\n", []string{"tls_eecdh_auto_curves "}},
 		{"new, classical", "3.11.7", tlsOn + "tls_eecdh_auto_curves = prime256v1\n",
@@ -70,6 +72,63 @@ func TestPostfix(t *testing.T) {
 				t.Errorf("got %q\nwant %q", got, test.want)
 			}
 		})
+	}
+}
+
+// Settings in master.cf, for one port. Each case was tried with Postfix 3.10.6.
+func TestPostfixMaster(t *testing.T) {
+	const good = "tls_eecdh_auto_curves = X25519MLKEM768 X25519\n"
+	const usual = "smtp inet n - y - - smtpd\nqmgr unix n - n 300 1 qmgr\nsmtp unix - - y - - smtp\n"
+	oldDefault := "tls_eecdh_auto_curves " + postfixOldCurves + " default"
+	for name, test := range map[string]struct {
+		main, master string
+		want         []string
+	}{
+		"one port is not ready": {good + "smtpd_tls_security_level = may", usual + "submission inet n - y - - smtpd\n  -o tls_eecdh_auto_curves=prime256v1,X25519\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "tls_eecdh_auto_curves prime256v1 X25519 restricts"}},
+		"TLS for one port only": {"smtpd_tls_security_level = none", usual + "submission inet n - y - - smtpd\n  -o smtpd_tls_security_level=may\n",
+			[]string{oldDefault + " restricts"}},
+		"TLS from the start, whatever the level": {good, usual + "465 inet n - y - - smtpd\n  -o smtpd_tls_wrappermode=yes -o smtpd_tls_security_level=none\n  -o smtpd_tls_mandatory_protocols=<=TLSv1.2 -o smtpd_tls_protocols=<=TLSv1.2\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtpd_tls_mandatory_protocols <=TLSv1.2 restricts"}},
+		"every port has its own list": {"tls_eecdh_auto_curves = prime256v1\nsmtpd_tls_security_level = may", "smtp inet n - y - - smtpd\n -o { tls_eecdh_auto_curves = X25519MLKEM768 X25519 }\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519"}},
+		"both lists empty for one port": {"smtpd_tls_security_level = may", "smtp inet n - y - - smtpd -o tls_eecdh_auto_curves= -o tls_ffdhe_auto_groups=\n",
+			[]string{"tls_eecdh_auto_curves ", "tls_ffdhe_auto_groups "}},
+		"one list empty for one port": {"smtpd_tls_security_level = may", "smtp inet n - y - - smtpd -o tls_eecdh_auto_curves=\n",
+			[]string{"tls_eecdh_auto_curves ", "tls_ffdhe_auto_groups ffdhe2048 ffdhe3072 default restricts"}},
+		"a port of this machine only": {good + "smtpd_tls_security_level = may", "127.0.0.1:10025 inet n - y - - smtpd -o tls_eecdh_auto_curves=prime256v1\n[::1]:10026 inet n - y - - smtpd\n",
+			[]string{"tls_eecdh_auto_curves prime256v1 local restricts", "tls_eecdh_auto_curves X25519MLKEM768 X25519 local"}},
+		"one way of sending": {good + "smtp_tls_security_level = may", usual + "relay unix - - y - - smtp\n  -o smtp_tls_protocols=!TLSv1.3\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtp_tls_protocols !TLSv1.3 restricts"}},
+		"behind postscreen": {"smtpd_tls_security_level = may", "smtp inet n - y - 1 postscreen\nsmtpd pass - - y - - smtpd\n", []string{oldDefault + " restricts"}},
+		"no TLS anywhere":   {good, usual, []string{}},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/lib/postfix/sbin/master", "")
+		write(t, root, "/usr/lib/postfix/libpostfix-global.so", "\x003.10.6\x00")
+		write(t, root, "/etc/postfix/main.cf", test.main+"\n")
+		write(t, root, "/etc/postfix/master.cf", test.master)
+		if got := found(root); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", name, got, test.want)
+		}
+	}
+}
+
+// Postfix's own lists are read from its library, whatever its version says.
+func TestPostfixDefaults(t *testing.T) {
+	for _, test := range []struct{ library, version, curves, ffdhe string }{
+		{"x\x00X25519 X448 prime256v1 \x00\x00ffdhe2048 ffdhe3072 \x00", "3.11.7", "X25519 X448 prime256v1", "ffdhe2048 ffdhe3072"},
+		{"x\x00?X25519MLKEM768:DEFAULT\x00", "3.10.9", "?X25519MLKEM768:DEFAULT", ""},
+		{"no list", "3.10.6", postfixOldCurves, postfixOldFFDHE},
+		{"no list", "3.7.13", postfixOldCurves, ""},
+		{"no list", "3.11.7", "", ""},
+		{"no list", "", "", ""},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/lib/postfix/libpostfix-tls.so", test.library)
+		if curves, ffdhe := postfixDefaults(root, test.version); curves != test.curves || ffdhe != test.ffdhe {
+			t.Errorf("%q, %q: %q, %q", test.library, test.version, curves, ffdhe)
+		}
 	}
 }
 

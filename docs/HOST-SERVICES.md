@@ -204,8 +204,8 @@ as root, Clavesight also reads them for the services that run in containers.
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
 | MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites` |
-| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms |
-| Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list` |
+| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
+| Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | `ssl-default-bind-` options, and those on `bind` lines |
 | Exim | `tls_eccurve`, `openssl_options` |
 | ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
@@ -258,7 +258,8 @@ Without a setting, most servers use their library's own list. These differ:
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
 | RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
-| Postfix before 3.10 | upgrade to 3.10 or later |
+| Postfix 3.10 | its own list has no ML-KEM. Set `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1` |
+| Postfix before 3.10 | upgrade to 3.11 or later, whose own list has ML-KEM |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
 | coturn | remove `ec-curve-name`: whatever it says, coturn then uses classical key exchange only |
@@ -267,9 +268,9 @@ Without a setting, most servers use their library's own list. These differ:
 | CUPS built with GnuTLS | `SSLOptions NoSystem` leaves the crypto policy for the same `NORMAL` set. Take `NoSystem` out |
 | stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
-Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards may also work with
-`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` set to nothing. This comes
-from Postfix's manual and has not been tried.
+Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
+`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. This comes
+from Postfix's manual, and has been tried with 3.10.6 only.
 
 ### Which settings count
 
@@ -277,7 +278,8 @@ from Postfix's manual and has not been tried.
   does not count, as that traffic cannot be recorded on the way.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
   database's user.
-- Postfix counts if it uses TLS to receive **or** to send mail.
+- Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
+  only the `_mandatory_` settings count.
 - Where Exim or OpenLDAP is built with GnuTLS (Debian's Exim is), these OpenSSL
   settings are not reported, and the GnuTLS ones are not read.
 
@@ -309,7 +311,6 @@ FIPS mode. TLS versions and cipher suites are judged by your
   service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh), and those for HTTP/3,
   are not read.
-- **Some lines are missed:** Postfix's per-port `-o` settings in `master.cf`.
 - **Connections onwards are not read:** what HAProxy, nginx or Exim use to
   connect to other servers.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
