@@ -1,14 +1,18 @@
-// Package collectors says what reads each host subject's facts from the machine.
+// Package collectors says what reads the facts of each host subject and finder from the
+// machine.
 //
 // A subject (package subject) judges, draws and exports what is in a report. A
 // collector fills that part of the report, and is a package of its own in this
 // folder, with the subject's name. The report's types are all that the two
 // share, so a program that only judges saved results needs no collector.
 //
-// A collector may also take part in the disk search (subject.Searcher) or be told
-// what is running (subject.AfterRunning, subject.Started): the scan asks what Asked
-// gives. It may use another collector: the certificate files leave out what the trust
-// stores hold.
+// A collector may also take part in the disk search (subject.Recogniser,
+// subject.Searcher), be told what is running (subject.AfterRunning, subject.Started),
+// or say which files are its own and take the packages that own them (subject.Filed,
+// subject.Folders, subject.Owned, subject.Owning): the scan asks what Asked gives.
+//
+// A collector may use another collector: the certificate files leave out what the
+// trust stores hold.
 //
 // A collector may use its own subject (the .NET Framework's note names the
 // programs that its subject works out), but never the other way round.
@@ -19,6 +23,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/cryptopolicy"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/disk"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnet"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnetprog"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/opensslsettings"
@@ -33,6 +38,7 @@ import (
 	cryptopolicysubject "github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	disksubject "github.com/clavesight/clavesight/internal/subject/disk"
 	dotnetsubject "github.com/clavesight/clavesight/internal/subject/dotnet"
+	dotnetprogsubject "github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	machinecertssubject "github.com/clavesight/clavesight/internal/subject/machinecerts"
 	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
 	opensslsettingssubject "github.com/clavesight/clavesight/internal/subject/opensslsettings"
@@ -44,43 +50,45 @@ import (
 	winhttpsubject "github.com/clavesight/clavesight/internal/subject/winhttp"
 )
 
-// bySubject are the collectors, by the name of the subject each reads for.
-var bySubject = map[string]subject.Collecting{
-	cryptopolicysubject.Name:    cryptopolicy.Collector{},
-	opensslsettingssubject.Name: opensslsettings.Collector{},
-	opensshsubject.ServerName:   openssh.Server{},
-	opensshsubject.ClientName:   openssh.Client{},
-	signingkeyssubject.Name:     signingkeys.Collector{},
-	certfilessubject.Name:       certfiles.Collector{},
-	machinecertssubject.Name:    machinecerts.Collector{},
-	truststoresubject.Name:      truststore.Collector{},
-	disksubject.Name:            disk.Collector{},
-	dotnetsubject.Name:          dotnet.Collector{},
-	schannelsubject.Name:        schannel.Collector{},
-	vpnsubject.Name:             vpn.Collector{},
-	wincryptosubject.Name:       wincrypto.Collector{},
-	winhttpsubject.Name:         winhttp.Collector{},
+// bySubject are the collectors, by the name of the host subject or finder each reads
+// for. (No two have the same name: a test checks.)
+var bySubject = map[string]any{
+	cryptopolicysubject.Name:      cryptopolicy.Collector{},
+	opensslsettingssubject.Name:   opensslsettings.Collector{},
+	opensshsubject.ServerName:     openssh.Server{},
+	opensshsubject.ClientName:     openssh.Client{},
+	opensshsubject.ContainersName: openssh.Containers{},
+	signingkeyssubject.Name:       signingkeys.Collector{},
+	certfilessubject.Name:         certfiles.Collector{},
+	machinecertssubject.Name:      machinecerts.Collector{},
+	truststoresubject.Name:        truststore.Collector{},
+	disksubject.Name:              disk.Collector{},
+	dotnetsubject.Name:            dotnet.Collector{},
+	dotnetprogsubject.Name:        dotnetprog.Collector{},
+	schannelsubject.Name:          schannel.Collector{},
+	vpnsubject.Name:               vpn.Collector{},
+	wincryptosubject.Name:         wincrypto.Collector{},
+	winhttpsubject.Name:           winhttp.Collector{},
 }
 
-// Asked gives what the scan asks for more than Collect (subject.Searcher,
-// subject.AfterRunning, subject.Started): what For gives or, for a subject with
-// nothing to read of its own, the subject itself. Node.js is one: it is found by the
-// disk search, but how it was started matters.
-func Asked(host subject.Host) any {
-	if collecting, found := For(host); found {
-		return collecting
+// Named is a host subject or a finder: all that the table needs of one.
+type Named interface{ Name() string }
+
+// Asked gives what the scan asks about a host subject or a finder: its collector or,
+// where there is none, the subject itself. That is one with nothing to read of its own
+// (Node.js is found by the disk search, but how it was started matters), or one whose
+// reading and judging are not yet apart.
+func Asked(of Named) any {
+	if collector, found := bySubject[of.Name()]; found {
+		return collector
 	}
-	return host
+	return of
 }
 
-// For gives what reads a host subject's facts: its collector or, where reading
-// and judging are not yet apart, the subject itself. It is false for a subject
-// with nothing to read, whose facts another part of the scan puts in the report
-// (the installed packages).
-func For(host subject.Host) (subject.Collecting, bool) {
-	if collector, found := bySubject[host.Name()]; found {
-		return collector, true
-	}
-	collecting, ok := host.(subject.Collecting)
+// For gives what collects the facts of a host subject, or what a finder reads before
+// the disk search. It is false for one with nothing to collect, whose facts another
+// part of the scan puts in the report (the installed packages).
+func For(of Named) (subject.Collecting, bool) {
+	collecting, ok := Asked(of).(subject.Collecting)
 	return collecting, ok
 }

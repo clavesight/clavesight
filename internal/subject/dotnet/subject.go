@@ -2,10 +2,11 @@
 // subject): the two registry values that decide which TLS versions .NET
 // Framework programs use. Programs use SChannel, but an old one picks the
 // TLS versions itself, and so never uses TLS 1.3, where ML-KEM is, unless the
-// machine says otherwise (limit.go). (The programs themselves, found by the disk search, are in package dotnetprog.)
+// machine says otherwise (package data/dotnetrules). The programs themselves, found by
+// the disk search, are in package dotnetprog.
 //
 // This package works only from the report, so a saved one is judged in the same
-// way: which programs the settings limit (limit.go), the readiness parts, the
+// way: which programs the settings limit, the readiness parts, the
 // .NET FRAMEWORK section of the report and its property on the machine's CBOM
 // component (this file). Reading the registry is in
 // scan/host/collectors/dotnet.
@@ -15,6 +16,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/dotnetrules"
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -62,7 +64,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	off := []string{}
 	for _, s := range d.Settings {
-		if s.Runtime == "v4.0.30319" && LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto) == AllPrograms {
+		if s.Runtime == "v4.0.30319" && dotnetrules.LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto) == dotnetrules.AllPrograms {
 			off = append(off, s.Programs)
 		}
 	}
@@ -80,7 +82,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 // offReason names the values that keep every program below TLS 1.3: before
 // 4.8 the first is enough.
 func offReason(d *dotnetreport.Framework) string {
-	if Older(d.Version, 8) {
+	if dotnetrules.Older(d.Version, 8) {
 		return "`SystemDefaultTlsVersions` is 0"
 	}
 	return "`SystemDefaultTlsVersions` and `SchUseStrongCrypto` are 0"

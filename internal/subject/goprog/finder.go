@@ -36,12 +36,14 @@ const (
 type Finder struct{}
 
 var (
-	_ subject.Finder    = Finder{}
-	_ subject.Owned     = Finder{}
-	_ subject.Stacked   = Finder{}
-	_ subject.Tabled    = Finder{}
-	_ subject.Providing = Finder{}
-	_ subject.Crowded   = Finder{}
+	_ subject.Finder     = Finder{}
+	_ subject.Recogniser = Finder{}
+	_ subject.Filed      = Finder{}
+	_ subject.Owned      = Finder{}
+	_ subject.Stacked    = Finder{}
+	_ subject.Tabled     = Finder{}
+	_ subject.Providing  = Finder{}
+	_ subject.Crowded    = Finder{}
 )
 
 var _ subject.Referring = Finder{}

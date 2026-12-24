@@ -82,6 +82,10 @@ type diskVisitor struct {
 	// searches are the finders' parts of this search (subject.Searcher).
 	searches []subject.Search
 
+	// recognisers are what the files are offered to, in the finders' order. They
+	// are looked up once, as they are asked about every file.
+	recognisers []subject.Recogniser
+
 	archivesNotRead int
 	faults          int         // files that stopped a reader (see visit)
 	self            fs.FileInfo // clavesight's own program, which it does not report
@@ -96,8 +100,12 @@ func newDiskVisitor(report *hostreport.Report, found *subject.Workspace, root st
 		root:   root,
 	}
 	for _, finder := range subjects.Finders {
-		if searcher, ok := finder.(subject.Searcher); ok {
+		reader := collectors.Asked(finder)
+		if searcher, ok := reader.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
+		}
+		if recogniser, ok := reader.(subject.Recogniser); ok {
+			d.recognisers = append(d.recognisers, recogniser)
 		}
 	}
 	for _, host := range subjects.Hosts { // the collectors' parts (the trust stores' CA bundles)
@@ -174,11 +182,11 @@ func (d *diskVisitor) Unreadable() { d.archivesNotRead++ }
 func (d *diskVisitor) Note(topic subject.Topic, path string) { d.found.Note(topic, path) }
 
 // offerToFinders offers a file no name picked out to the kinds of thing
-// the disk search finds (package subject, Finder). It says whether to go on
+// the disk search finds (subject.Recogniser). It says whether to go on
 // with the other checks.
 func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool {
-	for _, finder := range subjects.Finders {
-		if finder.Wants(path, entry) && finder.Recognise(d.report, path, full, d) {
+	for _, recogniser := range d.recognisers {
+		if recogniser.Wants(path, entry) && recogniser.Recognise(d.report, path, full, d) {
 			return false
 		}
 	}

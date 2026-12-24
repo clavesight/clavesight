@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -118,10 +119,13 @@ func findPaths(report *hostreport.Report) []string {
 		}
 	}
 	for _, finder := range subjects.Finders {
-		for _, path := range finder.Files(report) {
-			add(path)
+		reader := collectors.Asked(finder)
+		if files, ok := reader.(subject.Filed); ok {
+			for _, path := range files.Files(report) {
+				add(path)
+			}
 		}
-		if folders, ok := finder.(subject.Folders); ok {
+		if folders, ok := reader.(subject.Folders); ok {
 			for _, path := range folders.Folders(report) {
 				add(path)
 			}
@@ -197,7 +201,7 @@ func nameContainers(report *hostreport.Report, root string) {
 	// An item that is a folder (a Java installation) can be a whole layer
 	// folder.
 	for _, finder := range subjects.Finders {
-		if items, ok := finder.(subject.Folders); ok {
+		if items, ok := collectors.Asked(finder).(subject.Folders); ok {
 			for _, path := range items.Folders(report) {
 				if folder, is := names.Of(path + "/"); is != "" {
 					folders[folder] = is

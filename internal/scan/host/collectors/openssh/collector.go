@@ -2,7 +2,7 @@
 // the subjects of package subject/openssh: the server's (server.go), with its host keys
 // and certificates and the keys that can log in (authorizedkeys.go), and the client's
 // (client.go). shared.go holds what both use. The OpenSSH of images and containers is
-// still read by the subject's own package.
+// in containers.go.
 package openssh
 
 import (

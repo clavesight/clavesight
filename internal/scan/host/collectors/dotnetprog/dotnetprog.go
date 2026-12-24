@@ -3,7 +3,7 @@
 //
 // A .NET Framework program uses Windows' SChannel for TLS, but an old one picks
 // the TLS versions itself and never uses TLS 1.3, unless the machine's registry
-// or the program's own .config file says otherwise (package dotnet, limit.go).
+// or the program's own .config file says otherwise (package data/dotnetrules).
 // The program records what it was built for in a TargetFrameworkAttribute, which
 // is plain text inside the file, so the program is never run.
 //
@@ -24,21 +24,11 @@ import (
 	"os"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/dotnetrules"
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject/dotnet"
 	"github.com/clavesight/clavesight/internal/util/xmltext"
 )
-
-// Primitives for the policy.
-const (
-	// PrimitiveBelowTLS13 is a program that will not use TLS 1.3.
-	PrimitiveBelowTLS13 = "DotNet-program-below-TLS-1.3"
-)
-
-// AllPrimitives lists the primitives only this package gives, for the policy
-// coverage test.
-func AllPrimitives() []string { return []string{PrimitiveBelowTLS13} }
 
 // Program is one .NET Framework program.
 type Program struct {
@@ -202,14 +192,14 @@ func (p Program) StaysBelowTLS13(machine *dotnetreport.Framework) (bool, string)
 		settings = []dotnetreport.Setting{{}}
 	}
 	for _, s := range settings {
-		machines := dotnet.LimitOf(installed, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
-		limit := dotnet.LimitOf(installed, cmp.Or(p.SystemDefault, s.SystemDefaultTLSVersions), cmp.Or(p.StrongCrypto, s.SchUseStrongCrypto))
+		machines := dotnetrules.LimitOf(installed, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		limit := dotnetrules.LimitOf(installed, cmp.Or(p.SystemDefault, s.SystemDefaultTLSVersions), cmp.Or(p.StrongCrypto, s.SchUseStrongCrypto))
 		switch {
 		case !limit.Covers(p.Target):
 		case !machines.Covers(p.Target):
 			return true, "its .config switches TLS 1.3 off"
-		case !dotnet.Older(p.Target, 7):
-		case installed == "" || dotnet.Older(installed, 8):
+		case !dotnetrules.Older(p.Target, 7):
+		case installed == "" || dotnetrules.Older(installed, 8):
 			return true, "built for .NET Framework " + p.Target + ", and `SystemDefaultTlsVersions` is not 1"
 		default:
 			return true, "built for .NET Framework " + p.Target + ", and neither `SystemDefaultTlsVersions` nor `SchUseStrongCrypto` is 1"

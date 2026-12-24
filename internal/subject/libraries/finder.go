@@ -13,7 +13,6 @@
 package libraries
 
 import (
-	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +33,7 @@ type Finder struct{}
 
 var (
 	_ subject.Finder    = Finder{}
+	_ subject.Filed     = Finder{}
 	_ subject.Tabled    = Finder{}
 	_ subject.Providing = Finder{}
 )
@@ -70,13 +70,6 @@ func (Finder) ReplacedStack(fileName string) (name, protocol string, ok bool) {
 func (Finder) Name() string { return Name }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.Libraries) > 0 }
-
-// Wants says no: the disk search still looks for libraries itself (see the
-// package comment).
-func (Finder) Wants(string, fs.DirEntry) bool { return false }
-
-// Recognise is never asked: Wants says no.
-func (Finder) Recognise(*hostreport.Report, string, string, subject.Found) bool { return false }
 
 // Files are the libraries' paths, which the search tells containers and
 // running programs about.

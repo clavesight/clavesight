@@ -40,8 +40,8 @@ func meets[T any](name string) offers {
 
 // The optional interfaces the shared code asks each kind of subject for. A
 // new one in package subject is added here too. They are listed by kind
-// because two can have the same methods: a finder's Owned has the Paths of a
-// host subject's Pathed, but nothing asks a finder for Pathed.
+// because two can have the same methods: the Owned of what reads for a finder has the
+// Paths of a host subject's Pathed, but nothing asks a finder for Pathed.
 var (
 	serverOptions = []offers{
 		meets[subject.Embedding]("Embedding"),
@@ -80,11 +80,6 @@ var (
 		meets[subject.Showing]("Showing"),
 		meets[subject.Stacked]("Stacked"),
 		meets[subject.Needing]("Needing"),
-		meets[subject.Collecting]("Collecting"),
-		meets[subject.Searcher]("Searcher"),
-		meets[subject.Owned]("Owned"),
-		meets[subject.Owning]("Owning"),
-		meets[subject.Folders]("Folders"),
 		meets[subject.Drawn]("Drawn"),
 		meets[subject.Tabled]("Tabled"),
 		meets[subject.Providing]("Providing"),
@@ -93,20 +88,32 @@ var (
 		meets[subject.Replacing]("Replacing"),
 		meets[subject.Answering]("Answering"),
 		meets[subject.Able]("Able"),
-		meets[subject.Started]("Started"),
 	}
 )
 
 // collectorOptions are what the scan asks of what reads for a host subject
-// (collectors.Asked), beyond the reading itself.
-var collectorOptions = []offers{
-	meets[subject.Searcher]("Searcher"),
-	meets[subject.AfterRunning]("AfterRunning"),
-	meets[subject.Started]("Started"),
-}
+// (collectors.Asked), beyond the reading itself, and finderReaderOptions of what
+// reads for a finder.
+var (
+	collectorOptions = []offers{
+		meets[subject.Searcher]("Searcher"),
+		meets[subject.AfterRunning]("AfterRunning"),
+		meets[subject.Started]("Started"),
+	}
+	finderReaderOptions = []offers{
+		meets[subject.Collecting]("Collecting"),
+		meets[subject.Recogniser]("Recogniser"),
+		meets[subject.Searcher]("Searcher"),
+		meets[subject.Filed]("Filed"),
+		meets[subject.Folders]("Folders"),
+		meets[subject.Owned]("Owned"),
+		meets[subject.Owning]("Owning"),
+		meets[subject.Started]("Started"),
+	}
+)
 
-// collectorsOffer is what the collectors offer of those, by their subject's name.
-// One that offers nothing more is not listed.
+// collectorsOffer is what the collectors offer of those, by the name of their subject
+// or finder. For a host subject, one that offers nothing more is not listed.
 var collectorsOffer = map[string][]string{
 	"trust-stores":         {"Searcher"},
 	"machine-certificates": {"AfterRunning"},
@@ -115,6 +122,14 @@ var collectorsOffer = map[string][]string{
 	"service-settings":     {"Started"},
 	"openssl-settings":     {"Started"},
 	"nodejs":               {"Started"},
+
+	// The finders'. The first four still read for themselves.
+	"library":               {"Collecting", "Searcher", "Filed", "Folders", "Owning"},
+	"java":                  {"Collecting", "Searcher", "Folders", "Owning", "Started"},
+	"java-library":          {"Recogniser", "Filed", "Owned"},
+	"go-program":            {"Recogniser", "Filed", "Owned", "Started"},
+	"dotnet-program":        {"Recogniser", "Filed"},
+	"openssh-in-containers": {"Recogniser", "Filed", "Started"},
 }
 
 // offered is what each subject offers, by its name. When a subject gains or
@@ -159,12 +174,12 @@ var offered = map[string]map[string][]string{
 		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Referring"},
 	},
 	"finders": {
-		"library":               {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
-		"java":                  {"Sectioned", "Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able", "Started"},
-		"java-library":          {"Stacked", "Owned", "Tabled", "Referring", "Answering", "Able"},
+		"library":               {"Sectioned", "Placed", "Described", "Stacked", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
+		"java":                  {"Sectioned", "Placed", "Stacked", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able"},
+		"java-library":          {"Stacked", "Tabled", "Referring", "Answering", "Able"},
 		"dotnet-program":        {"Stacked", "Needing", "Tabled", "Referring"},
-		"openssh-in-containers": {"Sectioned", "Stacked", "Tabled", "Referring", "Started"},
-		"go-program":            {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
+		"openssh-in-containers": {"Sectioned", "Stacked", "Tabled", "Referring"},
+		"go-program":            {"Stacked", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able"},
 	},
 }
 
@@ -179,18 +194,28 @@ func TestEachSubjectOffersWhatItShould(t *testing.T) {
 // makes sure that no subject offers what only its collector is asked for.
 func TestEachCollectorOffersWhatItShould(t *testing.T) {
 	for _, host := range All().Hosts {
-		collector := collectors.Asked(host)
-		var got []string
-		for _, option := range collectorOptions {
-			if option.asks(collector) {
-				got = append(got, option.name)
-			} else if option.asks(host) {
-				t.Errorf("%q offers %s, but the scan asks its collector", host.Name(), option.name)
-			}
+		checkCollector(t, host, collectorOptions)
+	}
+	for _, finder := range All().Finders {
+		checkCollector(t, finder, finderReaderOptions)
+	}
+}
+
+// checkCollector compares what reads for a subject or finder with the table.
+func checkCollector(t *testing.T, of collectors.Named, options []offers) {
+	t.Helper()
+	collector := collectors.Asked(of)
+	var got []string
+	for _, option := range options {
+		if option.asks(collector) {
+			got = append(got, option.name)
 		}
-		if want := collectorsOffer[host.Name()]; !slices.Equal(got, want) {
-			t.Errorf("the collector for %q offers %q, but should offer %q", host.Name(), got, want)
+		if collector != any(of) && option.asks(of) {
+			t.Errorf("%q offers %s, but the scan asks its collector", of.Name(), option.name)
 		}
+	}
+	if want := collectorsOffer[of.Name()]; !slices.Equal(got, want) {
+		t.Errorf("the collector for %q offers %q, but should offer %q", of.Name(), got, want)
 	}
 }
 
@@ -243,7 +268,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		}
 	}
 	for _, finder := range All().Finders {
-		add(finder)
+		add(collectors.Asked(finder))
 	}
 	for _, host := range All().Hosts {
 		add(collectors.Asked(host))
@@ -273,7 +298,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 // cannot be left out of the lists above.
 func TestEveryOptionalInterfaceIsInTheTable(t *testing.T) {
 	listed := map[string]bool{}
-	for _, options := range [][]offers{serverOptions, clientOptions, hostOptions, finderOptions, collectorOptions} {
+	for _, options := range [][]offers{serverOptions, clientOptions, hostOptions, finderOptions, collectorOptions, finderReaderOptions} {
 		for _, option := range options {
 			listed[option.name] = true
 		}

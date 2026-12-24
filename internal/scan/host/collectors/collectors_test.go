@@ -25,9 +25,15 @@ func TestEverySubjectIsRead(t *testing.T) {
 			t.Errorf("%s has a collector, but still reads for itself as well", host.Name())
 		}
 	}
+	for _, finder := range list.All().Finders {
+		if names[finder.Name()] {
+			t.Errorf("%s is the name of a host subject and of a finder, which share the table", finder.Name())
+		}
+		names[finder.Name()] = true
+	}
 	for name := range bySubject {
 		if !names[name] {
-			t.Errorf("there is a collector for %q, which is not a host subject", name)
+			t.Errorf("there is a collector for %q, which is not a host subject or a finder", name)
 		}
 	}
 }
