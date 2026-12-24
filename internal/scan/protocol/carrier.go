@@ -1,14 +1,11 @@
-// Package carrier says what the scan asks of a protocol that carries TLS inside
-// it, such as QUIC: how to find it (Carrier), and which of several to try on a
-// port (Set). Each such protocol is a package beside this one, and package
-// scanner has the list of them.
-package carrier
+package protocol
+
+// This file is for the protocols that carry TLS inside them, such as QUIC.
 
 import (
 	"slices"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Carrier is a protocol clavesight scans whose result is a TLS report
@@ -42,7 +39,7 @@ type Carrier interface {
 	// nothing answered at all, so the caller may try another protocol on
 	// the same port. err is set when the protocol could not be scanned
 	// at all and there is no report.
-	Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error)
+	Scan(report *netreport.Server, target Target) (noAnswer bool, err error)
 
 	// Instead is called after another carrier's scan got no answer at all
 	// (UDP port 443 is usually QUIC, but may be DTLS). It sends one cheap
@@ -50,15 +47,15 @@ type Carrier interface {
 	// report's TLS report, protocol and service and returns true. If not
 	// it adds what it tried to the problems of report.TLS and returns
 	// false. A carrier that is never a second guess just returns false.
-	Instead(report *netreport.Server, target subject.ScanTarget) bool
+	Instead(report *netreport.Server, target Target) bool
 }
 
-// Set is all the carriers a scan knows, in the order they are tried.
-type Set []Carrier
+// Carriers is all the carriers a scan knows, in the order they are tried.
+type Carriers []Carrier
 
 // Named gives the carrier that scans the protocol with this name
 // (--protocol), or nil if there is none.
-func (set Set) Named(protocol string) Carrier {
+func (set Carriers) Named(protocol string) Carrier {
 	for _, c := range set {
 		if c.Protocol() == protocol {
 			return c
@@ -70,7 +67,7 @@ func (set Set) Named(protocol string) Carrier {
 // OnFallbackPort gives the carrier whose usual UDP port this is, or
 // nil. In automatic mode a port that nothing answers on over TCP is taken
 // to be that protocol.
-func (set Set) OnFallbackPort(port string) Carrier {
+func (set Carriers) OnFallbackPort(port string) Carrier {
 	for _, c := range set {
 		if slices.Contains(c.FallbackPorts(), port) {
 			return c
@@ -81,7 +78,7 @@ func (set Set) OnFallbackPort(port string) Carrier {
 
 // OnProbePort gives the carrier that is tried first on this port in
 // automatic mode, or nil.
-func (set Set) OnProbePort(port string) Carrier {
+func (set Carriers) OnProbePort(port string) Carrier {
 	for _, c := range set {
 		if slices.Contains(c.ProbePorts(), port) {
 			return c

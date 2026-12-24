@@ -15,6 +15,7 @@ import (
 // gives an answer asks judgement.Trust instead.
 var factsOnly = map[string]string{
 	"data/report/judgement/trust.go":               "Trust itself",
+	"data/report/ikereport/report.go":              "whether a server accepted one",
 	"data/report/tlsreport/report.go":              "a group's type",
 	"judge/policy/policy.go":                       "beside its own check of what is trusted",
 	"judge/policy/readiness.go":                    "reading names",
@@ -22,8 +23,8 @@ var factsOnly = map[string]string{
 	"data/opensslrules/opensslrules.go":            "whether a setting names one",
 	"scan/host/collectors/cryptopolicy/collect.go": "reading names",
 	"subject/fallback.go":                          "beside the policy's verdict",
-	"subject/ike/preference.go":                    "what to offer, and what was chosen",
-	"subject/ike/scan.go":                          "what to offer",
+	"scan/protocols/ike/preference.go":             "what to offer, and what was chosen",
+	"scan/protocols/ike/scan.go":                   "what to offer",
 	"subject/java/abilities.go":                    "whether a setting names one",
 	"subject/libraries/readiness.go":               "what the part rests on (ApplyTrust)",
 	"subject/openssh/server_readiness.go":          "what the part rests on (ApplyTrust)",

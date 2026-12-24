@@ -17,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	ikesubject "github.com/clavesight/clavesight/internal/subject/ike"
 )
 
 // serverPolicy says what the stand-in server supports.
@@ -457,7 +458,7 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 		if len(report.Problems) != 0 || report.ServerChoice == nil {
 			t.Errorf("%s: problems = %v, server choice = %+v", c.name, report.Problems, report.ServerChoice)
 		}
-		line := Subject{}.Summary(&netreport.Server{IKE: report}).KeyExchange.String()
+		line := ikesubject.Subject{}.Summary(&netreport.Server{IKE: report}).KeyExchange.String()
 		if strings.HasPrefix(line, "PQ only") != c.required {
 			t.Errorf("%s: key exchange = %q", c.name, line)
 		}

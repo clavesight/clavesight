@@ -1,10 +1,7 @@
 package subject
 
 import (
-	"bufio"
-	"io"
 	"io/fs"
-	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -135,39 +132,6 @@ type Scannable interface {
 	AlgorithmNames() []string
 }
 
-// Scanning is what scans a server of a Scannable protocol. A subject whose scan
-// is a package of its own under scan/protocols (VNC) does not have it; one that
-// still scans for itself does. The scanner knows which to ask (scanner/scans.go).
-type Scanning interface {
-	// Scan scans the server and puts the result in the subject's part
-	// of the report.
-	Scan(report *netreport.Server, target ScanTarget)
-}
-
-// ScanTarget says what a protocol is to scan (a Scannable, or a carrier of TLS:
-// package carrier): where the server is, and the names the user gave for it.
-type ScanTarget struct {
-	// Address is the "ip:port" to send to, and Port the port alone.
-	Address string
-	Port    string
-	// Host is the host name or IP address the user asked for, and
-	// ServerName the name to send in the handshake (empty to let the
-	// scanner choose).
-	Host       string
-	ServerName string
-	// Timeout is how long to wait for each step.
-	Timeout time.Duration
-	// Via is how the connections are to be opened (package connect): nil
-	// for the ordinary way, from this machine's own network.
-	Via connect.Way
-	// Chosen is true when the user named the protocol (--protocol), false
-	// when it was tried because of the port number.
-	Chosen bool
-	// Key is a secret the user gave for this protocol, whose type only
-	// the carrier knows (OpenVPN's shared key); nil if none.
-	Key any
-}
-
 // Client is a protocol clavesight reads from a client that connects in
 // listening mode (netreport.Client), for example SSH. It is the client's
 // counterpart of Server, with the same names for the same things: a
@@ -207,52 +171,6 @@ type Client interface {
 	// Problems gives what went wrong while reading the subject's part of the
 	// client's offer: none if the report has no such part.
 	Problems(report *netreport.Client) []string
-}
-
-// StreamListener is a client subject that listening mode reads over TCP
-// itself (TLS is read by the listener, which also handles STARTTLS). Its
-// Name is what --protocol takes and the report's Protocol says.
-type StreamListener interface {
-	Client
-
-	// ClientStart is how the client's first message starts ("SSH-"), at
-	// most 8 bytes, and the sentence the report gives when a client was
-	// recognised by it.
-	ClientStart() (start, detected string)
-
-	// SilentReason is the sentence the report gives when a client that
-	// sends nothing is taken to speak this protocol; "" if it never is.
-	// Only one subject may give one.
-	SilentReason() string
-
-	// ReadClient reads what the client offers from in, answering on out if
-	// the protocol needs that, and puts it in the subject's part of the
-	// report.
-	ReadClient(report *netreport.Client, in *bufio.Reader, out io.Writer)
-}
-
-// DatagramListener is a client subject that listening mode reads over UDP.
-// Its Name is what --protocol takes and the report's Protocol says.
-type DatagramListener interface {
-	Client
-
-	// ClientsName is what the program calls the clients it waits for
-	// ("IKE (VPN)").
-	ClientsName() string
-
-	// UDPPorts are the ports on which this protocol is assumed when none is
-	// given, and PortReason the sentence the report then gives.
-	UDPPorts() []string
-	PortReason() string
-
-	// Conversation says which attempt a datagram belongs to, so that a
-	// message sent again is answered again but reported once; "" if it
-	// cannot tell.
-	Conversation(datagram []byte) string
-
-	// ReadDatagram reads a client's first message into the subject's part
-	// of the report, and gives the reply to send (nil for none).
-	ReadDatagram(report *netreport.Client, datagram []byte) (reply []byte)
 }
 
 // MachineAnswer describes an answer of its own that a host subject gives

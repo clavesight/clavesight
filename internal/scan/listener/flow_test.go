@@ -15,7 +15,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // TestFirstBytes: what a client is taken for, by how its first message starts.
@@ -189,9 +188,9 @@ func (faultyTCP) ReadClient(*netreport.Client, *bufio.Reader, io.Writer) { panic
 // TestFaultOverTCP: as TestFaultDoesNotStopListening, over TCP.
 func TestFaultOverTCP(t *testing.T) {
 	log.SetOutput(io.Discard) // the trace of the panic made here
-	old := subjects
-	defer func() { subjects = old; log.SetOutput(os.Stderr) }()
-	subjects.Clients = append(slices.Clone(old.Clients), subject.Client(faultyTCP{}))
+	old := streams
+	defer func() { streams = old; log.SetOutput(os.Stderr) }()
+	streams = append(slices.Clone(old), faultyTCP{})
 	reports := []*netreport.Client{}
 	err := Serve(&scriptedListener{clients: []string{"FAULTY 1", "FAULTY 2"}}, Options{Count: 2}, func(r *netreport.Client) error {
 		reports = append(reports, r)

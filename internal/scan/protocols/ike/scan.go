@@ -251,14 +251,14 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 		// Without this, silence would look like "no" (see Readiness).
 		s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(unanswered, ", ") + "), so they may or may not be supported")
 	}
-	if !acceptsMLKEM(report) && len(unanswered) == 0 {
+	if !report.AcceptsMLKEM() && len(unanswered) == 0 {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
 	}
 
 	// Step 5: whether ML-KEM is required. A server that merely accepts it
 	// lets a client use a classical exchange alone, so see which of the two a
 	// client that prefers ML-KEM gets (preference.go).
-	if acceptsMLKEM(report) {
+	if report.AcceptsMLKEM() {
 		report.PostQuantumRequired = s.requiresMLKEM(supportedGroups)
 		if required := report.PostQuantumRequired; required != nil && !*required {
 			report.PostQuantumPreferred = s.prefersMLKEM(report, supportedGroups)
@@ -268,19 +268,6 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 6: one real offer, to see the server's own choice and the
 	// features it announces.
 	s.realOffer(report, supportedGroups)
-}
-
-// acceptsMLKEM says whether ML-KEM was accepted, as the first exchange or
-// as an additional one.
-func acceptsMLKEM(report *ikereport.Report) bool {
-	for _, list := range [][]ikereport.AlgorithmReport{report.KeyExchange, report.PostQuantumKeyExchange} {
-		for _, algorithm := range list {
-			if catalogue.HasKEM(algorithm.Primitives) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // classicalFirst splits the accepted first exchanges, keeping their order,

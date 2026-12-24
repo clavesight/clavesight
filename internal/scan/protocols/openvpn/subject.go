@@ -1,6 +1,6 @@
 package openvpn
 
-// This file makes OpenVPN a carrier (see package carrier): the usual TLS
+// This file makes OpenVPN a carrier (see package protocol): the usual TLS
 // scan, with every connection made through OpenVPN's control channel
 // (Connect). The report is a TLS one, so the TLS subject judges, summarises
 // and draws it.
@@ -12,9 +12,8 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -27,18 +26,18 @@ const port = "1194"
 // Carrier is OpenVPN as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ carrier.Carrier = Carrier{}
+var _ protocol.Carrier = Carrier{}
 
-func (Carrier) Protocol() string                                   { return Name }
-func (Carrier) Service(string) (string, bool)                      { return "OpenVPN", false }
-func (Carrier) FallbackPorts() []string                            { return nil }
-func (Carrier) ProbePorts() []string                               { return []string{port} }
-func (Carrier) Instead(*netreport.Server, subject.ScanTarget) bool { return false }
+func (Carrier) Protocol() string                                { return Name }
+func (Carrier) Service(string) (string, bool)                   { return "OpenVPN", false }
+func (Carrier) FallbackPorts() []string                         { return nil }
+func (Carrier) ProbePorts() []string                            { return []string{port} }
+func (Carrier) Instead(*netreport.Server, protocol.Target) bool { return false }
 
 // Scan tries UDP (OpenVPN's default) and then TCP on the same port, and
 // scans whichever answers. target.Key is the *Key of a server that uses
 // tls-auth or tls-crypt, or nil.
-func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (bool, error) {
+func (Carrier) Scan(report *netreport.Server, target protocol.Target) (bool, error) {
 	key, _ := target.Key.(*Key)
 	address := target.Address
 	dialer := func(network string, protect *Protection, wait time.Duration) func() (net.Conn, error) {

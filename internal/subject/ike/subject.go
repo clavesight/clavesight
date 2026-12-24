@@ -1,14 +1,13 @@
+// Package ike judges, summarises, draws and exports what was found of IKE servers and
+// clients (see package subject): IKE is how IPsec VPNs set up their keys. Package
+// scan/protocols/ike finds it.
 package ike
 
-// This file makes IKE (the key exchange of IPsec VPNs) a subject (see
-// package subject): everything about an IKE server except how a report is
-// laid out is here. The scan itself is in scan.go. IKE clients that connect
-// to listening mode are read by client.go; they are not a subject yet, but
-// they share Assets with the server and the VPN settings.
+// This file makes an IKE server a subject. An IKE client is one too
+// (clientsubject.go), and shares Assets with it, as the VPN settings do.
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -20,7 +19,7 @@ import (
 
 // Name is the subject's name: the key of its verdicts in the JSON, and
 // the name a policy file gives its algorithm rules under.
-const Name = "ike"
+const Name = netreport.ProtocolIKE
 
 // Subject is IKE as a subject. It holds nothing: every method works on the
 // report it is given.
@@ -29,7 +28,6 @@ type Subject struct{}
 var (
 	_ subject.Server    = Subject{}
 	_ subject.Scannable = Subject{}
-	_ subject.Scanning  = Subject{}
 	_ subject.Ranked    = Subject{}
 )
 
@@ -41,7 +39,7 @@ func (Subject) Present(report *netreport.Server) bool { return report.IKE != nil
 // which cannot be told apart by connecting, so a scan of port 500 or 4500
 // is taken to be IKE. Port 4500 is NAT traversal.
 
-func (Subject) Protocol() string { return "ike" }
+func (Subject) Protocol() string { return Name }
 func (Subject) Service(port string) string {
 	if port == "4500" {
 		return "IKE / IPsec VPN with NAT traversal (UDP)"
@@ -52,11 +50,6 @@ func (Subject) Ports() []string          { return nil }
 func (Subject) UDPPorts() []string       { return []string{"500", "4500"} }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return ikereport.AllAlgorithmNames() }
-
-func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout, NATTraversal: strings.HasSuffix(target.Address, ":4500")}
-	report.IKE = s.Scan()
-}
 
 // BestFirst is the order the findings are listed in.
 func (Subject) BestFirst() []string { return ikereport.BestFirst() }
@@ -121,7 +114,7 @@ func keyExchangeUse(requiresPostQuantum bool) string {
 }
 
 // orderOf says whether a client that prefers ML-KEM gets it, from what the
-// server chose when it was offered both (preference.go). keys are all the key
+// server chose when it was offered both (scan/protocols/ike/preference.go). keys are all the key
 // exchanges it accepts.
 func orderOf(ike *ikereport.Report, keys *subject.Tally) subject.Fallback {
 	switch {
@@ -245,7 +238,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
 	d.Section("KEY EXCHANGE", "")
-	if acceptsMLKEM(ike) {
+	if ike.AcceptsMLKEM() {
 		required := "not determined"
 		if ike.PostQuantumRequired != nil {
 			required = d.YesNo(*ike.PostQuantumRequired)

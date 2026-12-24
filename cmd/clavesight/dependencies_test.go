@@ -97,8 +97,9 @@ func TestCollectorsUseOnlyTheirOwnSubject(t *testing.T) {
 // goes in a package under internal/scan (see package collectors, and
 // scanner/scans.go).
 //
-// It knows scanning code by its folder. Some network subjects (SSH, IKE, Oracle and
-// PPTP) still make connections with code of their own, which it does not see.
+// It knows scanning code by its folder, and by package connect, which every connection
+// is opened with (see TestScannersConnectThroughConnect). Package subject itself may
+// name connect, for the ports that the host scan is to try (subject.ProbeTarget).
 func TestNoSubjectScans(t *testing.T) {
 	const internal = "github.com/clavesight/clavesight/internal/"
 	seen := map[string]bool{}
@@ -109,7 +110,7 @@ func TestNoSubjectScans(t *testing.T) {
 			name := strings.TrimPrefix(path, internal+"subject/")
 			seen[name] = true
 			for _, imported := range imports {
-				if strings.HasPrefix(imported, internal+"scan/") {
+				if strings.HasPrefix(imported, internal+"scan/") || imported == internal+"util/connect" && name != internal+"subject" {
 					t.Errorf("subject %s uses scanning code (%s)", name, strings.TrimPrefix(imported, internal))
 				}
 			}

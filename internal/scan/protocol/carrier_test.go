@@ -1,4 +1,4 @@
-package carrier
+package protocol
 
 import "testing"
 
@@ -16,7 +16,7 @@ func (c madeUpCarrier) ProbePorts() []string    { return c.probe }
 // TestFindingByPort: what a port is taken for. One that no carrier claims gives
 // nothing, not the first in the list.
 func TestFindingByPort(t *testing.T) {
-	set := Set{
+	set := Carriers{
 		madeUpCarrier{name: "first", fallback: []string{"443"}},
 		madeUpCarrier{name: "second", fallback: []string{"4433"}, probe: []string{"1194"}},
 	}

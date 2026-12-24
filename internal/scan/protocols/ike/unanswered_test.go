@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	ikesubject "github.com/clavesight/clavesight/internal/subject/ike"
 )
 
 // TestPostQuantumOffersLost: a server that never answers an offer with an
@@ -41,10 +42,10 @@ func TestPostQuantumOffersLost(t *testing.T) {
 		t.Errorf("notes say there is none: %q", report.Notes)
 	}
 	server := &netreport.Server{IKE: report}
-	if got := (Subject{}).Readiness(server); got.Answer != hostreport.ReadyUnknown {
+	if got := (ikesubject.Subject{}).Readiness(server); got.Answer != hostreport.ReadyUnknown {
 		t.Errorf("readiness %+v", got)
 	}
-	if got := (Subject{}).Summary(server).KeyExchange; got.State != judgement.Unknown {
+	if got := (ikesubject.Subject{}).Summary(server).KeyExchange; got.State != judgement.Unknown {
 		t.Errorf("summary %+v", got)
 	}
 
@@ -52,7 +53,7 @@ func TestPostQuantumOffersLost(t *testing.T) {
 	policy.loseAdditional = false
 	report = (&Scanner{Address: startServer(t, policy), Timeout: timeout}).Scan()
 	server.IKE = report
-	if got := (Subject{}).Readiness(server); got.Answer != hostreport.ReadyNo || report.PostQuantumUnanswered() {
+	if got := (ikesubject.Subject{}).Readiness(server); got.Answer != hostreport.ReadyNo || report.PostQuantumUnanswered() {
 		t.Errorf("answering: %+v, problems %q", got, report.Problems)
 	}
 	if !strings.Contains(strings.Join(report.Notes, "\n"), "No post-quantum") {
@@ -67,7 +68,7 @@ func TestUnansweredButAccepted(t *testing.T) {
 	mlkem := ikereport.Describe(ikereport.PostQuantumKeyExchanges[0])
 	server := &netreport.Server{IKE: &ikereport.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikereport.AlgorithmReport{mlkem},
 		Problems: []string{ikereport.UnansweredPostQuantum + " (another)"}}}
-	if got := (Subject{}).Readiness(server); got.Answer != hostreport.ReadyYes {
+	if got := (ikesubject.Subject{}).Readiness(server); got.Answer != hostreport.ReadyYes {
 		t.Errorf("readiness %+v", got)
 	}
 }

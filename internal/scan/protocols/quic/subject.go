@@ -1,6 +1,6 @@
 package quic
 
-// This file makes QUIC a carrier (see package carrier): it says how QUIC is
+// This file makes QUIC a carrier (see package protocol): it says how QUIC is
 // found with --protocol and scanned. The scan itself is in scan.go. QUIC has
 // no part of the report of its own, because the report it gives is a TLS
 // one: the TLS subject judges, summarises and draws it.
@@ -9,14 +9,13 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 )
 
 // Carrier is QUIC as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ carrier.Carrier = Carrier{}
+var _ protocol.Carrier = Carrier{}
 
 // Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolQUIC }
@@ -32,7 +31,7 @@ func (Carrier) FallbackPorts() []string { return nil }
 func (Carrier) ProbePorts() []string { return nil }
 
 // Instead: QUIC is not tried after another protocol went unanswered.
-func (Carrier) Instead(*netreport.Server, subject.ScanTarget) bool { return false }
+func (Carrier) Instead(*netreport.Server, protocol.Target) bool { return false }
 
 // labels name the protocols a server can speak inside QUIC.
 var labels = map[string]string{
@@ -43,7 +42,7 @@ var labels = map[string]string{
 
 // Scan scans the QUIC server and says, in the report's service name, what
 // actually answered rather than guessing from the port.
-func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
+func (Carrier) Scan(report *netreport.Server, target protocol.Target) (noAnswer bool, err error) {
 	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
 	names := []string{}

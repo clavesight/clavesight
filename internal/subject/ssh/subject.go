@@ -1,11 +1,10 @@
+// Package ssh judges, summarises, draws and exports what was found of SSH servers and
+// clients (see package subject). Package scan/protocols/ssh finds it.
 package ssh
 
-// This file makes SSH a subject (see package subject): everything about
-// an SSH server except how a report is laid out is here. The scan itself
-// is in scan.go. SSH clients that connect to listening mode are read by
-// client.go; they are not a subject yet, but they use the pieces that are
-// shared with the server and are exported below (JudgeSymmetric,
-// SymmetricAssets, KeyExchangeAnswer).
+// This file makes an SSH server a subject. An SSH client is one too
+// (clientsubject.go), which shares the judging and the CBOM of the ciphers, MACs
+// and compression with it (JudgeSymmetric, SymmetricAssets).
 
 import (
 	"fmt"
@@ -22,7 +21,7 @@ import (
 
 // Name is the subject's name: the key of its verdicts in the JSON, and
 // the name a policy file gives its algorithm rules under.
-const Name = "ssh"
+const Name = netreport.ProtocolSSH
 
 // Subject is SSH as a subject. It holds nothing: every method works on the
 // report it is given.
@@ -31,7 +30,6 @@ type Subject struct{}
 var (
 	_ subject.Server    = Subject{}
 	_ subject.Scannable = Subject{}
-	_ subject.Scanning  = Subject{}
 	_ subject.Ranked    = Subject{}
 )
 
@@ -42,17 +40,12 @@ func (Subject) Present(report *netreport.Server) bool { return report.SSH != nil
 // The protocol: how an SSH server is found and scanned. A server speaks
 // first, with a banner that starts "SSH-", so no port is guessed.
 
-func (Subject) Protocol() string         { return "ssh" }
+func (Subject) Protocol() string         { return Name }
 func (Subject) Service(string) string    { return "SSH" }
 func (Subject) UDPPorts() []string       { return nil }
 func (Subject) Ports() []string          { return nil }
 func (Subject) Greeting() string         { return "SSH-" }
 func (Subject) AlgorithmNames() []string { return sshreport.AllAlgorithmNames() }
-
-func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout}
-	report.SSH = s.Scan()
-}
 
 // BestFirst is the order the findings are listed in, whatever order the
 // server sent its lists in.

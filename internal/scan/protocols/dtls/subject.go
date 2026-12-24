@@ -1,6 +1,6 @@
 package dtls
 
-// This file makes DTLS a carrier (see package carrier): it says how DTLS is
+// This file makes DTLS a carrier (see package protocol): it says how DTLS is
 // found with --protocol, guessed from a port, and scanned. The scan itself
 // is in scan.go. DTLS has no part of the report of its own, because the
 // report it gives is a TLS one: the TLS subject judges, summarises and
@@ -8,14 +8,13 @@ package dtls
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/carrier"
-	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/scan/protocol"
 )
 
 // Carrier is DTLS as a carrier. It holds nothing.
 type Carrier struct{}
 
-var _ carrier.Carrier = Carrier{}
+var _ protocol.Carrier = Carrier{}
 
 // Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolDTLS }
@@ -47,7 +46,7 @@ func (Carrier) ProbePorts() []string { return nil }
 
 // Scan scans the DTLS server. DTLS is always asked for by name or by port,
 // so "nothing answered" gives no reason to try another protocol.
-func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
+func (Carrier) Scan(report *netreport.Server, target protocol.Target) (noAnswer bool, err error) {
 	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
 	return false, nil
@@ -65,7 +64,7 @@ func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnsw
 // but only for clients that have already logged in over TLS on TCP 443:
 // their keys are agreed there, so a scan of the TCP port covers them. They
 // do not answer a scanner's DTLS hello, and the report says so.
-func (c Carrier) Instead(report *netreport.Server, target subject.ScanTarget) bool {
+func (c Carrier) Instead(report *netreport.Server, target protocol.Target) bool {
 	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	if !s.Answers() {
 		report.TLS.Problems = append(report.TLS.Problems,

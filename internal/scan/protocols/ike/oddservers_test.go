@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	ikesubject "github.com/clavesight/clavesight/internal/subject/ike"
 )
 
 // plainPolicy is a server with one of everything and no ML-KEM.
@@ -145,7 +146,7 @@ func TestCookieAskedForEver(t *testing.T) {
 	if report.IKEv2Supported || !slices.Contains(report.Incomplete, coverage.NoAnswer) {
 		t.Errorf("supported %v, incomplete %v", report.IKEv2Supported, report.Incomplete)
 	}
-	if got := (Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != hostreport.ReadyUnknown {
+	if got := (ikesubject.Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != hostreport.ReadyUnknown {
 		t.Errorf("readiness %+v", got)
 	}
 }
@@ -217,7 +218,7 @@ func TestMadeUpExchangeUnanswered(t *testing.T) {
 	if notes := strings.Join(report.Notes, "\n"); !strings.Contains(notes, "did not answer the check") || strings.Contains(notes, "No post-quantum") {
 		t.Errorf("notes %q", report.Notes)
 	}
-	if got := (Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != hostreport.ReadyUnknown {
+	if got := (ikesubject.Subject{}).Readiness(&netreport.Server{IKE: report}); got.Answer != hostreport.ReadyUnknown {
 		t.Errorf("readiness %+v", got)
 	}
 }

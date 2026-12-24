@@ -10,7 +10,7 @@ package ssh
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./internal/subject/ssh -run '^$' -fuzz '^FuzzServerHello$' -fuzztime 5m
+//	go test ./internal/scan/protocols/ssh -run '^$' -fuzz '^FuzzServerHello$' -fuzztime 5m
 
 import (
 	"bufio"
