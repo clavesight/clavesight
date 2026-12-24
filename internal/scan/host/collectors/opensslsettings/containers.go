@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -53,7 +54,7 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 	images := containers.Read(root).ImagesWith(paths)
 	for _, image := range images {
 		for _, library := range libraries {
-			if !image.Container && slices.Contains(image.Layers, containers.Top(library.Path)) {
+			if !image.Container && slices.Contains(image.Layers, containerpaths.Top(library.Path)) {
 				reader.readConfig(image, path.Join(library.ConfigFolder, configName))
 			}
 		}
@@ -75,7 +76,7 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 func containerOpenSSLs(report *hostreport.Report) []softwarereport.Library {
 	found := []softwarereport.Library{}
 	for _, library := range report.Libraries {
-		if library.Name == "OpenSSL" && library.ConfigFolder != "" && containers.Top(library.Path) != "" {
+		if library.Name == "OpenSSL" && library.ConfigFolder != "" && containerpaths.Top(library.Path) != "" {
 			found = append(found, library)
 		}
 	}
@@ -114,7 +115,7 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 		return
 	}
 	if container == "" {
-		r.place(strings.TrimPrefix(at, containers.Top(at)))
+		r.place(strings.TrimPrefix(at, containerpaths.Top(at)))
 	}
 	addProblems(r.report, image.Name, config.Unread)
 	for _, file := range byFile(config) {
@@ -146,7 +147,7 @@ func (r *imageReader) whereIs(image containers.Image, view *containers.View, nam
 	if !rootfs.OwnMachine(r.root) {
 		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
 	}
-	if containers.Top(at) == "" {
+	if containerpaths.Top(at) == "" {
 		return inside, image.ContainerName()
 	}
 	return at, ""

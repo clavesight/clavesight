@@ -21,7 +21,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -91,7 +90,7 @@ func (Finder) Folders(report *hostreport.Report) []string {
 	folders := []string{}
 	for _, l := range report.Libraries {
 		if l.Name == catalogue.ErlangTLS {
-			folders = append(folders, libfiles.ErlangFolder(l.Path))
+			folders = append(folders, softwarereport.ErlangFolder(l.Path))
 		}
 	}
 	return folders

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
@@ -107,7 +108,7 @@ func inContainer(names *containers.Names, root, path string) func(string) string
 // container, whose list is not compared with this machine's.
 func onlyContainers(javaHomes []string) bool {
 	for _, home := range javaHomes {
-		if containers.Top(home) == "" {
+		if containerpaths.Top(home) == "" {
 			return false
 		}
 	}

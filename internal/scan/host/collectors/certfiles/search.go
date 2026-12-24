@@ -5,10 +5,10 @@ package certfiles
 import (
 	"io/fs"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -35,7 +35,7 @@ func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
 	switch {
 	case truststore.MayBeBundle(path) || truststore.IsRubyGemsCertificate(path):
 		reason = leftTrustLists
-	case containers.Top(path) != "":
+	case containerpaths.Top(path) != "":
 		reason = leftContainers
 	default:
 		reason = leftOutByFolder(path)

@@ -242,18 +242,6 @@ func TestRemoveStaleFolders(t *testing.T) {
 	}
 }
 
-// Which folder is a container's "/".
-func TestTop(t *testing.T) {
-	for path, want := range map[string]string{
-		"/var/lib/docker/overlay2/ab/diff": "/var/lib/docker/overlay2/ab/diff", "/var/lib/docker/overlay2/ab/diff/etc/x": "/var/lib/docker/overlay2/ab/diff",
-		"/var/lib/docker/overlay2/ab/different/x": "", "/var/lib/docker/overlay2/ab/merged/x": "", "/usr/lib/x": "",
-	} {
-		if got := Top(path); got != want {
-			t.Errorf("%s: %q", path, got)
-		}
-	}
-}
-
 // What is mounted into a container takes the place of its own files, wherever the
 // engine keeps its list. The list's variables may be secret, and are not kept.
 func TestMounts(t *testing.T) {

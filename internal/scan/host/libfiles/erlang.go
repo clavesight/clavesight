@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -68,21 +69,10 @@ func IdentifyErlang(path string) (result Found, found bool, err error) {
 		return Found{}, false, nil
 	}
 	result = Found{Name: app.name, Version: string(version[1]), Path: path, Description: PartOfErlang}
-	if there, known := cryptoHasMLKEM(filepath.Join(ErlangFolder(path), "lib")); known {
+	if there, known := cryptoHasMLKEM(filepath.Join(softwarereport.ErlangFolder(path), "lib")); known {
 		result.saw(catalogue.MLKEM, there)
 	}
 	return result, true, nil
-}
-
-// ErlangFolder is the folder of the whole Erlang that a description is part of:
-// "/usr/lib/erlang" for "/usr/lib/erlang/lib/ssl-11.8.1/ebin/ssl.app". The
-// program that runs Erlang is in there too. It works on the text alone, so that
-// a report made on Windows can be read elsewhere.
-func ErlangFolder(app string) string {
-	for range 4 { // ssl.app, ebin, ssl-11.8.1, lib
-		app = app[:max(strings.LastIndexAny(app, `/\`), 0)]
-	}
-	return app
 }
 
 // cryptoHasMLKEM looks for ML-KEM in the crypto library beside an Erlang's TLS.

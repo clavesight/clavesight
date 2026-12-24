@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -53,7 +54,7 @@ func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedP
 func collectImages(report *hostreport.Report, root string) {
 	paths := []string{}
 	for _, library := range report.Libraries {
-		if containers.Top(library.Path) != "" && slices.Contains(cryptopolicyreport.Followers, library.Name) {
+		if containerpaths.Top(library.Path) != "" && slices.Contains(cryptopolicyreport.Followers, library.Name) {
 			paths = append(paths, library.Path)
 		}
 	}
@@ -66,7 +67,7 @@ func collectImages(report *hostreport.Report, root string) {
 			addChanged(report, root, image, paths)
 			continue
 		}
-		if !slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(image.Layers, containers.Top(path)) }) {
+		if !slices.ContainsFunc(paths, func(path string) bool { return slices.Contains(image.Layers, containerpaths.Top(path)) }) {
 			continue
 		}
 		view := image.View(root)
@@ -100,12 +101,12 @@ func collectImages(report *hostreport.Report, root string) {
 func addChanged(report *hostreport.Report, root string, container containers.Image, paths []string) {
 	view := container.View(root)
 	name := onMachine(root, view.Place(cryptopolicyreport.StateFile))
-	if len(container.Below) == 0 || !slices.Contains(container.Layers, containers.Top(name)) {
+	if len(container.Below) == 0 || !slices.Contains(container.Layers, containerpaths.Top(name)) {
 		return
 	}
 	libraries := []string{}
 	for _, library := range report.Libraries {
-		top := containers.Top(library.Path)
+		top := containerpaths.Top(library.Path)
 		if !slices.Contains(paths, library.Path) || !slices.Contains(container.Layers, top) && !slices.Contains(container.Below, top) ||
 			onMachine(root, view.Locate(strings.TrimPrefix(library.Path, top))) != library.Path || // replaced or deleted above
 			library.Name == "OpenSSL" && !bringsIn(view) || slices.Contains(libraries, library.Name) {
@@ -164,7 +165,7 @@ func addRunning(report *hostreport.Report, container subject.StartedContainer) {
 		// One it has set itself is in the report by now, but something may be mounted
 		// over it.
 		p := &report.ContainerCryptoPolicies[i]
-		if container.Layer != "" && p.Container != "" && containers.Top(p.Path) == container.Layer {
+		if container.Layer != "" && p.Container != "" && containerpaths.Top(p.Path) == container.Layer {
 			p.Libraries, p.Policy = libraries, described
 			return
 		}

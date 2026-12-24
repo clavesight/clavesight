@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -46,7 +47,7 @@ func (Containers) Wants(file string, entry fs.DirEntry) bool {
 	if name := entry.Name(); name != "sshd" && name != "ssh" || !entry.Type().IsRegular() {
 		return false
 	}
-	top := containers.Top(file)
+	top := containerpaths.Top(file)
 	return top != "" && slices.Contains(programFolders, path.Dir(strings.TrimPrefix(filepath.ToSlash(file), top)))
 }
 
@@ -109,7 +110,7 @@ func readImages(report *hostreport.Report, root string) (changed map[string]int)
 	images := containers.Read(root).ImagesWith(paths)
 	kept := []opensshreport.InContainers{}
 	for _, program := range report.ContainerSSH {
-		top := containers.Top(program.Path)
+		top := containerpaths.Top(program.Path)
 		for _, image := range images {
 			if !slices.Contains(image.Layers, top) {
 				continue
@@ -123,7 +124,7 @@ func readImages(report *hostreport.Report, root string) (changed map[string]int)
 			switch {
 			case image.Container && len(image.Below) == 0:
 				setting.NotRead = ownFilesUnread
-			case image.Name == "" && containers.IsLayer(top):
+			case image.Name == "" && containerpaths.IsLayer(top):
 				setting.NotRead = layerUnread
 			default:
 				setting = readSetting(view, inside, program.Server)
@@ -138,10 +139,10 @@ func readImages(report *hostreport.Report, root string) (changed map[string]int)
 	report.ContainerSSH = kept
 	for _, program := range kept {
 		for _, image := range images {
-			if !image.Container || !slices.Contains(image.Below, containers.Top(program.Path)) || !shows(image.View(root), root, program.Path) {
+			if !image.Container || !slices.Contains(image.Below, containerpaths.Top(program.Path)) || !shows(image.View(root), root, program.Path) {
 				continue
 			}
-			inside := strings.TrimPrefix(program.Path, containers.Top(program.Path))
+			inside := strings.TrimPrefix(program.Path, containerpaths.Top(program.Path))
 			here := readSetting(image.View(root), inside, program.Server)
 			if reflect.DeepEqual(here, readSetting(containers.Image{Layers: image.Below}.View(root), inside, program.Server)) {
 				continue // as its image has it
@@ -159,7 +160,7 @@ func readImages(report *hostreport.Report, root string) (changed map[string]int)
 // shows says whether a view has the program at this path of the machine, and not
 // another in its place.
 func shows(view *containers.View, root, program string) bool {
-	place := view.Locate(strings.TrimPrefix(program, containers.Top(program)))
+	place := view.Locate(strings.TrimPrefix(program, containerpaths.Top(program)))
 	return filepath.ToSlash(place) == filepath.ToSlash(filepath.Join(root, program))
 }
 
@@ -211,7 +212,7 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 		if known.Container != "" || !container.Is(program, known.Path) {
 			continue
 		}
-		own := container.Layer != "" && containers.Top(known.Path) == container.Layer
+		own := container.Layer != "" && containerpaths.Top(known.Path) == container.Layer
 		for j := range known.Settings {
 			of := &known.Settings[j]
 			if own || of.NotRead == ownFilesUnread || of.NotRead == layerUnread { // here is the whole of it

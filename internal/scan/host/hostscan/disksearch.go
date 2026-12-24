@@ -28,9 +28,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/crash"
@@ -148,7 +148,7 @@ func (d *diskVisitor) inspect(path string, entry fs.DirEntry) {
 	// A link inside a container may be absolute, and would then lead to
 	// this machine's files. Its target in the container is searched
 	// anyway, so the link is passed over.
-	if entry.Type()&fs.ModeSymlink != 0 && containers.Top(path) != "" {
+	if entry.Type()&fs.ModeSymlink != 0 && containerpaths.Top(path) != "" {
 		return
 	}
 

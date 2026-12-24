@@ -12,7 +12,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 )
 
 // TestStacks has a library in each of the situations that change its answer:
@@ -66,7 +65,7 @@ func TestStacks(t *testing.T) {
 		{"old OpenSSL", system("OpenSSL", "3.0.2"), hostreport.Report{}, no, "", ""},
 		{"no version", system("OpenSSL", ""), hostreport.Report{}, unknown, "version not known", ""},
 		{"a building block", system("Nettle", "3.10", catalogue.MLKEM), hostreport.Report{}, "", "", ""},
-		{"only its cryptography", described(openssl, libfiles.WithoutLibssl), hostreport.Report{}, "", "", ""},
+		{"only its cryptography", described(openssl, softwarereport.WithoutLibssl), hostreport.Report{}, "", "", ""},
 
 		{"policy allows", openssl, hostreport.Report{CryptoPolicy: allows, OpenSSLConfigs: uses}, yes, policyAllowsPhrase, "ML-KEM-768"},
 		{"policy forbids", openssl, hostreport.Report{CryptoPolicy: noPQ, OpenSSLConfigs: uses}, no, "OLD allows no post-quantum TLS group", ""},
@@ -115,13 +114,13 @@ func TestStacks(t *testing.T) {
 		{"libssh, a bundled copy", bundled(system("libssh", "0.12.0", catalogue.MLKEM)), hostreport.Report{CryptoPolicy: noPQ}, yes, "has mlkem768x25519", ""},
 		{"libssh, no list of its own", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: allows}, yes, "has mlkem768x25519", ""},
 
-		{"an SSH client of its own", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.78", Path: "/opt/putty"}, libfiles.InsideSSHClient), hostreport.Report{}, no, "no post-quantum key exchange", ""},
-		{"rustls", softwarereport.Library{Name: catalogue.Rustls, UpstreamVersion: "0.23.40", Path: "/opt/tool", Description: libfiles.InsideRust + ", with aws-lc-rs 1.17.1", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM, through aws-lc-rs 1.17.1", ""},
+		{"an SSH client of its own", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.78", Path: "/opt/putty"}, softwarereport.InsideSSHClient), hostreport.Report{}, no, "no post-quantum key exchange", ""},
+		{"rustls", softwarereport.Library{Name: catalogue.Rustls, UpstreamVersion: "0.23.40", Path: "/opt/tool", Description: softwarereport.InsideRust + ", with aws-lc-rs 1.17.1", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM, through aws-lc-rs 1.17.1", ""},
 		{"rustls, no word of what with", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM", ""},
 		{"rustls, without", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Primitives: []string{"X25519"}}, hostreport.Report{}, no, "no ML-KEM", ""},
-		{"rustls, nothing read", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Description: libfiles.InsideRust + ", with both"}, hostreport.Report{}, unknown, "cannot tell: built both", ""},
+		{"rustls, nothing read", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Description: softwarereport.InsideRust + ", with both"}, hostreport.Report{}, unknown, "cannot tell: built both", ""},
 		{"libssh, a list not its own that forbids", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: &cryptopolicyreport.Policy{Name: "SSH", SSHServerKeyExchange: classical, TLSGroups: pq}}, no, "SSH allows no post-quantum SSH key exchange", ""},
-		{"a newer one", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.83", Path: "/opt/putty", Capabilities: []string{catalogue.MLKEM}}, libfiles.InsideSSHClient), hostreport.Report{}, yes, "has ML-KEM", "ML-KEM-768"},
+		{"a newer one", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.83", Path: "/opt/putty", Capabilities: []string{catalogue.MLKEM}}, softwarereport.InsideSSHClient), hostreport.Report{}, yes, "has ML-KEM", "ML-KEM-768"},
 	} {
 		report := c.report
 		report.Libraries = append([]softwarereport.Library{c.library}, report.Libraries...)
@@ -163,11 +162,11 @@ func TestListAllows(t *testing.T) {
 // or an Electron called something else.
 func TestBuiltInName(t *testing.T) {
 	for _, c := range []struct{ path, description, want string }{
-		{"/usr/bin/node", libfiles.InsideNode, "OpenSSL 3.5.1 in node"},
-		{"/c/node.exe", libfiles.InsideNode, "OpenSSL 3.5.1 in node.exe"},
-		{"/opt/code-tunnel", libfiles.InsideNode, "OpenSSL 3.5.1 in code-tunnel (Node.js)"},
-		{"/opt/app", libfiles.InsideElectron + " 45.6.1", "OpenSSL 3.5.1 in app (Electron 45.6.1)"},
-		{"/opt/app", libfiles.InsideProgram, "OpenSSL 3.5.1 in app"},
+		{"/usr/bin/node", softwarereport.InsideNode, "OpenSSL 3.5.1 in node"},
+		{"/c/node.exe", softwarereport.InsideNode, "OpenSSL 3.5.1 in node.exe"},
+		{"/opt/code-tunnel", softwarereport.InsideNode, "OpenSSL 3.5.1 in code-tunnel (Node.js)"},
+		{"/opt/app", softwarereport.InsideElectron + " 45.6.1", "OpenSSL 3.5.1 in app (Electron 45.6.1)"},
+		{"/opt/app", softwarereport.InsideProgram, "OpenSSL 3.5.1 in app"},
 	} {
 		if got := builtInName(softwarereport.Library{Name: "OpenSSL", UpstreamVersion: "3.5.1", Path: c.path, Description: c.description}); got != c.want {
 			t.Errorf("%s: %q, want %q", c.path, got, c.want)

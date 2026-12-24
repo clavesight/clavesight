@@ -19,10 +19,10 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
 
 // mergeNames merges the entries of the report that are further names of one
@@ -79,7 +79,7 @@ func listedOnce[E any](root string, entries []E, of entry[E]) []E {
 	for i := range entries {
 		e := &entries[i]
 		var info fs.FileInfo
-		if path := of.path(e); containers.Top(path) == "" {
+		if path := of.path(e); containerpaths.Top(path) == "" {
 			info, _ = os.Lstat(inRoot(root, path)) // an error leaves it on its own
 		}
 		at := slices.IndexFunc(files, func(f *file) bool {

@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -22,7 +22,7 @@ func (Finder) FindOwners(report *hostreport.Report, lookup subject.OwnerLookup) 
 	names := []string{}
 	for i := range report.Libraries {
 		library := &report.Libraries[i]
-		if containers.Top(library.Path) != "" {
+		if containerpaths.Top(library.Path) != "" {
 			continue // in a container or image: this machine's packages do not own it
 		}
 		owner, found, err := lookup.Owner(library.Path)

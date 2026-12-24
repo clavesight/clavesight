@@ -50,17 +50,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-)
-
-// Descriptions of what was found.
-const (
-	InsideProgram  = "built into this program"
-	InsideNoTLS    = "built into this program, without TLS"
-	WithoutLibssl  = "without TLS: no libssl.dll beside it"
-	InsideRust     = "built into a Rust program"
-	InsideChromium = "built into Chromium"
-	InsideElectron = "built into Electron"
 )
 
 const (
@@ -270,26 +261,26 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 		name, versions = "LibreSSL", m.libreSSL
 	}
 	if m.openSSLDir && len(versions) > 0 {
-		library := Found{Name: name, Version: oldest(versions), Path: path, Description: InsideProgram}
+		library := Found{Name: name, Version: oldest(versions), Path: path, Description: softwarereport.InsideProgram}
 		if !m.tls {
-			library.Description, library.NoTLS = InsideNoTLS, true
+			library.Description, library.NoTLS = softwarereport.InsideNoTLS, true
 		}
 		result = append(result, library)
 	}
 	// AWS-LC has a TLS of its own only if a cipher suite's name is there. In a
 	// Rust program it does rustls's cryptography, and rustls is what is listed.
 	if len(m.awsLC) > 0 && m.tls && len(m.crates[catalogue.Rustls]) == 0 {
-		library := Found{Name: "AWS-LC", Version: oldest(m.awsLC), Path: path, Description: InsideProgram}
+		library := Found{Name: "AWS-LC", Version: oldest(m.awsLC), Path: path, Description: softwarereport.InsideProgram}
 		library.saw(catalogue.MLKEM, m.mlkem)
 		result = append(result, library)
 	}
 	if m.wolfSSLTLS {
-		library := Found{Name: "wolfSSL", Path: path, Description: InsideProgram}
+		library := Found{Name: "wolfSSL", Path: path, Description: softwarereport.InsideProgram}
 		library.saw(catalogue.MLKEM, m.wolfSSLPQ)
 		result = append(result, library)
 	}
 	if m.mbedTLS {
-		library := Found{Name: "Mbed TLS", Path: path, Description: InsideProgram}
+		library := Found{Name: "Mbed TLS", Path: path, Description: softwarereport.InsideProgram}
 		library.saw(catalogue.MLKEM, m.mbedPQ) // ML-DSA's name is not looked for
 		result = append(result, library)
 	}
@@ -300,12 +291,12 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 		// Beside Chromium's resource files it is Chromium's; elsewhere it is
 		// a program or library that carries its own copy, such as Python's
 		// grpcio (source paths "third_party/boringssl-with-bazel/...").
-		library := Found{Name: "BoringSSL", Path: path, Description: InsideProgram}
+		library := Found{Name: "BoringSSL", Path: path, Description: softwarereport.InsideProgram}
 		if chromium {
-			library.Description = InsideChromium
+			library.Description = softwarereport.InsideChromium
 		}
 		if chromium && m.electron != "" {
-			library.Description = InsideElectron + " " + m.electron
+			library.Description = softwarereport.InsideElectron + " " + m.electron
 		}
 		library.saw(catalogue.MLKEM, m.mlkem)
 		result = append(result, library)
@@ -316,7 +307,7 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 // rustls describes a copy of rustls: whether it has ML-KEM depends on its
 // provider, so what it was built with is recorded.
 func (m *builtInMarks) rustls(path, version string) Found {
-	library := Found{Name: catalogue.Rustls, Version: version, Path: path, Description: InsideRust}
+	library := Found{Name: catalogue.Rustls, Version: version, Path: path, Description: softwarereport.InsideRust}
 	for _, crate := range []string{catalogue.AWSLC, catalogue.Ring, catalogue.RustlsPostQuantum} {
 		if versions := m.crates[crate]; len(versions) > 0 {
 			library.BuiltWith = append(library.BuiltWith, crate+" "+oldest(versions))

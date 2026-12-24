@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 )
 
 // Matcher tells which file on this machine a running container's program is.
@@ -54,6 +56,6 @@ func (m *Matcher) look(path string) fs.FileInfo {
 // IsAt says whether a file at path on this machine is in a container's or an
 // image's files, and has the name program there.
 func IsAt(program, path string) bool {
-	top := Top(path)
+	top := containerpaths.Top(path)
 	return top != "" && top+program == filepath.ToSlash(path)
 }

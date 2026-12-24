@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // Libraries that share OpenSSL's file name are told apart by their own text.
@@ -339,7 +340,7 @@ func TestRustDescription(t *testing.T) {
 	} {
 		path := filepath.Join(t.TempDir(), "program")
 		fakeLibrary(t, path, "/rustls-0.23.42/ "+crates)
-		if found, err := IdentifyBuiltIn(path, true); err != nil || len(found) != 1 || found[0].Description != InsideRust+want {
+		if found, err := IdentifyBuiltIn(path, true); err != nil || len(found) != 1 || found[0].Description != softwarereport.InsideRust+want {
 			t.Errorf("%q: %v %+v", crates, err, found)
 		}
 	}
@@ -354,9 +355,9 @@ func TestChromiumItself(t *testing.T) {
 	os.Mkdir(filepath.Join(folder, "locales"), 0o755) // a folder without resources
 	os.WriteFile(filepath.Join(folder, "chrome_100_percent.pak"), nil, 0o644)
 	for text, want := range map[string]string{
-		boring + "ECDHE-RSA-AES128-GCM-SHA256":                   InsideChromium,
-		`third_party\boringssl\x.cc ECDHE-RSA-AES128-GCM-SHA256`: InsideChromium,
-		boring + "ECDHE-RSA-AES128-GCM-SHA256 Electron/43.8.13":  InsideElectron + " 43.8.13",
+		boring + "ECDHE-RSA-AES128-GCM-SHA256":                   softwarereport.InsideChromium,
+		`third_party\boringssl\x.cc ECDHE-RSA-AES128-GCM-SHA256`: softwarereport.InsideChromium,
+		boring + "ECDHE-RSA-AES128-GCM-SHA256 Electron/43.8.13":  softwarereport.InsideElectron + " 43.8.13",
 		boring:                        "", // only its hashing code
 		"ECDHE-RSA-AES128-GCM-SHA256": "",
 	} {
@@ -386,15 +387,15 @@ func TestMayEmbedNames(t *testing.T) {
 	for text, fine := range map[string]bool{"OPENSSLDIR: \"/x\"": true, "": true} {
 		path := filepath.Join(folder, "node")
 		os.WriteFile(path, []byte("\x7fELF"+text), 0o755)
-		if f, found, err := IdentifyEmbedded(path, InsideNode); found || (err == nil) != fine {
+		if f, found, err := IdentifyEmbedded(path, softwarereport.InsideNode); found || (err == nil) != fine {
 			t.Errorf("%q: %+v %v", text, f, err)
 		}
 	}
 	os.WriteFile(filepath.Join(folder, "node"), []byte("a script"), 0o755)
-	if _, found, err := IdentifyEmbedded(filepath.Join(folder, "node"), InsideNode); found || err != nil {
+	if _, found, err := IdentifyEmbedded(filepath.Join(folder, "node"), softwarereport.InsideNode); found || err != nil {
 		t.Error("a script called node")
 	}
-	if _, found, err := IdentifyEmbedded(filepath.Join(folder, "gone"), InsideNode); found || err == nil {
+	if _, found, err := IdentifyEmbedded(filepath.Join(folder, "gone"), softwarereport.InsideNode); found || err == nil {
 		t.Error("a file that is gone")
 	}
 	if _, found, err := IdentifySSHClient(filepath.Join(folder, "gone.exe")); found || err == nil {

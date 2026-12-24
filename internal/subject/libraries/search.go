@@ -26,10 +26,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/goprog"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfinds"
@@ -167,7 +167,7 @@ func (s *search) readEmbedded(path, full string) subject.Outcome {
 		return subject.Stop
 	}
 	inside, _ := libfiles.MayEmbed(path)
-	if inside == libfiles.InsideNode && containers.Top(path) == "" && !s.seenLibraries["node-list:"+real] {
+	if inside == softwarereport.InsideNode && containerpaths.Top(path) == "" && !s.seenLibraries["node-list:"+real] {
 		s.seenLibraries["node-list:"+real] = true
 		s.found.Note(rootfinds.NodeLists, path)
 	}
@@ -248,7 +248,7 @@ func (s *search) readBuiltIn(path, full string, entry fs.DirEntry) {
 	for _, f := range found {
 		f.Path = path
 		s.addLibrary(f)
-		if f.Description == libfiles.InsideChromium && containers.Top(path) == "" {
+		if f.Description == softwarereport.InsideChromium && containerpaths.Top(path) == "" {
 			s.found.Note(rootfinds.ChromiumLists, path)
 		}
 	}
@@ -283,7 +283,7 @@ func isCryptoFamily(name string) bool {
 // such files are not read for links.
 func ownLibraries(path string) bool {
 	slashed := filepath.ToSlash(path)
-	return containers.Top(path) != "" || strings.HasPrefix(slashed, "/snap/") ||
+	return containerpaths.Top(path) != "" || strings.HasPrefix(slashed, "/snap/") ||
 		strings.Contains(slashed, "/flatpak/")
 }
 
