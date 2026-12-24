@@ -80,7 +80,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			if inLibraryFolder {
 				part.NotReadyBySettings("has ML-KEM, but offers it only when a setting asks for it (its own config file is not read)")
 			} else {
-				part.NotKnown("has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read")
+				part.NotKnown(gnuTLSUnasked)
 			}
 		case library.Name == "AWS-LC" && !awsLCOffersMLKEM(library.UpstreamVersion):
 			part.NotKnown("has ML-KEM, but offers it by default only from 1.68; before that, only if the program using it asks")
@@ -111,6 +111,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 				part.Why += policyAllowsPhrase
 				part.RestsOn = inImage.restsOn
 			case inImage.differ:
+				part.InImages = answersInImages(report, library, part.Why)
 				part.Why += policiesDifferPhrase
 			case report.CryptoPolicy != nil:
 				// A machine with a crypto policy: say that this copy does
@@ -193,6 +194,10 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 			part.RestsOn = allows.restsOn
 		default:
 			part.Ready("has mlkem768x25519-sha256 and sntrup761x25519-sha512")
+			if imagePolicyAnswer(report, library).differ {
+				part.InImages = answersInImages(report, library, part.Why)
+				part.Why += policiesDifferPhrase
+			}
 		}
 		part.Bundled = library.FoundBy == "disk search"
 		parts = append(parts, part)
@@ -376,8 +381,11 @@ const (
 	policyAllowsPhrase  = ", and the crypto policy allows it"
 	policyIgnoredPhrase = ", and it does not follow the crypto policy"
 
+	// For a GnuTLS that no policy speaks for.
+	gnuTLSUnasked = "has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read"
+
 	// For a library in images whose own policies differ (containerpolicy.go).
-	policiesDifferPhrase = ", but only some of the images that have it have a crypto policy that allows it"
+	policiesDifferPhrase = ", but the crypto policy of some of the images that have it does not allow it"
 )
 
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its

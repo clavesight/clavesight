@@ -143,6 +143,16 @@ func containerOf(folders []hostreport.ContainerFolder, path string) string {
 	return is
 }
 
+// answerIn gives a part the answer it has in one image (PQPart.InImages). It never
+// makes ready what is not: a policy file that does not trust ML-KEM still counts.
+func answerIn(image hostreport.ContainerImage, part hostreport.PQPart) hostreport.PQPart {
+	i := slices.IndexFunc(part.InImages, func(a hostreport.AnswerInImage) bool { return slices.Equal(a.Layers, image.Layers) })
+	if i >= 0 && part.PostQuantum == hostreport.ReadyYes {
+		part.PostQuantum, part.Why = part.InImages[i].PostQuantum, part.InImages[i].Why
+	}
+	return part
+}
+
 // ImageAnswers judges each image on the parts a container made from it
 // would see.
 func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage) []hostreport.ImageReadiness {
@@ -155,6 +165,7 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 				if !found || slices.Contains(image.Hidden, part.Path) {
 					continue
 				}
+				part = answerIn(image, part)
 				part.Path, part.In = "/"+inside, ""
 				// Within its image it is not "bundled": it may well be the
 				// image's own system library.

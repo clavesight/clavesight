@@ -92,6 +92,11 @@ type PQPart struct {
 	// what it rests on.
 	NotTrusted bool `json:"-"`
 
+	// InImages are the part's answers in single images, where they differ: one
+	// library can be in several, and the crypto policy of one can rule out what
+	// another's allows. The images' own answers use them.
+	InImages []AnswerInImage `json:"-"`
+
 	// Use says whether it was in use during the scan (UseListening,
 	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told).
 	Use string `json:"use,omitempty"`
@@ -111,6 +116,12 @@ type PQPart struct {
 	// KindService), so a report can list each sort in a table of its own.
 	// A library, and any part saved before kinds existed, has none.
 	Kind string `json:"kind,omitempty"`
+}
+
+// AnswerInImage is what a part's answer is in the image with these layers.
+type AnswerInImage struct {
+	Layers           []string
+	PostQuantum, Why string
 }
 
 // The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
