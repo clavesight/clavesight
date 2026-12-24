@@ -159,10 +159,19 @@ func (v *View) follow(path string) (parts []string, place string, found bool) {
 	return done, place, true
 }
 
+// Leads gives the file that a name leads to, all links followed: its name inside the
+// container, and where on this machine it is. Both are "" if it is not there.
+func (v *View) Leads(path string) (inside, place string) {
+	parts, place, found := v.follow(path)
+	if !found {
+		return "", ""
+	}
+	return "/" + strings.Join(parts, "/"), place
+}
+
 // Place gives where on this machine the file or link called path is: links in the
-// folders it is in are followed, and it itself is not. It tells which layer's
-// openssl.cnf is used, say, where Locate tells which file that leads to. "" if there
-// is none.
+// folders it is in are followed, and it itself is not (Leads
+// follows that too). "" if there is none.
 func (v *View) Place(path string) string {
 	folder, _, found := v.follow(filepath.ToSlash(filepath.Dir(path)))
 	if !found {

@@ -233,7 +233,9 @@ through all its layers, so the file read is the one a container would get. For a
 running container it is looked up in the container's own view, which also finds a
 file mounted over the image's. The files it includes are read in the same view. The
 report names the file that has the setting, as an image can add one to a folder that the
-`openssl.cnf` of the image below it includes.
+`openssl.cnf` of the image below it includes. If the name is
+a link, the report gives the file it leads to: the image can hold the link, while the
+file is mounted into one container.
 
 A **crypto policy** in an image or a container is found the same way, and applies to the
 distribution's own OpenSSL, GnuTLS, NSS and libssh there: to OpenSSL only if its
