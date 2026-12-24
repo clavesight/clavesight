@@ -68,7 +68,13 @@ func TestMySQLFiles(t *testing.T) {
 		"/srv/db/mysql_upgrade_history": history("8.0.40")}, builtIn)
 	expect(t, "not in the folder it names", map[string]string{program: "", "/etc/my.cnf": "[mysqld]\ndatadir = /srv/db\n",
 		"/var/lib/mysql/mysql_upgrade_history": history("8.0.40")})
-	expect(t, "MySQL 9", map[string]string{program: "", "/var/lib/mysql/mysql_upgrade_history": history("9.1.0")})
+	expect(t, "MySQL 9", map[string]string{program: "", "/var/lib/mysql/mysql_upgrade_history": history("9.1.0")}, builtIn)
+	expect(t, "MySQL 26", map[string]string{program: "", "/var/lib/mysql/mysql_upgrade_history": history("26.7.0")})
+	for value, want := range map[string]string{"X25519:secp256r1": " restricts", "X25519MLKEM768:X25519": ""} {
+		expect(t, value, map[string]string{program: "", "/var/lib/mysql/mysql_upgrade_history": history("26.7.0"),
+			"/etc/my.cnf": "[mysqld]\ntls-kex = " + value + "\n"}, "tls_kex "+value+want)
+	}
+	expect(t, "no groups named", map[string]string{program: "", "/etc/my.cnf": "[mysqld]\ntls_kex =\n"}, "tls_kex ")
 	for name, text := range map[string]string{"damaged": "{", "empty": `{"upgrade_history":[]}`} {
 		expect(t, name, map[string]string{program: "", "/var/lib/mysql/mysql_upgrade_history": text})
 	}

@@ -171,8 +171,8 @@ file is read.
 
 The host scan also reads the TLS settings of nginx, Apache, PostgreSQL,
 MariaDB, MySQL, Postfix, Dovecot, HAProxy, Exim, ProFTPD, vsftpd, OpenLDAP,
-OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey, coturn, Caddy, Traefik and
-Envoy from their configuration files. Only what rules post-quantum key
+OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey, coturn, MongoDB, RabbitMQ, Caddy,
+Traefik and Envoy from their configuration files. Only what rules post-quantum key
 exchange out changes an answer. For most of them that takes a setting, as
 their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is
@@ -180,8 +180,8 @@ read too, from the data folder. The same goes for Postfix before 3.10, whose ver
 is a string in its own library: nothing else on disk records it. stunnel's
 default list is a string in its program, and is read from there. Envoy's list has
 ML-KEM from version 1.40, which its program shows by the name of the switch that came
-with it. The
-settings are saved as written and judged when a report is made, so better
+with it. RabbitMQ uses the TLS library of Erlang, whose folder has its version in its name.
+The settings are saved as written and judged when a report is made, so better
 rules reach saved results. Connecting and reading complete each other: the
 first shows what a running service does, the second names the line to change
 and covers a service that is stopped.

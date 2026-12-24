@@ -20,15 +20,17 @@ func FuzzRead(f *testing.F) {
 	f.Add("tls:\n  options:\n    a:\n      curvePreferences:\n      - X\n      maxVersion: [\n- - a: b\n\"x: y\n---\n")
 	f.Add("[tls.options.\"a.b\"]\ncurvePreferences = [\n\"X\", #\n]\n[[x]]\n= [\n")
 	f.Add("a: {\"@type\": x.DownstreamTlsContext, common_tls_context: {tls_params: {ecdh_curves: [X, *y], \"compliance_policies\": [FIPS_, ]}}}\nb: [{\n")
+	f.Add("net: {tls: {mode: x, disabledProtocols: [TLS1_3, ]}, bindIp: }\nlisteners.ssl. = :\nssl_options.versions.1 =\nssl_options.supported_groups. = x\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
 		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",
 		"/etc/openvpn/a.conf", "/etc/stunnel/a.conf", "/etc/lighttpd/lighttpd.conf", "/etc/squid/squid.conf",
 		"/etc/redis.conf", "/etc/valkey.conf", "/etc/turnserver.conf",
-		"/etc/caddy/Caddyfile", "/etc/traefik/traefik.yml", "/etc/traefik/dynamic/a.toml", "/etc/envoy/envoy.yaml"}
+		"/etc/caddy/Caddyfile", "/etc/traefik/traefik.yml", "/etc/traefik/dynamic/a.toml", "/etc/envoy/envoy.yaml",
+		"/etc/mongod.conf", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/a.conf"}
 	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
 		"exim", "proftpd", "vsftpd", "slapd", "openvpn", "stunnel",
-		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy"}
+		"lighttpd", "squid", "redis-server", "valkey-server", "turnserver", "caddy", "traefik", "envoy", "mongod", "rabbitmq-server"}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		for _, program := range programs {

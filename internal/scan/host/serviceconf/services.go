@@ -110,6 +110,13 @@ var (
 		},
 		Include: []string{"include", "include_if_exists", "include_dir"}, FolderFiles: ".conf",
 	}
+	// RabbitMQ's files are one configuration, read in this order. It runs in
+	// Erlang's own program, which other programs written in Erlang use too.
+	RabbitMQ = Layout{
+		Name: "RabbitMQ", Programs: []string{"beam.smp"},
+		Files: []File{{Glob: "/etc/rabbitmq/rabbitmq.conf"}, {Glob: "/etc/rabbitmq/conf.d/*.conf"},
+			{Glob: "/usr/local/etc/rabbitmq/rabbitmq.conf"}, {Glob: "/usr/local/etc/rabbitmq/conf.d/*.conf"}},
+	}
 	// MariaDB's and MySQL's settings count only in the server's sections:
 	// the same words under [client] are the client's own.
 	MariaDB = Layout{

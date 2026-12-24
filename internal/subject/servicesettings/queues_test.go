@@ -1,0 +1,49 @@
+package servicesettings
+
+import "testing"
+
+// MongoDB's TLS counts only if it is switched on, and is this machine's own unless
+// told to listen elsewhere.
+func TestMongoDB(t *testing.T) {
+	const program = "/usr/bin/mongod"
+	for text, want := range map[string]string{
+		"net:\n  bindIp: 0.0.0.0\n  tls:\n    mode: requireTLS\n    disabledProtocols: TLS1_0,TLS1_3\n": "net.tls.disabledProtocols TLS1_0,TLS1_3 restricts",
+		"net:\n  tls:\n    mode: requireTLS\n    disabledProtocols: TLS1_3\n":                           "net.tls.disabledProtocols TLS1_3 local restricts",
+		"net:\n  bindIpAll: true\n  ssl: {mode: allowSSL, disabledProtocols: \"TLS1_0,TLS1_1\"}\n":      "net.ssl.disabledProtocols TLS1_0,TLS1_1",
+		"net.bindIpAll: true\nnet.tls.mode: preferTLS\nnet.tls.disabledProtocols: TLS1_3\n":             "net.tls.disabledProtocols TLS1_3 restricts",
+	} {
+		expect(t, text, map[string]string{program: "", "/etc/mongod.conf": text}, want)
+	}
+	expect(t, "ciphers", map[string]string{program: "", "/etc/mongod.conf": "net: {bindIpAll: true, tls: {mode: requireTLS}}\nsetParameter:\n  opensslCipherConfig: HIGH\n"},
+		"setParameter.opensslCipherConfig HIGH")
+	const off = "net:\n  tls:\n    disabledProtocols: TLS1_3\n"
+	expect(t, "no mode", map[string]string{program: "", "/etc/mongod.conf": off})
+	expect(t, "disabled", map[string]string{program: "", "/etc/mongod.conf": off + "    mode: disabled\n"})
+	expect(t, "not installed", map[string]string{"/etc/mongod.conf": off + "    mode: requireTLS\n"})
+}
+
+// RabbitMQ's lists have a line for each value, and Erlang decides the groups.
+func TestRabbitMQ(t *testing.T) {
+	const program, main, more = "/opt/rabbitmq/sbin/rabbitmq-server", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/90.conf"
+	const old, now = "/opt/erlang/lib/erlang/lib/ssl-11.2.12.16/x", "/usr/lib/erlang/lib/ssl-11.8/x"
+	const oldGroups = "Erlang's TLS library ssl 11.2.12.16"
+	const on = "listeners.ssl.default = 5671\n"
+	expect(t, "an older Erlang", map[string]string{program: "", old: "", main: on}, oldGroups+" default restricts")
+	expect(t, "Erlang 29", map[string]string{program: "", now: "", main: on})
+	expect(t, "two Erlangs", map[string]string{program: "", now: "", old: "", main: on})
+	expect(t, "no TLS", map[string]string{program: "", old: "", main: "listeners.tcp.default = 5672\nssl_options.versions.1 = tlsv1.2\n"})
+	expect(t, "not installed", map[string]string{old: "", main: on})
+	expect(t, "versions", map[string]string{program: "", now: "", main: on + "ssl_options.versions.1 = tlsv1.2\nssl_options.versions.2 = tlsv1.3\n"},
+		"ssl_options.versions tlsv1.2 tlsv1.3")
+	expect(t, "a later file", map[string]string{program: "", now: "", main: on + "ssl_options.versions.1 = tlsv1.3\n", more: "ssl_options.versions.1 = tlsv1.2\n"},
+		"ssl_options.versions tlsv1.2 restricts")
+	expect(t, "groups", map[string]string{program: "", now: "", main: on + "ssl_options.supported_groups.1 = x25519\nssl_options.supported_groups.2 = secp256r1\n"},
+		"ssl_options.supported_groups x25519 secp256r1 restricts")
+	expect(t, "ML-KEM named", map[string]string{program: "", now: "", main: on + "ssl_options.supported_groups.1 = x25519mlkem768\n"},
+		"ssl_options.supported_groups x25519mlkem768")
+	expect(t, "this machine only", map[string]string{program: "", old: "", main: "listeners.ssl.1 = 127.0.0.1:5671\nlisteners.ssl.2 = [::1]:5671\n"},
+		oldGroups+" default local restricts")
+	expect(t, "the management pages", map[string]string{program: "", old: "",
+		main: "listeners.ssl.1 = 127.0.0.1:5671\nmanagement.ssl.port = 15671\nmanagement.ssl.versions.1 = tlsv1.2\n"},
+		"management.ssl.versions tlsv1.2 restricts", oldGroups+" default restricts")
+}

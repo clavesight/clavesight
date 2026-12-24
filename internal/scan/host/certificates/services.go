@@ -209,6 +209,11 @@ var serviceSpecs = []serviceSpec{
 		cert:   []string{"tlscertificatefile"}, chain: []string{"tlscacertificatefile"}, key: []string{"tlscertificatekeyfile"},
 	},
 	{
+		// For its messages, and for its management pages.
+		layout: serviceconf.RabbitMQ,
+		cert:   []string{"ssl_options.certfile", "management.ssl.certfile"}, key: []string{"ssl_options.keyfile", "management.ssl.keyfile"},
+	},
+	{
 		// The certificate and key are named in an "ssl = {...}" table,
 		// globally or for a host.
 		layout: serviceconf.Prosody,
@@ -248,7 +253,7 @@ func ReadServices(root string) []ServiceUse {
 		}
 	}
 	uses = append(uses, readCockpit(root)...)
-	uses = append(uses, readProxies(root)...)
+	uses = append(uses, readOwnForms(root)...)
 	uses = addMadeFiles(root, uses)
 	return addProsodyFolder(root, uses)
 }
@@ -339,9 +344,9 @@ func readCockpit(root string) []ServiceUse {
 	return uses
 }
 
-// readProxies says which certificates Caddy, Traefik and Envoy use. Their files are
-// not lines that name one (see serviceconf/proxycerts.go).
-func readProxies(root string) []ServiceUse {
+// readOwnForms says which certificates Caddy, Traefik, Envoy and MongoDB use. Their files
+// are not lines that name one (see serviceconf/proxycerts.go and mongodb.go).
+func readOwnForms(root string) []ServiceUse {
 	uses := []ServiceUse{}
 	add := func(layout serviceconf.Layout, named []serviceconf.NamedCertificate) {
 		for _, n := range named {
@@ -351,6 +356,7 @@ func readProxies(root string) []ServiceUse {
 	add(serviceconf.Caddy, serviceconf.CaddyCertificates(root))
 	add(serviceconf.Traefik, serviceconf.TraefikCertificates(root))
 	add(serviceconf.Envoy, serviceconf.EnvoyCertificates(root))
+	add(serviceconf.MongoDB, serviceconf.MongoDBCertificates(root))
 	return uses
 }
 
