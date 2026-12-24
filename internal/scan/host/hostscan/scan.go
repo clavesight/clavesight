@@ -10,6 +10,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/tpm"
@@ -105,9 +106,14 @@ func Scan(options Options) *hostreport.Report {
 	// what each says it needs (subject.Needing). A mistake in that is found by
 	// the test of package list, not here.
 	beforeSearch, afterSearch, _ := subjects.CollectingOrder()
-	for _, s := range beforeSearch {
-		collect(s.Name(), s)
+	collectHosts := func(hosts []subject.Host) {
+		for _, s := range hosts {
+			if collector, ok := collectors.For(s); ok {
+				collect(s.Name(), collector)
+			}
+		}
 	}
+	collectHosts(beforeSearch)
 	// Stopped Incus containers on ZFS are mounted for the disk search
 	// (containers.go), on a whole-machine scan of the real machine.
 	starts, mounted, release := options.SearchPaths, []containers.Mounted(nil), func() {}
@@ -127,9 +133,7 @@ func Scan(options Options) *hostreport.Report {
 	progress.Stage("Reading more settings")
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
-	for _, s := range afterSearch {
-		collect(s.Name(), s)
-	}
+	collectHosts(afterSearch)
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {
 		step("reading the security chip", func() { report.TPM = tpm.Read(options.root) })

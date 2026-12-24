@@ -4,10 +4,11 @@
 // TLS versions itself, and so never uses TLS 1.3, where ML-KEM is, unless the
 // machine says otherwise (limit.go). (The programs themselves, found by the disk search, are in package dotnetprog.)
 //
-// Everything about it is here: reading the registry (reader.go), putting it
-// in the report with its notes (collect.go), the readiness parts, the
-// .NET FRAMEWORK section of the report and its property on the machine's
-// CBOM component (this file).
+// This package works only from the report, so a saved one is judged in the same
+// way: which programs the settings limit (limit.go), the readiness parts, the
+// .NET FRAMEWORK section of the report and its property on the machine's CBOM
+// component (this file). Reading the registry is in
+// scan/host/collectors/dotnet.
 package dotnet
 
 import (

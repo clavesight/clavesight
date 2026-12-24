@@ -5,9 +5,10 @@
 // it limits them to the ones listed, and a list without TLS 1.3 means those
 // programs never reach ML-KEM, whatever SChannel allows.
 //
-// Everything about it is here: reading the registry (reader.go), and putting
-// it in the report with its notes and readiness parts (this file). It has no section of its own in the report: what it finds is a
-// reason in the machine's TLS answer and a note.
+// This package works only from the report, so a saved one is judged in the same
+// way: reading the registry is in scan/host/collectors/winhttp. The subject has
+// no section of its own in the report: what it finds is a reason in the
+// machine's TLS answer and a note.
 package winhttp
 
 import (
@@ -15,8 +16,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -38,25 +37,6 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return len(report.WinHTTP) > 0 }
-
-// Collect reads WinHTTP's protocol setting, and says what a list without
-// TLS 1.3 means. On other systems than Windows there is nothing.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	is64 := report.Machine.Architecture != "386" || libfiles.Uses32BitView()
-	record(report, readSystem(is64))
-}
-
-// record puts the settings in the report, with a note on each that keeps
-// TLS 1.3 out. It is apart from Collect so that any system can test it.
-func record(report *hostreport.Report, settings []Setting) {
-	for _, s := range settings {
-		report.WinHTTP = append(report.WinHTTP, windowsreport.WinHTTPSetting{Programs: s.Programs, Protocols: s.Versions(), AllowsTLS13: s.AllowsTLS13()})
-		if !s.AllowsTLS13() {
-			report.Notes = append(report.Notes, "WinHTTP: DefaultSecureProtocols limits "+s.Programs+" programs that use WinHTTP (installers, updaters, services, scripts) to "+
-				s.String()+", so they never use TLS 1.3 or ML-KEM, whatever SChannel allows.")
-		}
-	}
-}
 
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }

@@ -1,7 +1,11 @@
+// Package schannel reads SChannel's settings from the registry (reader.go, with
+// read_windows.go for the real one) and puts them in the report's words (this
+// file). They are judged from the report, by subject/schannel.
 package schannel
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -12,10 +16,15 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
+// Collector reads SChannel's settings. It holds nothing.
+type Collector struct{}
+
+var _ subject.Collecting = Collector{}
+
 // Collect reads SChannel's settings from the registry, for this Windows
 // build, and puts them in the report. On other systems there is nothing to
 // read and the report has no SChannel part.
-func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
+func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	s := readSystem(windowsBuild(report.Machine.OSVersion))
 	if s == nil {
 		return
@@ -103,4 +112,12 @@ func describe(s *SChannel) *windowsreport.SChannel {
 		described.KeySizes = append(described.KeySizes, keySize)
 	}
 	return described
+}
+
+// dll is where SChannel's DLL is, under the Windows folder.
+func dll(systemRoot string) string {
+	if systemRoot == "" {
+		return ""
+	}
+	return filepath.Join(systemRoot, "System32", "schannel.dll")
 }

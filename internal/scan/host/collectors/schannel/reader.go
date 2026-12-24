@@ -190,10 +190,6 @@ var protocolDefaults = []protocolInfo{
 	}},
 }
 
-// AllPrimitives lists the primitives only this package gives (the others
-// are the TLS scan's), for the policy coverage test.
-func AllPrimitives() []string { return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2"} }
-
 // defaultGroups are Windows' groups when nothing is set (Windows 10 1709
 // and later; checked on Server 2025).
 var defaultGroups = []string{"curve25519", "NistP256", "NistP384"}

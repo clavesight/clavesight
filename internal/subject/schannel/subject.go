@@ -4,15 +4,14 @@
 // Exchange and many more) all get what SChannel allows, so its settings
 // matter as much as a Linux machine's crypto policy.
 //
-// Everything about it is here: reading the registry (reader.go, with
-// read_windows.go for the real registry), describing it in the report's
-// words (collect.go), judging it, the readiness part, the SCHANNEL section
-// of the report and its CBOM components (this file).
+// This package works only from the report, so a saved one is judged in the same
+// way: the verdicts, the readiness part, the SCHANNEL section of the report and
+// its CBOM components. Reading the registry is in
+// scan/host/collectors/schannel.
 package schannel
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,6 +42,10 @@ var (
 )
 
 func (Subject) Name() string { return Name }
+
+// AllPrimitives lists the primitives only SChannel gives (the others
+// are the TLS scan's), for the policy coverage test.
+func AllPrimitives() []string { return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2"} }
 
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
@@ -332,14 +335,6 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			CipherSuites: suites, Assets: subject.TLSAssets(version, allowed), Properties: properties,
 		})
 	}
-}
-
-// dll is where SChannel's DLL is, under the Windows folder.
-func dll(systemRoot string) string {
-	if systemRoot == "" {
-		return ""
-	}
-	return filepath.Join(systemRoot, "System32", "schannel.dll")
 }
 
 // Section says where in the host report the part is drawn (see subject.Sectioned).

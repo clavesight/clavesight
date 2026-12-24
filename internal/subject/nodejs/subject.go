@@ -99,9 +99,6 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 
 func (Subject) Name() string { return Name }
 
-// Collect does nothing: see MarkStarted.
-func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}
-
 // ReadinessAnswer is empty: the parts count towards the TLS answer.
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 

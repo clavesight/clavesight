@@ -37,9 +37,6 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineA
 // Present is whether the machine is a Mac.
 func (Subject) Present(report *hostreport.Report) bool { return report.Machine.OS == "darwin" }
 
-// Collect does nothing: the version of macOS is in the report already.
-func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}
-
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 

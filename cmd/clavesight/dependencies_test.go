@@ -10,6 +10,7 @@ package main
 
 import (
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -43,7 +44,8 @@ func TestCoreDoesNotDependOnScanners(t *testing.T) {
 
 // TestReadersDoNotDependOnSubjects: a subject uses readers, never the other
 // way round, so that two subjects can share a reader and a change to one
-// check cannot break it. (hostscan is not a reader: it runs the subjects.)
+// check cannot break it. (hostscan is not a reader: it runs the subjects. A
+// collector is the half of one subject that reads: see the next test.)
 func TestReadersDoNotDependOnSubjects(t *testing.T) {
 	const internal = "github.com/clavesight/clavesight/internal/"
 	out, err := exec.Command("go", "list", internal+"scan/host/...", internal+"scan/protocols/...").Output()
@@ -51,7 +53,7 @@ func TestReadersDoNotDependOnSubjects(t *testing.T) {
 		t.Fatalf("go list: %v", err)
 	}
 	for _, reader := range strings.Fields(string(out)) {
-		if reader == internal+"scan/host/hostscan" {
+		if reader == internal+"scan/host/hostscan" || strings.HasPrefix(reader, internal+"scan/host/collectors") {
 			continue
 		}
 		deps, err := exec.Command("go", "list", "-deps", reader).Output()
@@ -65,6 +67,91 @@ func TestReadersDoNotDependOnSubjects(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestCollectorsUseOnlyTheirOwnSubject: a collector may take a name or a rule
+// from the subject it reads for, but a change to another check cannot break it.
+func TestCollectorsUseOnlyTheirOwnSubject(t *testing.T) {
+	const internal = "github.com/clavesight/clavesight/internal/"
+	const folder = internal + "scan/host/collectors/"
+	seen := 0
+	for collector, imports := range importsOf(t, folder+"...") {
+		name, isCollector := strings.CutPrefix(collector, folder)
+		if !isCollector {
+			continue // the table of the collectors, which names every subject
+		}
+		seen++
+		for _, imported := range imports {
+			if other, isSubject := strings.CutPrefix(imported, internal+"subject/"); isSubject && other != name {
+				t.Errorf("collector %s imports subject %s", name, other)
+			}
+		}
+	}
+	if seen < 4 {
+		t.Errorf("found only %d collectors: is this test looking in the right folder?", seen)
+	}
+}
+
+// stillScanning are the subjects that use scanning code themselves, so that a
+// program that only judges saved results would carry it too. Reading and
+// judging are being taken apart, one subject at a time: reading goes to a
+// package under scan/host/collectors, and the subject's line goes from here.
+// Never add one.
+var stillScanning = []string{
+	// The host's.
+	"certfiles", "cryptopolicy", "dotnetprog", "goprog", "java", "libraries",
+	"machinecerts", "openssh", "opensslsettings", "services", "servicesettings",
+	"signingkeys", "truststore", "vpn/vpnconfig",
+	// The network's.
+	"dtls", "openvpn", "quic", "vnc",
+}
+
+// TestNoMoreSubjectsScan keeps the list above from growing, and from naming a
+// subject that is done.
+func TestNoMoreSubjectsScan(t *testing.T) {
+	const internal = "github.com/clavesight/clavesight/internal/"
+	// Some files are only for one system, so each system is asked about.
+	scanning := map[string]bool{}
+	for _, system := range []string{"linux", "windows", "darwin", "freebsd"} {
+		t.Setenv("GOOS", system)
+		for path, imports := range importsOf(t, internal+"subject/...") {
+			name := strings.TrimPrefix(path, internal+"subject/")
+			if name == "list" {
+				continue // names every subject for the scan: no check of its own
+			}
+			for _, imported := range imports {
+				if strings.HasPrefix(imported, internal+"scan/") {
+					scanning[name] = true
+				}
+			}
+		}
+	}
+	for name := range scanning {
+		if !slices.Contains(stillScanning, name) {
+			t.Errorf("subject %s uses scanning code: put what reads in a package under internal/scan (see package collectors)", name)
+		}
+	}
+	for _, name := range stillScanning {
+		if !scanning[name] {
+			t.Errorf("subject %s no longer uses scanning code: take it off the list stillScanning", name)
+		}
+	}
+}
+
+// importsOf gives what each package of a pattern imports itself, without its
+// tests' imports.
+func importsOf(t *testing.T, pattern string) map[string][]string {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, pattern).Output()
+	if err != nil {
+		t.Fatalf("go list %s: %v", pattern, err)
+	}
+	found := map[string][]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		found[fields[0]] = fields[1:]
+	}
+	return found
 }
 
 // TestScanningDoesNotJudge: a scan gathers facts, and package judge works out

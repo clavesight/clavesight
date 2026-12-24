@@ -43,9 +43,6 @@ func (Subject) Name() string { return Name }
 // libraries they own do).
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
-// Collect does nothing: see the package comment.
-func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}
-
 func (Subject) Present(report *hostreport.Report) bool { return len(report.Packages) > 0 }
 
 // Judge judges nothing: a package with no library of its own needs no action.
