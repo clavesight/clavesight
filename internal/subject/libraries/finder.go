@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -87,6 +88,20 @@ func (Finder) Files(report *hostreport.Report) []string {
 		}
 	}
 	return paths
+}
+
+var _ subject.Folders = Finder{}
+
+// Folders are the Erlangs whose TLS was found: anything in one that a running
+// program uses means that Erlang is running (see erlangStacks).
+func (Finder) Folders(report *hostreport.Report) []string {
+	folders := []string{}
+	for _, l := range report.Libraries {
+		if l.Name == catalogue.ErlangTLS {
+			folders = append(folders, libfiles.ErlangFolder(l.Path))
+		}
+	}
+	return folders
 }
 
 // Judge classifies the libraries. Only those with primitives are
@@ -272,7 +287,7 @@ func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 			continue
 		}
 		switch l.Name {
-		case "OpenSSL", "LibreSSL", "GnuTLS", "NSS", "AWS-LC":
+		case "OpenSSL", "LibreSSL", "GnuTLS", "NSS", "AWS-LC", catalogue.ErlangTLS:
 			b.ProvidesPostQuantumTLS(ref(l))
 		case "libssh":
 			b.ProvidesPostQuantumSSH(ref(l))

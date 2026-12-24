@@ -160,6 +160,19 @@ var products = map[string]product{
 	"BoringSSL": {byFile: true, with: "BoringSSL-with-ML-KEM", without: "BoringSSL-without-ML-KEM",
 		can: []ability{{name: MLKEM, inFile: true}}},
 
+	// Erlang's TLS has had TLS 1.3 on since ssl 10.0 (Erlang 23) and
+	// X25519MLKEM768 since 11.5 (Erlang 28.3), and its SSH has had
+	// mlkem768x25519-sha256 since ssh 5.5 (Erlang 28.4): their release notes,
+	// and asked of ten releases. Both need an Erlang built with OpenSSL 3.5.
+	//
+	// The SSH has no primitive: it comes with every Erlang and few programs
+	// use it, so judging it would flag every RabbitMQ for nothing.
+	ErlangTLS: {
+		can:  []ability{{name: TLS13, since: []int{10}}, {name: MLKEM, since: []int{11, 5}, inFile: true}},
+		from: []release{{[]int{11, 5}, ""}, {nil, erlangWithout}},
+		with: erlangWith, without: erlangWithout},
+	ErlangSSH: {can: []ability{{name: MLKEM, since: []int{5, 5}, inFile: true}}},
+
 	// The provider that gives OpenSSL 3 liboqs's algorithms.
 	OQSProvider: {byFile: true, can: []ability{{name: MLKEM}, {name: MLDSA}}},
 
@@ -185,6 +198,14 @@ const (
 	Ring              = "ring"
 	RustlsPostQuantum = "rustls-post-quantum"
 
+	// ErlangTLS and ErlangSSH are the libraries "ssl" and "ssh" of Erlang/OTP.
+	ErlangTLS = "Erlang TLS"
+	ErlangSSH = "Erlang SSH"
+
+	erlangWith    = "Erlang-TLS-with-ML-KEM"
+	erlangLater   = "Erlang-TLS-ML-KEM-after-classical"
+	erlangWithout = "Erlang-TLS-without-ML-KEM"
+
 	gnuTLSBuiltWithout = "GnuTLS-without-ML-KEM"
 	rustlsWith         = "rustls-with-ML-KEM"
 	rustlsWithout      = "rustls-without-ML-KEM"
@@ -199,7 +220,14 @@ func Of(seen Evidence) Abilities {
 		return rustls(seen)
 	case OpenSSH:
 		return openSSHClient(seen)
+	case ErlangTLS:
+		return erlangTLS(seen)
 	}
+	return byTable(seen)
+}
+
+// byTable is Of for a product of the table that has no rule of its own.
+func byTable(seen Evidence) Abilities {
 	result := Abilities{Capabilities: []string{}, Primitives: []string{}}
 	p := products[seen.Name]
 	if !p.byFile && !vercmp.Readable(seen.Version) {
@@ -238,6 +266,21 @@ func Of(seen Evidence) Abilities {
 	}
 	return result
 }
+
+// erlangTLS gives what Erlang's TLS can do. Before ssl 11.7 (Erlang 29) its list
+// has the classical groups first. As a server it goes by its own list, so a
+// browser that offers both gets a classical one.
+func erlangTLS(seen Evidence) Abilities {
+	can := byTable(seen)
+	if can.Can(MLKEM) && !vercmp.AtLeast(seen.Version, 11, 7) {
+		can.Primitives = []string{erlangLater}
+	}
+	return can
+}
+
+// PrefersClassical says whether a product has ML-KEM but puts classical key
+// exchange first.
+func (a Abilities) PrefersClassical() bool { return slices.Contains(a.Primitives, erlangLater) }
 
 // rustls gives what a copy of rustls can do. With both providers, or neither
 // seen, it cannot be told, and no primitive is given.
@@ -316,7 +359,7 @@ func (a Abilities) BuiltWithout() bool { return slices.Contains(a.Primitives, gn
 // AllPrimitives lists every primitive the catalogue can give. The policy's
 // tests use it to check that the built-in policy covers them all.
 func AllPrimitives() []string {
-	all := []string{rustlsWith, rustlsWithout}
+	all := []string{rustlsWith, rustlsWithout, erlangLater}
 	for _, p := range products {
 		all = append(all, p.with, p.without)
 		for _, r := range p.from {

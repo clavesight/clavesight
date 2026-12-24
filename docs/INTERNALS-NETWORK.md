@@ -52,7 +52,10 @@ thorough scan.
   has already answered shows which of the two it is.
 - **TLS 1.3 groups, including ML-KEM:** Clavesight sends no key, so the
   server has to name the group it wants. This means no post-quantum keys
-  have to be made to find out whether ML-KEM is accepted.
+  have to be made to find out whether ML-KEM is accepted. Erlang 28.3 and 28.4
+  fail when they should name a post-quantum group, though they accept one from
+  a client that sends its key at once. A server that refuses for an odd reason is
+  therefore asked once more, with keys.
 - **TLS 1.3 signature schemes** are encrypted in the server's reply, so
   they are found by offering one family at a time. These results are
   inferred, and the report marks them as such.

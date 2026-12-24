@@ -123,6 +123,8 @@ var restsOn = map[string][]string{
 	"OpenSSL-3.5-or-later":                     TLSDefault,
 	"GnuTLS-with-ML-KEM":                       TLSDefault,
 	"rustls-with-ML-KEM":                       TLSDefault,
+	erlangWith:                                 TLSDefault,
+	erlangLater:                                TLSDefault,
 	"MbedTLS-with-post-quantum":                TLSDefault,
 	"Botan-with-ML-KEM":                        TLSDefault,
 	"wolfSSL-with-ML-KEM":                      TLSDefault,

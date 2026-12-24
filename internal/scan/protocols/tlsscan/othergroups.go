@@ -16,6 +16,13 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
+// The refusals of a server that shares no group, or nothing else it needs, with
+// the client (RFC 8446, sections 4.1.1 and 6.2).
+const (
+	alertHandshakeFailure     = 40
+	alertInsufficientSecurity = 71
+)
+
 // alertProtocolVersion is the refusal of a server that does not have the
 // version offered (RFC 8446, section 6.2), whatever the groups.
 const alertProtocolVersion = 70
@@ -43,6 +50,11 @@ func (s *Scanner) tryOtherGroups(refusal error) *serverResponse {
 	options.KeyShares = []keyShare{}
 	options.Groups = slices.DeleteFunc(tlsreport.GroupIDs(tlsreport.TLS13Groups), func(id uint16) bool { return slices.Contains(usual, id) })
 	response, err := s.probe(options)
+	if s.oddRefusal(err) {
+		options.KeyShares = postQuantumKeyShares(options.Groups)
+		options.Groups = groupsOf(options.KeyShares)
+		response, err = s.probe(options)
+	}
 	if err != nil || response.Hello.Version != tlsreport.VersionTLS13 || !slices.Contains(options.Groups, response.Hello.KeyShareGroup) {
 		return nil
 	}
@@ -61,4 +73,47 @@ func postQuantumKeyShare(group uint16) []keyShare {
 		return []keyShare{}
 	}
 	return []keyShare{key.share}
+}
+
+// oddRefusal says whether a server refused a list of groups, sent without
+// keys, for a reason that has nothing to do with the groups. It is then worth
+// asking again with keys.
+//
+// Erlang 28.3 and 28.4 need this (their ssl 11.5; RabbitMQ and CouchDB run on
+// it). They accept X25519MLKEM768 from a client that sends its key at once, as
+// browsers do. If it only lists the group they should ask for the key, but fail
+// while doing so and send "illegal parameter". ssl 11.6.0.10 is put right.
+// Found with real servers, 2026-12-24.
+//
+// A server that shares no group says "handshake failure" or "insufficient
+// security", so an ordinary one is not asked again.
+func (s *Scanner) oddRefusal(err error) bool {
+	var alert *alertError
+	if s.Datagram || !errors.As(err, &alert) {
+		return false
+	}
+	ordinary := []byte{alertHandshakeFailure, alertInsufficientSecurity, alertProtocolVersion, alertUnrecognizedName}
+	return !slices.Contains(ordinary, alert.description)
+}
+
+// postQuantumKeyShares makes a key for each post-quantum group of a list, in its
+// order, leaving out those we cannot make one for.
+func postQuantumKeyShares(groups []uint16) []keyShare {
+	shares := []keyShare{}
+	for _, group := range groups {
+		switch group {
+		case groupX25519MLKEM768, groupSecP256r1MLKEM768, groupSecP384r1MLKEM1024, groupMLKEM768, groupMLKEM1024:
+			shares = append(shares, postQuantumKeyShare(group)...)
+		}
+	}
+	return shares
+}
+
+// groupsOf gives the groups of some keys.
+func groupsOf(shares []keyShare) []uint16 {
+	groups := []uint16{}
+	for _, share := range shares {
+		groups = append(groups, share.Group)
+	}
+	return groups
 }

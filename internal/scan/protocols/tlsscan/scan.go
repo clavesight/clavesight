@@ -799,7 +799,8 @@ func (s *Scanner) suiteIDsWhere(keyExchanges ...string) []uint16 {
 // We send no keys at all. The server then answers with a HelloRetryRequest
 // asking for a key for the group it picked. That is all we need to know,
 // and it saves us from having to create keys for every kind of group,
-// including the large post-quantum ones.
+// including the large post-quantum ones. Only a server that refuses in an odd
+// way is asked with keys as well (see oddRefusal).
 //
 // It also offers the groups once more in the reverse order, to find out
 // whose order the server goes by (see CipherSuiteListing.Preference). If it
@@ -810,13 +811,25 @@ func (s *Scanner) scanTLS13Groups() ([]tlsreport.GroupReport, string) {
 	all := tlsreport.GroupIDs(tlsreport.TLS13Groups)
 	remaining := all
 	picked := []uint16{} // in the order the server picked them
+	withKeys := false
 
 	for len(remaining) > 0 {
 		options := s.tls13Options()
 		options.Groups = remaining
 		options.KeyShares = []keyShare{} // deliberately empty, see above
+		if withKeys {
+			options.KeyShares = postQuantumKeyShares(remaining)
+			options.Groups = groupsOf(options.KeyShares)
+			if len(options.Groups) == 0 {
+				break // no key can be made for those that are left
+			}
+		}
 
 		response, err := s.probeConfirmed(options, "the TLS 1.3 key exchange groups")
+		if !withKeys && s.oddRefusal(err) {
+			withKeys = true
+			continue
+		}
 		if err != nil || response.Hello.Version != tlsreport.VersionTLS13 {
 			break // the server supports none of the remaining groups (or did not say: see probeConfirmed)
 		}
@@ -1189,10 +1202,7 @@ func (s *Scanner) tls13Options() clientHelloOptions {
 	if s.otherGroup != 0 {
 		shares = postQuantumKeyShare(s.otherGroup)
 	}
-	groups := []uint16{}
-	for _, share := range shares {
-		groups = append(groups, share.Group)
-	}
+	groups := groupsOf(shares)
 	if len(groups) == 0 { // one we cannot make a key for
 		groups = append(groups, s.otherGroup)
 	}

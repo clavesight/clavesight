@@ -54,6 +54,16 @@ These were TLS 1.3 servers that accept none of the usual elliptic curve groups (
 - Ed448 certificate with only P-256 (the same OpenSSL and day): the certificate is read, and its key and signature are named.
 - brainpoolP256r1 alone: reported as *No PQ*. Its signature schemes cannot be tested.
 
+### Erlang's own TLS
+
+These were servers that use the TLS library of Erlang/OTP, from the official images and others, compared with `openssl s_client` 3.5 (2026-12-24).
+
+- Erlang 29 with OpenSSL 3.5: *PQ with fallback* (X25519MLKEM768).
+- Erlang 28.3 and 28.4 with OpenSSL 3.5: *Classical preferred*. Before, Clavesight said *No PQ*, because these releases refuse a client that lists a post-quantum group without sending a key for it.
+- The newest Erlang 28, and CouchDB, which runs on one: *Classical preferred*.
+- Erlang 28.3 and 29.0 with OpenSSL 3.0: *No PQ*. Erlang leaves out what its OpenSSL does not have.
+- ejabberd uses OpenSSL's TLS and not Erlang's: *PQ with fallback*.
+
 ### TLS 1.2 curves with an ECDSA certificate
 
 These tests looked at the TLS 1.2 curves of a server with an ECDSA P-256 certificate (`openssl s_server`, OpenSSL 3.5.10).

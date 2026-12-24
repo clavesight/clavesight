@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -68,6 +69,8 @@ var packageNames = map[string][]string{
 	"OpenSSL": {"ssl", "libcrypto"}, "LibreSSL": {"libressl"}, "AWS-LC": {"aws-lc", "awslc"},
 	"GnuTLS": {"gnutls"}, "NSS": {"nss"}, "Nettle": {"nettle"}, "Libgcrypt": {"gcrypt"}, "libssh": {"libssh"},
 	"liboqs": {"liboqs"}, "Mbed TLS": {"mbed"}, "Botan": {"botan"}, "wolfSSL": {"wolfssl"},
+	// Erlang's package has the version of Erlang, never that of its ssl or ssh.
+	catalogue.ErlangTLS: {}, catalogue.ErlangSSH: {},
 }
 
 // packageVersionIsLibrarys says whether a package's version can stand for

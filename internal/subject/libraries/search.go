@@ -8,6 +8,7 @@ package libraries
 //     ossl-modules is an OpenSSL provider;
 //   - Node.js and Python's cryptography package: an OpenSSL built into the
 //     file;
+//   - the TLS and SSH of Erlang, by the files that describe them;
 //
 // and then looks at every file that is not stopped, for:
 //
@@ -87,6 +88,8 @@ func (s *search) ByName(path, full string, entry fs.DirEntry) subject.Outcome {
 		s.readProviders(folder, full)
 	case libfiles.MatchesName(name):
 		return s.readLibrary(path, full)
+	case libfiles.IsErlangApp(path):
+		return s.readErlang(path, full)
 	case mayEmbed(path):
 		return s.readEmbedded(path, full)
 	}
@@ -182,6 +185,20 @@ func (s *search) readEmbedded(path, full string) subject.Outcome {
 	}
 	if found {
 		s.seenLibraries[real] = true
+		s.addLibrary(f)
+	}
+	return subject.Handled
+}
+
+// readErlang reads the description of Erlang's TLS or SSH (libfiles/erlang.go).
+func (s *search) readErlang(path, full string) subject.Outcome {
+	f, found, err := libfiles.IdentifyErlang(full)
+	if err != nil {
+		s.couldNotRead(path, err)
+		return subject.Stop
+	}
+	if found {
+		f.Path = path
 		s.addLibrary(f)
 	}
 	return subject.Handled

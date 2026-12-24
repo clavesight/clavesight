@@ -812,10 +812,10 @@ type Owned interface {
 	SetPackage(report *hostreport.Report, path string, p *softwarereport.Package)
 }
 
-// Folders is implemented by a finder whose items are folders (a Java
-// installation) rather than files: a file inside one that a running program
-// uses counts as the item's use, and a container's folder can be the whole
-// installation. Such a finder gives no Files.
+// Folders is implemented by a finder with items that are folders (a Java
+// installation) rather than files, or that stand for one (Erlang's TLS): a file
+// inside one that a running program uses counts as the item's use, and a
+// container's folder can be the whole installation. Such an item needs no Files.
 type Folders interface {
 	Folders(report *hostreport.Report) []string
 }
