@@ -1,11 +1,15 @@
 # Builds and tests clavesight on GitHub.
 #
 # - Every push to main and every pull request: check the formatting, run
-#   "go vet" and the tests (on Linux, Windows and macOS, as parts of the
-#   program and of the tests differ between them), run each fuzz test briefly,
+#   "go vet" and the tests (on Linux and Windows, as parts of the program
+#   and of the tests differ between systems), run each fuzz test briefly,
 #   then build the program for each system and keep the builds as downloadable
 #   files on the run's page (only for pull requests and tags, and kept for 3
 #   days).
+# - On macOS too for pull requests and tags, once a week, and when started by
+#   hand (the run's page has a "Run workflow" button), but not for each push to
+#   main: GitHub often has no Mac free, and a job that gets none within 15
+#   minutes makes the whole run fail. In December 2026 that was every second one.
 # - Every tag that starts with "v" (for example v0.1.0): the same, and then
 #   a GitHub release is made with those builds and a list of their checksums,
 #   each with a signed record of where it was built (an "attestation").
@@ -25,6 +29,9 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays, 04:23 UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,8 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         # GitHub's macos-latest is a Mac with Apple silicon (arm64). It is the
-        # only place where the tests run on that processor.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # only place where the tests run on that processor. A push to main goes
+        # without it (see the top of this file).
+        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
