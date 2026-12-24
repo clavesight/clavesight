@@ -203,7 +203,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
-| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites` |
+| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, and `admin_tls_version`, `admin_tls_kex` and the like |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | `ssl-default-bind-` options, and those on `bind` lines |
@@ -278,6 +278,10 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   does not count, as that traffic cannot be recorded on the way.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
   database's user.
+- MySQL's second port, 33060 (the X Protocol), is open to every address unless
+  `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. A MySQL
+  with only the second set therefore counts. If you do not use that port, close it with
+  `mysqlx = 0`.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - Where Exim or OpenLDAP is built with GnuTLS (Debian's Exim is), these OpenSSL

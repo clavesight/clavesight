@@ -196,6 +196,10 @@ var serviceSpecs = []serviceSpec{
 			{"/var/db/mysql/server-cert.pem", "/var/db/mysql/server-key.pem"},
 		},
 	},
+	// MySQL's ports for administration and for its X Protocol can each have one of
+	// their own. An entry for each, as only the last of a name counts.
+	{layout: serviceconf.MariaDB, lastWins: true, cert: mysqlWords("admin_ssl_cert"), key: mysqlWords("admin_ssl_key")},
+	{layout: serviceconf.MariaDB, lastWins: true, cert: mysqlWords("mysqlx_ssl_cert"), key: mysqlWords("mysqlx_ssl_key")},
 	{
 		layout: serviceconf.Exim,
 		cert:   []string{"tls_certificate"}, key: []string{"tls_privatekey"},
@@ -219,6 +223,12 @@ var serviceSpecs = []serviceSpec{
 		layout: serviceconf.Prosody,
 		cert:   []string{"certificate"}, key: []string{"key"},
 	},
+}
+
+// mysqlWords gives the usual spellings of one of MySQL's options.
+func mysqlWords(name string) []string {
+	dashes := strings.ReplaceAll(name, "_", "-")
+	return []string{name, dashes, "loose_" + name, "loose-" + dashes}
 }
 
 // redisSpec is the lines of Redis, and of Valkey, the open fork of it. The
