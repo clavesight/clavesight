@@ -24,6 +24,20 @@ type RunningConfig struct {
 	DefaultSettings []string `json:"default_settings"`
 }
 
+// ContainerConfig is the openssl.cnf of an image or a container, with settings
+// that OpenSSL applies to every TLS connection. One without any is not listed.
+type ContainerConfig struct {
+	// Container names the running container that was seen to use the file, and
+	// Programs what in it does. Path is then the file's place in the container.
+	// With no Container, the file is one of an image's layers, or of a container
+	// that need not be running, and Path is its place on the machine.
+	Path      string   `json:"path"`
+	Container string   `json:"container,omitempty"`
+	Programs  []string `json:"programs"`
+
+	DefaultSettings []string `json:"default_settings"` // as Config.DefaultSettings
+}
+
 // Config is what matters in one openssl.cnf file.
 type Config struct {
 	// Path is the file, for example "/etc/pki/tls/openssl.cnf", and

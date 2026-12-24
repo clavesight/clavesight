@@ -106,6 +106,10 @@ type Report struct {
 	// were started with (OPENSSL_CONF), in place of openssl.cnf.
 	RunningOpenSSLConfigs []opensslreport.RunningConfig `json:"running_openssl_configs"`
 
+	// ContainerOpenSSLConfigs are the openssl.cnf files of images and
+	// containers, where they change every TLS connection.
+	ContainerOpenSSLConfigs []opensslreport.ContainerConfig `json:"container_openssl_configs"`
+
 	// SChannel is what Windows' own TLS allows, and WindowsCrypto
 	// describes Windows' cryptography files and the algorithms CNG
 	// offers. Both are absent on other systems.

@@ -43,6 +43,7 @@ func (Finder) Collect(report *hostreport.Report, root string, work *subject.Work
 			NoTLS:           f.NoTLS,
 			FoundBy:         "library folder",
 			LibraryEvidence: EvidenceOf(f),
+			ConfigFolder:    f.OpenSSLDir,
 			ProviderFolder:  f.ModulesDir,
 			FollowsFIPSMode: f.FollowsFIPSMode,
 		})
