@@ -1,6 +1,7 @@
 package java
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -17,6 +18,8 @@ func TestStartSettings(t *testing.T) {
 		values    map[string]string
 		arguments []string
 		groups    string
+		client    string // TLS versions
+		server    string
 		file      string
 		replaces  bool
 	}{
@@ -39,6 +42,8 @@ func TestStartSettings(t *testing.T) {
 		{name: "after a file of options", arguments: []string{"java", "@options", "-Djdk.tls.namedGroups=a", "Main"}, groups: "a"},
 		{name: "a file's URL", arguments: []string{"java", "-Djava.security.properties=file:///etc/my%20security", "Main"}, file: "/etc/my security"},
 		{name: "a replacing URL", arguments: []string{"java", "-Djava.security.properties==file:/etc/s", "Main"}, file: "/etc/s", replaces: true},
+		{name: "TLS versions", values: map[string]string{"JAVA_TOOL_OPTIONS": "-Djdk.tls.server.protocols=TLSv1.3"},
+			arguments: []string{"java", "-Djdk.tls.client.protocols=TLSv1.2,TLSv1.1", "Main"}, client: "TLSv1.2,TLSv1.1", server: "TLSv1.3"},
 		{name: "a replacing nothing", arguments: []string{"java", "-Djava.security.properties==", "Main"}},
 	}
 	for _, c := range cases {
@@ -46,12 +51,13 @@ func TestStartSettings(t *testing.T) {
 		if c.replaces {
 			file = replacesMark + file
 		}
-		got := []string{}
+		got := map[string]string{}
 		for _, setting := range (InstallationFinder{}).StartSettings() {
-			got = append(got, setting.Value(processreport.Start{Variables: c.values, Arguments: c.arguments, Folder: "/srv"}))
+			got[setting.Name] = setting.Value(processreport.Start{Variables: c.values, Arguments: c.arguments, Folder: "/srv"})
 		}
-		if len(got) != 2 || got[0] != c.groups || got[1] != file {
-			t.Errorf("%s: got %q", c.name, got)
+		want := map[string]string{namedGroupsProperty: c.groups, clientProtocolsProperty: c.client, serverProtocolsProperty: c.server, securityFileProperty: file}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, want)
 		}
 	}
 }
@@ -136,6 +142,8 @@ func TestMarkStartedApart(t *testing.T) {
 		on("/opt/ab", "", "", groups), // no name, but an option
 		on("/opt/ab", "", "", nil),    // nothing to say
 		on("/opt/a", "", "", map[string]string{securityFileProperty: "/etc/s"}), // a file alone
+		on("/opt/a", "", "", map[string]string{clientProtocolsProperty: "TLSv1.2"}),
+		on("/opt/a", "", "", map[string]string{serverProtocolsProperty: "TLSv1.3"}),
 	}
 	InstallationFinder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}, Same: func(path string) string { return path }})
 	programs := report.Running.JavaPrograms
@@ -143,7 +151,8 @@ func TestMarkStartedApart(t *testing.T) {
 		programs[1].Path != "/b.jar" || programs[2].Installation != native("/opt/ab") || programs[3].Name != "bill" {
 		t.Errorf("programs: %+v", programs)
 	}
-	if a := report.Java[0].Running; len(a) != 1 || a[0].SecurityFile != "/etc/s" || a[0].SecurityReplaces || a[0].NamedGroups != "" {
+	if a := report.Java[0].Running; len(a) != 3 || a[0].SecurityFile != "/etc/s" || a[0].SecurityReplaces || a[0].NamedGroups != "" ||
+		a[1].ClientProtocols != "TLSv1.2" || a[1].ServerProtocols != "" || a[2].ServerProtocols != "TLSv1.3" || a[2].ClientProtocols != "" {
 		t.Errorf("runs of the first: %+v", a)
 	}
 	if ab := report.Java[1].Running; len(ab) != 1 || ab[0].NamedGroups != "x25519" || ab[0].Program == "" {

@@ -35,6 +35,9 @@ func TestRunningSettings(t *testing.T) {
 	}{
 		{"groups without ML-KEM", RunSettings{Program: "app", NamedGroups: "x25519,secp256r1"}, true, Disabled},
 		{"groups with it", RunSettings{Program: "app", NamedGroups: "X25519MLKEM768,x25519"}, false, Disabled},
+		{"a client without TLS 1.3", RunSettings{Program: "app", ClientProtocols: "TLSv1.2"}, true, Disabled},
+		{"a server without TLS 1.3", RunSettings{Program: "app", ServerProtocols: "TLSv1.2,TLSv1.1"}, true, Disabled},
+		{"both with TLS 1.3", RunSettings{Program: "app", ClientProtocols: "TLSv1.3", ServerProtocols: "TLSv1.2, TLSv1.3"}, false, Disabled},
 		{"a file refusing it", RunSettings{Program: "app", SecurityFile: refusing}, true, Allowed},
 		{"a replacing file", RunSettings{Program: "app", SecurityFile: write("empty", ""), SecurityReplaces: true}, false, Allowed},
 		{"an added empty file", RunSettings{Program: "app", SecurityFile: write("empty2", "")}, false, Disabled},
@@ -52,6 +55,19 @@ func TestRunningSettings(t *testing.T) {
 		// A file that replaces or changes the list can allow TLS 1.0 again.
 		if got := statuses(j.Checks)["TLS 1.0"]; got != c.tls1 {
 			t.Errorf("%s: TLS 1.0 %s, want %s", c.name, got, c.tls1)
+		}
+	}
+}
+
+// Java's own reading of the list, tried with Java 21 and 27: an empty one keeps
+// the default, quotes and spaces do not matter, and capitals do.
+func TestLeavesOutTLS13(t *testing.T) {
+	for protocols, want := range map[string]bool{
+		"": false, `""`: false, "TLSv1.3": false, "TLSv1.2,TLSv1.3": false, `"TLSv1.2, TLSv1.3"`: false, " TLSv1.3 ": false,
+		"TLSv1.2": true, `"TLSv1.2"`: true, "TLSv1.2,TLSv1.1": true, "tlsv1.3": true, "nonsense": true, `"`: true,
+	} {
+		if got := leavesOutTLS13(protocols); got != want {
+			t.Errorf("%q: %v, want %v", protocols, got, want)
 		}
 	}
 }
@@ -79,8 +95,13 @@ func TestAnswerSaysWhy(t *testing.T) {
 			runs: []javareport.Run{run("", "x25519"), run(javareport.SecurityRead, "", "TLSv1.3")},
 			note: "names no ML-KEM group; app is run with /etc/own, which refuses TLS 1.3, which", off: true,
 			running: []string{"app is run with `-Djdk.tls.namedGroups`", "app is run with /etc/own, which refuses TLS 1.3"}},
-		"a file not read":     {version: "27", runs: []javareport.Run{run(javareport.SecurityNotRead, "")}, running: []string{"app is run with its own security file, /etc/own, which could not be read"}},
-		"a file Java ignores": {version: "27", runs: []javareport.Run{run(javareport.SecurityIgnored, "", kex)}},
+		"a client and a server without TLS 1.3": {version: "27",
+			runs: []javareport.Run{{Program: "app", ClientProtocols: "TLSv1.2"}, {Program: "web", ServerProtocols: "TLSv1.2"}},
+			note: "so it offers no ML-KEM as a client; web is run with", off: true,
+			running: []string{"app is run with `-Djdk.tls.client.protocols`", "web is run with `-Djdk.tls.server.protocols`"}},
+		"an older Java's client": {version: "21", runs: []javareport.Run{{Program: "app", ClientProtocols: "TLSv1.2"}}},
+		"a file not read":        {version: "27", runs: []javareport.Run{run(javareport.SecurityNotRead, "")}, running: []string{"app is run with its own security file, /etc/own, which could not be read"}},
+		"a file Java ignores":    {version: "27", runs: []javareport.Run{run(javareport.SecurityIgnored, "", kex)}},
 		"a file that allows more": {version: "27", refused: []string{"SSLv3", "TLSv1"}, runs: []javareport.Run{run(javareport.SecurityRead, "", "SSLv3")},
 			running: []string{"app is run with /etc/own, which allows TLS 1.0"}},
 	} {

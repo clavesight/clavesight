@@ -76,8 +76,9 @@ finds:
   that refuses), the readiness reason
   says so;
 - **Other settings a running program was started with:** Java's
-  `-Djdk.tls.namedGroups` and `-Djava.security.properties` (on the command
-  line or in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`),
+  `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`,
+  `-Djdk.tls.server.protocols` (a list without TLS 1.3 means no ML-KEM) and
+  `-Djava.security.properties` (on the command line or in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`),
   and `OPENSSL_CONF`. On Red Hat's older Java the crypto policy still wins
   over the program's own security file. Only these are kept. They can make an answer worse,
   never better. An `OPENSSL_CONF` file is judged by the key exchange groups

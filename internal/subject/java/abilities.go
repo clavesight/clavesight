@@ -5,9 +5,10 @@ package java
 // settings, and those that running programs were started with.
 //
 // A program can be started with settings that override its Java's files:
-// -Djdk.tls.namedGroups, which chooses the key exchange groups, and
-// -Djava.security.properties, which names a file to add to java.security or
-// to replace it with. They are read from the running programs (started.go), and
+// -Djdk.tls.namedGroups, which chooses the key exchange groups,
+// -Djdk.tls.client.protocols and -Djdk.tls.server.protocols, which choose the
+// TLS versions (ML-KEM needs TLS 1.3), and -Djava.security.properties, which
+// names a file to add to java.security or to replace it with. They are read from the running programs (started.go), and
 // MarkRunning records them on the installation they run on.
 //
 // They only ever weaken the answer: an installation is shared, so one
@@ -35,6 +36,8 @@ var (
 type RunSettings struct {
 	Program          string
 	NamedGroups      string
+	ClientProtocols  string
+	ServerProtocols  string
 	SecurityFile     string
 	SecurityReplaces bool // the file replaces java.security
 }
@@ -49,7 +52,9 @@ func MarkRunning(installation *javareport.Installation, runs []RunSettings, fips
 			continue
 		}
 		done = append(done, run)
-		record := javareport.Run{Program: run.Program, NamedGroups: run.NamedGroups, SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
+		record := javareport.Run{Program: run.Program, NamedGroups: run.NamedGroups,
+			ClientProtocols: run.ClientProtocols, ServerProtocols: run.ServerProtocols,
+			SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
 			TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}}
 		if run.SecurityFile != "" && len(installation.SettingsFiles) > 0 {
 			// The machine's own files, wherever the installation was found.
@@ -136,6 +141,12 @@ func answer(j *javareport.Installation) {
 		if run.NamedGroups != "" && offers && !catalogue.NamesKEM(run.NamedGroups) {
 			off = append(off, run.Program+" is run with `-Djdk.tls.namedGroups`, which names no ML-KEM group")
 		}
+		if offers && leavesOutTLS13(run.ClientProtocols) {
+			off = append(off, run.Program+" is run with `-D"+clientProtocolsProperty+"`, which leaves out TLS 1.3, so it offers no ML-KEM as a client")
+		}
+		if offers && leavesOutTLS13(run.ServerProtocols) {
+			off = append(off, run.Program+" is run with `-D"+serverProtocolsProperty+"`, which leaves out TLS 1.3, so it accepts no ML-KEM as a server")
+		}
 		switch run.SecurityStatus {
 		case javareport.SecurityNotRead:
 			j.RunningSettings = append(j.RunningSettings, run.Program+" is run with its own security file, "+run.SecurityFile+", which could not be read")
@@ -155,6 +166,26 @@ func answer(j *javareport.Installation) {
 		j.RunningSettings = append(off, j.RunningSettings...)
 	}
 	j.Capabilities, j.Primitives = can.Capabilities, can.Primitives
+}
+
+// leavesOutTLS13 says whether a list of TLS versions a program was started with
+// ("TLSv1.2,TLSv1.1") has no TLS 1.3, which ML-KEM needs. An empty list is the
+// same as none: Java keeps its default. The names are compared exactly, as
+// Java does, which refuses to start TLS at all with "tlsv1.3". Quotes around
+// the whole list are dropped and spaces around a name do not matter.
+func leavesOutTLS13(protocols string) bool {
+	if len(protocols) > 1 && strings.HasPrefix(protocols, `"`) && strings.HasSuffix(protocols, `"`) {
+		protocols = protocols[1 : len(protocols)-1]
+	}
+	if protocols == "" {
+		return false
+	}
+	for _, name := range strings.Split(protocols, ",") {
+		if strings.TrimSpace(name) == "TLSv1.3" {
+			return false
+		}
+	}
+	return true
 }
 
 // weakenChecks changes each check that the installation's settings pass and a

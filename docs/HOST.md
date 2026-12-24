@@ -310,7 +310,7 @@ Clavesight reads these from running programs:
 | Software | Setting |
 | --- | --- |
 | Go programs | `GODEBUG` |
-| Java | `-Djdk.tls.namedGroups` and `-Djava.security.properties` |
+| Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL | `OPENSSL_CONF` |
 
 It keeps nothing else from a program's environment or command line. Run as

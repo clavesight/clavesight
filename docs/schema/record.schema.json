@@ -3373,6 +3373,10 @@
           },
           "type": "array"
         },
+        "client_protocols": {
+          "description": "The TLS versions it was told to use as a client (-Djdk.tls.client.protocols).",
+          "type": "string"
+        },
         "named_groups": {
           "description": "The key exchange groups it was told to use (-Djdk.tls.namedGroups).",
           "type": "string"
@@ -3396,6 +3400,10 @@
             "not read",
             "ignored"
           ],
+          "type": "string"
+        },
+        "server_protocols": {
+          "description": "The TLS versions it was told to use as a server (-Djdk.tls.server.protocols).",
           "type": "string"
         },
         "tls_disabled_algorithms": {
