@@ -88,7 +88,8 @@ The answer takes into account:
 
 **FIPS mode** is a US government security setting. In it, Red Hat's OpenSSL
 has ML-KEM only from 3.5 (RHEL 9's FIPS provider is 3.0.7), and Red Hat's
-Java has none. GnuTLS and NSS still use ML-KEM, as checked on AlmaLinux 10.
+Java has none, nor do programs built with its Go 1.26 or older. GnuTLS and NSS
+still use ML-KEM.
 
 ### Compliance
 

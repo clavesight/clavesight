@@ -46,7 +46,7 @@ func MarkRunning(program *goreport.Program, environments []string) {
 // AnswerEntries works out what each program does.
 func (Finder) AnswerEntries(report *hostreport.Report) {
 	for i := range report.GoPrograms {
-		answer(&report.GoPrograms[i])
+		answer(&report.GoPrograms[i], report.FIPSMode.IsYes())
 	}
 }
 
@@ -62,8 +62,8 @@ func (Finder) Abilities(report *hostreport.Report) []hostreport.Ability {
 
 // answer works out a program's Capabilities, Primitives and Checks. Without
 // TLS, or with a version of Go that cannot be read, only its FIPS module is
-// known.
-func answer(g *goreport.Program) {
+// known. fipsMode is the machine's.
+func answer(g *goreport.Program, fipsMode bool) {
 	g.Capabilities, g.Primitives, g.Checks = []string{}, []string{}, []settingreport.Check{}
 	if g.FIPSModule != "" {
 		g.Capabilities = append(g.Capabilities, "Go FIPS 140-3 module ("+g.FIPSModule+")")
@@ -86,6 +86,9 @@ func answer(g *goreport.Program) {
 	capability, primitive := "", ""
 	for i, godebug := range waysRun(g) {
 		can, is := catalogue.GoTLS(version, godebug)
+		if openSSLInFIPS(g, fipsMode) {
+			can, is = "", catalogue.GoWithout
+		}
 		found := checks(version, godebug)
 		if i == 0 {
 			capability, primitive, g.Checks = can, is, found
@@ -104,6 +107,32 @@ func answer(g *goreport.Program) {
 		g.Capabilities = append(g.Capabilities, capability+when)
 	}
 	g.Primitives = append(g.Primitives, primitive)
+}
+
+// openSSLInFIPS says whether a program is one that Red Hat's Go built to use
+// OpenSSL, on a machine in FIPS mode. It then allows P-256, P-384 and P-521 only,
+// whatever OpenSSL has. Tried on AlmaLinux 10 with Red Hat's Go 1.23.9, 1.24.6,
+// 1.25.9 and 1.26.10; out of FIPS mode each is like any other Go. (GOLANG_FIPS=1 in
+// the environment puts such a program in this mode by itself. It is not read.)
+func openSSLInFIPS(g *goreport.Program, fipsMode bool) bool { return g.OpenSSL && fipsMode }
+
+// fipsReason says how a FIPS mode leaves ML-KEM out of a program whose version of
+// Go has it, "" if none does.
+func fipsReason(g *goreport.Program, fipsMode bool) string {
+	version, known := catalogue.GoVersion(g.GoVersion)
+	if !known || !catalogue.GoHasMLKEM(version) {
+		return ""
+	}
+	if openSSLInFIPS(g, fipsMode) {
+		return "Red Hat's Go built it to use OpenSSL, and such a program has no ML-KEM while the machine is in FIPS mode; " +
+			"one built with Red Hat's Go 1.27 or later has it"
+	}
+	for _, godebug := range waysRun(g) {
+		if catalogue.GoFIPSWithoutMLKEM(version, godebug) {
+			return "its FIPS mode (GODEBUG fips140=" + godebug["fips140"] + ") has no ML-KEM in this version of Go; Go 1.26 or later has it"
+		}
+	}
+	return ""
 }
 
 // waysRun gives the settings in force for each way the program is run: its

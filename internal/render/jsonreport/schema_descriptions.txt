@@ -942,6 +942,7 @@ uses_crypto_tls: Whether Go's TLS package is built in.
 default_godebug: The default GODEBUG settings built in, which can bring back older behaviour.
 fips_module: The version of Go's FIPS 140-3 module it was built with.
 boring_crypto: Whether it was built with BoringCrypto, the older FIPS module.
+uses_openssl: Whether Red Hat's Go built it to use the system's OpenSSL. Such a program follows the machine's FIPS mode, and then has no ML-KEM.
 running_without_godebug: Whether a running copy had no GODEBUG setting, so that the defaults apply to it.
 running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at. {not-supported|not-listed|container|not-administrator|not-readable}
 running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.

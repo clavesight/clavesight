@@ -1527,6 +1527,10 @@
           "description": "Whether Go's TLS package is built in.",
           "type": "boolean"
         },
+        "uses_openssl": {
+          "description": "Whether Red Hat's Go built it to use the system's OpenSSL. Such a program follows the machine's FIPS mode, and then has no ML-KEM.",
+          "type": "boolean"
+        },
         "version": {
           "description": "The module's version.",
           "type": "string"
@@ -1541,7 +1545,8 @@
         "path",
         "running_godebug",
         "running_without_godebug",
-        "uses_crypto_tls"
+        "uses_crypto_tls",
+        "uses_openssl"
       ],
       "type": "object"
     },

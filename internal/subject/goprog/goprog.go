@@ -53,7 +53,15 @@ type Program struct {
 	// with, and BoringCrypto true for the older FIPS build.
 	FIPSModule   string
 	BoringCrypto bool
+
+	// OpenSSL says that Red Hat's Go built it to use the system's OpenSSL.
+	OpenSSL bool
 }
+
+// openSSLPackage is in the function names of a program that Red Hat's Go built to
+// use OpenSSL: the package that calls it. Red Hat did so up to Go 1.26, for every
+// program built with cgo. From 1.27 its Go uses Go's own FIPS module.
+const openSSLPackage = "vendor/github.com/golang-fips/openssl"
 
 // minimumSize leaves out small files: the smallest Go program is over a
 // megabyte.
@@ -81,6 +89,9 @@ func Read(path string) (program Program, isGo bool) {
 
 	program = describe(path, build)
 	program.UsesTLS = containsText(path, []byte("crypto/tls.(*Conn)"))
+	if strings.Contains(build.GoVersion, "Red Hat") {
+		program.OpenSSL = containsText(path, []byte(openSSLPackage))
+	}
 	return program, true
 }
 

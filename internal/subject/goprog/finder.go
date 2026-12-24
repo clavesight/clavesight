@@ -95,7 +95,7 @@ func reportProgram(p Program) goreport.Program {
 	return goreport.Program{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
 		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto,
+		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto, OpenSSL: p.OpenSSL,
 	}
 }
 
@@ -159,6 +159,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			part.Ready("offers X25519MLKEM768 by default")
 		case slices.Contains(g.Primitives, catalogue.GoKyberDraft):
 			part.NotReady("offers only the pre-standard Kyber draft")
+		case fipsReason(&g, report.FIPSMode.IsYes()) != "":
+			part.NotReadyBySettings(fipsReason(&g, report.FIPSMode.IsYes()))
 		case runs:
 			if _, bySettings := noPostQuantum(g.GoVersion); bySettings {
 				part.NotReadyBySettings("ML-KEM switched off when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
@@ -245,6 +247,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		if g.DefaultGODEBUG != "" {
 			properties = append(properties, subject.Property{Name: "clavesight:default-godebug", Value: g.DefaultGODEBUG})
+		}
+		if g.OpenSSL {
+			properties = append(properties, subject.Property{Name: "clavesight:uses-openssl", Value: boolText(true)})
 		}
 		for _, setting := range g.RunningGODEBUG {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})

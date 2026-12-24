@@ -34,6 +34,10 @@ type Program struct {
 	FIPSModule   string `json:"fips_module,omitempty"`
 	BoringCrypto bool   `json:"boring_crypto"`
 
+	// OpenSSL says that Red Hat's Go built it to use the system's OpenSSL, as
+	// it did up to Go 1.26. Such a program follows the machine's FIPS mode.
+	OpenSSL bool `json:"uses_openssl"`
+
 	// RunningGODEBUG lists the GODEBUG settings that running copies of the
 	// program have in their environment, one entry for each different
 	// setting. They replace the defaults when it runs. RunningWithout is true
