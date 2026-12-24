@@ -77,7 +77,7 @@ MinProtocol = TLSv1.3
 	if strings.Join(config.Providers, ",") != "default,legacy" {
 		t.Errorf("providers: %v", config.Providers)
 	}
-	if strings.Join(config.Settings, ",") != "MinProtocol = TLSv1.3" {
+	if strings.Join(SettingTexts(config.Settings), ",") != "MinProtocol = TLSv1.3" {
 		t.Errorf("settings: %v", config.Settings)
 	}
 	if config, err := ReadOpenSSLConfig(root, "/nowhere"); config != nil || err != nil {

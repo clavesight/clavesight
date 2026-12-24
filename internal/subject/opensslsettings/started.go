@@ -64,14 +64,16 @@ func addConfigs(report *hostreport.Report, container, root string, processes []p
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		found := opensslreport.RunningConfig{Path: name, Container: container, Programs: users[name], Settings: []string{}, DefaultSettings: []string{}}
+		found := opensslreport.RunningConfig{Path: name, Container: container, Programs: users[name], Settings: []string{}, DefaultSettings: []string{}, IncludedSettings: []opensslreport.IncludedSetting{}}
 		sort.Strings(found.Programs)
 		// A name that is not full is not read: the folder is not known. (Only
 		// Linux's containers are looked into, whose names start with "/".)
 		if filepath.IsAbs(name) || container != "" && path.IsAbs(name) {
 			if config, err := sysconfig.ReadNamedOpenSSLConfig(root, name); err == nil && config != nil {
 				found.Read, found.UsesCryptoPolicy = true, config.UsesCryptoPolicy
-				found.Settings, found.DefaultSettings = config.Settings, config.DefaultSettings()
+				found.Settings, found.DefaultSettings = sysconfig.SettingTexts(config.Settings), sysconfig.SettingTexts(config.Defaults)
+				found.IncludedSettings = config.IncludedSettings()
+				addProblems(report, container, config.Unread)
 			}
 		}
 		report.RunningOpenSSLConfigs = append(report.RunningOpenSSLConfigs, found)

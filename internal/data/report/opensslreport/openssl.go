@@ -2,6 +2,13 @@
 // configuration files.
 package opensslreport
 
+// IncludedSetting is a TLS setting that is not in the configuration file itself
+// but in one that it includes.
+type IncludedSetting struct {
+	Setting string `json:"setting"` // as in Settings
+	Path    string `json:"path"`    // the file that has it
+}
+
 // RunningConfig is a configuration file named by the OPENSSL_CONF of
 // running programs.
 type RunningConfig struct {
@@ -22,10 +29,14 @@ type RunningConfig struct {
 	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
 	// connection of a program that reads the file (see OpenSSLConfig).
 	DefaultSettings []string `json:"default_settings"`
+
+	IncludedSettings []IncludedSetting `json:"included_settings"` // as Config.IncludedSettings
 }
 
-// ContainerConfig is the openssl.cnf of an image or a container, with settings
-// that OpenSSL applies to every TLS connection. One without any is not listed.
+// ContainerConfig is the openssl.cnf of an image or a container, or a file that it
+// includes, with settings that OpenSSL applies to every TLS connection. One without
+// any of its own is not listed: Path is always the file that has the settings, as an
+// image can add a file to a folder that the image below it includes.
 type ContainerConfig struct {
 	// Container names the running container that was seen to use the file, and
 	// Programs what in it does; or, with no Programs, one that the file is mounted
@@ -61,12 +72,16 @@ type Config struct {
 	// provider's algorithms.
 	AutomaticProviders []string `json:"automatic_providers"`
 
-	// Settings are TLS settings made in the file itself ("MinProtocol =
-	// TLSv1.3"), which add to or change the crypto policy's.
+	// Settings are TLS settings made in the file ("MinProtocol = TLSv1.3") or
+	// in one that it includes, which add to or change the crypto policy's.
 	Settings []string `json:"settings"`
 
 	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
 	// connection of a program that reads the file. One in a section that the
 	// file does not name for this does nothing, and is only in Settings.
 	DefaultSettings []string `json:"default_settings"`
+
+	// IncludedSettings says which of Settings are in a file that this one
+	// includes, and in which.
+	IncludedSettings []IncludedSetting `json:"included_settings"`
 }

@@ -12,6 +12,7 @@ func FuzzSettingsText(f *testing.F) {
 	f.Add([]byte("Include /etc/ssh/sshd_config.d/*.conf\nKexAlgorithms +mlkem768x25519-sha256\nMatch User a\n Ciphers aes256-ctr\n"))
 	f.Add([]byte("Host *.example\n  KexAlgorithms=-curve25519-sha256\nInclude config\n"))
 	f.Add([]byte("openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = d\n[d]\nGroups = x25519\n.include /etc/pki/tls/openssl.cnf\n"))
+	f.Add([]byte(".pragma includedir:/etc/ssl\n.include openssl.cnf\n.include /etc/ssl\n[a]\nb::Groups = \\\nx25519\n"))
 	f.Add([]byte("1\n"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		root := t.TempDir()

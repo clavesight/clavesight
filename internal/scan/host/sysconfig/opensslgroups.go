@@ -37,12 +37,13 @@ func AllowsMLKEM(list string) bool {
 
 // Restriction is a setting that leaves OpenSSL no post-quantum key exchange.
 type Restriction struct {
-	Why string // "`Groups = X25519` allows no ML-KEM group"
-	Fix string // what to do instead of removing the line
+	Setting string // "Groups = X25519"
+	Why     string // "`Groups = X25519` allows no ML-KEM group"
+	Fix     string // what to do instead of removing the line
 }
 
 // Restricts says how the settings that OpenSSL applies to every connection
-// (OpenSSLConfig.DefaultSettings) rule out post-quantum key exchange; found is
+// (OpenSSLConfig.Defaults) rule out post-quantum key exchange; found is
 // false if they do not. A value with a variable in it is not judged. A program
 // can still set its own.
 func Restricts(defaults []string) (result Restriction, found bool) {
@@ -54,7 +55,7 @@ func Restricts(defaults []string) (result Restriction, found bool) {
 		switch settingName(name) {
 		case "groups", "curves":
 			if !AllowsMLKEM(value) {
-				return Restriction{Why: "`" + setting + "` allows no ML-KEM group", Fix: "add `" + catalogue.HybridGroup + "` to it"}, true
+				return Restriction{Setting: setting, Why: "`" + setting + "` allows no ML-KEM group", Fix: "add `" + catalogue.HybridGroup + "` to it"}, true
 			}
 		case "maxprotocol":
 			if !slices.Contains([]string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}, strings.ToLower(value)) {
@@ -71,7 +72,7 @@ func Restricts(defaults []string) (result Restriction, found bool) {
 }
 
 func tls13Off(setting string) Restriction {
-	return Restriction{Why: "`" + setting + "` switches TLS 1.3 off, which post-quantum key exchange needs", Fix: "allow `TLSv1.3`"}
+	return Restriction{Setting: setting, Why: "`" + setting + "` switches TLS 1.3 off, which post-quantum key exchange needs", Fix: "allow `TLSv1.3`"}
 }
 
 // protocolLeavesOutTLS13 reads the older Protocol setting, a list such as
@@ -87,16 +88,4 @@ func protocolLeavesOutTLS13(list string) bool {
 		}
 	}
 	return off
-}
-
-// DefaultSettings gives Defaults as a list of "name = value", by name.
-func (c *OpenSSLConfig) DefaultSettings() []string {
-	list := []string{}
-	for name, value := range c.Defaults {
-		if tlsSettingNames[settingName(name)] {
-			list = append(list, name+" = "+value)
-		}
-	}
-	slices.Sort(list)
-	return list
 }

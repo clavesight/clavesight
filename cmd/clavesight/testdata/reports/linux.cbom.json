@@ -83,7 +83,7 @@
         },
         {
           "name": "clavesight:openssl-config",
-          "value": "/etc/ssl/openssl.cnf: providers default, legacy; loaded automatically in FIPS mode: oqs; uses the crypto policy; own settings: MinProtocol = TLSv1.2"
+          "value": "/etc/ssl/openssl.cnf: providers default, legacy; loaded automatically in FIPS mode: oqs; uses the crypto policy; own settings: MinProtocol = TLSv1.2; Groups = X25519"
         },
         {
           "name": "clavesight:openssl-config",

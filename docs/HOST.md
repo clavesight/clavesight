@@ -343,6 +343,8 @@ not running is not covered, and nor are Java options kept in a file
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`
 or `Protocol`) counts against the TLS answer. A program can still set its own.
+Clavesight also reads the files it includes, such as those in Ubuntu's
+`/etc/ssl/openssl.conf.d`, and names the one with the setting.
 
 ## Reference
 

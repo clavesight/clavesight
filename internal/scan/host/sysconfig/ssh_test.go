@@ -269,11 +269,11 @@ func TestOpenSSLNames(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, found := Restricts(config.DefaultSettings())
+			got, found := Restricts(SettingTexts(config.Defaults))
 			if found != (off != "") || !strings.Contains(got.Why, off) {
 				t.Errorf("%q: %+v", start+setting, got)
 			}
-			if nonsense := strings.HasPrefix(setting, "Nonsense"); (len(config.Settings) == 0) != nonsense || (len(config.DefaultSettings()) == 0) != nonsense {
+			if nonsense := strings.HasPrefix(setting, "Nonsense"); (len(config.Settings) == 0) != nonsense || (len(SettingTexts(config.Defaults)) == 0) != nonsense {
 				t.Errorf("%q: listed as %q", setting, config.Settings)
 			}
 		}

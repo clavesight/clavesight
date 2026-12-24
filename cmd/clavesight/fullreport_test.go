@@ -134,7 +134,8 @@ func linuxMachine() *hostreport.Report {
 		{Software: "OpenSSH", Path: "/opt/ssh_config", Unreadable: "/opt/ssh_config"}}
 
 	r.OpenSSLConfigs = []opensslreport.Config{
-		{Path: "/etc/ssl/openssl.cnf", Libraries: []string{"/usr/lib64/libssl.so.3"}, UsesCryptoPolicy: true, Includes: []string{"/etc/ssl/more.cnf"}, Providers: []string{"default", "legacy"}, AutomaticProviders: []string{"oqs"}, Settings: []string{"MinProtocol = TLSv1.2"}, DefaultSettings: []string{"Groups = X25519"}},
+		{Path: "/etc/ssl/openssl.cnf", Libraries: []string{"/usr/lib64/libssl.so.3"}, UsesCryptoPolicy: true, Includes: []string{"/etc/ssl/more.cnf"}, Providers: []string{"default", "legacy"}, AutomaticProviders: []string{"oqs"}, Settings: []string{"MinProtocol = TLSv1.2", "Groups = X25519"}, DefaultSettings: []string{"Groups = X25519"},
+			IncludedSettings: []opensslreport.IncludedSetting{{Setting: "Groups = X25519", Path: "/etc/ssl/more.cnf"}}},
 		{Path: "/opt/app/openssl.cnf"}}
 	r.RunningOpenSSLConfigs = []opensslreport.RunningConfig{
 		{Path: "/srv/run.cnf", Programs: []string{"one", "two", "three", "four", "five"}, Read: true, UsesCryptoPolicy: true, Settings: []string{"Groups = X25519"}, DefaultSettings: []string{"Groups = X25519"}},

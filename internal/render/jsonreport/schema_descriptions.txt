@@ -846,8 +846,13 @@ uses_crypto_policy: Whether it includes the system crypto policy's settings.
 includes: The files it includes.
 providers: The providers the file switches on.
 automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
-settings: TLS settings made in the file itself.
+settings: TLS settings made in the file, or in one it includes, and not by the crypto policy.
 default_settings: Those of the settings that OpenSSL applies to every TLS connection.
+included_settings: Which of the settings are in a file that this one includes, and in which.
+
+== opensslreport.IncludedSetting: A TLS setting in a file that an OpenSSL configuration file includes.
+setting: The setting.
+path: The file that has it.
 
 == windowsreport.SChannel: Windows' own TLS settings.
 windows_build: The Windows build whose defaults Clavesight used.
@@ -1200,7 +1205,7 @@ options: The options that change what the scan looks at. See disk_search for the
 probe_services: Whether --probe-services was given.
 include_caches: Whether -include-caches was given.
 
-== opensslreport.ContainerConfig: The openssl.cnf of an image or a container, with settings for every TLS connection.
+== opensslreport.ContainerConfig: The openssl.cnf of an image or a container, or a file it includes, with settings for every TLS connection.
 path: The file: its place in the container if there is one, and on the machine otherwise.
 container: The container that uses the file: a running one, or one that the file is mounted into; absent for a file of an image's layers.
 programs: The programs seen using the file; empty if none was seen.
@@ -1212,5 +1217,6 @@ container: The running container the programs are in, where path is the file's p
 programs: The programs that were started with the file.
 read: Whether the file could be read.
 uses_crypto_policy: Whether it brings in the system's crypto policy.
-settings: The TLS settings written in the file.
+settings: The TLS settings written in the file, or in one it includes.
 default_settings: Those of the settings that OpenSSL applies to every TLS connection.
+included_settings: Which of the settings are in a file that this one includes, and in which.

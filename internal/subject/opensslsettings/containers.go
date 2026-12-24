@@ -10,7 +10,10 @@ package opensslsettings
 //   - as each running container sees it (addOwnConfigs), which also finds a file
 //     that was mounted over the image's, or changed since.
 //
-// Only a file with settings for every TLS connection is kept.
+// Either way the files that it includes are read too. Only a file with settings for
+// every TLS connection is kept, and each that has some is an entry of its own: an
+// image can add a file to a folder that the openssl.cnf of the image below it
+// includes, which says nothing of other images made from that one.
 
 import (
 	"os"
@@ -43,7 +46,7 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 	if len(libraries) == 0 {
 		return
 	}
-	reader := &imageReader{report: report, root: root, seen: map[string]bool{}}
+	reader := &imageReader{report: report, root: root, seen: map[string]bool{}, read: map[string]bool{}}
 	paths := []string{}
 	for _, library := range libraries {
 		paths = append(paths, library.Path)
@@ -52,7 +55,7 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 	for _, image := range images {
 		for _, library := range libraries {
 			if !image.Container && slices.Contains(image.Layers, containers.Top(library.Path)) {
-				reader.read(image, path.Join(library.ConfigFolder, configName))
+				reader.readConfig(image, path.Join(library.ConfigFolder, configName))
 			}
 		}
 	}
@@ -62,7 +65,7 @@ func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Worksp
 	for _, image := range images {
 		if image.Container {
 			for _, name := range slices.Clone(reader.places) {
-				reader.read(image, name)
+				reader.readConfig(image, name)
 			}
 		}
 	}
@@ -80,50 +83,113 @@ func containerOpenSSLs(report *hostreport.Report) []softwarereport.Library {
 	return found
 }
 
-// imageReader reads openssl.cnf from images, each file once: images share layers.
+// imageReader reads openssl.cnf from images. Images share layers, and each file is
+// in the report once.
 type imageReader struct {
 	report *hostreport.Report
 	root   string
-	seen   map[string]bool
-	places []string // the names looked for, and those that links in folders led to
+	read   map[string]bool // what has been read, by its layers and its name there
+	seen   map[string]bool // the files that are in the report
+	places []string        // the names looked for, and those that links in folders led to
 }
 
-// read reads the file that a container made from the image would find under a name.
-func (r *imageReader) read(image containers.Image, name string) {
+// readConfig reads the file that a container made from the image would find under a
+// name, with those it includes.
+func (r *imageReader) readConfig(image containers.Image, name string) {
 	r.place(name)
 	view := image.View(r.root)
-	// The report has the place of the name, and not of what it leads to: a layer
-	// above can replace the link and leave the other file, which is then unused.
-	place, real := view.Place(name), view.Locate(name)
-	if place == "" {
+	key := strings.Join(append([]string{image.Name, name}, image.Layers...), "\n")
+	if r.read[key] {
+		return // two OpenSSLs of one image have the same
+	}
+	r.read[key] = true
+	at, container := r.whereIs(image, view, name)
+	if at == "" {
 		return
 	}
-	at := filepath.ToSlash(place)
-	if !rootfs.OwnMachine(r.root) {
-		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
-	}
-	// A file mounted into a container is outside its folders. Its place here says
-	// nothing of who uses it, so the container is named, and each that has it.
-	container := ""
-	if containers.Top(at) == "" {
-		container, at = image.ContainerName(), name
-	}
-	if r.seen[container+place] {
-		return
-	}
-	r.seen[container+place] = true
-	config, err := sysconfig.ReadOpenSSLConfigAt(real, at)
+	config, err := sysconfig.ReadOpenSSLConfigIn(view, name)
 	if err != nil && !os.IsNotExist(err) {
-		r.report.Problems = append(r.report.Problems, "could not read `"+configName+"`: "+err.Error())
+		r.addProblem("could not read `" + configName + "`: " + err.Error())
 	}
 	if config == nil {
 		return
 	}
-	r.place(strings.TrimPrefix(at, containers.Top(at)))
-	if settings := config.DefaultSettings(); len(settings) > 0 {
-		r.report.ContainerOpenSSLConfigs = append(r.report.ContainerOpenSSLConfigs,
-			opensslreport.ContainerConfig{Path: at, Container: container, Programs: []string{}, DefaultSettings: settings})
+	if container == "" {
+		r.place(strings.TrimPrefix(at, containers.Top(at)))
 	}
+	addProblems(r.report, image.Name, config.Unread)
+	for _, file := range byFile(config) {
+		at, container := r.whereIs(image, view, file.path)
+		if at == "" || r.seen[container+"\n"+at] {
+			continue
+		}
+		r.seen[container+"\n"+at] = true
+		r.report.ContainerOpenSSLConfigs = append(r.report.ContainerOpenSSLConfigs,
+			opensslreport.ContainerConfig{Path: at, Container: container, Programs: []string{}, DefaultSettings: file.settings})
+	}
+}
+
+// whereIs gives a file's place as the report has it, "" if it is not there. The
+// place is that of the name, and not of what it leads to: a layer above can replace a
+// link and leave the other file, which is then unused.
+//
+// A file mounted into a container is outside its folders. Its place on this machine
+// says nothing of who uses it, so the name in the container is given, with the
+// container's own.
+func (r *imageReader) whereIs(image containers.Image, view *containers.View, name string) (at, container string) {
+	place := view.Place(name)
+	if place == "" {
+		return "", ""
+	}
+	at = filepath.ToSlash(place)
+	if !rootfs.OwnMachine(r.root) {
+		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
+	}
+	if containers.Top(at) == "" {
+		return name, image.ContainerName()
+	}
+	return at, ""
+}
+
+// addProblem adds a problem to the report, once: images share files.
+func (r *imageReader) addProblem(problem string) {
+	if !slices.Contains(r.report.Problems, problem) {
+		r.report.Problems = append(r.report.Problems, problem)
+	}
+}
+
+// addProblems adds what could not be read of the files that a configuration includes.
+// container names where the file is, "" for this machine.
+func addProblems(report *hostreport.Report, container string, unread []string) {
+	for _, problem := range unread {
+		if container != "" {
+			problem = container + ": " + problem
+		}
+		if !slices.Contains(report.Problems, problem) {
+			report.Problems = append(report.Problems, problem)
+		}
+	}
+}
+
+// fileSettings are the settings for every TLS connection that one file has.
+type fileSettings struct {
+	path     string
+	settings []string
+}
+
+// byFile sorts a configuration's settings for every TLS connection by the file that
+// has them: openssl.cnf itself, or one that it includes.
+func byFile(config *sysconfig.OpenSSLConfig) []fileSettings {
+	files := []fileSettings{}
+	for _, setting := range config.Defaults {
+		i := slices.IndexFunc(files, func(f fileSettings) bool { return f.path == setting.File })
+		if i < 0 {
+			i = len(files)
+			files = append(files, fileSettings{path: setting.File})
+		}
+		files[i].settings = append(files[i].settings, setting.Text)
+	}
+	return files
 }
 
 // place remembers a name inside an image, once.
@@ -167,28 +233,35 @@ func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer
 	sort.Strings(names)
 	for _, name := range names {
 		view := containers.Rooted(container.Root)
-		real := view.Locate(name)
-		inside := strings.TrimPrefix(filepath.ToSlash(view.Place(name)), filepath.ToSlash(container.Root))
-		if slices.ContainsFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
-			return c.Container == "" && container.Is(inside, c.Path)
-		}) {
-			continue
-		}
-		config, err := sysconfig.ReadOpenSSLConfigAt(real, name)
-		if err != nil || config == nil || len(config.DefaultSettings()) == 0 {
+		config, err := sysconfig.ReadOpenSSLConfigIn(view, name)
+		if err != nil || config == nil {
 			continue
 		}
 		sort.Strings(users[name])
-		// One mounted into it is in the report by now, without its programs.
-		if i := slices.IndexFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
-			return c.Container == container.Name && c.Path == name
-		}); i >= 0 {
-			report.ContainerOpenSSLConfigs[i].Programs = users[name]
-			continue
+		addProblems(report, container.Name, config.Unread)
+		for _, file := range byFile(config) {
+			addOwnConfig(report, container, view, file, users[name])
 		}
-		report.ContainerOpenSSLConfigs = append(report.ContainerOpenSSLConfigs, opensslreport.ContainerConfig{
-			Path: name, Container: container.Name, Programs: users[name], DefaultSettings: config.DefaultSettings()})
 	}
+}
+
+// addOwnConfig adds one file of those that addOwnConfigs found.
+func addOwnConfig(report *hostreport.Report, container subject.StartedContainer, view *containers.View, file fileSettings, programs []string) {
+	inside := strings.TrimPrefix(filepath.ToSlash(view.Place(file.path)), filepath.ToSlash(container.Root))
+	if slices.ContainsFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
+		return c.Container == "" && container.Is(inside, c.Path)
+	}) {
+		return
+	}
+	// One mounted into it is in the report by now, without its programs.
+	if i := slices.IndexFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
+		return c.Container == container.Name && c.Path == file.path
+	}); i >= 0 {
+		report.ContainerOpenSSLConfigs[i].Programs = programs
+		return
+	}
+	report.ContainerOpenSSLConfigs = append(report.ContainerOpenSSLConfigs, opensslreport.ContainerConfig{
+		Path: file.path, Container: container.Name, Programs: programs, DefaultSettings: file.settings})
 }
 
 // configFolder gives the folder that a container's libcrypto looks for openssl.cnf

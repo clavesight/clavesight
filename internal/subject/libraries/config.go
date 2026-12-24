@@ -9,6 +9,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -49,8 +50,21 @@ func (Finder) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostreport
 		rows = append(rows,
 			[]string{"Includes:", d.NoneIfEmpty(strings.Join(config.Includes, ", "))},
 			[]string{"Own TLS settings:", d.NoneIfEmpty(strings.Join(config.Settings, "; "))})
+		if places := settingPlaces(config); places != "" {
+			rows = append(rows, []string{"Set in included files:", places})
+		}
 		d.Table(4, rows)
 	}
+}
+
+// settingPlaces says which of the settings are in files that the configuration
+// includes, "" for none.
+func settingPlaces(config opensslreport.Config) string {
+	places := []string{}
+	for _, one := range config.IncludedSettings {
+		places = append(places, one.Setting+" ("+one.Path+")")
+	}
+	return strings.Join(places, "; ")
 }
 
 // MachineProperties gives a property of the machine for each openssl.cnf.

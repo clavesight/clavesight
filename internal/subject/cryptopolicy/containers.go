@@ -134,7 +134,7 @@ func addChanged(report *hostreport.Report, root string, container containers.Ima
 
 // bringsIn says whether the openssl.cnf in a view includes the crypto policy.
 func bringsIn(view *containers.View) bool {
-	config, err := sysconfig.ReadOpenSSLConfigAt(view.Locate(openSSLConfig), openSSLConfig)
+	config, err := sysconfig.ReadOpenSSLConfigIn(view, openSSLConfig)
 	return err == nil && config != nil && config.UsesCryptoPolicy
 }
 

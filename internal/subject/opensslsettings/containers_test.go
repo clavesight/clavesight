@@ -200,3 +200,35 @@ func TestMountedConfigOfRunningContainer(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// A file in a folder that openssl.cnf includes is the entry, and not openssl.cnf: only
+// images with the layer that adds it have the setting.
+func TestImageIncludedConfigs(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	root := t.TempDir()
+	files(t, root, map[string]string{
+		storage + "-layers/layers.json":                   `[{"id":"base"},{"id":"added","parent":"base"},{"id":"own","parent":"base"}]`,
+		storage + "-images/images.json":                   `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["added:1"],"layer":"added"}]`,
+		storage + "-containers/containers.json":           `[{"id":"c1","names":["changed"],"image":"1","layer":"own"}]`,
+		storage + "/base/diff/etc/ssl/openssl.cnf":        chain + ".include /etc/ssl/more\n.include named.cnf\n",
+		storage + "/added/diff/etc/ssl/more/a.cnf":        "Groups = P-256\n",
+		storage + "/own/diff/etc/ssl/more/b.cnf":          "MaxProtocol = TLSv1.2\n",
+		"/etc/ssl/more/c.cnf":                             "Groups = this machine's own\n",
+		storage + "/base/diff/usr/lib64/libcrypto.so.3":   "",
+		storage + "/base/diff/usr/lib64/libcrypto.so.1.1": "",
+	})
+	report := &hostreport.Report{Libraries: []softwarereport.Library{
+		{Name: "OpenSSL", Path: storage + "/base/diff/usr/lib64/libcrypto.so.3", ConfigFolder: "/etc/ssl"},
+		{Name: "OpenSSL", Path: storage + "/base/diff/usr/lib64/libcrypto.so.1.1", ConfigFolder: "/etc/ssl"}}}
+	Subject{}.Collect(report, root, nil)
+	got := found(report)
+	slices.Sort(got)
+	want := []string{storage + "/added/diff/etc/ssl/more/a.cnf: Groups = P-256", storage + "/own/diff/etc/ssl/more/b.cnf: MaxProtocol = TLSv1.2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+	// The relative name is said for each image and container, once.
+	if len(report.Problems) != 3 || !strings.Contains(report.Problems[0], "base:1: `named.cnf`, which `/etc/ssl/openssl.cnf` includes, was not read") {
+		t.Errorf("problems: %q", report.Problems)
+	}
+}

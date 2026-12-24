@@ -90,8 +90,8 @@ finds:
   and `OPENSSL_CONF`. On Red Hat's older Java the crypto policy still wins
   over the program's own security file. Only these are kept. They can make an answer worse,
   never better. An `OPENSSL_CONF` file is judged by the key exchange groups
-  and highest TLS version it sets for every connection; its included files
-  are not followed. Traefik's `--configFile`, and its
+  and highest TLS version it sets for every connection, in the file itself or in
+  one it includes. Traefik's `--configFile`, and its
   `--providers.file.directory` and `--providers.file.filename` or their variables,
   say where its TLS options are. All of these are read in running
   containers too, where a file's name, and any link it leads to, is the container's;
@@ -146,8 +146,12 @@ Settings often say more than versions do.
 
 - **FIPS mode**, and **Red Hat's crypto policy**: its name, and the groups,
   signature schemes and SSH algorithms it gives each library.
-- **`openssl.cnf`**: which providers are switched on, and whether the crypto
-  policy is brought in.
+- **`openssl.cnf`**: which providers are switched on, whether the crypto
+  policy is brought in, and any TLS settings for every connection. The files and
+  folders it includes are read the way OpenSSL reads them, as though their text
+  stood in place of the line, so a later setting replaces an earlier one. An included
+  name that is not a full path depends on where a program is started: it is
+  not followed, and the report says so.
 - **The OpenSSH server and client:** the version from the program file, and
   `sshd_config` / `ssh_config` read the way OpenSSH reads them (first value
   wins, `Include` followed, `Match` ends the server's global settings, and the
@@ -227,8 +231,9 @@ files. Nothing in a container is run.
 Each OpenSSL says where its `openssl.cnf` is. For an image, that name is looked up
 through all its layers, so the file read is the one a container would get. For a
 running container it is looked up in the container's own view, which also finds a
-file mounted over the image's. The only files it includes that are read are the crypto
-policy's.
+file mounted over the image's. The files it includes are read in the same view. The
+report names the file that has the setting, as an image can add one to a folder that the
+`openssl.cnf` of the image below it includes.
 
 A **crypto policy** in an image or a container is found the same way, and applies to the
 distribution's own OpenSSL, GnuTLS, NSS and libssh there: to OpenSSL only if its
