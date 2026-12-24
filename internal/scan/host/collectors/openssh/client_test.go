@@ -3,11 +3,8 @@ package openssh
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
@@ -45,64 +42,6 @@ func TestReadSSHClientConfig(t *testing.T) {
 		"Host *\n  KexAlgorithms curve25519-sha256\nHost *\n  KexAlgorithms mlkem768x25519-sha256\n")
 	if config := sysconfig.ReadSSHClientConfig(root, "/etc/ssh/other_config"); config.KexAlgorithms != "curve25519-sha256" {
 		t.Errorf("Host *: %+v", config)
-	}
-}
-
-func TestSSHClientParts(t *testing.T) {
-	report := &hostreport.Report{SSHClients: []opensshreport.Client{{
-		Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "10.0",
-		Overrides: []opensshreport.ClientOverride{{Condition: "Host old", Value: "curve25519-sha256"}},
-	}}}
-	parts := clientParts(report)
-	if len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyYes {
-		t.Fatalf("default list on 10.0: %+v", parts)
-	}
-	if want := "1 other setting applies only to some hosts"; !strings.Contains(parts[0].Why, want) {
-		t.Errorf("why %q lacks %q", parts[0].Why, want)
-	}
-
-	report.SSHClients[0].KexSetting = "curve25519-sha256"
-	if parts := clientParts(report); parts[0].PostQuantum != hostreport.ReadyNo {
-		t.Errorf("a list with no post-quantum entry: %+v", parts)
-	}
-	report.SSHClients[0].Unreadable = "/etc/ssh/ssh_config"
-	if parts := clientParts(report); len(parts) != 0 {
-		t.Errorf("an unreadable file gives no answer: %+v", parts)
-	}
-}
-
-// TestJudgedByConfig: the version-only answer for an ssh.exe whose
-// configuration was read is left out, whatever the capitals or view.
-func TestJudgedByConfig(t *testing.T) {
-	report := &hostreport.Report{SSHClients: []opensshreport.Client{{Program: `C:\Windows\System32\OpenSSH\ssh.exe`}}}
-	for path, want := range map[string]bool{
-		`C:\Windows\System32\OpenSSH\ssh.exe`:  true,
-		`c:\windows\system32\openssh\SSH.EXE`:  true,
-		`C:\Windows\Sysnative\OpenSSH\ssh.exe`: true,
-		`C:\Program Files\Git\usr\bin\ssh.exe`: false,
-	} {
-		if got := JudgedByConfig(report, path); got != want {
-			t.Errorf("%s: %v, want %v", path, got, want)
-		}
-	}
-}
-
-// TestWindowsSSHClientParts: Microsoft's build is post-quantum only from 10.0.
-func TestWindowsSSHClientParts(t *testing.T) {
-	report := &hostreport.Report{SSHClients: []opensshreport.Client{{Path: "ssh_config", Program: "ssh.exe", Version: "9.5", WindowsBuild: true}}}
-	if parts := clientParts(report); len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyNo {
-		t.Errorf("9.5: %+v", parts)
-	}
-	// No setting gives 9.5 a post-quantum key exchange, whatever is set now.
-	for _, setting := range []string{"", "curve25519-sha256"} {
-		report.SSHClients[0].KexSetting = setting
-		if part := clientParts(report)[0]; part.PostQuantum != hostreport.ReadyNo {
-			t.Errorf("9.5 with KexAlgorithms %q: %+v", setting, part)
-		}
-	}
-	report.SSHClients[0].Version, report.SSHClients[0].KexSetting = "10.0", ""
-	if parts := clientParts(report); parts[0].PostQuantum != hostreport.ReadyYes {
-		t.Errorf("10.0: %+v", parts)
 	}
 }
 

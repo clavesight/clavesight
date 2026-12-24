@@ -3,13 +3,12 @@
 // certificates, the keys that can log in) and client (ssh_config) allow,
 // and whether each offers a post-quantum key exchange.
 //
-// Everything about the client is here: reading its settings (collect.go),
-// judging them, its readiness part, the CLIENT SETTINGS section of the
-// report and its CBOM component (this file). The server's is in
-// server.go (reading), authorizedkeys.go (the keys that can log in) and
-// server_subject.go (judging, the section, the CBOM component). Both programs in
-// images and containers are in containers.go. shared.go
-// holds what both use.
+// Reading them is package collectors/openssh. This file judges the client's settings,
+// draws the CLIENT SETTINGS section of the report and adds its CBOM component;
+// server_subject.go does the same for the server. The readiness parts are in
+// client_readiness.go and server_readiness.go, and readiness.go judges a key exchange
+// list for both. Both programs in images and containers are in containers.go, which
+// still reads them as well.
 package openssh
 
 import (
@@ -63,11 +62,6 @@ func (Client) Shown() subject.Shown {
 func (Client) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Client) Present(report *hostreport.Report) bool { return len(report.SSHClients) > 0 }
-
-// Collect finds each ssh program and reads its settings.
-func (Client) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	collectClients(report, root)
-}
 
 // Readiness gives no parts: see Stacks.
 func (Client) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
