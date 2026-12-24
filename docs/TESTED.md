@@ -162,6 +162,7 @@ This is the STARTTLS that XMPP clients use.
 - Prosody 13.0.8 with OpenSSL 3.5 (FreeBSD, 2026-12-24): *No PQ* as it comes, and *PQ with fallback* once `curveslist` names X25519MLKEM768. On AlmaLinux 10 in FIPS mode it accepts no TLS until `curveslist` names only what FIPS allows; with SecP256r1MLKEM768 and P-256 it is *PQ with fallback*.
 - Same comparison.
 - Scanning by IP address needs `--sni DOMAIN`, with the XMPP domain.
+- ejabberd 26.12 (its Docker image, 2026-12-24), found by `host --probe-services`, which took its domain from its settings: ports 5222, 5223 and 5269 all answered.
 
 ### XMPP server to server
 

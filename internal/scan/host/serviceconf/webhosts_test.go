@@ -136,6 +136,8 @@ func FuzzWebHosts(f *testing.F) {
 		write(t, root, "/etc/haproxy/crt.list", haproxy) // the same text, read as a list
 		write(t, root, "/etc/traefik/traefik.yml", proxy)
 		write(t, root, "/etc/envoy/envoy.yaml", proxy)
+		write(t, root, "/etc/prosody/prosody.cfg.lua", caddy)
+		write(t, root, "/etc/ejabberd/ejabberd.yml", proxy)
 		for _, port := range WebHosts(root) {
 			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
 				t.Fatalf("bad result %+v", port)

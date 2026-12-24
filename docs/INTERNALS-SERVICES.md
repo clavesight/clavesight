@@ -134,6 +134,9 @@ A web server may answer differently by host name. For nginx, Apache, Caddy, HAPr
 server blocks and virtual hosts (the configuration reader tells each setting
 which block it is in), and the probe connects once more for each name. 
 
+Chat (XMPP) domains come from Prosody's and ejabberd's settings in the same way, as the
+domain is sent before TLS starts.
+
 The names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
 Windows the host name of each HTTP.sys SNI binding is added too. 
