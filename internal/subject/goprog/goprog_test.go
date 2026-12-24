@@ -26,7 +26,8 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("Docker post-quantum: %q %s", capability, primitive)
 	}
 	want := "TLS 1.0 and 1.1 as a server=allowed (tls10server=1); RSA key exchange (TLS_RSA cipher suites)=allowed (tlsrsakex=1); " +
-		"3DES cipher suites=allowed (tls3des=1); SHA-1 certificate signatures=disabled (Go 1.24 default); RSA keys under 1024 bits=allowed (rsa1024min=0)"
+		"3DES cipher suites=allowed (tls3des=1); SHA-1 certificate signatures=disabled (Go 1.24 default); " +
+		"SHA-1 signatures in TLS 1.2=allowed (Go 1.24 default); RSA keys under 1024 bits=allowed (rsa1024min=0)"
 	if got := statuses(checks(24, docker)); got != want {
 		t.Errorf("Docker checks:\n got %s\nwant %s", got, want)
 	}

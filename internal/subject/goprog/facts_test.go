@@ -62,8 +62,8 @@ func TestDescribe(t *testing.T) {
 
 // Go 1.27 removed three of the settings (go.dev/doc/godebug).
 func TestRemovedSettings(t *testing.T) {
-	all := map[string]string{"tls10server": "1", "tlsrsakex": "1", "tls3des": "1", "x509sha1": "1", "rsa1024min": "0"}
-	for version, want := range map[int]int{23: 5, 24: 4, 26: 4, 27: 1} {
+	all := map[string]string{"tls10server": "1", "tlsrsakex": "1", "tls3des": "1", "x509sha1": "1", "tlssha1": "1", "rsa1024min": "0"}
+	for version, want := range map[int]int{23: 6, 24: 5, 26: 5, 27: 2} {
 		allowedNow := 0
 		for _, check := range checks(version, all) {
 			if check.Status == allowed {
