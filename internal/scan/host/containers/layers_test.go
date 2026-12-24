@@ -253,3 +253,65 @@ func TestTop(t *testing.T) {
 		}
 	}
 }
+
+// What is mounted into a container takes the place of its own files, wherever the
+// engine keeps its list. The list's variables may be secret, and are not kept.
+func TestMounts(t *testing.T) {
+	root := t.TempDir()
+	const d, own = "var/lib/docker/", "/var/lib/docker/overlay2/w1/diff"
+	const p, podmanOwn = "var/lib/containers/storage/", "/var/lib/containers/storage/overlay/top/diff"
+	files := map[string]string{
+		own[1:] + "/etc/app.conf":        "own",
+		own[1:] + "/etc/conf.d/own.conf": "own",
+		own[1:] + "/etc/kept.conf":       "own",
+		own[1:] + "/etc/gone.conf":       "own",
+		own[1:] + "/data/hidden":         "own",
+		"srv/app.conf":                   "mounted",
+		"srv/extra.conf":                 "mounted",
+		"srv/folder/sub/file":            "mounted",
+		"srv/inner":                      "inner",
+		"etc/secret":                     "host",
+		podmanOwn[1:] + "/etc/app.conf":  "own",
+		d + "image/overlay2/layerdb/mounts/" + webID + "/mount-id": "w1",
+		d + "containers/" + webID + "/config.v2.json": `{"Name":"/web","Config":{"Env":["PASSWORD=x"]},"MountPoints":{
+			"/etc/app.conf":{"Type":"bind","Source":"/srv/app.conf","Destination":"/etc/app.conf"},
+			"/etc/conf.d/extra.conf":{"Type":"bind","Source":"/srv/extra.conf","Destination":"/etc/conf.d/extra.conf"},
+			"/data":{"Type":"volume","Source":"/srv/folder","Destination":"/data/"},
+			"/data/sub/in":{"Type":"bind","Source":"/srv/inner","Destination":"/data/sub/in"},
+			"/etc/gone.conf":{"Type":"bind","Source":"/srv/gone","Destination":"/etc/gone.conf"},
+			"/run":{"Type":"tmpfs","Source":"","Destination":"/run"}}}`,
+		p + "overlay-containers/containers.json": `[{"id":"c1","names":["pod"],"layer":"top"}]`,
+		p + "overlay-containers/c1/userdata/config.json": `{"process":{"env":["PASSWORD=x"]},"mounts":[
+			{"destination":"/proc","type":"proc","source":"proc"},{"destination":"/etc/app.conf","type":"bind","source":"/srv/app.conf"}]}`,
+	}
+	tree(t, root, files)
+	if err := os.Symlink("/etc/secret", filepath.Join(root, "srv/folder/escape")); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	names := Read(root)
+	read := func(view *View, path string) string {
+		data, _ := os.ReadFile(view.Locate(path))
+		return string(data)
+	}
+	view := names.View(root, own+"/etc/app.conf")
+	for path, want := range map[string]string{
+		"/etc/app.conf": "mounted", own + "/etc/app.conf": "mounted", "/etc/conf.d/../app.conf": "mounted", "/etc/conf.d/extra.conf": "mounted",
+		"/etc/conf.d/own.conf": "own", "/etc/kept.conf": "own", "/etc/gone.conf": "own",
+		"/data/sub/file": "mounted", "/data/sub/in": "inner", "/data/hidden": "", "/data/escape": "",
+	} {
+		if got := read(view, path); got != want {
+			t.Errorf("%s: read %q, want %q", path, got, want)
+		}
+	}
+	for folder, want := range map[string]string{"/etc/conf.d": "extra.conf own.conf", "/data": "escape sub", "/data/sub": "file in", "/none": ""} {
+		if got, err := view.Names(folder); err != nil || strings.Join(got, " ") != want {
+			t.Errorf("%s has %q (%v), want %q", folder, got, err, want)
+		}
+	}
+	if got := filepath.ToSlash(view.Place("/etc/app.conf")); !strings.HasSuffix(got, "/srv/app.conf") {
+		t.Errorf("its place is %q", got)
+	}
+	if got := read(names.View(root, podmanOwn+"/etc/app.conf"), "/etc/app.conf"); got != "mounted" {
+		t.Errorf("Podman's: read %q", got)
+	}
+}
