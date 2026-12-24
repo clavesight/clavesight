@@ -50,7 +50,7 @@ func found(report *hostreport.Report) []string {
 }
 
 // The openssl.cnf of images: the topmost layer's counts, a link is followed inside
-// the image, a container's own copy is found, and one that sets nothing is left out.
+// the image and the file it leads to is given, a container's own copy is found, and one that sets nothing is left out.
 func TestImageConfigs(t *testing.T) {
 	const storage = "/var/lib/containers/storage/overlay"
 	// Two containers have the same file mounted over their image's.
@@ -88,7 +88,7 @@ func TestImageConfigs(t *testing.T) {
 	want := []string{
 		storage + "/bad/diff/etc/pki/tls/openssl.cnf: Groups = P-256",
 		storage + "/base/diff/etc/pki/tls/openssl.cnf: MinProtocol = TLSv1.2",
-		storage + "/link/diff/etc/pki/tls/openssl.cnf: Groups = X25519",
+		storage + "/link/diff/etc/moved/o.cnf: Groups = X25519",
 		storage + "/mended/diff/etc/pki/tls/openssl.cnf: Groups = X25519MLKEM768",
 		storage + "/own/diff/etc/pki/tls/openssl.cnf: MaxProtocol = TLSv1.2",
 		incus + "/etc/pki/tls/openssl.cnf: Groups = P-384",
@@ -110,6 +110,70 @@ func TestImageConfigs(t *testing.T) {
 	}
 	if properties := (opensslsettings.Subject{}).MachineProperties(report); len(properties) != 6 || !(opensslsettings.Subject{}).Present(report) {
 		t.Errorf("properties: %+v", properties)
+	}
+}
+
+// The name that OpenSSL uses can be a link to the file, as in Debian's images, or the
+// other way round, as in AlmaLinux's. The settings are those of the file, wherever it is:
+// one mounted into a container, changed there or replaced by an image made from this
+// one, and never of the image that only has the link.
+func TestSettingsBelongToTheFileThatHasThem(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	const link, file = "/usr/lib/ssl/openssl.cnf", "/etc/ssl/openssl.cnf"
+	base := storage + "/base/diff"
+	for name, test := range map[string]struct {
+		image string // what the image's own file sets
+		added map[string]string
+		want  []string
+	}{
+		"mounted": {"", map[string]string{"/srv/o.cnf": chain + "Groups = X448\n",
+			storage + "-containers/c/userdata/config.json": `{"mounts":[{"type":"bind","source":"/srv/o.cnf","destination":"` + file + `"}]}`},
+			[]string{"Podman container web " + file + ": Groups = X448"}},
+		"changed in the container": {"MinProtocol = TLSv1.2\n", map[string]string{storage + "/own/diff" + file: chain + "Groups = P-256\n"},
+			[]string{base + file + ": MinProtocol = TLSv1.2", storage + "/own/diff" + file + ": Groups = P-256"}},
+		"replaced by another image": {"Groups = P-384\n", map[string]string{storage + "/child/diff" + file: chain + "Groups = X25519MLKEM768\n"},
+			[]string{base + file + ": Groups = P-384", storage + "/child/diff" + file + ": Groups = X25519MLKEM768"}},
+		"the image's own": {"Groups = P-384\n", nil, []string{base + file + ": Groups = P-384"}},
+	} {
+		root := t.TempDir()
+		files(t, root, map[string]string{
+			storage + "-layers/layers.json":         `[{"id":"base"},{"id":"child","parent":"base"},{"id":"own","parent":"base"}]`,
+			storage + "-images/images.json":         `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["child:1"],"layer":"child"}]`,
+			storage + "-containers/containers.json": `[{"id":"c","names":["web"],"image":"1","layer":"own"}]`,
+			storage + "/child/diff/etc/motd":        "", storage + "/own/diff/etc/motd": "",
+			base + link: "-> " + file, base + file: chain + test.image,
+		})
+		files(t, root, test.added)
+		report := &hostreport.Report{Libraries: []softwarereport.Library{
+			{Name: "OpenSSL", Path: base + "/usr/lib/libcrypto.so.3", ConfigFolder: "/usr/lib/ssl"},
+			{Name: "OpenSSL", Path: base + "/opt/libcrypto.so.3", ConfigFolder: "/etc/ssl"}}} // the same file by its other name
+		Collector{}.Collect(report, root, nil)
+		got := found(report)
+		slices.Sort(got)
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: got\n%s\nwant\n%s", name, strings.Join(got, "\n"), strings.Join(test.want, "\n"))
+		}
+	}
+}
+
+// A running container's programs are put with the file mounted there, by whichever
+// name it is known, and its image's settings are not taken for the container's.
+func TestProgramsOfAMountedFile(t *testing.T) {
+	const layer = "/x/overlay2/abc/diff"
+	const crypto = "/lib/libcrypto.so.3"
+	root := t.TempDir()
+	files(t, root, map[string]string{"etc/ssl/openssl.cnf": chain + "Groups = P-256\n", "usr/lib/ssl/openssl.cnf": "-> /etc/ssl/openssl.cnf"})
+	report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: layer + crypto, ConfigFolder: "/usr/lib/ssl"}},
+		ContainerOpenSSLConfigs: []opensslreport.ContainerConfig{
+			{Path: layer + "/etc/ssl/openssl.cnf", DefaultSettings: []string{"Groups = P-384"}},
+			{Path: "/etc/ssl/openssl.cnf", Container: "web", DefaultSettings: []string{"Groups = P-256"}}}}
+	process := processreport.Process{Program: "/usr/sbin/nginx", Files: []string{"/lib/libssl.so.3", crypto}, Settings: map[string]string{}}
+	is := func(program, path string) bool { // the openssl.cnf is not the image's
+		return containers.IsAt(program, path) && program == crypto
+	}
+	addOwnConfigs(report, subject.StartedContainer{Name: "web", Root: root, Is: is, Result: processreport.Result{Processes: []processreport.Process{process}}})
+	if got := report.ContainerOpenSSLConfigs; len(got) != 2 || len(got[0].Programs) != 0 || !slices.Equal(got[1].Programs, []string{"nginx"}) {
+		t.Errorf("got %+v", got)
 	}
 }
 
@@ -153,9 +217,6 @@ func TestRunningContainerOwnConfigs(t *testing.T) {
 		addOwnConfigs(report, subject.StartedContainer{Name: "web", Root: root, Is: is, Result: processreport.Result{Processes: test.processes}})
 		report.ContainerOpenSSLConfigs = report.ContainerOpenSSLConfigs[before:]
 		got := found(report)
-		for i := range test.want { // the name is the one OpenSSL uses
-			test.want[i] = strings.Replace(test.want[i], "/etc/ssl/", "/usr/lib/ssl/", 1)
-		}
 		if !slices.Equal(got, test.want) {
 			t.Errorf("%s: got %q, want %q", test.name, got, test.want)
 		}

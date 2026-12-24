@@ -58,7 +58,7 @@ func TestViewStaysInContainer(t *testing.T) {
 	}
 }
 
-// Place is where a name is, and Locate what it leads to.
+// Place is where a name is, and Locate and Leads what it leads to.
 func TestPlace(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("containers are not looked into on Windows")
@@ -95,6 +95,12 @@ func TestPlace(t *testing.T) {
 	}
 	if got, want := view.Locate("/etc/alias/name"), filepath.Join(root, base, "etc/real/target"); got != want {
 		t.Errorf("Locate = %q, want %q", got, want)
+	}
+	if inside, place := view.Leads("/etc/alias/name"); inside != "/etc/real/target" || place != filepath.Join(root, base, "etc/real/target") {
+		t.Errorf("Leads = %q, %q", inside, place)
+	}
+	if inside, place := view.Leads("/etc/real/none"); inside != "" || place != "" {
+		t.Errorf("Leads, of nothing = %q, %q", inside, place)
 	}
 }
 

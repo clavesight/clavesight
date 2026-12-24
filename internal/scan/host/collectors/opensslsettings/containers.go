@@ -129,14 +129,16 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 }
 
 // whereIs gives a file's place as the report has it, "" if it is not there. The
-// place is that of the name, and not of what it leads to: a layer above can replace a
-// link and leave the other file, which is then unused.
+// place is that of the file the name leads to, and not of a link: the settings are the
+// file's, and it can be in another layer, or mounted, where the image has only the link
+// (Debian's /usr/lib/ssl/openssl.cnf is one to /etc/ssl/openssl.cnf). What is not told is
+// that an image made from this one replaces the link itself, and leaves the file unused.
 //
 // A file mounted into a container is outside its folders. Its place on this machine
-// says nothing of who uses it, so the name in the container is given, with the
+// says nothing of who uses it, so its name in the container is given, with the
 // container's own.
 func (r *imageReader) whereIs(image containers.Image, view *containers.View, name string) (at, container string) {
-	place := view.Place(name)
+	inside, place := view.Leads(name)
 	if place == "" {
 		return "", ""
 	}
@@ -145,7 +147,7 @@ func (r *imageReader) whereIs(image containers.Image, view *containers.View, nam
 		at = strings.TrimPrefix(at, filepath.ToSlash(filepath.Clean(r.root)))
 	}
 	if containers.Top(at) == "" {
-		return name, image.ContainerName()
+		return inside, image.ContainerName()
 	}
 	return at, ""
 }
@@ -246,7 +248,7 @@ func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer
 
 // addOwnConfig adds one file of those that addOwnConfigs found.
 func addOwnConfig(report *hostreport.Report, container subject.StartedContainer, view *containers.View, file fileSettings, programs []string) {
-	inside := strings.TrimPrefix(filepath.ToSlash(view.Place(file.path)), filepath.ToSlash(container.Root))
+	inside, _ := view.Leads(file.path) // as whereIs has it
 	if slices.ContainsFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
 		return c.Container == "" && container.Is(inside, c.Path)
 	}) {
@@ -254,13 +256,13 @@ func addOwnConfig(report *hostreport.Report, container subject.StartedContainer,
 	}
 	// One mounted into it is in the report by now, without its programs.
 	if i := slices.IndexFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
-		return c.Container == container.Name && c.Path == file.path
+		return c.Container == container.Name && c.Path == inside
 	}); i >= 0 {
 		report.ContainerOpenSSLConfigs[i].Programs = programs
 		return
 	}
 	report.ContainerOpenSSLConfigs = append(report.ContainerOpenSSLConfigs, opensslreport.ContainerConfig{
-		Path: file.path, Container: container.Name, Programs: programs, DefaultSettings: file.settings})
+		Path: inside, Container: container.Name, Programs: programs, DefaultSettings: file.settings})
 }
 
 // configFolder gives the folder that a container's libcrypto looks for openssl.cnf
