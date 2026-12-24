@@ -89,3 +89,40 @@ func TestLocalOnlyNotCounted(t *testing.T) {
 		t.Errorf("got %+v", parts)
 	}
 }
+
+// MySQL's three ports, each case as tried with 8.4.13 and 26.10.
+func TestMySQLPorts(t *testing.T) {
+	const own = "admin_address = 192.0.2.1\nadmin_ssl_cert = a.pem\nadmin_ssl_key = a.key\n"
+	const inside = "bind_address = 127.0.0.1\n"
+	const insideX = "mysqlx_bind_address = 127.0.0.1,::1\n"
+	for name, test := range map[string]struct {
+		config string
+		want   []string
+	}{
+		"the X Protocol is open to all":       {inside + "tls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 restricts"}},
+		"both are inside":                     {inside + insideX + "tls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 local restricts"}},
+		"no X Protocol":                       {inside + "mysqlx = 0\ntls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 local restricts"}},
+		"no X Protocol, the other way":        {inside + "skip-mysqlx\ntls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 local restricts"}},
+		"no network at all":                   {"skip_networking\nadmin_address = 192.0.2.1\ntls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 local restricts"}},
+		"the X Protocol's own groups":         {"loose_mysqlx-tls-kex = X25519\n", []string{"mysqlx_tls_kex X25519 restricts"}},
+		"its own instead of the main ones":    {inside + "tls_kex = X25519\nmysqlx_tls_kex = X25519MLKEM768\n", []string{"tls_kex X25519 local restricts", "mysqlx_tls_kex X25519MLKEM768"}},
+		"groups of an X Protocol that is off": {"mysqlx = OFF\nmysqlx_tls_kex = X25519\n", nil},
+		"administration's own":                {own + "admin_tls_version = TLSv1.2\nadmin_tls_kex = X25519\n", []string{"admin_tls_version TLSv1.2 restricts", "admin_tls_kex X25519 restricts"}},
+		"administration's own, inside":        {"admin_address = ::1\nadmin_ssl_cert = a.pem\nadmin_tls_kex = X25519\n", []string{"admin_tls_kex X25519 local restricts"}},
+		"administration with no certificate":  {"admin_address = 192.0.2.1\nadmin_tls_kex = X25519\n", nil},
+		"no administration port":              {"admin_ssl_cert = a.pem\nadmin_tls_kex = X25519\n", nil},
+		"administration with the main ones":   {inside + insideX + "admin_address = 192.0.2.1\ntls_kex = X25519\n", []string{"tls_kex X25519 restricts"}},
+		"administration without them":         {inside + insideX + own + "tls_kex = X25519\n", []string{"tls_kex X25519 local restricts"}},
+	} {
+		expect(t, name, map[string]string{"/usr/sbin/mysqld": "", "/var/lib/mysql/mysql_upgrade_history": `{"upgrade_history":[{"version":"26.10.0"}]}`,
+			"/etc/my.cnf": "[mysqld]\n" + test.config}, test.want...)
+	}
+
+	// MariaDB has the main port only, and the list built into MySQL 8 is on all three.
+	expect(t, "MariaDB", map[string]string{"/usr/sbin/mariadbd": "", "/etc/my.cnf": "[mysqld]\n" + inside + "tls_version = TLSv1.2\n"},
+		"tls_version TLSv1.2 local restricts")
+	for config, local := range map[string]string{inside: "", inside + insideX: " local"} {
+		expect(t, config, map[string]string{"/usr/sbin/mysqld": "", "/var/lib/mysql/mysql_upgrade_history": `{"upgrade_history":[{"version":"8.4.13"}]}`,
+			"/etc/my.cnf": "[mysqld]\n" + config}, "key_exchange_groups P-256, P-384, P-521 default"+local+" restricts")
+	}
+}
