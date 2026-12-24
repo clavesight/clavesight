@@ -17,8 +17,11 @@ import (
 // (openssl.cnf), and the files it includes, for cryptography.
 type OpenSSLConfig struct {
 	// Defaults are the TLS settings that OpenSSL applies to every connection
-	// (systemDefaults), by name. Those of the crypto policy are not in it.
-	Defaults []OpenSSLSetting
+	// (systemDefaults), by name. Those of the crypto policy are not in it. A
+	// program reads one of two parts of the file, and these are those of both:
+	// UsualDefaults are what most programs get, and NodeDefaults what most builds
+	// of Node.js get.
+	Defaults, UsualDefaults, NodeDefaults []OpenSSLSetting
 
 	// Path is the file read, for example /etc/pki/tls/openssl.cnf.
 	Path string
@@ -139,7 +142,9 @@ func readOpenSSLConfig(files openSSLFiles, path string) (*OpenSSLConfig, error) 
 
 	config := reader.config
 	config.Providers = reader.providers()
-	config.Defaults = systemDefaults(reader.sections)
+	config.Defaults = systemDefaults(reader.sections, usualConf, NodeConf)
+	config.UsualDefaults = systemDefaults(reader.sections, usualConf)
+	config.NodeDefaults = systemDefaults(reader.sections, NodeConf)
 	return config, nil
 }
 
@@ -166,15 +171,22 @@ func (r *openSSLReader) providers() []string {
 	return found
 }
 
+// The names that a program starts from. Most builds of Node.js have one of their own,
+// and take no notice of the usual one (tried with 22.22.1 and 24.24.0).
+const (
+	usualConf = "openssl_conf"
+	NodeConf  = "nodejs_conf"
+)
+
 // systemDefaults gives the TLS settings OpenSSL applies to every connection
-// of a program that reads the file. They are found by a chain of names: the
-// line "openssl_conf = A" before any section (Node.js reads "nodejs_conf"),
+// of a program that reads the file and starts from one of these names. They are
+// found by a chain of names: the line "openssl_conf = A" before any section,
 // then "ssl_conf = B" in [A], "system_default = C" in [B], and the settings
 // in [C]. A setting in a section nothing leads to does nothing, and nor does one
 // that the crypto policy sets again further on.
-func systemDefaults(sections map[string]map[string]openSSLValue) []OpenSSLSetting {
+func systemDefaults(sections map[string]map[string]openSSLValue, applications ...string) []OpenSSLSetting {
 	defaults := []OpenSSLSetting{}
-	for _, application := range []string{"openssl_conf", "nodejs_conf"} {
+	for _, application := range applications {
 		top := sections[""][application].text
 		if top == "" {
 			top = sections["default"][application].text

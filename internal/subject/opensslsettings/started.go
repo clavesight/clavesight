@@ -44,6 +44,7 @@ func (Subject) StartSettings() []processreport.StartSetting {
 			Value: func(start processreport.Start) string {
 				return start.FullName(nodeConfig(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable])))
 			}},
+		sharedSetting,
 	}
 }
 
@@ -78,14 +79,20 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 // container is the running container they are in, "" for none, and root the folder
 // its files are seen under.
 func addConfigs(report *hostreport.Report, container, root string, processes []processreport.Process) {
-	type named struct{ name, by string } // by is "" for OPENSSL_CONF
+	// by is "" for OPENSSL_CONF, and from is what readsFrom gives.
+	type named struct{ name, by, from string }
+	nodes := nodeReader{root: root, known: map[string]string{}}
 	users := map[named][]string{}
 	for _, process := range processes {
 		file := named{name: process.Settings[configVariable]}
 		if option := process.Settings[nodeOption]; option != "" {
-			file = named{option, nodeOption}
+			file = named{name: option, by: nodeOption}
 		}
-		if file.name != "" && !slices.Contains(users[file], process.Called()) {
+		if file.name == "" {
+			continue
+		}
+		file.from = nodes.readsFrom(process)
+		if !slices.Contains(users[file], process.Called()) {
 			users[file] = append(users[file], process.Called())
 		}
 	}
@@ -93,7 +100,9 @@ func addConfigs(report *hostreport.Report, container, root string, processes []p
 	for file := range users {
 		files = append(files, file)
 	}
-	slices.SortFunc(files, func(a, b named) int { return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.by, b.by)) })
+	slices.SortFunc(files, func(a, b named) int {
+		return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.by, b.by), cmp.Compare(a.from, b.from))
+	})
 	for _, file := range files {
 		name := file.name
 		found := opensslreport.RunningConfig{Path: name, Container: container, Programs: users[file], NamedBy: file.by, Settings: []string{}, DefaultSettings: []string{}, IncludedSettings: []opensslreport.IncludedSetting{}}
@@ -103,7 +112,13 @@ func addConfigs(report *hostreport.Report, container, root string, processes []p
 		if filepath.IsAbs(name) || container != "" && path.IsAbs(name) {
 			if config, err := sysconfig.ReadNamedOpenSSLConfig(root, name); err == nil && config != nil {
 				found.Read, found.UsesCryptoPolicy = true, config.UsesCryptoPolicy
-				found.Settings, found.DefaultSettings = sysconfig.SettingTexts(config.Settings), sysconfig.SettingTexts(config.Defaults)
+				found.Settings, found.DefaultSettings = sysconfig.SettingTexts(config.Settings), sysconfig.SettingTexts(config.UsualDefaults)
+				switch file.from {
+				case sysconfig.NodeConf:
+					found.StartsFrom, found.DefaultSettings = file.from, sysconfig.SettingTexts(config.NodeDefaults)
+				case eitherConf:
+					found.DefaultSettings = sysconfig.SettingTexts(config.Defaults)
+				}
 				found.IncludedSettings = config.IncludedSettings()
 				addProblems(report, container, config.Unread)
 			}

@@ -201,14 +201,14 @@ func (r *imageReader) place(name string) {
 
 // addOwnConfigs adds the openssl.cnf that the programs of a running container read,
 // unless it is an image's file, which is in the report by then. A program that was
-// started with OPENSSL_CONF does not read it, nor does it matter to one that has
+// started with OPENSSL_CONF, or Node.js's option, does not read it, nor does it matter to one that has
 // only OpenSSL's cryptography loaded and not its TLS.
 func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer) {
 	folders := map[string]string{} // by the library's path in the container
 	users := map[string][]string{} // by the name of the openssl.cnf
 	for _, process := range container.Result.Processes {
 		used := processreport.Program{Files: process.Files}
-		if process.Settings[configVariable] != "" || !used.Uses("libssl") {
+		if process.Settings[configVariable] != "" || process.Settings[nodeOption] != "" || !used.Uses("libssl") {
 			continue
 		}
 		for _, file := range process.Files {

@@ -109,6 +109,9 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 			reason = "named by `" + namedBy(c) + "`, and could not be read"
 		case len(c.Settings) > 0:
 			reason += " (" + strings.Join(c.Settings, "; ") + ")"
+			if c.StartsFrom != "" {
+				reason += ". This Node.js reads only the part that `" + c.StartsFrom + "` names"
+			}
 		}
 		if c.Read && !c.UsesCryptoPolicy && report.CryptoPolicy != nil && c.Container == "" { // a container has a policy of its own, or none
 			reason += ". It does not bring in the system's crypto policy"

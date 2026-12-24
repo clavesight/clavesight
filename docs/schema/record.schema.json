@@ -5167,6 +5167,10 @@
           },
           "type": "array"
         },
+        "starts_from": {
+          "description": "The name whose part of the file is the only one that these programs read (nodejs_conf); absent if it is the usual one.",
+          "type": "string"
+        },
         "uses_crypto_policy": {
           "description": "Whether it brings in the system's crypto policy.",
           "type": "boolean"
