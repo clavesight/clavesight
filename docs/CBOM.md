@@ -224,6 +224,7 @@ Clavesight leaves a field out rather than guess:
   (`ellipticCurve`).
 - **Some details are plain name and value pairs.** CycloneDX has no field for
   things such as settings, so other tools show them as they are or ignore them.
+  [CBOM property names](CBOM-PROPERTIES.md) lists them all.
 - **DTLS has no CycloneDX type.** Its protocol type is "other", and the
   component is named "DTLS 1.2" and so on.
 
