@@ -216,9 +216,10 @@ var serviceSpecs = []serviceSpec{
 		cert:   []string{"tlscertificatefile"}, chain: []string{"tlscacertificatefile"}, key: []string{"tlscertificatekeyfile"},
 	},
 	{
-		// For its messages, and for its management pages.
+		// For its messages, its management pages and its two WebSocket ports.
 		layout: serviceconf.RabbitMQ,
-		cert:   []string{"ssl_options.certfile", "management.ssl.certfile"}, key: []string{"ssl_options.keyfile", "management.ssl.keyfile"},
+		cert:   []string{"ssl_options.certfile", "management.ssl.certfile", "web_mqtt.ssl.certfile", "web_stomp.ssl.certfile"},
+		key:    []string{"ssl_options.keyfile", "management.ssl.keyfile", "web_mqtt.ssl.keyfile", "web_stomp.ssl.keyfile"},
 	},
 	{
 		// The certificate and key are named in an "ssl = {...}" table,

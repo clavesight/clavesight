@@ -68,6 +68,9 @@ const (
 	RabbitGroups       = "ssl_options.supported_groups"
 	RabbitVersions     = "ssl_options.versions"
 	RabbitPageVersions = "management.ssl.versions"
+	// RabbitWebMQTTVersions and RabbitWebSTOMPVersions are for messages over WebSocket, in two protocols.
+	RabbitWebMQTTVersions  = "web_mqtt.ssl.versions"
+	RabbitWebSTOMPVersions = "web_stomp.ssl.versions"
 )
 
 // Why a setting of a web server or proxy has no effect (Setting.Unused).

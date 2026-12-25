@@ -50,4 +50,10 @@ func TestRabbitMQ(t *testing.T) {
 	expect(t, "the management pages", map[string]string{program: "", old: "",
 		main: "listeners.ssl.1 = 127.0.0.1:5671\nmanagement.ssl.port = 15671\nmanagement.ssl.versions.1 = tlsv1.2\n"},
 		"management.ssl.versions tlsv1.2 restricts", oldGroups+" default restricts")
+	expect(t, "a plugin's port follows the main settings", map[string]string{program: "", now: "",
+		main: "mqtt.listeners.ssl.default = 8883\nssl_options.versions.1 = tlsv1.2\n"}, "ssl_options.versions tlsv1.2 restricts")
+	expect(t, "a plugin's web port has its own", map[string]string{program: "", now: "",
+		main: "web_mqtt.ssl.port = 15676\nweb_stomp.ssl.port = 15673\nweb_stomp.ssl.ip = 127.0.0.1\nssl_options.versions.1 = tlsv1.2\n" +
+			"web_mqtt.ssl.versions.1 = tlsv1.2\nweb_stomp.ssl.versions.1 = tlsv1.1\n"},
+		"web_mqtt.ssl.versions tlsv1.2 restricts", "web_stomp.ssl.versions tlsv1.1 local restricts")
 }

@@ -216,7 +216,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files. For the servers behind it, the same in `serversTransports` |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners and clusters; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
-| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
+| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `ssl.versions` of `management`, `web_mqtt`, `web_stomp` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
 | ejabberd | `c2s_protocol_options`, `s2s_protocol_options`, `c2s_ciphers`, `s2s_ciphers`, `protocol_options` and `ciphers` of its listeners |
 | Samba, as a domain controller | `tls priority` |
@@ -289,10 +289,10 @@ In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty also work.
   `force_pqc` still lets unencrypted connections in: `require_secure_transport = ON`
   stops them.
 - MySQL's second port, 33060 (the X Protocol), is open to every address unless
-  `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. If you do not
-  use that port, close it with `mysqlx = 0`.
+  `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. If unused,
+  close it with `mysqlx = 0`.
 - MySQL's settings made with the SQL command `SET PERSIST` win over `my.cnf`. Clavesight
-  reads them too, with root. Use `RESET PERSIST tls_version`, then restart.
+  reads them, with root. Use `RESET PERSIST tls_version`, then restart.
 - Settings for the servers behind a proxy count unless all are on this
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,

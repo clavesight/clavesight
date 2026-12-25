@@ -9,6 +9,7 @@ package servicesettings
 import (
 	"net"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
@@ -44,10 +45,7 @@ func readRabbitMQ(root string) []servicereport.Setting {
 			values[line.Word] = settingOf(line)
 		}
 	}
-	messages, local := rabbitListens(values, order, "listeners.ssl.")
-	page := values["management.ssl.port"]
-	pageAddress, pageBound := values["management.ssl.ip"]
-	pageLocal := pageBound && localOnly(pageAddress.Value)
+	messages, local := rabbitListens(values, order)
 	add := func(s servicereport.Setting, local bool) {
 		s.Service, s.Programs, s.LocalOnly = layout.Name, layout.Programs, local
 		found = append(found, s)
@@ -76,8 +74,15 @@ func readRabbitMQ(root string) []servicereport.Setting {
 		list(servicereport.RabbitVersions, local)
 		list(servicereport.RabbitGroups, local)
 	}
-	if page.Value != "" {
-		list(servicereport.RabbitPageVersions, pageLocal)
+	pages, pagesLocal := false, true
+	for _, page := range rabbitPages {
+		if values[page.name+".ssl.port"].Value == "" {
+			continue
+		}
+		address, bound := values[page.name+".ssl.ip"]
+		here := bound && localOnly(address.Value)
+		pages, pagesLocal = true, pagesLocal && here
+		list(page.versions, here)
 	}
 	library, version := erlangTLS(root)
 	value := "ssl " + version
@@ -86,20 +91,32 @@ func readRabbitMQ(root string) []servicereport.Setting {
 		lacks = true
 		value += ", with an OpenSSL older than 3.5"
 	}
-	if lacks && (messages || page.Value != "") {
+	if lacks && (messages || pages) {
 		// A page or port that others can reach is enough to count.
-		onlyLocal := (!messages || local) && (page.Value == "" || pageLocal)
+		onlyLocal := (!messages || local) && pagesLocal
 		add(servicereport.Setting{File: library, Name: servicereport.ErlangLibrary, Value: value, Default: true}, onlyLocal)
 	}
 	return found
 }
 
-// rabbitListens says whether TLS is on for a port ("listeners.ssl.default = 5671"),
-// and whether every such port takes connections from this machine only.
-func rabbitListens(values effective, order []string, prefix string) (on, local bool) {
+// rabbitPorts are how the settings start that switch TLS on for a port that follows
+// "ssl_options": the main one, and those of three plugins (tried 2026-12-25 with 4.4).
+var rabbitPorts = []string{"listeners.ssl.", "mqtt.listeners.ssl.", "stomp.listeners.ssl.", "stream.listeners.ssl."}
+
+// rabbitPages are the plugins with a web port, which have TLS versions of their own and
+// take none from "ssl_options" (tried as above).
+var rabbitPages = []struct{ name, versions string }{
+	{"management", servicereport.RabbitPageVersions},
+	{"web_mqtt", servicereport.RabbitWebMQTTVersions},
+	{"web_stomp", servicereport.RabbitWebSTOMPVersions},
+}
+
+// rabbitListens says whether TLS is on for a port of rabbitPorts ("listeners.ssl.default =
+// 5671"), and whether every such port takes connections from this machine only.
+func rabbitListens(values effective, order []string) (on, local bool) {
 	local = true
 	for _, word := range order {
-		if !strings.HasPrefix(word, prefix) {
+		if !slices.ContainsFunc(rabbitPorts, func(prefix string) bool { return strings.HasPrefix(word, prefix) }) {
 			continue
 		}
 		on = true

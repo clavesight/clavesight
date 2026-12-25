@@ -30,6 +30,36 @@ func TestPriority(t *testing.T) {
 	}
 }
 
+// The groups are as gnutls-cli --list of 3.8.14 answered, and the rest as gnutls-serv did,
+// but for DHE: it refused that, having no numbers for it, which a program can give.
+func TestOnlyMLKEM(t *testing.T) {
+	const kem = "NORMAL:-GROUP-ALL:+GROUP-X25519-MLKEM768"
+	for value, want := range map[string][2]bool{
+		kem:                                    {true, false},
+		kem + ":-VERS-ALL:+VERS-TLS1.3":        {true, true},
+		kem + ":-RSA":                          {true, false}, // DHE
+		kem + ":-RSA:-DHE-RSA":                 {true, true},
+		kem + ":-KX-ALL:+ECDHE-RSA":            {true, true},
+		kem + ":-KX-ALL:+ECDHE-RSA:+ECDHE-PSK": {true, true},
+		kem + ":-KX-ALL:+ECDHE-RSA:+ANON-DH":   {true, false},
+		kem + ":-VERS-TLS1.3":                  {false, false},
+		kem + ":+SECURE192":                    {false, false},
+		kem + ":+CURVE-X25519":                 {false, false},
+		kem + ":+GROUP-SECP384R1-MLKEM1024":    {true, false},
+		kem + ":+NO-SUCH":                      {false, false},
+		"NORMAL:+GROUP-X25519-MLKEM768":        {false, false},
+		"NORMAL:-CURVE-ALL":                    {false, false},
+		"@SYSTEM":                              {false, false},
+		"":                                     {false, false},
+		"none:+vers-tls1.3:+aead:+aes-256-gcm:+sign-all:+group-x25519-mlkem768":                         {true, true},
+		"NONE:+VERS-TLS1.2:+VERS-TLS1.3:+AEAD:+AES-256-GCM:+SIGN-ALL:+ECDHE-RSA:+GROUP-X25519-MLKEM768": {true, true},
+	} {
+		if groups, everything := OnlyMLKEM(value); groups != want[0] || everything != want[1] {
+			t.Errorf("%q: groups %v, everything %v", value, groups, everything)
+		}
+	}
+}
+
 // As gnutls-serv of 3.8.14 answered, on Fedora (first) and on Arch, but for those
 // marked so. "" is a file that lets it offer a post-quantum key exchange.
 func TestFile(t *testing.T) {

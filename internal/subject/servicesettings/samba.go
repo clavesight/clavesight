@@ -33,7 +33,19 @@ var samba = service{
 		}
 		return "", ""
 	},
+	remark:   priorityRemark,
 	versions: func(s servicereport.Setting) []string { return priorityVersions(s.Value) },
+}
+
+// priorityRemark is the remark (see service) for a GnuTLS priority string with ML-KEM alone.
+func priorityRemark(s servicereport.Setting, _ []servicereport.Setting) (text string, only bool) {
+	switch groups, everything := gnutlsrules.OnlyMLKEM(s.Value); {
+	case everything:
+		return onlyPostQuantum, true
+	case groups:
+		return onlyInTLS13, false
+	}
+	return "", false
 }
 
 // priorityVersions are the versions that a GnuTLS priority string switches on by name.

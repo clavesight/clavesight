@@ -19,6 +19,12 @@ import (
 var exim = service{
 	names:       []string{servicereport.Exim},
 	restriction: eximRestriction,
+	remark: func(s servicereport.Setting, all []servicereport.Setting) (text string, only bool) {
+		if isEximPriority(s) {
+			return priorityRemark(s, all)
+		}
+		return "", false // with OpenSSL it cannot be given ML-KEM by name
+	},
 	ciphers: func(s servicereport.Setting) string {
 		if eximUnjudged(s.Value) {
 			return ""
