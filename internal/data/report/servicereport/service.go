@@ -80,6 +80,12 @@ type Setting struct {
 	// LocalOnly says the setting is for connections within this machine only: those
 	// the service takes, or, for a setting of HAProxy's servers, those it makes.
 	LocalOnly bool `json:"local_only"`
+	// Ports are those the setting is used on, where that was worked out (the sites of
+	// nginx and Apache). Empty: not known, or see Unused.
+	Ports []int `json:"ports"`
+	// Unused says why the setting has no effect (UnusedNoTLS and so on), "" if it has
+	// or may have one.
+	Unused string `json:"unused,omitempty"`
 	// Container names the running container the service is in ("Docker
 	// container web"), "" for the machine's own. File is then the container's.
 	Container string `json:"container,omitempty"`

@@ -62,8 +62,11 @@ type Restriction struct {
 }
 
 // Counts says whether it counts against the machine: a service that takes
-// local connections only has no traffic that can be recorded on the way.
-func (r Restriction) Counts() bool { return !r.Setting.LocalOnly }
+// local connections only has no traffic that can be recorded on the way, and a
+// setting that is not used holds nothing back.
+func (r Restriction) Counts() bool { return counts(r.Setting) }
+
+func counts(s servicereport.Setting) bool { return !s.LocalOnly && s.Unused == "" }
 
 // Restrictions lists the settings in the report that rule it out. Which
 // server or virtual host block wins is not worked out: each counts.

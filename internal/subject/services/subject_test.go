@@ -109,6 +109,28 @@ func TestSettingLinesProgramInFolder(t *testing.T) {
 
 // A site that answered differently is a part of its own, named for the site;
 // a port without other sites gives the one part it always did.
+// A service's cause names the settings of its own port, and those whose port is not known.
+func TestSettingLinesPort(t *testing.T) {
+	setting := func(line int, ports ...int) servicereport.Setting {
+		return servicereport.Setting{Service: servicereport.Nginx, Programs: []string{"nginx"}, File: "/f", Line: line,
+			Name: "ssl_ecdh_curve", Value: "P-256", Ports: ports}
+	}
+	service := servicereport.Service{Port: 443, Programs: []string{"nginx"}}
+	for name, test := range map[string]struct {
+		settings  []servicereport.Setting
+		has, less string
+	}{
+		"its own port":   {[]servicereport.Setting{setting(1, 443, 8443), setting(2, 8444)}, ": `ssl_ecdh_curve` at /f line 1", "line 2"},
+		"one not known":  {[]servicereport.Setting{setting(1, 443), setting(3)}, " (some may belong to its other ports): `ssl_ecdh_curve` at /f line 1", "line 2"},
+		"all for others": {[]servicereport.Setting{setting(2, 8444)}, "", "line"},
+	} {
+		got := settingLines(&hostreport.Report{ServiceSettings: test.settings}, service)
+		if !strings.HasPrefix(got, test.has) || strings.Contains(got, test.less) {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
 func TestConcludeSites(t *testing.T) {
 	plain := &tlsreport.Report{}
 	service := servicereport.Service{Port: 443, Programs: []string{"nginx"}, TLS: plain}

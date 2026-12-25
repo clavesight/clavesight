@@ -144,7 +144,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			// The libraries and settings compared are the machine's own.
 			// Only a Traefik's settings are read there.
 			if lines := settingLines(report, s.service); lines != "" {
-				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
+				why += ". Settings of this program that rule ML-KEM out" + lines
 			} else {
 				why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared" + tlsOptionHint(s.service)
 			}
@@ -152,7 +152,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			why += ". " + cause(report, s.service, parts)
 			if lines := settingLines(report, s.service); lines != "" {
 				// A setting stops it, whether or not the library can do it.
-				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
+				why += ". Settings of this program that rule ML-KEM out" + lines
 			}
 		}
 		found = append(found, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: title(s), PostQuantum: answer.Answer, Why: why,
@@ -235,18 +235,27 @@ func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
 }
 
 // settingLines names the settings of the service's programs that rule
-// post-quantum key exchange out. Which server or virtual host block belongs
-// to the port is not worked out, so all of them are named.
+// post-quantum key exchange out, as the end of a sentence. One that is known to be for
+// other ports is left out, and it says so if that is not known of all.
 func settingLines(report *hostreport.Report, s servicereport.Service) string {
-	lines := []string{}
+	lines, unsure := []string{}, ""
 	for _, r := range servicesettings.Restrictions(report) {
 		// A layout may give a program with its folder ("postfix/master");
 		// a running one is named by its file alone.
+		if len(r.Setting.Ports) > 0 && !slices.Contains(r.Setting.Ports, s.Port) {
+			continue
+		}
 		if r.Counts() && r.Setting.Container == s.Container && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, path.Base(p)) }) {
 			lines = append(lines, servicesettings.SettingName(r.Setting)+" at "+servicesettings.Where(r.Setting)+": to fix, "+r.Fix)
+			if len(r.Setting.Ports) == 0 {
+				unsure = " (some may belong to its other ports)"
+			}
 		}
 	}
-	return strings.Join(lines, "; ")
+	if len(lines) == 0 {
+		return ""
+	}
+	return unsure + ": " + strings.Join(lines, "; ")
 }
 
 // librariesOf are the parts for the TLS libraries a service's programs have

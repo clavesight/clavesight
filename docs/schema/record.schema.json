@@ -5498,6 +5498,13 @@
           "description": "The setting's name, in lower case.",
           "type": "string"
         },
+        "ports": {
+          "description": "The ports the setting is used on, worked out for nginx's and Apache's sites; empty if not known, or if unused is there.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "programs": {
           "description": "The names of its programs.",
           "items": {
@@ -5507,6 +5514,15 @@
         },
         "service": {
           "description": "The service, such as \"nginx\".",
+          "type": "string"
+        },
+        "unused": {
+          "description": "Why the setting has no effect; absent if it has or may have one.",
+          "examples": [
+            "no TLS",
+            "another site decides",
+            "replaced"
+          ],
           "type": "string"
         },
         "value": {
@@ -5524,6 +5540,7 @@
         "line",
         "local_only",
         "name",
+        "ports",
         "programs",
         "service",
         "value"
