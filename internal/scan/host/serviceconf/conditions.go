@@ -1,31 +1,44 @@
 package serviceconf
 
-// The parts of a file that count only if a name is defined: ProFTPD's <IfDefine TLS>. A
-// part that is switched off is passed over, or the scan would warn about certificate files
-// that the server has no use for. (Red Hat's proftpd.conf has such a part for TLS.)
+// The parts of a file that count only if a name is defined: "<IfDefine TLS>" of Apache and
+// ProFTPD. A part that is switched off is passed over, or the scan would warn about
+// certificate files that the server has no use for. (Red Hat's proftpd.conf has such a part
+// for TLS.)
 //
 // A name is defined by a "Define" line before the part, or by "-D" where the service is
-// started. That is known only from the file that a distribution keeps the options in.
-// Where something is not known the part counts, as it did before.
+// started. That is known only of one that systemd starts as the distribution has it. Where
+// something is not known the part counts.
 //
-// Tried 2026-12-25 with ProFTPD 1.3.9f: names have capitals, "!" turns the condition
-// round, an included file's names count from there on, and "Define A B" defines A.
+// Tried 2026-12-25 with Apache 2.4.63 and 2.4.66 and ProFTPD 1.3.9f, which agree: names have
+// capitals, "!" turns the condition round, a line in an included file or a virtual host
+// counts from there on, and "Define A B" defines A. Apache has "UnDefine" too, which also
+// takes back a "-D".
 
 import (
+	"errors"
+	"io/fs"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
-// Conditions says how a service's names are defined outside its configuration.
-type Conditions struct {
-	// Options are the files that hold the options it is started with, as
-	// "VARIABLE=..." lines, and Variables the names of the variables.
-	Options   []string
-	Variables []string
-	// Units are what an administrator starts it with in another way. If one is there,
-	// the options are not known.
-	Units []string
+// Start says how a distribution starts a service, and so where its "-D" options are.
+type Start struct {
+	Unit string // of systemd, without ".service"
+	// Also are other names that the unit can have. Changes made under those count too.
+	Also []string
+	// Program is what the unit starts, without its folder. Another distribution's unit of
+	// the same name can start something else: Ubuntu's httpd.service is a link to its
+	// apache2.service, and SUSE's apache2.service has a script of its own.
+	Program string
+	// Options are files with "VARIABLE=..." lines, each read if the unit names it.
+	Options []string
+	// Sourced is a file that a script reads which the unit starts, "" for none. Without
+	// the file this is not the start that is meant here.
+	Sourced   string
+	Variables []string // the names of the variables with the options
 }
 
 // defined says whether a name is defined, or that nobody knows.
@@ -44,30 +57,102 @@ type conditions struct {
 	others defined
 }
 
-// newConditions reads what is defined outside the configuration.
-func newConditions(root string, layout Conditions) *conditions {
-	c := &conditions{names: map[string]defined{}, others: maybe}
-	for _, unit := range layout.Units {
-		if len(rootfs.Glob(root, unit)) > 0 {
-			return c
+// newConditions reads what is defined outside a configuration, whose main file is given.
+func newConditions(root, main string, starts []Start) *conditions {
+	// A copy that was built by hand has its files elsewhere, and is started in another way.
+	if strings.HasPrefix(main, "/etc/") && bootedWithSystemd(root) {
+		for _, start := range starts {
+			if names, known := start.defines(root); known {
+				c := &conditions{names: map[string]defined{}, others: no}
+				for _, name := range names {
+					c.names[name] = yes
+				}
+				if start.Sourced != "" {
+					c.names["FOREGROUND"] = maybe // Debian's script adds it in some cases
+				}
+				return c
+			}
 		}
 	}
-	for _, file := range layout.Options {
+	return &conditions{names: map[string]defined{}, others: maybe}
+}
+
+// bootedWithSystemd says whether systemd starts the services, as sd_booted(3) tells it. In
+// most containers it does not, though the unit and the options can be there with the
+// package: whoever starts the container gives the options.
+func bootedWithSystemd(root string) bool {
+	info, err := rootfs.Stat(root, "/run/systemd/system")
+	return err == nil && info.IsDir()
+}
+
+// defines gives the names that the service is started with. known is false if it is not
+// started like this, or not all of it can be told.
+func (s Start) defines(root string) (names []string, known bool) {
+	unit := ""
+	for _, folder := range []string{"/usr/lib/systemd/system/", "/lib/systemd/system/"} {
+		if data, err := rootfs.ReadFile(root, folder+s.Unit+".service", maxFile); err == nil && data != nil {
+			unit = string(data)
+			break
+		}
+	}
+	if unit == "" || s.changed(root) {
+		return nil, false
+	}
+	starts := false
+	for line := range strings.Lines(unit) {
+		key, value, _ := strings.Cut(line, "=")
+		switch strings.TrimSpace(key) {
+		case "ExecStart":
+			command := strings.Fields(value)
+			if starts || len(command) == 0 || path.Base(command[0]) != s.Program {
+				return nil, false
+			}
+			starts = true
+			names = append(names, definedBy(command[1:])...)
+		case "Environment":
+			if strings.Contains(value, "-D") {
+				return nil, false
+			}
+		}
+	}
+	if !starts {
+		return nil, false
+	}
+	files := slices.DeleteFunc(slices.Clone(s.Options), func(file string) bool { return !strings.Contains(unit, file) })
+	if s.Sourced != "" {
+		files = append(files, s.Sourced)
+	}
+	for _, file := range files {
 		data, err := rootfs.ReadFile(root, file, maxFile)
-		if err != nil || data == nil {
-			continue
+		if errors.Is(err, fs.ErrNotExist) && file != s.Sourced {
+			continue // it need not be there
 		}
-		options, plain := variableIn(string(data), layout.Variables)
-		if !plain {
-			return c
+		options, plain := variableIn(string(data), s.Variables)
+		if err != nil || data == nil || !plain { // there is no data if it is too large
+			return nil, false
 		}
-		for _, name := range definedBy(strings.Fields(options)) {
-			c.names[name] = yes
-		}
-		c.others = no
-		return c
+		names = append(names, definedBy(strings.Fields(options))...)
 	}
-	return c
+	return names, true
+}
+
+// changed says whether the administrator has changed how the unit starts the service. A
+// change of something else, such as a limit, does not matter.
+func (s Start) changed(root string) bool {
+	files := []string{}
+	for _, folder := range []string{"/etc/systemd/system/", "/run/systemd/system/"} {
+		for _, name := range append([]string{s.Unit}, s.Also...) {
+			files = append(files, rootfs.Glob(root, folder+name+".service")...)
+			files = append(files, rootfs.Glob(root, folder+name+".service.d/*.conf")...)
+		}
+	}
+	for _, file := range files {
+		data, err := rootfs.ReadFile(root, file, maxFile)
+		if err != nil || strings.Contains(string(data), "Exec") || strings.Contains(string(data), "Environment") {
+			return true
+		}
+	}
+	return false
 }
 
 // variableIn gives the value of a variable in a file of "NAME=value" lines, the last one if
@@ -130,40 +215,72 @@ func (p parts) state() defined {
 	return state
 }
 
-const (
-	ifDefine = "ifdefine"
-	ifModule = "ifmodule" // which modules there are is not known
-)
+// conditionTag gives the name of a tag with a condition, "" for another. Only <IfDefine>'s is
+// worked out: which modules there are (<IfModule>) is not known, and so on. What a <Macro>
+// holds counts where it is used.
+func conditionTag(word string) string {
+	tag := strings.Trim(word, "</>")
+	if strings.HasPrefix(word, "<") && (strings.HasPrefix(tag, "if") || tag == "macro") {
+		return tag
+	}
+	return ""
+}
 
 // follow looks at one setting. It says whether to pass it over, because it is in a part that
-// is switched off.
+// is switched off. The tags of such a part itself are not passed over.
 func (c *conditions) follow(open *parts, word string, values []string) (skip bool) {
-	before := open.state()
-	switch tag := strings.Trim(word, "</>"); {
-	case tag != ifDefine && tag != ifModule:
-	case strings.HasPrefix(word, "</"):
-		for i := len(*open) - 1; i >= 0; i-- { // one that is not open closes nothing
-			if (*open)[i].tag == tag {
-				*open = (*open)[:i]
-				break
+	state := open.state()
+	if tag := conditionTag(word); tag != "" {
+		if strings.HasPrefix(word, "</") {
+			for i := len(*open) - 1; i >= 0; i-- { // one that is not open closes nothing
+				if (*open)[i].tag == tag {
+					*open = (*open)[:i]
+					break
+				}
 			}
+			return open.state() == no
 		}
-		return before == no
-	case strings.HasPrefix(word, "<") && len(*open) < maxBlockDepth:
-		on := maybe
-		if tag == ifDefine {
-			on = c.holds(strings.Join(values, " "))
+		if len(*open) < maxBlockDepth {
+			on := maybe
+			if tag == "ifdefine" {
+				on = c.holds(strings.Join(values, " "))
+			}
+			*open = append(*open, part{tag: tag, on: on})
 		}
-		*open = append(*open, part{tag: tag, on: on})
-		return before == no
+		return state == no
 	}
-	if before == no {
-		return true
+	if state != no && len(values) > 0 {
+		switch word {
+		case "define":
+			c.define(values[0], state)
+		case "undefine":
+			c.undefine(values[0], state)
+		}
 	}
-	if word == "define" && len(values) > 0 && before > c.is(values[0]) {
-		c.names[values[0]] = before
+	return state == no
+}
+
+// define takes in a "Define" line, which is in a part of this state.
+func (c *conditions) define(name string, state defined) {
+	if strings.Contains(name, "$") { // it can be any name
+		c.others = max(c.others, maybe)
+		for known, is := range c.names {
+			c.names[known] = max(is, maybe)
+		}
+		return
 	}
-	return false
+	c.names[name] = max(c.is(name), state)
+}
+
+// undefine takes in an "UnDefine" line, likewise.
+func (c *conditions) undefine(name string, state defined) {
+	if strings.Contains(name, "$") {
+		for known, is := range c.names {
+			c.names[known] = min(is, maybe)
+		}
+		return
+	}
+	c.names[name] = min(c.is(name), yes-state)
 }
 
 // is says whether a name is defined.
@@ -178,7 +295,7 @@ func (c *conditions) is(name string) defined {
 func (c *conditions) holds(condition string) defined {
 	condition = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(condition), ">"))
 	name, not := strings.CutPrefix(strings.Trim(condition, `"'`), "!")
-	if name = strings.Trim(name, `"' `); name == "" {
+	if name = strings.Trim(name, `"' `); name == "" || strings.Contains(name, "$") {
 		return maybe
 	}
 	if not {
