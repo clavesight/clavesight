@@ -14,12 +14,13 @@ import "strings"
 // The values are the texts in the order written, without the signs between
 // them: the last setting above has "Groups", "P-256", "MinProtocol" and
 // "TLSv1.2". A condition (`$SERVER["socket"] == ":443" {`) is a setting too,
-// and what is inside its braces is read like the rest. vars holds the
-// variables, from one file to the next.
+// and gives its name and values to the block of the settings inside its braces.
+// vars holds the variables, from one file to the next.
 func lighttpdSettings(text string, vars map[string]string) []setting {
 	settings := []setting{}
 	var current *setting
 	number, depth, join := 1, 0, false
+	var block *Block
 	end := func() {
 		if current != nil {
 			if name, is := strings.CutPrefix(current.word, "var."); is && len(current.values) == 1 {
@@ -62,8 +63,17 @@ func lighttpdSettings(text string, vars map[string]string) []setting {
 			add(value)
 			number += strings.Count(value, "\n")
 			i += close + 2
-		case c == '{' || c == '}':
+		case c == '{':
+			opened := &Block{Parent: block}
+			if current != nil {
+				opened.Name, opened.Args = current.word, current.values
+			}
 			end()
+			block = opened
+			i++
+		case c == '}':
+			end()
+			block = parentOrSame(block)
 			i++
 		case c == '(':
 			depth++
@@ -75,6 +85,9 @@ func lighttpdSettings(text string, vars map[string]string) []setting {
 			join = true
 			i++
 		case lighttpdSign(c):
+			if c == '+' && current != nil && len(current.values) == 0 { // the "+=" of a setting
+				current.adds = true
+			}
 			i++
 		default:
 			start := i
@@ -89,7 +102,10 @@ func lighttpdSettings(text string, vars map[string]string) []setting {
 			}
 			word := text[start:i]
 			if current == nil {
-				current = &setting{word: strings.ToLower(word), number: number}
+				if word == "else" { // it stands before the next condition
+					continue
+				}
+				current = &setting{word: strings.ToLower(word), number: number, table: block}
 				continue
 			}
 			if value, known := vars[strings.ToLower(strings.TrimPrefix(word, "var."))]; known {

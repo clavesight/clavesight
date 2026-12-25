@@ -48,15 +48,15 @@ func readNginx(root string) []servicereport.Setting {
 	return found
 }
 
-// nginxPlace is webServer.place for nginx.
+// nginxPlace is webServer.place for nginx, whose http, stream and mail sections each have
+// settings and servers of their own.
 func nginxPlace(block *serviceconf.Block) (site *serviceconf.Block, conditional, known bool) {
-	switch {
-	case block == nil || block.Parent == nil:
-		return nil, false, block != nil && block.Name == "http"
-	case block.Name == "server" && block.Parent.Name == "http":
-		return block, false, true
+	section := block
+	if block != nil && block.Name == "server" {
+		section = block.Parent
 	}
-	return nil, false, false // the stream and mail sections, which were not tried
+	known = section != nil && section.Parent == nil && slices.Contains([]string{"http", "stream", "mail"}, section.Name)
+	return block, false, known
 }
 
 // withoutProtocols says whether there is TLS with no ssl_protocols line for it, and on

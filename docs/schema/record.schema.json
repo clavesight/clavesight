@@ -5499,7 +5499,7 @@
           "type": "string"
         },
         "ports": {
-          "description": "The ports the setting is used on, worked out for nginx's and Apache's sites; empty if not known, or if unused is there.",
+          "description": "The ports the setting is used on, worked out for nginx, Apache, HAProxy, Caddy and lighttpd; empty if not known, or if unused is there.",
           "items": {
             "type": "integer"
           },
@@ -5521,7 +5521,9 @@
           "examples": [
             "no TLS",
             "another site decides",
-            "replaced"
+            "replaced",
+            "not imported",
+            "ignored there"
           ],
           "type": "string"
         },

@@ -101,6 +101,10 @@ func whyUnused(s servicereport.Setting) string {
 		return "several sites share the port, and " + s.Service + " takes this setting from the first (default) one only"
 	case servicereport.UnusedReplaced:
 		return "other settings take its place"
+	case servicereport.UnusedNotImported:
+		return "it is in a piece that no site imports"
+	case servicereport.UnusedPlace:
+		return s.Service + " ignores this setting there"
 	}
 	return s.Unused
 }

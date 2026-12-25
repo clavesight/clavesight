@@ -190,6 +190,10 @@ Whether that Erlang was built with ML-KEM is read from its `crypto` library.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no
 ML-KEM, and counts for a domain controller only: a file server does not use TLS.
 
+For nginx, Apache, HAProxy, Caddy and lighttpd, each setting is followed to the ports that
+use it, by the rules the real programs were seen to keep. One that no port uses is shown with
+the reason, and does not count. One in a place that is not understood does count.
+
 A list of cipher suites is worked out by OpenSSL's rules, from a table of the suites of
 OpenSSL 1.1.1 to 3.5, and the policy is asked about each as a fallback beside TLS 1.3. The
 security level counts (`@SECLEVEL`, or 1 if the list has none), so suites with no

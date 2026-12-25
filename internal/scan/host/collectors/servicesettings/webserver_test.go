@@ -77,11 +77,36 @@ func TestNginxPorts(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", name, got, test.want)
 		}
 	}
-	root := t.TempDir()
-	write(t, root, "/usr/sbin/nginx", current)
-	write(t, root, "/etc/nginx/nginx.conf", "http { "+a+"} }\nstream { "+curve+" server { listen 993 ssl; "+other+" } }\n")
-	if got, want := used(read(root)), []string{"P-256: not known", "X25519: not known"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("stream: got %q, want %q", got, want)
+}
+
+// The stream and mail sections of nginx have settings and servers of their own. Seen with
+// nginx 1.27 and 1.29, but for those marked so.
+func TestNginxSections(t *testing.T) {
+	t.Parallel()
+	const web = "http { server { listen 443 ssl; } }\n"
+	const curve, other, server = "ssl_ecdh_curve P-256;", "ssl_ecdh_curve X25519;", " server { listen 993 ssl; "
+	for name, test := range map[string]struct {
+		config string
+		want   []string
+	}{
+		"for all of the stream section": {web + "stream { " + curve + server + "} }", []string{"P-256:993"}},
+		"replaced there":                {web + "stream { " + curve + server + other + "} }", []string{"P-256: replaced", "X25519:993"}},
+		"the web sites' are not its":    {"http { " + curve + " server { listen 443 ssl; } } stream {" + server + "} }", []string{"P-256:443"}},
+		"two servers on a port": {"stream { server { listen 993 ssl; server_name a; }" + server + curve + "} }",
+			[]string{"P-256: another site decides"}},
+		"mail":                {web + "mail { " + curve + server + "} }", []string{"P-256:993"}},
+		"mail, replaced":      {"mail { " + curve + server + other + "} }", []string{"P-256: replaced", "X25519:993"}},
+		"mail, once asked":    {"mail { server { listen 143; starttls on; " + curve + "} server { listen 110; " + other + "} }", []string{"P-256:143", "X25519: no TLS"}},
+		"mail, asked for all": {"mail { starttls only; " + curve + " server { listen 143; } }", []string{"P-256:143"}},
+		// Not tried.
+		"no servers": {web + "stream { " + curve + " }", []string{"P-256: not known"}},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/sbin/nginx", "nginx/1.31.11\x00")
+		write(t, root, "/etc/nginx/nginx.conf", test.config)
+		if got := used(read(root)); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s: got %q, want %q", name, got, test.want)
+		}
 	}
 }
 

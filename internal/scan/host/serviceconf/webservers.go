@@ -55,27 +55,34 @@ type nginxListener struct {
 	tls, first bool
 }
 
-// NginxServers gives the servers of nginx's http section. A server also takes TLS on
-// an address where another server's listen line says "ssl" (tried with nginx 1.30), or,
+// NginxServers gives the servers of nginx's http, stream and mail sections. A server also
+// takes TLS on an address where another server's listen line says "ssl" (tried with nginx 1.30), or,
 // before 1.25.1, with "ssl on;". The first of a group is the one marked
-// "default_server", or else the first in the file (tried with nginx 1.31).
+// "default_server", or else the first in the file (tried with nginx 1.31; the stream
+// section is the same). A mail server also takes TLS on a plain port, once the client asks
+// ("starttls on;" or "only").
 func NginxServers(lines []PlacedLine) []WebServer {
 	type server struct {
 		WebServer
 		listeners []nginxListener
-		ssl       bool // "ssl on;"
+		ssl       bool // "ssl on;" or "starttls on;"
 	}
 	servers, order := map[*Block]*server{}, []*server{}
 	tls := map[string]bool{}      // the groups that some server has TLS on
 	first := map[string]*server{} // the first server of each group
 	marked := map[string]bool{}   // the groups with one that is marked so
-	httpSSL := false              // "ssl on;" for every server
+	forAll := map[*Block]bool{}   // the sections with TLS on for every server
 	for _, line := range lines {
-		on := line.Word == "ssl" && len(line.Values) > 0 && line.Values[0] == "on"
-		if line.Block != nil && line.Block.Name == "http" {
-			httpSSL = httpSSL || on
+		on := false
+		if len(line.Values) > 0 {
+			value := line.Values[0]
+			on = line.Word == "ssl" && value == "on" ||
+				line.Word == "starttls" && (value == "on" || value == "only") && line.Block.Enclosing("mail") != nil
 		}
-		if !isNginxSite(line.Block) {
+		if isNginxSection(line.Block) {
+			forAll[line.Block] = forAll[line.Block] || on
+		}
+		if !isNginxServer(line.Block) {
 			continue
 		}
 		s := servers[line.Block]
@@ -85,8 +92,8 @@ func NginxServers(lines []PlacedLine) []WebServer {
 			order = append(order, s)
 		}
 		switch line.Word {
-		case "ssl":
-			s.ssl = on
+		case "ssl", "starttls":
+			s.ssl = s.ssl || on
 		case "server_name":
 			s.Names = append(s.Names, line.Values...)
 		case "listen":
@@ -107,7 +114,7 @@ func NginxServers(lines []PlacedLine) []WebServer {
 	found := []WebServer{}
 	for _, s := range order {
 		for _, l := range s.listeners {
-			if tls[l.group()] || s.ssl || httpSSL {
+			if tls[l.group()] || s.ssl || forAll[s.Block.Parent] {
 				l.Default = first[l.group()] == s
 				s.Addresses = append(s.Addresses, l.WebAddress)
 			}
@@ -117,10 +124,19 @@ func NginxServers(lines []PlacedLine) []WebServer {
 	return found
 }
 
-// isNginxSite says whether a block is a web site: a server in the http
-// section, not the stream or mail ones.
-func isNginxSite(block *Block) bool {
-	return block != nil && block.Name == "server" && block.Parent != nil && block.Parent.Name == "http"
+// isNginxSection says whether a block is one of nginx's sections that hold servers.
+func isNginxSection(block *Block) bool {
+	return block != nil && block.Parent == nil && slices.Contains([]string{"http", "stream", "mail"}, block.Name)
+}
+
+// isNginxServer says whether a block is a server in one of them.
+func isNginxServer(block *Block) bool {
+	return block != nil && block.Name == "server" && isNginxSection(block.Parent)
+}
+
+// nginxWeb gives the web servers among nginx's: those of the http section.
+func nginxWeb(servers []WebServer) []WebServer {
+	return slices.DeleteFunc(servers, func(s WebServer) bool { return s.Block.Parent.Name != "http" })
 }
 
 // nginxListen reads a listen line's values ("443 ssl http2", "[::]:8443 ssl",
