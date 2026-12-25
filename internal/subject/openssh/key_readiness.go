@@ -59,7 +59,7 @@ func (Server) Conclude(report *hostreport.Report, before []hostreport.PQPart) []
 		login.Item, login.What = loginKeysItem, "SSH server "+loginKeysItem+" ("+server.Path+")"
 		login.PostQuantum, login.Why = loginKeysAnswer(report.Trust, server, installed.version)
 		parts = append(parts, host)
-		if !server.RefusesLoginKeys() {
+		if server.LoginKeysRefusedBy() == "" {
 			parts = append(parts, login)
 		}
 	}

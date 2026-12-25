@@ -4946,6 +4946,18 @@
     "opensshreport.Server": {
       "description": "An SSH server's settings.",
       "properties": {
+        "authentication_methods": {
+          "description": "How people must prove who they are (AuthenticationMethods) as written; absent if it is not set, which means any way, or if a file could not be read.",
+          "type": "string"
+        },
+        "authentication_methods_for_some": {
+          "description": "Whether a Match block lets some connections use a login key, or may.",
+          "type": "boolean"
+        },
+        "authentication_methods_set_in": {
+          "description": "The file that says so.",
+          "type": "string"
+        },
         "authorized_keys": {
           "anyOf": [
             {
@@ -5112,6 +5124,7 @@
         }
       },
       "required": [
+        "authentication_methods_for_some",
         "authorized_keys",
         "ciphers",
         "files",

@@ -32,3 +32,32 @@ func TestPubkeyAuthentication(t *testing.T) {
 		}
 	}
 }
+
+// TestAuthenticationMethods: as "sshd -T" and "sshd -T -C" answer (OpenSSH 10.2).
+func TestAuthenticationMethods(t *testing.T) {
+	const main = "/etc/ssh/sshd_config"
+	for text, want := range map[string]struct {
+		value   string
+		forSome bool
+	}{
+		"Port 22\n": {"", false},
+		"AuthenticationMethods password # publickey":                                      {"password", false},
+		"authenticationmethods=password\nAuthenticationMethods publickey\n":               {"password", false},
+		"AuthenticationMethods any\nAuthenticationMethods password\n":                     {"any", false},
+		"AuthenticationMethods password\nMatch User a\nAuthenticationMethods publickey\n": {"password", true},
+		"AuthenticationMethods password\nMatch User a\nAuthenticationMethods any\n":       {"password", true},
+		"AuthenticationMethods password\nMatch User a\nAuthenticationMethods hostbased\n": {"password", false},
+		"AuthenticationMethods password\nMatch User a\nInclude other\n":                   {"password", true},
+	} {
+		root := t.TempDir()
+		write(t, root, main, text)
+		c := ReadSSHDConfig(root, main)
+		file := ""
+		if want.value != "" {
+			file = main
+		}
+		if c.AuthenticationMethods != want.value || c.AuthenticationMethodsForSome != want.forSome || c.AuthenticationMethodsFile != file {
+			t.Errorf("%q: %q in %q, for some %v", text, c.AuthenticationMethods, c.AuthenticationMethodsFile, c.AuthenticationMethodsForSome)
+		}
+	}
+}

@@ -358,7 +358,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *ho
 		}
 		rows = append(rows, loginKeyRows(server)...)
 		lists := signatureLists
-		if server.RefusesLoginKeys() {
+		if server.LoginKeysRefusedBy() != "" {
 			lists = []string{hostKeyList} // the others are about login keys
 		}
 		rows = append(rows, signatureRows(server.SignatureSettings, "`Match`")...)
@@ -413,8 +413,8 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *ho
 		if len(server.UserCAKeys) > 0 {
 			d.Subheading(partTitle(report, server, "Trusted user certificate authorities (TrustedUserCAKeys)"))
 			layout.AuthorityKeys(d, "", server.UserCAKeys, v, opensshreport.PartUserCA)
-			if server.RefusesLoginKeys() {
-				d.NoteAt(4, "Certificates signed by these keys are not accepted, because `PubkeyAuthentication` is \"no\".")
+			if setting := server.LoginKeysRefusedBy(); setting != "" {
+				d.NoteAt(4, "Certificates signed by these keys are not accepted, because of "+setting+".")
 			}
 			drawRefusedAuthorities(d, server.SignatureSettings, server.Version, server.UserCAKeys)
 		}
@@ -475,12 +475,13 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server ope
 		return
 	}
 	title := "Keys that can log in (authorized keys)"
-	if server.RefusesLoginKeys() {
+	refusedBy := server.LoginKeysRefusedBy()
+	if refusedBy != "" {
 		title = "Authorized keys, not accepted"
 	}
 	d.Subheading(partTitle(report, server, title))
-	if server.RefusesLoginKeys() {
-		d.NoteAt(4, "The server does not let anybody log in with a key, because `PubkeyAuthentication` is \"no\". These keys would work again if that were changed.")
+	if refusedBy != "" {
+		d.NoteAt(4, "The server does not let anybody log in with a key, because of "+refusedBy+". These keys would work again if that were changed.")
 	}
 	d.Line(4, wording.Count(a.Keys, "key")+" for "+wording.Count(a.Users, "user")+". Files: "+a.Files+".")
 	// What the tables below leave out, said before them.

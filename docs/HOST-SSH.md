@@ -115,8 +115,12 @@ none. The client's lists, in `ssh_config`, are read in the same way.
 
 #### Servers that refuse every login key
 
-With `PubkeyAuthentication no`, nobody can log in with a key. The report says so, and
-login keys then have no part in the machine's answer, as there is no key to judge. The
+Nobody can log in with a key if `sshd_config` has either of these:
+
+- `PubkeyAuthentication no`
+- `AuthenticationMethods` with no `publickey` in it, such as `AuthenticationMethods password`
+
+The report says so, and login keys then have no part in the machine's answer, as there is no key to judge. The
 server's key exchange and host keys still count, because every connection uses them.
 
 Keys in `authorized_keys` are still listed and judged, marked "not accepted", because

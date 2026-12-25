@@ -62,7 +62,8 @@ func sshMachine() *hostreport.Report {
 					{User: "bob", File: "/home/bob/.ssh/authorized_keys", Lines: []int{2}, Key: "Ed25519", Algorithm: "Ed25519"}},
 				Authorities: []opensshreport.AuthorizedAuthority{{User: "bob", File: "/home/bob/.ssh/authorized_keys", Line: 3, Key: "Ed25519", Algorithm: "Ed25519"}}}},
 		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.6", Starts: opensshreport.StartsNo,
-			SignatureSettings:    []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
+			SignatureSettings:     []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
+			AuthenticationMethods: "password", AuthenticationMethodsSetIn: "/usr/local/etc/ssh/sshd_config",
 			PubkeyAuthentication: "no", PubkeyAuthenticationSetIn: "/usr/local/etc/ssh/sshd_config",
 			// Nobody can log in with a key, so the one there is not accepted.
 			AuthorizedKeys: &opensshreport.AuthorizedKeys{Files: ".ssh/authorized_keys", Users: 1, Keys: 1,

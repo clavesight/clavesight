@@ -139,17 +139,21 @@ func TestCollectServerUnreadable(t *testing.T) {
 		len(report.Notes) != 1 || !strings.Contains(report.Notes[0], "/etc/ssh/more") || !strings.Contains(s.AuthorizedKeys.Files, "assumed") {
 		t.Errorf("%+v, notes %q", s, report.Notes)
 	}
-	report = serversIn(t, map[string]string{etcConfig: "KexAlgorithms curve25519-sha256\nAuthorizedKeysFile none\nPubkeyAuthentication no\nInclude /etc/ssh/more\n", "/etc/ssh/more/file": ""})
+	report = serversIn(t, map[string]string{etcConfig: "KexAlgorithms curve25519-sha256\nAuthorizedKeysFile none\nPubkeyAuthentication no\nAuthenticationMethods password\nInclude /etc/ssh/more\n", "/etc/ssh/more/file": ""})
 	if s := report.SSHServers[0]; s.Unreadable != "" || s.HostKeysUnreadable == "" || len(report.Notes) != 0 || strings.Contains(s.AuthorizedKeys.Files, "assumed") {
 		t.Errorf("found before the unreadable part: %+v, notes %q", s, report.Notes)
 	}
 	// What is not read could let some people log in with a key.
-	if s := report.SSHServers[0]; s.PubkeyAuthentication != "" || s.RefusesLoginKeys() {
+	if s := report.SSHServers[0]; s.PubkeyAuthentication != "" || s.AuthenticationMethods != "" || s.LoginKeysRefusedBy() != "" {
 		t.Errorf("login keys refused, though not every file was read: %+v", s)
 	}
 	report = serversIn(t, map[string]string{etcConfig: "PubkeyAuthentication no\n"})
-	if s := report.SSHServers[0]; !s.RefusesLoginKeys() || s.PubkeyAuthenticationSetIn != etcConfig {
+	if s := report.SSHServers[0]; s.LoginKeysRefusedBy() != "`PubkeyAuthentication`" || s.PubkeyAuthenticationSetIn != etcConfig {
 		t.Errorf("login keys not refused: %+v", s)
+	}
+	report = serversIn(t, map[string]string{etcConfig: "AuthenticationMethods password\nMatch User a\nAuthenticationMethods publickey\n"})
+	if s := report.SSHServers[0]; s.AuthenticationMethods != "password" || s.AuthenticationMethodsSetIn != etcConfig || !s.AuthenticationMethodsForSome || s.LoginKeysRefusedBy() != "" {
+		t.Errorf("login keys for some: %+v", s)
 	}
 }
 

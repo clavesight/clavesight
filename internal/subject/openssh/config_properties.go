@@ -39,6 +39,9 @@ func (Server) MachineProperties(report *hostreport.Report) []subject.Property {
 		if server.PubkeyAuthentication != "" {
 			text += "; PubkeyAuthentication " + server.PubkeyAuthentication + " (set in " + server.PubkeyAuthenticationSetIn + ")"
 		}
+		if server.AuthenticationMethods != "" {
+			text += "; AuthenticationMethods " + server.AuthenticationMethods + " (set in " + server.AuthenticationMethodsSetIn + ")"
+		}
 		text += signatureText(server.SignatureSettings)
 		if server.CiphersSetting != "" {
 			text += "; Ciphers " + server.CiphersSetting + " (set in " + server.CiphersSetIn + ")"

@@ -30,6 +30,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -65,6 +66,13 @@ type SSHDConfig struct {
 	PubkeyAuthentication        string
 	PubkeyAuthenticationFile    string
 	PubkeyAuthenticationForSome bool
+
+	// AuthenticationMethods is the same for how people must prove who they are
+	// ("" if not set: any way). AuthenticationMethodsForSome is true if a Match
+	// block has a list that a login key can be part of, or may.
+	AuthenticationMethods        string
+	AuthenticationMethodsFile    string
+	AuthenticationMethodsForSome bool
 
 	// Ports are those that Port and ListenAddress lines name, in order.
 	Ports []int
@@ -147,8 +155,10 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 			switch strings.ToLower(keyword) {
 			case "pubkeyauthentication":
 				c.PubkeyAuthenticationForSome = c.PubkeyAuthenticationForSome || !strings.EqualFold(value, "no")
+			case "authenticationmethods":
+				c.AuthenticationMethodsForSome = c.AuthenticationMethodsForSome || opensshreport.MethodsTakeKeys(value)
 			case "include":
-				c.PubkeyAuthenticationForSome = true
+				c.PubkeyAuthenticationForSome, c.AuthenticationMethodsForSome = true, true
 			}
 			continue
 		}
@@ -164,6 +174,10 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		case "pubkeyauthentication", "dsaauthentication":
 			if value != "" && c.PubkeyAuthentication == "" && c.Unreadable == "" {
 				c.PubkeyAuthentication, c.PubkeyAuthenticationFile = value, path
+			}
+		case "authenticationmethods":
+			if value != "" && c.AuthenticationMethods == "" && c.Unreadable == "" {
+				c.AuthenticationMethods, c.AuthenticationMethodsFile = value, path
 			}
 		case "kexalgorithms":
 			if value != "" && c.KexAlgorithms == "" && c.Unreadable == "" {

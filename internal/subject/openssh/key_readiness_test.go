@@ -124,7 +124,7 @@ func TestRefusedLoginKeys(t *testing.T) {
 		"yes":              {"yes", false, 2, "yes", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
 		"no":               {"no", false, 1, "no (nobody can log in with a key)", "left out by `HostKeyAlgorithms`:"},
 		"in capitals":      {"NO", false, 1, "NO (nobody can log in with a key)", "left out by `HostKeyAlgorithms`:"},
-		"no, but for some": {"no", true, 2, "no (a `Match` block may allow it for some connections)", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
+		"no, but for some": {"no", true, 2, "no (a `Match` block may allow keys for some connections)", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
 	} {
 		server := opensshreport.Server{Path: etcConfig, Program: "/usr/sbin/sshd", Version: "10.6", HostKeys: []opensshreport.HostKey{hostKeyOf("Ed25519", "ssh-ed25519")},
 			HostKeyAlgorithmsSetting: "ssh-ed25519", PubkeyAuthentication: test.value, PubkeyAuthenticationSetIn: etcConfig, PubkeyAuthenticationForSome: test.forSome,
@@ -141,11 +141,40 @@ func TestRefusedLoginKeys(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, row, test.row)
 		}
 		lists := signatureLists
-		if server.RefusesLoginKeys() {
+		if server.LoginKeysRefusedBy() != "" {
 			lists = []string{hostKeyList}
 		}
 		if got := postQuantumKeys("10.6", false, "", serverSignatureSettings(server), lists); !strings.HasPrefix(got, test.pq) {
 			t.Errorf("%s: %q, want %q", name, got, test.pq)
+		}
+	}
+}
+
+// TestAuthenticationMethodsWithoutKeys: a list of ways to log in that has no login key
+// in it shuts them out as PubkeyAuthentication does.
+func TestAuthenticationMethodsWithoutKeys(t *testing.T) {
+	for name, test := range map[string]struct {
+		methods, pubkey string
+		forSome         bool
+		refusedBy, row  string
+	}{
+		"password":    {methods: "password", refusedBy: "`AuthenticationMethods`", row: "password (nobody can log in with a key)"},
+		"a key too":   {methods: "publickey,password password", row: "publickey,password password"},
+		"for some":    {methods: "password", forSome: true, row: "password (a `Match` block may allow keys for some connections)"},
+		"both":        {methods: "password", pubkey: "no", refusedBy: "`PubkeyAuthentication` and `AuthenticationMethods`", row: "password (nobody can log in with a key)"},
+		"one for all": {methods: "publickey", pubkey: "no", forSome: true, refusedBy: "`PubkeyAuthentication`", row: "publickey"},
+	} {
+		server := opensshreport.Server{Path: etcConfig, Program: "/usr/sbin/sshd", Version: "10.6", HostKeys: []opensshreport.HostKey{hostKeyOf("Ed25519", "ssh-ed25519")},
+			PubkeyAuthentication: test.pubkey, AuthenticationMethods: test.methods, AuthenticationMethodsForSome: test.forSome}
+		if got := server.LoginKeysRefusedBy(); got != test.refusedBy {
+			t.Errorf("%s: refused by %q, want %q", name, got, test.refusedBy)
+		}
+		if parts := (Server{}).Conclude(&hostreport.Report{SSHServers: []opensshreport.Server{server}}, nil); (len(parts) == 1) != (test.refusedBy != "") {
+			t.Errorf("%s: %+v", name, parts)
+		}
+		rows := loginKeyRows(server)
+		if row := rows[len(rows)-2]; row[0] != "AuthenticationMethods:" || row[1] != test.row {
+			t.Errorf("%s: %q, want %q", name, row, test.row)
 		}
 	}
 }
