@@ -81,7 +81,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			if inLibraryFolder {
 				gnuTLSByItsFile(report.GnuTLSConfig, &part)
 			} else {
-				part.NotKnown(gnuTLSUnasked)
+				gnuTLSInImages(report, library, &part) // gnutlsimages.go
 			}
 		case library.Name == "AWS-LC" && !awsLCOffersMLKEM(library.UpstreamVersion):
 			part.NotKnown("has ML-KEM, but offers it by default only from 1.68; before that, only if the program using it asks")
@@ -165,7 +165,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	parts = append(parts, erlangStacks(report)...)
 	parts = append(parts, libsshStacks(report)...)
-	return append(parts, containerPolicyParts(report)...)
+	parts = append(parts, containerPolicyParts(report)...)
+	return append(parts, containerGnuTLSParts(report)...)
 }
 
 // erlangStacks gives the readiness parts of Erlang's TLS. Its SSH has none, as
@@ -432,7 +433,7 @@ const (
 	policyAllowsPhrase  = ", and the crypto policy allows it"
 	policyIgnoredPhrase = ", and it does not follow the crypto policy"
 
-	// For a GnuTLS that no policy speaks for.
+	// For a GnuTLS that no policy speaks for, and whose own file is not known.
 	gnuTLSUnasked = "has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read"
 
 	// For a library in images whose own policies differ (containerpolicy.go).

@@ -96,7 +96,7 @@ func answersInImages(report *hostreport.Report, library softwarereport.Library, 
 		answer := hostreport.AnswerInImage{Layers: one.layers, PostQuantum: hostreport.ReadyYes, Why: ready}
 		switch {
 		case one.policy == nil && library.Name == "GnuTLS":
-			answer.PostQuantum, answer.Why = hostreport.ReadyUnknown, gnuTLSUnasked
+			answer = gnuTLSInImage(report, library, one.layers)
 		case one.policy == nil:
 		case one.answer.allowed:
 			answer.Why += policyAllowsPhrase

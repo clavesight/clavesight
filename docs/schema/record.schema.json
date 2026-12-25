@@ -1543,6 +1543,68 @@
       ],
       "type": "object"
     },
+    "gnutlsreport.InContainers": {
+      "description": "The settings file that GnuTLS reads for its system's own in images, or in one container.",
+      "properties": {
+        "container": {
+          "description": "The container that has the file in place of its image's; absent for a file of images.",
+          "type": "string"
+        },
+        "images": {
+          "description": "The images whose GnuTLS reads the file, each told by its layer folders; empty for a container's.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "libraries": {
+          "description": "The copies of GnuTLS in that container, by their path on this machine.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The file: on this machine for an image's, and its place in the container for a container's.",
+          "type": "string"
+        },
+        "programs": {
+          "description": "The programs seen running in the container with GnuTLS loaded.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "read": {
+          "description": "Whether the file could be read.",
+          "type": "boolean"
+        },
+        "settings": {
+          "description": "The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "system_default": {
+          "description": "Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "images",
+        "libraries",
+        "path",
+        "programs",
+        "read",
+        "settings",
+        "system_default"
+      ],
+      "type": "object"
+    },
     "goreport.ContainerCopy": {
       "description": "A Go program running in a container.",
       "properties": {
@@ -2347,6 +2409,13 @@
           },
           "type": "array"
         },
+        "container_gnutls_configs": {
+          "description": "The settings files that GnuTLS reads for its system's own in images, and in containers that have another than their image; null if they were not looked for.",
+          "items": {
+            "$ref": "#/$defs/gnutlsreport.InContainers"
+          },
+          "type": "array"
+        },
         "container_openssl_configs": {
           "description": "The openssl.cnf files of images and containers that change every TLS connection.",
           "items": {
@@ -2732,6 +2801,7 @@
         "certificates",
         "container_crypto_policies",
         "container_folders",
+        "container_gnutls_configs",
         "container_openssl_configs",
         "container_ssh",
         "coverage",

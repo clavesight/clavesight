@@ -253,6 +253,13 @@ the policy that rules ML-KEM out counts by itself. In FIPS mode Podman mounts th
 container's own, but leaves the file that names the policy, so the name is then
 taken from the file that says which policy was asked for.
 
+**GnuTLS's settings file** (`/etc/gnutls/config`) is read in each image, and in each container
+that changed it or has another mounted over it. GnuTLS offers ML-KEM only when asked, so an
+image without the file is not ready. Where images that share a copy differ, the copy counts as
+not ready for the machine, and each image has its own answer. A container whose file takes away
+what its image's asks for counts by itself. A container that deleted its image's file is not
+noticed.
+
 **OpenSSH** in an image is found by the disk search, as the programs `sshd` and `ssh`.
 Its `KexAlgorithms` is read from the files that a container made from the image would
 see, the crypto policy's among them. Where images share the program and set it up

@@ -120,6 +120,11 @@ type Report struct {
 	GnuTLSConfig         *gnutlsreport.Config  `json:"gnutls_config"`
 	RunningGnuTLSConfigs []gnutlsreport.Config `json:"running_gnutls_configs"`
 
+	// ContainerGnuTLSConfigs are the system's own settings files of the images and
+	// containers that have GnuTLS. It is nil if they were not looked for, and empty if
+	// there are none.
+	ContainerGnuTLSConfigs []gnutlsreport.InContainers `json:"container_gnutls_configs"`
+
 	// NodePrograms are the running Node.js programs with an option that
 	// switches TLS 1.3 off.
 	NodePrograms []nodereport.Program `json:"node_programs"`

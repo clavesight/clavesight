@@ -120,6 +120,7 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `openssl-config` | an OpenSSL configuration file, and what it changes |
 | `openssl-run-config` | one that running programs were told to use, and which programs |
 | `gnutls-config` | GnuTLS's own settings file, and its settings that matter |
+| `gnutls-container-config` | GnuTLS's settings file in an image or a container, and its settings that matter |
 | `gnutls-run-config` | a GnuTLS settings file that running programs were told to use, and which programs |
 | `node-run-option` | a running Node.js with an option that switches TLS 1.3 off, and the option |
 | `openssl-container-config` | an `openssl.cnf` in an image or a container, or a file it includes, that rules out post-quantum key exchange, and how |

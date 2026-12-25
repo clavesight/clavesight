@@ -134,7 +134,7 @@ const (
 
 	supportsHelp = "\u201cSupports ML-KEM\u201d says that the library's code can do the post-quantum key exchange ML-KEM. " +
 		"It does not say that every connection uses it: whether a handshake offers ML-KEM also depends on the library's default settings, the crypto policy, and the program using the library. " +
-		"Where a library supports ML-KEM but would not offer it unless asked (GnuTLS without a policy that lists it, Botan before 3.7, wolfSSL), the Reason says so. " +
+		"Where a library supports ML-KEM but would not offer it unless asked (GnuTLS without a policy or settings file that lists it, Botan before 3.7, wolfSSL), the Reason says so. " +
 		"A program that carries its own TLS is judged differently, on what its connections do: see \u201coffers X25519MLKEM768\u201d."
 )
 

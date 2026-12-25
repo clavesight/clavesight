@@ -82,6 +82,15 @@ type Answer struct {
 	Everyone bool
 }
 
+// Reason is Why, for a report: it says so if programs that choose for themselves are not
+// held by the file.
+func (a Answer) Reason() string {
+	if a.Everyone {
+		return a.Why
+	}
+	return a.Why + ", for programs that do not set their own"
+}
+
 // File judges the settings of a file (gnutlsreport.Config, which explains the text and
 // systemDefault). Tried 2026-12-25 with GnuTLS 3.8.14 of Fedora 45 and of Arch, by
 // connecting to gnutls-serv:

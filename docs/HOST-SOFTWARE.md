@@ -160,14 +160,15 @@ These follow their own lists in the crypto policy, not OpenSSL's. On AlmaLinux
 10 in FIPS mode, libssh allows `mlkem768x25519-sha256` while the SSH server
 does not.
 
-**GnuTLS offers ML-KEM only when a setting asks for it.** It also has to have
-been built with ML-KEM, from 3.8.8 on (Red Hat's is, Debian 13's is not).
+**GnuTLS offers ML-KEM only when a setting asks for it.** It must also be
+built with ML-KEM, from 3.8.8 on (Debian 13's is not).
 
 | GnuTLS | Answer |
 | --- | --- |
 | allowed by Red Hat's or Fedora's crypto policy | ready |
 | the system's copy, with no crypto policy | ready if `/etc/gnutls/config` asks for ML-KEM |
-| a bundled copy, or one in a container image | unknown: its settings cannot be told |
+| an image's or a container's own copy | goes by the file or crypto policy there |
+| a bundled copy | unknown: its settings cannot be told |
 
 To ask for it there, put this under `[overrides]`:
 `default-priority-string = NORMAL:+GROUP-X25519-MLKEM768`. A program can also choose itself.

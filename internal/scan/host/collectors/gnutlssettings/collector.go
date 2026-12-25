@@ -1,9 +1,10 @@
 // Package gnutlssettings reads GnuTLS's settings files into the report, for the subject
 // of the same name: the system's own, and those that running programs were started with
-// in its place (GNUTLS_SYSTEM_PRIORITY_FILE).
+// in its place (GNUTLS_SYSTEM_PRIORITY_FILE). Those of images and containers are in
+// containers.go.
 //
 // Red Hat's and Fedora's GnuTLS has the crypto policy's file for its own, which package
-// cryptopolicy reads. The system's own file of an image or a container is not read.
+// cryptopolicy reads.
 package gnutlssettings
 
 import (
@@ -59,6 +60,12 @@ func (Collector) StartSettings() []processreport.StartSetting {
 // MarkStarted reads each file that the running programs' variable names, on this
 // machine and in its running containers.
 func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedPrograms) []string {
+	if started.System != "windows" {
+		collectImages(report, "/")
+		for _, container := range started.Containers {
+			addRunning(report, container)
+		}
+	}
 	addNamed(report, "", "/", started.Processes())
 	for _, container := range started.Containers {
 		addNamed(report, container.Name, container.Root, container.Result.Processes)
