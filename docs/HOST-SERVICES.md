@@ -269,9 +269,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
 | stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
-Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
-`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing (only 3.10.6
-tried).
+Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with both lists empty.
 
 ### Which settings count
 
@@ -283,9 +281,8 @@ tried).
   leaving TLS 1.3 on.
 - **lighttpd's `ssl-conf-cmd` for one port replaces the whole list for all ports.**
   Use `+=` to add instead.
-- The report says "has no effect" for a setting that is not used.
-- A database open only to its own machine is listed but does not count: nobody can record
-  that traffic.
+- The report says "has no effect" for an unused setting.
+- A database open only to its own machine is listed but does not count.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root.
 - **A classical name in `tls_kex` beside MySQL's `force_pqc` leaves MySQL with no TLS at
   all.** A name it does not know, such as `x25519` or `SecP256r1MLKEM768`, does the same.
@@ -300,6 +297,7 @@ tried).
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
+- **For post-quantum only, Postfix 3.10 needs** `tls_ffdhe_auto_groups` empty and TLS 1.3 alone.
 - An OpenLDAP built with GnuTLS has no setting for groups.
 
 ## Reading the results

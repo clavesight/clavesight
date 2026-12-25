@@ -24,6 +24,9 @@ const (
 	// The default lists of the versions before 3.11, for when they cannot be read.
 	postfixOldCurves = "X25519 X448 prime256v1 secp521r1 secp384r1"
 	postfixOldFFDHE  = "ffdhe2048 ffdhe3072"
+	// The TLS versions of each program that is not told others ("postconf -d" of 3.10.6
+	// and 3.11.7).
+	postfixVersions = ">=TLSv1"
 	// maxLibrary is the largest library searched for a version.
 	maxLibrary = 8 << 20
 )
@@ -114,7 +117,7 @@ func readPostfix(root string) []servicereport.Setting {
 			}
 			// Mail that it sends leaves the machine.
 			local := program.Command == "smtpd" && (loopback || program.LocalOnly)
-			for _, s := range postfixSettings(names, values, config.Main, curves, ffdhe) {
+			for _, s := range postfixSettings(names, values, config.Main, version, curves, ffdhe) {
 				s.Service, s.Programs, s.Version, s.LocalOnly = layout.Name, layout.Programs, version, local
 				same := func(o servicereport.Setting) bool { return o.File == s.File && o.Line == s.Line && o.Name == s.Name }
 				if i := slices.IndexFunc(of, same); i >= 0 {
@@ -165,7 +168,7 @@ func postfixInForce(command string, values effective) []string {
 // postfixSettings gives the settings of one program: the lists of groups, and those
 // of the names that are set. curves and ffdhe are Postfix's own lists, for a list
 // that is not set; they are given only if they decide something.
-func postfixSettings(names []string, values effective, main, curves, ffdhe string) []servicereport.Setting {
+func postfixSettings(names []string, values effective, main, version, curves, ffdhe string) []servicereport.Setting {
 	found := []servicereport.Setting{}
 	list, set := values[servicereport.PostfixCurves]
 	switch {
@@ -174,18 +177,22 @@ func postfixSettings(names []string, values effective, main, curves, ffdhe strin
 	case curves != "" && !opensslrules.AllowsMLKEM(curves):
 		found = append(found, servicereport.Setting{File: main, Name: servicereport.PostfixCurves, Value: curves, Default: true})
 	}
-	// The second list has no post-quantum groups. It matters if the first is empty:
-	// only when both are does OpenSSL choose.
-	if set && list.Value == "" {
+	// The second list has no post-quantum groups of its own. It matters if the first is
+	// empty: only when both are does OpenSSL choose. And if the first has ML-KEM alone:
+	// whether anything classical is left then depends on it, and on the versions.
+	onlyMLKEM := set && servicesettings.PostfixOnlyMLKEM(list.Value, version)
+	if set && (list.Value == "" || onlyMLKEM) {
 		if second, set := values[servicereport.PostfixFFDHE]; set {
 			found = append(found, second)
-		} else if ffdhe != "" {
+		} else if ffdhe != "" || onlyMLKEM {
 			found = append(found, servicereport.Setting{File: main, Name: servicereport.PostfixFFDHE, Value: ffdhe, Default: true})
 		}
 	}
 	for _, name := range names {
 		if s, set := values[name]; set {
 			found = append(found, s)
+		} else if onlyMLKEM {
+			found = append(found, servicereport.Setting{File: main, Name: name, Value: postfixVersions, Default: true})
 		}
 	}
 	return found
