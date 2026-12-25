@@ -18,8 +18,8 @@ package servicesettings
 //   - TLS 1.3 still takes the classical groups of the second list, which has some unless it
 //     is set to nothing (from 3.11 it is empty by itself);
 //   - TLS 1.2 takes RSA and DHE, whatever both lists say. With TLS 1.3 alone nothing
-//     classical is left. (Nor with the suites excluded, but Postfix's lists of cipher
-//     suites are not read.)
+//     classical is left, nor with those suites left out ("kRSA, kDHE"; "DHE" does not
+//     reach the anonymous ones).
 
 import (
 	"slices"
@@ -27,6 +27,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/subject/cipherlists"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -127,8 +128,11 @@ func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text s
 	if s.Name != servicereport.PostfixCurves || !PostfixOnlyMLKEM(s.Value, s.Version) {
 		return "", false
 	}
-	classical, older, lists, versions := "", false, 0, 0
+	classical, older, lists, versions, suites := "", false, 0, 0, []string{}
 	for _, other := range all {
+		if other.Service == servicereport.Postfix {
+			suites = append(suites, other.CipherLists...)
+		}
 		switch {
 		case other.Service != servicereport.Postfix:
 		case strings.Contains(other.Value, "$"):
@@ -144,8 +148,12 @@ func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text s
 			}
 		case strings.HasSuffix(other.Name, "_protocols"):
 			versions++
-			older = older || !postfixOnlyTLS13(other.Value)
+			older = older || !PostfixOnlyTLS13(other.Value)
 		}
+	}
+	// Every program that takes TLS 1.2 has its list of suites in the report.
+	if len(suites) > 0 && !slices.ContainsFunc(suites, func(list string) bool { return !cipherlists.NeedGroup(list) }) {
+		older = false
 	}
 	switch {
 	case lists == 0 || versions == 0:
@@ -153,7 +161,7 @@ func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text s
 	case classical != "":
 		return "names ML-KEM alone, but `" + servicereport.PostfixFFDHE + "` still allows classical groups (`" + classical + "`)", false
 	case older:
-		return onlyInTLS13 + " (Postfix's lists of cipher suites are not read)", false
+		return onlyInTLS13, false
 	}
 	return onlyPostQuantum, true
 }
@@ -208,8 +216,8 @@ func postfixNamed(value string) []string {
 // postfixLeavesTLS13 says whether a protocols setting leaves TLS 1.3 on.
 func postfixLeavesTLS13(value string) bool { return postfixAllows(value, "tlsv1.3") }
 
-// postfixOnlyTLS13 says whether it leaves nothing else on.
-func postfixOnlyTLS13(value string) bool {
+// PostfixOnlyTLS13 says whether it leaves nothing else on.
+func PostfixOnlyTLS13(value string) bool {
 	return postfixLeavesTLS13(value) && !slices.ContainsFunc(belowTLS13, func(older string) bool { return postfixAllows(value, older) })
 }
 

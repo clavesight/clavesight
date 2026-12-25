@@ -200,7 +200,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
 | MariaDB, MySQL | `tls_version`, `tls_kex`, `force_pqc`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex`; for a replication group `group_replication_tls_kex` and `group_replication_recovery_tls_version` |
-| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
+| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, and `smtpd_tls_` and `smtp_tls_` with `protocols`, `ciphers` or `exclude_ciphers` (also `mandatory_`), `tls_high_cipherlist`, `tls_medium_cipherlist`, in `main.cf` and `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
 | Exim | `tls_eccurve`, `openssl_options`, `tls_require_ciphers`, also in transports |
@@ -232,8 +232,8 @@ fix. One that leaves nothing classical, even in TLS 1.2,
 says "PQ only", and the rest "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
 
-**Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
-know the name, and some servers then do not start. Where the fix offers to
+**Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older library,
+some servers then do not start. Where the fix offers to
 remove the line instead, that is the safe choice. Caddy, Traefik and Envoy do not
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
@@ -269,7 +269,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
 | stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
-Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with both lists empty.
+In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty should also work.
 
 ### Which settings count
 
@@ -283,7 +283,7 @@ Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with both lists
   Use `+=` to add instead.
 - The report says "has no effect" for an unused setting.
 - A database open only to its own machine is listed but does not count.
-- PostgreSQL counts only with `ssl = on`. Reading its version needs root.
+- PostgreSQL counts only with `ssl = on`. Its version needs root.
 - **A classical name in `tls_kex` beside MySQL's `force_pqc` leaves MySQL with no TLS at
   all.** A name it does not know, such as `x25519` or `SecP256r1MLKEM768`, does the same.
   `force_pqc` still lets unencrypted connections in: `require_secure_transport = ON`
@@ -297,7 +297,7 @@ Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with both lists
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
-- **For post-quantum only, Postfix 3.10 needs** `tls_ffdhe_auto_groups` empty and TLS 1.3 alone.
+- **For post-quantum only, Postfix 3.10 needs** `tls_ffdhe_auto_groups` empty, and TLS 1.3 alone or `kRSA, kDHE` excluded.
 - An OpenLDAP built with GnuTLS has no setting for groups.
 
 ## Reading the results
