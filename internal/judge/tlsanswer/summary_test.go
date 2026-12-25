@@ -71,6 +71,8 @@ func TestAnswers(t *testing.T) {
 		{"an offer unanswered", problem(tlsreport.UnansweredPostQuantum+" X", accepting("TLS 1.3", classical)), judgement.Unknown, unknown, "no answer"},
 		{"nothing said about TLS 1.2", problem(tlsreport.UnansweredTLS12+" X", accepting("TLS 1.3", hybrid)), judgement.Unknown, yes, "X25519MLKEM768"},
 		{"nor about it, with a fallback anyway", problem(tlsreport.UnansweredTLS12+" X", preferring(tlsreport.PreferenceServer, accepting("TLS 1.3", hybrid, classical))), judgement.PQWithFallback, yes, ""},
+		{"nothing said about classical groups", problem(tlsreport.UnansweredClassical+" x25519, so", accepting("TLS 1.3", hybrid)), judgement.Unknown, yes, "X25519MLKEM768"},
+		{"nor about some, with a fallback anyway", problem(tlsreport.UnansweredClassical+" x25519, so", preferring(tlsreport.PreferenceServer, accepting("TLS 1.3", hybrid, classical))), judgement.PQWithFallback, yes, ""},
 		{"another problem changes nothing", problem("a certificate could not be read", accepting("TLS 1.3", classical)), judgement.NoPQ, no, ""},
 		{"found before the scan stopped", problem("SCAN STOPPED EARLY: refused", accepting("TLS 1.3", hybrid)), judgement.PQOnly, yes, ""},
 	} {

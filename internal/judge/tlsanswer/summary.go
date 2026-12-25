@@ -102,6 +102,9 @@ func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsrepor
 		if line.State == judgement.PQOnly && hasProblem(report, tlsreport.UnansweredTLS12) {
 			return judgement.Line{State: judgement.Unknown, Reason: "accepts " + groups.List() + ", but did not say whether it accepts TLS 1.2"}
 		}
+		if line.State == judgement.PQOnly && hasProblem(report, tlsreport.UnansweredClassical) {
+			return judgement.Line{State: judgement.Unknown, Reason: "accepts " + groups.List() + ", but did not say whether it accepts classical key exchange"}
+		}
 		return line
 	}
 	for _, problem := range report.Problems {

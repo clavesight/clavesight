@@ -367,7 +367,9 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	if len(s.unanswered) > 0 {
 		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 	}
-	if s.blocked != nil {
+	if errors.Is(s.blocked, errUnreachable) {
+		s.incomplete = coverage.Add(s.incomplete, coverage.ConnectionFailed, coverage.NoHandshake)
+	} else if s.blocked != nil {
 		s.incomplete = coverage.Add(s.incomplete, coverage.Blocked)
 	}
 	report.Incomplete = s.incomplete

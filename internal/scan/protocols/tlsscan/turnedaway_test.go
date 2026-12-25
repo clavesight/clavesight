@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -134,6 +135,39 @@ func TestCutOffBySilence(t *testing.T) {
 		}
 		if got := tlsanswer.Answer(judgement.Trust{}, report); got.Answer == hostreport.ReadyNo {
 			t.Errorf("after %d: %+v", after, got)
+		}
+	}
+}
+
+// A server that never answers a connection: two tries, and the report says so. One
+// that refuses the first connection at once is not waited for.
+func TestUnreachable(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		err  error
+		says string
+	}{
+		{"silent", os.ErrDeadlineExceeded, "no connection to the server could be made"},
+		{"refused", syscall.ECONNREFUSED, "connection failed during scan"},
+	} {
+		tries, started := 0, time.Now()
+		s := &Scanner{Host: "localhost", Timeout: 2 * time.Second, Dial: func() (net.Conn, error) {
+			tries++
+			return nil, &net.OpError{Op: "dial", Err: c.err}
+		}}
+		report := s.Scan()
+		if c.name == "silent" && (tries != 2 || len(report.Problems) != 1) {
+			t.Errorf("%s: %d tries, problems %q", c.name, tries, report.Problems)
+		}
+		if took := time.Since(started); took > 900*time.Millisecond {
+			t.Errorf("%s: took %v", c.name, took)
+		}
+		if !hasProblem(report, c.says) || hasProblem(report, "STOPPED EARLY") || !slices.Contains(report.Incomplete, coverage.ConnectionFailed) || !slices.Contains(report.Incomplete, coverage.NoHandshake) {
+			t.Errorf("%s: problems %q, incomplete %v", c.name, report.Problems, report.Incomplete)
+		}
+		if got := tlsanswer.Answer(judgement.Trust{}, report); got.Answer != hostreport.ReadyUnknown {
+			t.Errorf("%s: %+v", c.name, got)
 		}
 	}
 }

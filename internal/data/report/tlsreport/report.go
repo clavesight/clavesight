@@ -251,3 +251,9 @@ const UnansweredPostQuantum = "no answer to some post-quantum offers"
 // 1.2 all the same, so nobody can say that it accepts only post-quantum key
 // exchange.
 const UnansweredTLS12 = "no answer to the TLS 1.2 offer"
+
+// UnansweredClassical starts the problem the QUIC scan reports when offers of
+// classical groups got no answer. The server may accept them all the same, so if no
+// other classical group is accepted, nobody can say that it takes only
+// post-quantum ones.
+const UnansweredClassical = "no answer to the offers of"

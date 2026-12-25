@@ -73,6 +73,10 @@ func undecided(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errTurnedAway)
 }
 
+// stoppedEarly is the problem reported when the server went silent for good.
+const stoppedEarly = "SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: the server stopped answering, though it had answered before. " +
+	"It, or a firewall in front of it, may be blocking this address for connecting too often: scan it again in a few minutes"
+
 // Scanner holds the settings for scanning one QUIC server.
 type Scanner struct {
 	// Address is the "ip:port" to send to.
@@ -97,6 +101,11 @@ type Scanner struct {
 	// NoAnswer is set by Scan when nothing answered at all, so the caller
 	// can try something else on the port (UDP 443 may be DTLS, not QUIC).
 	NoAnswer bool
+
+	// answered is set once a handshake succeeded, and cutOff once the server had
+	// gone silent for good after that (see offer).
+	answered bool
+	cutOff   bool
 }
 
 // Scan scans the server and returns the report. Problems are listed in the
@@ -153,6 +162,8 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		return report
 	}
 
+	s.answered = true
+
 	report := tlsscan.NewTLS13Report(s.ServerName, true)
 	report.CipherSuites = append(report.CipherSuites, tlsscan.TLS13SuiteListing(state.CipherSuite))
 	report.Certificates = tlsscan.DescribeChain(state.PeerCertificates, s.ServerName, "QUIC handshake")
@@ -186,7 +197,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		description, _ := tlsscan.DescribeTLS13Group(uint16(group))
 		_, err := s.offer(endpoint, applications, []tls.CurveID{group})
 		switch {
-		case err == nil:
+		case err == nil, undecided(err) && group == state.CurveID: // the first handshake used it
 			report.KeyExchange.TLS13Groups = append(report.KeyExchange.TLS13Groups, description)
 		case undecided(err):
 			turnedAway = turnedAway || errors.Is(err, errTurnedAway)
@@ -197,19 +208,27 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			}
 		}
 	}
+	why := ". These offers need two packets: a server or firewall may be mishandling them, which real clients would meet too"
+	if s.cutOff {
+		why = "" // it is the next problem
+	}
 	if len(unansweredPostQuantum) > 0 {
 		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 		report.Problems = append(report.Problems, tlsreport.UnansweredPostQuantum+" ("+strings.Join(unansweredPostQuantum, ", ")+
-			"), so they may or may not be supported. These offers need two packets: a server or firewall may be mishandling them, which real clients would meet too")
+			"), so they may or may not be supported"+why)
 	}
 	if len(unanswered) > 0 {
 		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
-		report.Problems = append(report.Problems, "no answer to the offers of "+strings.Join(unanswered, ", ")+", so they may or may not be supported")
+		report.Problems = append(report.Problems, tlsreport.UnansweredClassical+" "+strings.Join(unanswered, ", ")+", so they may or may not be supported")
 	}
 
 	if len(unansweredServices) > 0 {
 		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 		report.Problems = append(report.Problems, "no answer when asked for "+strings.Join(unansweredServices, ", ")+", so the server may or may not offer it")
+	}
+	if s.cutOff {
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.Blocked)
+		report.Problems = append(report.Problems, stoppedEarly)
 	}
 	if turnedAway {
 		report.Problems = append(report.Problems, "the server turned some connections away (CONNECTION_REFUSED), as a busy server does: scan it again when it is quieter")
@@ -238,8 +257,14 @@ func (s *Scanner) listen() (*quic.Endpoint, error) {
 }
 
 // offer is handshake, tried again if the offer was neither accepted nor
-// refused.
+// refused. If there is still no answer from a server that has answered before, it is
+// sent the classical groups, a small offer that gets an answer of some kind while the
+// server is there. If that gets none either, the server is gone, and no more offers
+// are made: each would wait the timeout twice.
 func (s *Scanner) offer(endpoint *quic.Endpoint, offeredApplications []string, offered []tls.CurveID) (state tls.ConnectionState, err error) {
+	if s.cutOff {
+		return state, context.DeadlineExceeded
+	}
 	for range attempts {
 		if errors.Is(err, errTurnedAway) {
 			time.Sleep(busyWait)
@@ -247,6 +272,10 @@ func (s *Scanner) offer(endpoint *quic.Endpoint, offeredApplications []string, o
 		if state, err = s.handshake(endpoint, offeredApplications, offered); !undecided(err) {
 			return state, err
 		}
+	}
+	if s.answered && errors.Is(err, context.DeadlineExceeded) {
+		_, control := s.handshake(endpoint, applications, classical)
+		s.cutOff = errors.Is(control, context.DeadlineExceeded)
 	}
 	return state, err
 }

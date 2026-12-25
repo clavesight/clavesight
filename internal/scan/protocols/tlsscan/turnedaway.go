@@ -36,6 +36,10 @@ var errTurnedAway = errors.New("the server began to hang up on every connection,
 var errCutOff = errors.New("no more connections to the server could be made, though earlier ones could. " +
 	"It, or a firewall in front of it, may be blocking this address for connecting too often: scan it again in a few minutes")
 
+// errUnreachable means that no connection got any answer, from the first one on.
+var errUnreachable = errors.New("no connection to the server could be made. It may be switched off, or a firewall may be dropping connections to this port. " +
+	"If it answered a moment ago, it may be blocking this address for connecting too often: scan it again in a few minutes")
+
 // redialWaits are how long to wait before trying again to connect to a server that
 // refuses the connection at once, as one that is starting again does.
 var redialWaits = []time.Duration{1 * time.Second, 2 * time.Second}
@@ -81,14 +85,15 @@ func (s *Scanner) askAgain(options clientHelloOptions) (*serverResponse, error) 
 }
 
 // redial tries again when a connection could not be made to a server that has
-// taken one before. If that is no better the scan stops: every further offer would
+// taken one before, or that says nothing at all (one that refuses the very first
+// connection has given its answer). If that is no better the scan stops: every further offer would
 // wait the whole timeout for nothing, which took minutes, and a firewall that counts
 // attempts goes on blocking us for longer.
 //
 // A timeout is not waited after. It has been a wait already, in which the system
 // asked for the connection several times.
 func (s *Scanner) redial(dial func() (net.Conn, error), err error) (net.Conn, error) {
-	if !s.connected || s.Datagram {
+	if s.Datagram || !s.connected && !isSilence(err) {
 		return nil, err
 	}
 	for _, wait := range redialWaits {
@@ -103,6 +108,11 @@ func (s *Scanner) redial(dial func() (net.Conn, error), err error) (net.Conn, er
 		if silent && isSilence(err) {
 			break
 		}
+	}
+	if !s.connected {
+		s.blocked = errUnreachable
+		s.addProblem(errUnreachable.Error() + " (" + err.Error() + ")")
+		return nil, errUnreachable
 	}
 	s.blocked = errCutOff
 	s.addProblem("SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: " + errCutOff.Error() + " (" + err.Error() + ")")

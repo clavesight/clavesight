@@ -132,6 +132,9 @@ These are TLS carried over UDP.
   only test the groups Go knows, and no signature schemes.
 - **DTLS** is scanned with the same code as TLS. A translating layer turns
   each TLS message into its DTLS form and back.
+- **Cut off:** if a QUIC server that has answered goes silent, Clavesight sends it one
+  small offer of classical key exchange. No answer to that either ends the scan. A
+  server is "PQ only" if it refused classical key exchange, never if it said nothing.
 - **Silence:** over UDP a refusal is often silence, so the wait follows the
   measured round trip time. A silent probe is asked again once, so that a
   lost packet is not taken for a refusal.
