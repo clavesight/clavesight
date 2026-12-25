@@ -158,7 +158,8 @@ and labelled with their image or container. Each image also gets its own
 answer. "None found" means that no TLS or SSH software was recognised.
 
 An image is judged by the files a container made from it would see. A copy that
-a later step of the image's build deleted or replaced does not count. Its
+a later step of the image's build deleted or replaced does not count, and the report
+does not name that image beside the file. Its
 `openssl.cnf` counts too, if it leaves every connection without ML-KEM or TLS 1.3.
 
 An image of the Red Hat family also has a crypto policy of its own, whatever the

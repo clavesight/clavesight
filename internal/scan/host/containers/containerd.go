@@ -32,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -345,9 +346,9 @@ func appendOnce(list []string, text string) []string {
 
 // listNames joins image names, three at most.
 func listNames(names []string) string {
-	sort.Strings(names)
-	if len(names) > 3 {
-		return "images " + strings.Join(names[:3], ", ") + " and others"
+	containerpaths.SortNames(names)
+	if len(names) > containerpaths.MaxNames {
+		return "images " + strings.Join(names[:containerpaths.MaxNames], ", ") + " and others"
 	}
 	if len(names) == 1 {
 		return "image " + names[0]
