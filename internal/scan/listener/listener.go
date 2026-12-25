@@ -16,7 +16,7 @@
 // few seconds each one takes.
 //
 // Clients that start in plain text and switch to TLS (STARTTLS: mail,
-// LDAP, RDP, database and XMPP clients) are supported too. clavesight plays
+// news, chat, LDAP, RDP and database clients) are supported too. clavesight plays
 // the server's part of the conversation up to "go ahead with TLS"
 // (starttls.Accept), then reads the ClientHello as for any TLS client.
 //
@@ -78,9 +78,7 @@ func AllProtocols() []string {
 		all = append(all, datagram.Name())
 	}
 	for _, protocol := range starttls.Protocols() {
-		if protocol.CanAccept() { // not those only scanning knows
-			all = append(all, protocol.Name)
-		}
+		all = append(all, protocol.Name)
 	}
 	return all
 }
@@ -136,7 +134,7 @@ func greetsOnPort(port string) (string, bool) {
 		return "", false
 	}
 	protocol, found := starttls.OnPort(number)
-	return protocol.Name, found && protocol.Greets != nil && protocol.CanAccept()
+	return protocol.Name, found && protocol.Greets != nil
 }
 
 // detectionWait is how long to wait for a client to speak first, when
@@ -270,7 +268,7 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 		// ClientHello that follows.
 		report.Protocol, report.StartTLS = ProtocolTLS, protocol
 		accepted, err := starttls.Accept(conn, reader, protocol)
-		report.StartTLSTranscript = accepted.Transcript
+		report.StartTLS, report.StartTLSTranscript = accepted.Protocol, accepted.Transcript
 		if err != nil {
 			report.Problems = append(report.Problems, err.Error())
 			return report
@@ -303,11 +301,11 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 //   - Clients of the binary STARTTLS protocols speak first too, each in
 //     its own recognisable way: SQL Server's pre-login message (TDS packet
 //     type 0x12), RDP's connection request (TPKT version 3), LDAP's BER
-//     message (0x30), PostgreSQL's 8-byte SSLRequest, and XMPP's XML
-//     stream opening.
-//   - Clients of SMTP, IMAP, POP3, FTP and MySQL wait for the server's
+//     message (0x30) and PostgreSQL's 8-byte SSLRequest. So do those of
+//     XMPP (an XML stream opening) and IRC (one of a few commands).
+//   - Clients of SMTP, LMTP, IMAP, POP3, ManageSieve, NNTP, FTP and MySQL wait for the server's
 //     greeting, so they send nothing. A silent client on one of those
-//     protocols' usual ports (greetingPorts) is taken to speak it; on any
+//     protocols' usual ports (greetsOnPort) is taken to speak it; on any
 //     other port, it is taken to be an SSH client waiting for the server's
 //     banner (as PuTTY does).
 //
@@ -358,6 +356,8 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	switch {
 	case strings.HasPrefix(text, "<?xml") || strings.HasPrefix(text, "<stream"):
 		return starttls.XMPP, "detected from the client's first message (an XMPP stream opening)", nil
+	case slices.ContainsFunc([]string{"CAP LS", "STARTTLS", "NICK ", "USER ", "PASS "}, func(command string) bool { return strings.HasPrefix(strings.ToUpper(text), command) }):
+		return starttls.IRC, "detected from the client's first message (an IRC command)", nil
 	case len(start) == 8 && binary.BigEndian.Uint32(start[0:4]) == 8 && isPostgresRequest(binary.BigEndian.Uint32(start[4:8])):
 		return starttls.Postgres, "detected from the client's first message (a PostgreSQL SSLRequest)", nil
 	}

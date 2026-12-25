@@ -36,19 +36,24 @@ func agreeing() map[string]string {
 	}
 }
 
-// asking has, for each protocol that can be listened for, all that a client
+// asking has, for each protocol, all that a client
 // sends to ask for TLS.
 var asking = map[string]string{
-	SMTP:     "HELO a\r\nEHLO a\r\nNOOP\r\nMAIL\r\nSTARTTLS\r\n",
-	IMAP:     "1 CAPABILITY\r\n2 NOOP\r\n3 LIST\r\n4 STARTTLS\r\n",
-	POP3:     "CAPA\r\nNOOP\r\nLIST\r\nSTLS\r\n",
-	FTP:      "FEAT\r\nNOOP\r\nLIST\r\nAUTH TLS\r\n",
-	XMPP:     "<?xml version='1.0'?><stream:stream to='chat.test'><starttls xmlns='x'/>",
-	LDAP:     string(ldapStartTLSRequest),
-	RDP:      rdpRequest("Cookie: mstshash=me\r\n", 3),
-	Postgres: postgresRequest(8, postgresGSSENCRequestCode) + postgresRequest(8, postgresSSLRequestCode),
-	MySQL:    string(mysqlSSLRequest),
-	MSSQL:    string(tdsPreLoginRequest),
+	SMTP:       "HELO a\r\nEHLO a\r\nNOOP\r\nMAIL\r\nSTARTTLS\r\n",
+	IMAP:       "1 CAPABILITY\r\n2 NOOP\r\n3 LIST\r\n4 STARTTLS\r\n",
+	POP3:       "CAPA\r\nNOOP\r\nLIST\r\nSTLS\r\n",
+	FTP:        "FEAT\r\nNOOP\r\nLIST\r\nAUTH TLS\r\n",
+	LMTP:       "EHLO a\r\nLHLO a\r\nNOOP\r\nMAIL\r\nSTARTTLS\r\n",
+	NNTP:       "CAPABILITIES\r\nMODE READER\r\nLIST\r\nSTARTTLS\r\n",
+	Sieve:      "CAPABILITY\r\nNOOP\r\nAUTHENTICATE \"PLAIN\" {3+}\r\nabc\r\nSTARTTLS\r\n",
+	IRC:        "CAP LS 302\r\nNICK a\r\nUSER a 0 * :a\r\nPING 1\r\nCAP REQ :tls\r\nJOIN #a\r\nSTARTTLS\r\n",
+	XMPPServer: "<?xml version='1.0'?><stream:stream xmlns='jabber:server' to='chat.test'><starttls xmlns='x'/>",
+	XMPP:       "<?xml version='1.0'?><stream:stream to='chat.test'><starttls xmlns='x'/>",
+	LDAP:       string(ldapStartTLSRequest),
+	RDP:        rdpRequest("Cookie: mstshash=me\r\n", 3),
+	Postgres:   postgresRequest(8, postgresGSSENCRequestCode) + postgresRequest(8, postgresSSLRequestCode),
+	MySQL:      string(mysqlSSLRequest),
+	MSSQL:      string(tdsPreLoginRequest),
 }
 
 // brokenConn is a connection that says what it is given, then ends, and on
@@ -94,12 +99,10 @@ func TestCutShortAnywhere(t *testing.T) {
 			_, err := Negotiate(conn, p.Name, "chat.test")
 			return err
 		})
-		if p.CanAccept() {
-			check("client", p.Name, asking[p.Name], func(conn net.Conn) error {
-				_, err := Accept(conn, bufio.NewReader(conn), p.Name)
-				return err
-			})
-		}
+		check("client", p.Name, asking[p.Name], func(conn net.Conn) error {
+			_, err := Accept(conn, bufio.NewReader(conn), p.Name)
+			return err
+		})
 	}
 }
 
@@ -122,12 +125,10 @@ func TestCannotSend(t *testing.T) {
 			_, err := Negotiate(conn, p.Name, "chat.test")
 			return err
 		})
-		if p.CanAccept() {
-			check("server", p.Name, asking[p.Name], func(conn net.Conn) error {
-				_, err := Accept(conn, bufio.NewReader(conn), p.Name)
-				return err
-			})
-		}
+		check("server", p.Name, asking[p.Name], func(conn net.Conn) error {
+			_, err := Accept(conn, bufio.NewReader(conn), p.Name)
+			return err
+		})
 	}
 }
 

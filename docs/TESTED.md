@@ -439,6 +439,13 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 - Mac apps' TLS (`nscurl`): X25519MLKEM768, x25519, P-256, P-384 and P-521, with TLS 1.2 and 1.3.
 - macOS's own `curl` 8.7.1 (LibreSSL 3.3.6): no post-quantum group, and still TLS 1.0, RC4 and 3DES.
 
+### LMTP, NNTP, ManageSieve, IRC and XMPP server-to-server clients on Ubuntu 26.04 (OpenSSL 3.5.5)
+
+- OpenSSL's `s_client -starttls` for all five, on their usual ports and without `--protocol`: each was recognised and its TLS offer read.
+- Prosody 13.0.4 connecting to another chat server, and Postfix 3.10.6 delivering over LMTP: no post-quantum key exchange offered.
+- irssi 1.4.5, sieve-connect 0.90 and Perl's Net::NNTP: X25519MLKEM768 with classical fallback.
+- irssi asked for the server's capabilities and used STARTTLS because `tls` was among them.
+
 ### Browsers and PuTTY on Windows 11 26H2 (listening mode)
 
 - Chrome 159 and Firefox 162 (headless) both offered TLS 1.3 and 1.2 with X25519MLKEM768 first and its key share, and Encrypted Client Hello.

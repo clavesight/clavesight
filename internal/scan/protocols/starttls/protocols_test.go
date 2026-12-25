@@ -61,22 +61,9 @@ func TestByGreeting(t *testing.T) {
 	}
 }
 
-// TestCanAccept: only the protocols clavesight can play a server of, and
-// asking for another is refused before anything is said.
-func TestCanAccept(t *testing.T) {
-	for _, p := range Protocols() {
-		_, listed := asking[p.Name]
-		if p.CanAccept() != listed {
-			t.Errorf("%s: %v", p.Name, p.CanAccept())
-		}
-		if listed {
-			continue
-		}
-		if _, err, told := playClient(t, p.Name, "hello"); err == nil || told != "" {
-			t.Errorf("%s: %v, told %q", p.Name, err, told)
-		}
-	}
-	if _, err, _ := playClient(t, "https", "hello"); err == nil {
-		t.Error("an unknown protocol was accepted")
+// TestUnknownProtocol: asking for one is refused before anything is said.
+func TestUnknownProtocol(t *testing.T) {
+	if _, err, told := playClient(t, "https", "hello"); err == nil || told != "" {
+		t.Errorf("an unknown protocol was accepted: told %q", told)
 	}
 }

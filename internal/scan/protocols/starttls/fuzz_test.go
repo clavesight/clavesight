@@ -25,12 +25,10 @@ import (
 // answers. The first number picks the protocol from Protocols.
 func FuzzNegotiate(f *testing.F) {
 	for number, protocol := range Protocols() {
-		if protocol.CanAccept() {
-			serverSent, _ := captureConversation(f, protocol.Name)
-			f.Add(uint8(number), serverSent)
-		}
+		serverSent, _ := captureConversation(f, protocol.Name)
+		f.Add(uint8(number), serverSent)
 	}
-	// The protocols listening mode does not play.
+	// Servers that say it otherwise than ours.
 	f.Add(protocolNumber(NNTP), []byte("200 news.test ready\r\n382 go ahead\r\n"))
 	f.Add(protocolNumber(Sieve), []byte("\"IMPLEMENTATION\" \"test\"\r\n\"STARTTLS\"\r\nOK\r\nOK \"go\"\r\n"))
 	f.Add(protocolNumber(IRC), []byte(":irc.test NOTICE * :hello\r\nPING :1\r\n:irc.test 670 * :go\r\n"))
@@ -45,14 +43,12 @@ func FuzzNegotiate(f *testing.F) {
 }
 
 // FuzzAccept checks listening mode's side: Accept reading a client's
-// messages. The first number picks the protocol from Protocols (those
-// listening mode cannot play are refused straight away).
+// messages. The first number picks the protocol from Protocols.
 func FuzzAccept(f *testing.F) {
 	for number, protocol := range Protocols() {
-		if protocol.CanAccept() {
-			_, clientSent := captureConversation(f, protocol.Name)
-			f.Add(uint8(number), clientSent)
-		}
+		_, clientSent := captureConversation(f, protocol.Name)
+		f.Add(uint8(number), clientSent)
+		f.Add(uint8(number), []byte(asking[protocol.Name]))
 	}
 	f.Fuzz(func(t *testing.T, number uint8, clientSent []byte) {
 		protocol := Protocols()[int(number)%len(protocols)].Name

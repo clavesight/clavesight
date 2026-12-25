@@ -1,6 +1,6 @@
 package starttls
 
-// This file and server_binary.go are the server side of STARTTLS, for
+// This file, server_more.go and server_binary.go are the server side of STARTTLS, for
 // listening mode (clavesight listen). Negotiate (starttls.go) plays the
 // client to scan a server; Accept plays the server, so that a client that
 // starts in plain text gets as far as sending its TLS ClientHello, which
@@ -14,9 +14,9 @@ package starttls
 // Everything said on both sides is recorded in a short transcript, which
 // goes into the report so the reader can see what happened.
 //
-// This file has the text protocols (SMTP, IMAP, POP3, FTP and XMPP);
-// server_binary.go has the binary ones (LDAP, RDP, PostgreSQL,
-// MySQL/MariaDB and SQL Server).
+// This file has the text protocols SMTP, LMTP, IMAP, POP3, FTP and XMPP, and
+// server_more.go NNTP, ManageSieve and IRC; server_binary.go has the binary
+// ones (LDAP, RDP, PostgreSQL, MySQL/MariaDB and SQL Server).
 
 import (
 	"bufio"
@@ -42,6 +42,10 @@ type Accepted struct {
 	Reader io.Reader
 	Writer io.Writer
 
+	// Protocol is the one the client turned out to speak: the one Accept was
+	// given, or the other of the two XMPP ones.
+	Protocol string
+
 	// Transcript lists what each side said, in order, for example
 	// "client: EHLO laptop" and "server: 250 STARTTLS". Binary messages
 	// are described in words.
@@ -63,10 +67,10 @@ func (a *Accepted) server(text string) { a.Transcript = append(a.Transcript, "se
 // the caller peeked at). The result is never nil, so the transcript is
 // there even if Accept fails.
 func Accept(conn net.Conn, reader *bufio.Reader, protocol string) (*Accepted, error) {
-	accepted := &Accepted{Reader: reader, Writer: conn, Transcript: []string{}}
+	accepted := &Accepted{Reader: reader, Writer: conn, Protocol: protocol, Transcript: []string{}}
 
 	p, found := Named(protocol)
-	if !found || p.accept == nil {
+	if !found {
 		return accepted, fmt.Errorf("STARTTLS is not supported for protocol %q", protocol)
 	}
 
@@ -74,7 +78,7 @@ func Accept(conn net.Conn, reader *bufio.Reader, protocol string) (*Accepted, er
 	// to start with TLS straight away. A first byte of 22 is a TLS
 	// handshake record. (Where the server greets, the client is waiting for
 	// that, and must not be waited for.)
-	if p.Greets == nil {
+	if p.Greets == nil || p.clientFirst {
 		if first, err := reader.Peek(1); err == nil && first[0] == 22 {
 			accepted.DirectTLS = true
 			accepted.client("started TLS straight away, without the " + protocol + " exchange")
@@ -99,13 +103,25 @@ var errClientQuit = errors.New("the client said goodbye without asking for TLS")
 var errNoTLSRequest = errors.New("the client did not ask for TLS")
 
 // ---------------------------------------------------------------------------
-// SMTP (RFC 5321, STARTTLS in RFC 3207)
+// SMTP (RFC 5321, STARTTLS in RFC 3207) and LMTP (RFC 2033)
 // ---------------------------------------------------------------------------
 
 // acceptSMTP greets the client, offers STARTTLS in the EHLO answer, and
 // answers STARTTLS with "220".
 func acceptSMTP(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
-	if err := say(conn, a, "220 "+serverName+" ESMTP ready"); err != nil {
+	return acceptMail(conn, reader, a, "ESMTP", "EHLO")
+}
+
+// acceptLMTP is acceptSMTP for LMTP, which mail servers use to hand over mail
+// for delivery. Only the client's hello has another name.
+func acceptLMTP(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
+	return acceptMail(conn, reader, a, "LMTP", "LHLO")
+}
+
+// acceptMail does the work of both, given what the greeting calls the protocol
+// and the client's hello.
+func acceptMail(conn net.Conn, reader *bufio.Reader, a *Accepted, protocol, hello string) error {
+	if err := say(conn, a, "220 "+serverName+" "+protocol+" ready"); err != nil {
 		return err
 	}
 	for i := 0; i < maxCommands; i++ {
@@ -115,7 +131,7 @@ func acceptSMTP(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
 		}
 		command := strings.ToUpper(firstWord(line))
 		switch command {
-		case "EHLO":
+		case hello:
 			err = say(conn, a, "250-"+serverName, "250 STARTTLS")
 		case "HELO":
 			// HELO is the old greeting, with no list of features, so
@@ -275,8 +291,10 @@ func acceptXMPP(conn net.Conn, reader *bufio.Reader, a *Accepted) error {
 	// Answer in the same namespace: client-to-server (jabber:client) or
 	// server-to-server (jabber:server).
 	namespace := "jabber:client"
+	a.Protocol = XMPP
 	if xmlAttribute(opening, "xmlns") == "jabber:server" {
 		namespace = "jabber:server"
+		a.Protocol = XMPPServer
 	}
 	from := ""
 	if domain != "" && !strings.ContainsAny(domain, "'<>&\"") {
@@ -358,7 +376,7 @@ func hidePassword(line string) string {
 	words := strings.Fields(line)
 	for i, word := range words {
 		switch strings.ToUpper(word) {
-		case "PASS", "LOGIN", "AUTH", "AUTHENTICATE", "APOP":
+		case "PASS", "LOGIN", "AUTH", "AUTHENTICATE", "APOP", "AUTHINFO":
 			// "AUTH TLS" (FTP) is the request for TLS, not a login. Only
 			// that: "a1 LOGIN tls secret" is a user named "tls".
 			if strings.EqualFold(word, "AUTH") && i+2 == len(words) {
