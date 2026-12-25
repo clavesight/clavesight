@@ -24,7 +24,13 @@ package servicesettings
 // The servers behind it (an UpstreamTlsContext), tried 2026-12-25 with 1.31, 1.33, 1.36, 1.39
 // and 1.40: TLS 1.2 is the highest version unless one is set, so there is no ML-KEM in any
 // release without tls_maximum_protocol_version TLSv1_3. The curves, the policies and
-// the runtime setting then do what they do for a listener.
+// the runtime setting then do what they do for a listener. The build of 1.41 has TLS 1.3 on
+// unless envoy.reloadable_features.default_client_tls_max_version_is_1_3 is false.
+//
+// HTTP/3 to those servers (a QuicUpstreamTransport), tried 2026-12-25 with 1.31, 1.33, 1.38,
+// 1.39, 1.40 and the build of 1.41: ML-KEM from 1.39 on, and no setting changes it, not even in
+// 1.41. With auto_config Envoy can use ordinary TLS too, which follows the
+// upstream_tls_context in it as it would an UpstreamTlsContext.
 
 import (
 	"slices"
@@ -38,10 +44,10 @@ import (
 var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1", "TLSv1_2": "TLSv1.2", "TLSv1_3": "TLSv1.3"}
 
 var envoy = service{
-	names:      []string{servicereport.Envoy},
-	ciphers:    listIn("cipher_suites", servicereport.EnvoyUpstream+"cipher_suites"),
-	builtIn:    servicereport.EnvoyHTTP3Groups,
-	builtInFor: "HTTP/3",
+	names:   []string{servicereport.Envoy},
+	ciphers: listIn("cipher_suites", servicereport.EnvoyUpstream+"cipher_suites"),
+	builtIn: map[string]string{servicereport.EnvoyHTTP3Groups: "HTTP/3",
+		servicereport.EnvoyUpstreamHTTP3Groups: "HTTP/3 to the servers behind it"},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const name = "add `X25519MLKEM768` to it if Envoy is 1.33 or later (an older one does not start with that name)"
 		switch strings.TrimPrefix(s.Name, servicereport.EnvoyUpstream) {
@@ -52,7 +58,7 @@ var envoy = service{
 			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, name + ", or upgrade to 1.40 or later and remove the setting"
 			}
-		case servicereport.EnvoyHTTP3Groups:
+		case servicereport.EnvoyHTTP3Groups, servicereport.EnvoyUpstreamHTTP3Groups:
 			return noMLKEM + ", and no setting changes it", "upgrade to Envoy 1.39 or later"
 		case servicereport.EnvoyMaxVersion:
 			if slices.Contains([]string{"TLSv1.0", "TLSv1.1", "TLSv1.2"}, envoyVersions[s.Value]) {

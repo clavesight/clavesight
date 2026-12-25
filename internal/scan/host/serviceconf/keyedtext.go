@@ -38,6 +38,7 @@ type keyLevel struct {
 	key    string
 	line   int
 	id     int // of the map it holds
+	item   int // of the map in its list ("- name: x") that is being read, 0 for none
 }
 
 // yamlSettings reads a YAML file. A list written with "-" is one setting, on
@@ -101,6 +102,10 @@ func yamlSettings(text string) []keyedSetting {
 				continue
 			}
 			// "- name: x" starts a map inside the list.
+			if len(stack) > 0 {
+				nextID++
+				stack[len(stack)-1].item = nextID
+			}
 			content = strings.TrimLeft(item, " ")
 			indent = len(line) - len(content)
 		}
@@ -172,9 +177,12 @@ func afterKey(text string) string {
 
 // idsOf gives the numbers of the maps that are open.
 func idsOf(stack []keyLevel) []int {
-	ids := make([]int, 0, len(stack))
+	ids := []int{}
 	for _, level := range stack {
 		ids = append(ids, level.id)
+		if level.item != 0 {
+			ids = append(ids, level.item)
+		}
 	}
 	return ids
 }

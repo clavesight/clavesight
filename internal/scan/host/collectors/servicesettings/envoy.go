@@ -27,7 +27,7 @@ const (
 )
 
 // envoyUpstreamMaximum is the highest version Envoy offers the servers behind it when none
-// is set (tried with 1.31 to 1.40).
+// is set (tried with 1.31 to 1.40; from 1.41 it is TLS 1.3).
 const envoyUpstreamMaximum = "TLSv1_2"
 
 // readEnvoy gives the TLS settings of Envoy's listeners and clusters, and what its own lists of
@@ -43,7 +43,7 @@ func readEnvoy(root string) []servicereport.Setting {
 	release := envoyAge{}
 	// The program is large, and is read only if something depends on its release.
 	if slices.ContainsFunc(configs, func(c serviceconf.EnvoyConfig) bool {
-		return c.TCP.DefaultCurves || c.HTTP3.Used || c.Upstream.DefaultCurves
+		return c.TCP.DefaultCurves || c.HTTP3.Used || c.Upstream.DefaultCurves || c.Upstream.DefaultMaximum || c.UpstreamHTTP3.Used
 	}) {
 		release = envoyRelease(root, programs)
 	}
@@ -85,7 +85,11 @@ func readEnvoy(root string) []servicereport.Setting {
 		for _, option := range config.Upstream.Options {
 			upstream(option, false)
 		}
-		if config.Upstream.DefaultMaximum {
+		if config.UpstreamHTTP3.Used && release.oldHTTP3 {
+			add(serviceconf.EnvoyOption{Name: servicereport.EnvoyUpstreamHTTP3Groups, Values: []string{envoyOldHTTP3}}, true)
+			found[len(found)-1].LocalOnly = config.UpstreamLocal
+		}
+		if config.Upstream.DefaultMaximum && (!release.upstreamTLS13 || config.UpstreamOldMaximum) {
 			upstream(serviceconf.EnvoyOption{Name: servicereport.EnvoyMaxVersion, Values: []string{envoyUpstreamMaximum}}, true)
 		}
 		upstreamSwitched := false
@@ -110,7 +114,9 @@ type envoyAge struct {
 	known        bool // the rest is known
 	hybrid       bool // ML-KEM is in its own list of curves (1.40 and later)
 	oldHTTP3     bool // HTTP/3 never uses ML-KEM (before 1.39)
-	followsHTTP3 bool // HTTP/3 follows the TLS parameters (1.41 and later)
+	followsHTTP3 bool // HTTP/3 from clients follows the TLS parameters (1.41 and later)
+	// upstreamTLS13 says that TLS 1.3 is on for the servers behind it (1.41 and later).
+	upstreamTLS13 bool
 }
 
 // envoyRelease gives the age of the Envoy installed. It is not known if the program
@@ -123,11 +129,11 @@ func envoyRelease(root string, programs []string) envoyAge {
 		// taken out of its TLS library in 1.39, with which ML-KEM came to HTTP/3.
 		// HTTP/3 was tried with every release from 1.31 to 1.40: see envoy.go in
 		// subject/servicesettings.
-		has, err := programHas(root, program, servicereport.EnvoyCurves, "pqc_default_ecdh_curves", "X25519Kyber768KeyShare", serviceconf.EnvoyHTTP3Follows)
+		has, err := programHas(root, program, servicereport.EnvoyCurves, "pqc_default_ecdh_curves", "X25519Kyber768KeyShare", serviceconf.EnvoyHTTP3Follows, serviceconf.EnvoyUpstreamTLS13)
 		if err != nil || !has[0] {
 			return envoyAge{}
 		}
-		all = append(all, envoyAge{known: true, hybrid: has[1], oldHTTP3: has[2], followsHTTP3: has[3]})
+		all = append(all, envoyAge{known: true, hybrid: has[1], oldHTTP3: has[2], followsHTTP3: has[3], upstreamTLS13: has[4]})
 	}
 	if len(slices.Compact(slices.Clone(all))) != 1 {
 		return envoyAge{}

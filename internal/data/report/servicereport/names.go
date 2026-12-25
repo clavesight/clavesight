@@ -91,6 +91,8 @@ const (
 	ErlangLibrary = "Erlang's TLS library"
 	// EnvoyHTTP3Groups are the key exchange groups of HTTP/3 in Envoy before 1.41.
 	EnvoyHTTP3Groups = "Envoy's own HTTP/3 groups"
+	// EnvoyUpstreamHTTP3Groups are those of HTTP/3 to the servers behind Envoy.
+	EnvoyUpstreamHTTP3Groups = "Envoy's own HTTP/3 groups for the servers behind it"
 	// ProsodyList is the list in Prosody's own code.
 	ProsodyList = "Prosody's own list of groups"
 )

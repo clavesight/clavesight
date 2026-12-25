@@ -122,9 +122,15 @@ func rowName(s servicereport.Setting) string {
 }
 
 // builtInGroups names what is built in: "key exchange groups", or those for one use
-// ("HTTP/3 key exchange groups").
-func builtInGroups(s servicereport.Setting) string {
-	return strings.TrimSpace(serviceOf(s).builtInFor + " key exchange groups")
+// ("key exchange groups for HTTP/3").
+func builtInGroups(s servicereport.Setting) string { return "key exchange groups" + builtInFor(s) }
+
+// builtInFor is " for HTTP/3" if what is built in is for that alone, "" if it is for all.
+func builtInFor(s servicereport.Setting) string {
+	if what := serviceOf(s).builtIn[s.Name]; what != "" {
+		return " for " + what
+	}
+	return ""
 }
 
 // settingWhere says where a setting is, and what it says, as the start of
@@ -132,11 +138,7 @@ func builtInGroups(s servicereport.Setting) string {
 func settingWhere(s servicereport.Setting) string {
 	switch {
 	case isBuiltIn(s):
-		own := "its own list"
-		if what := serviceOf(s).builtInFor; what != "" {
-			own += " for " + what
-		}
-		return own + " (`" + s.Value + "`)"
+		return "its own list" + builtInFor(s) + " (`" + s.Value + "`)"
 	case s.Default:
 		return "`" + s.Name + "` is not set, and its default (`" + s.Value + "`)"
 	}

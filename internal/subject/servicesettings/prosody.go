@@ -35,7 +35,7 @@ var prosody = service{
 		}
 		return ""
 	},
-	builtIn: servicereport.ProsodyList,
+	builtIn: map[string]string{servicereport.ProsodyList: ""},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == servicereport.ProsodyList {
 			return "has no ML-KEM group", prosodyFix
