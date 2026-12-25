@@ -20,7 +20,8 @@ import (
 )
 
 var ejabberd = service{
-	names: []string{servicereport.Ejabberd},
+	names:   []string{servicereport.Ejabberd},
+	ciphers: listIn("c2s_ciphers", "s2s_ciphers"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.HasSuffix(s.Name, "protocol_options") && slices.Contains(ejabberdOptions(s.Value), "no_tlsv1_3") {
 			return noTLS13, "take `no_tlsv1_3` out of it"

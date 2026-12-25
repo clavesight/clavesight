@@ -189,6 +189,12 @@ in the program show both. RabbitMQ uses the TLS library of Erlang, whose folder 
 Whether that Erlang was built with ML-KEM is read from its `crypto` library.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no
 ML-KEM, and counts for a domain controller only: a file server does not use TLS.
+
+A list of cipher suites is worked out by OpenSSL's rules, from a table of the suites of
+OpenSSL 1.1.1 to 3.5, and the policy is asked about each as a fallback beside TLS 1.3. The
+security level counts (`@SECLEVEL`, or 1 if the list has none), so suites with no
+authentication or no encryption are named only at level 0.
+
 The settings are saved as written and judged when a report is made, so better
 rules reach saved results. Connecting and reading complete each other: the
 first shows what a running service does, the second names the line to change

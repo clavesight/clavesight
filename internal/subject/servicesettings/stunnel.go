@@ -23,6 +23,7 @@ import (
 
 var stunnel = service{
 	names:       []string{servicereport.Stunnel},
+	ciphers:     listIn("ciphers"),
 	restriction: stunnelRestriction,
 	versions: func(s servicereport.Setting) []string {
 		switch s.Name {

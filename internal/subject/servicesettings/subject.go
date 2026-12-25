@@ -151,8 +151,8 @@ func findingTitle(s servicereport.Setting) string {
 // Shown says those findings are in the rows of the Settings table (policyReasons).
 func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
 
-// Judge classifies the TLS versions the settings switch on by name. Cipher
-// lists are shown but not judged.
+// Judge classifies the TLS versions the settings switch on by name, and the cipher
+// suites their lists allow (judgeCiphers).
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	alone := map[string]bool{} // the settings that switch TLS 1.3 off
 	for _, r := range Restrictions(report) {
@@ -161,6 +161,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		}
 	}
 	for _, s := range report.ServiceSettings {
+		judgeCiphers(s, report.ServiceSettings, c, f)
 		// TLS 1.2 is a fallback only beside TLS 1.3, which alone has
 		// post-quantum key exchange, and only if the software has it. A
 		// setting that does not name TLS 1.3 may still leave it on: it gives
@@ -224,8 +225,8 @@ func inContainer(s servicereport.Setting) string {
 // partVersion names the verdicts on the versions in the report's verdicts.
 const partVersion = "service_setting_version"
 
-// policyReasons says, for each setting that names a TLS version the policy
-// finds non-compliant, so in its row of the Settings table.
+// policyReasons says, for each setting that names a TLS version, or allows a cipher
+// suite, the policy finds non-compliant, so in its row of the Settings table.
 func (Subject) policyReasons(report *hostreport.Report, v *judgement.Report) map[string]string {
 	reasons := map[string]string{}
 	for _, s := range report.ServiceSettings {

@@ -14,7 +14,13 @@ import (
 )
 
 var haproxy = service{
-	names:       []string{servicereport.HAProxy},
+	names: []string{servicereport.HAProxy},
+	ciphers: func(s servicereport.Setting) string {
+		if haproxyWord(s.Name) == "ciphers" {
+			return s.Value
+		}
+		return ""
+	},
 	restriction: haproxyRestriction,
 	versions: func(s servicereport.Setting) []string {
 		if haproxyWord(s.Name) == "ssl-min-ver" {

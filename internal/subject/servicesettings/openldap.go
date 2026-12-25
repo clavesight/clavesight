@@ -10,7 +10,8 @@ import (
 )
 
 var openLDAP = service{
-	names: []string{servicereport.OpenLDAP},
+	names:   []string{servicereport.OpenLDAP},
+	ciphers: listIn("tlsciphersuite"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		// "olc" starts the names in the configuration database.
 		if strings.TrimPrefix(s.Name, "olc") == "tlsecname" {

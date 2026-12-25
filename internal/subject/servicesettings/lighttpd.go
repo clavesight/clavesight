@@ -18,6 +18,12 @@ import (
 
 var lighttpd = service{
 	names: []string{servicereport.Lighttpd},
+	ciphers: func(s servicereport.Setting) string {
+		if s.Name == servicereport.LighttpdCommand {
+			return commandCiphers(s.Value)
+		}
+		return listIn("ssl.cipher-list")(s)
+	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name != servicereport.LighttpdCommand {
 			return "", ""

@@ -22,11 +22,13 @@ func FuzzJudge(f *testing.F) {
 	f.Add("Samba", "tls priority", ":+:-", "")
 	f.Add("CUPS", "ssloptions", "MaxTLS", "")
 	f.Add("Envoy", "compliance_policies", " ", "")
+	f.Add("nginx", "ssl_ciphers", "HIGH:!aNULL@SECLEVEL=", "")
 	f.Fuzz(func(t *testing.T, service, name, value, version string) {
 		s := servicereport.Setting{Service: service, Name: name, Value: value, Version: version}
 		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{s}}
 		Restrictions(report)
 		Subject{}.Stacks(report)
 		VersionsNamed(s)
+		cipherFindings(s)
 	})
 }

@@ -19,7 +19,8 @@ var VsftpdVersions = map[string]string{"ssl_sslv2": "SSLv2", "ssl_sslv3": "SSLv3
 	"ssl_tlsv1_3": "TLSv1.3", "ssl_tlsv13": "TLSv1.3"}
 
 var vsftpd = service{
-	names: []string{servicereport.Vsftpd},
+	names:   []string{servicereport.Vsftpd},
+	ciphers: listIn("ssl_ciphers"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if VsftpdVersions[s.Name] == "TLSv1.3" && !IsOn(s.Value) {
 			return noTLS13, "set it to `YES`, or remove the line"

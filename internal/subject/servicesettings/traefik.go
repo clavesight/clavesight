@@ -21,7 +21,8 @@ import (
 var traefikVersions = map[string]string{"VersionTLS10": "TLSv1.0", "VersionTLS11": "TLSv1.1", "VersionTLS12": "TLSv1.2", "VersionTLS13": "TLSv1.3"}
 
 var traefik = service{
-	names: []string{servicereport.Traefik},
+	names:   []string{servicereport.Traefik},
+	ciphers: listIn("cipherSuites"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.Contains(s.Value, "{{") {
 			return "", "" // a template, known only when Traefik runs

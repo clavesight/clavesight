@@ -15,7 +15,8 @@ import (
 )
 
 var openVPN = service{
-	names: []string{servicereport.OpenVPN},
+	names:   []string{servicereport.OpenVPN},
+	ciphers: listIn("tls-cipher"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case "tls-groups":
