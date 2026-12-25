@@ -148,6 +148,7 @@ These SSH servers were scanned.
 
 - OpenSSH 10.0.
 - Ciphers, MACs and compression (read from the same KEXINIT message as the key exchange, so no extra connections) checked on OpenSSH 10.0p2 (Debian 13), 2026-12-12.
+- OpenSSH 10.6p2 (Alpine), 2026-12-25: a post-quantum host key (`ssh-mldsa44-ed25519`), a certificate for it, and certificates signed by a post-quantum authority. All were fetched and judged, with the fingerprints that `ssh-keygen` shows.
 - Microsoft's OpenSSH for Windows: 9.5 (built into Server 2025 and the Server 2028 preview) offers no post-quantum key exchange; the 10.4 preview from Win32-OpenSSH, with default settings, offers mlkem768x25519-sha256 first and both sntrup761 names.
 - The report matched `ssh -vv`
 

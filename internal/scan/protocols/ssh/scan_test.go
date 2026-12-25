@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"fmt"
@@ -27,16 +28,26 @@ import (
 // address. The server stops when the test ends.
 func startTestServer(t *testing.T) string {
 	t.Helper()
-
-	config := &ssh.ServerConfig{NoClientAuth: true}
 	_, ed25519Key, _ := ed25519.GenerateKey(rand.Reader)
 	ecdsaKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	signers := []ssh.Signer{}
 	for _, key := range []crypto.Signer{ed25519Key, ecdsaKey, rsaKey} {
 		signer, err := ssh.NewSignerFromSigner(key)
 		if err != nil {
 			t.Fatal(err)
 		}
+		signers = append(signers, signer)
+	}
+	return startServerWith(t, signers...)
+}
+
+// startServerWith is the same with host keys, or certificates, of the test's own.
+func startServerWith(t *testing.T, signers ...ssh.Signer) string {
+	t.Helper()
+
+	config := &ssh.ServerConfig{NoClientAuth: true}
+	for _, signer := range signers {
 		config.AddHostKey(signer)
 	}
 
@@ -61,6 +72,63 @@ func startTestServer(t *testing.T) string {
 	}()
 
 	return listener.Addr().String()
+}
+
+// A server shows a post-quantum key, and a certificate for that key signed by another:
+// both are listed, with the one fingerprint that OpenSSH shows for them.
+func TestPostQuantumHostKeys(t *testing.T) {
+	composite, err := ssh.GenerateCompositeKey(ssh.KeyAlgoMLDSA44Ed25519)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pure, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer := func(key any) ssh.Signer {
+		signer, err := ssh.NewSignerFromKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return signer
+	}
+	host, authority := signer(composite), signer(pure)
+	certificate := &ssh.Certificate{Key: host.PublicKey(), KeyId: "web", CertType: ssh.HostCert, ValidPrincipals: []string{"web.example"}, ValidBefore: ssh.CertTimeInfinity}
+	if err := certificate.SignCert(rand.Reader, authority); err != nil {
+		t.Fatal(err)
+	}
+	certified, err := ssh.NewCertSigner(certificate, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := (&Scanner{Address: startServerWith(t, host, certified), Timeout: 2 * time.Second}).Scan()
+	if len(report.Problems) != 0 || len(report.HostKeys) != 2 {
+		t.Fatalf("problems %v, keys %+v", report.Problems, report.HostKeys)
+	}
+	for _, key := range report.HostKeys {
+		if key.Algorithm != "ML-DSA-44+Ed25519" || key.SHA256Fingerprint != ssh.FingerprintSHA256(host.PublicKey()) {
+			t.Errorf("%+v", key)
+		}
+		if c := key.Certificate; (c != nil) != (key.KeyType == "ssh-mldsa44-ed25519-cert") || c != nil && (c.SigningKeyAlgorithm != "ML-DSA-65" || c.SigningKeySHA256 != ssh.FingerprintSHA256(authority.PublicKey())) {
+			t.Errorf("%s: certificate %+v", key.KeyType, c)
+		}
+	}
+}
+
+// Go's own key types, which are ML-DSA alone.
+func TestPureMLDSAHostKey(t *testing.T) {
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := (&Scanner{Address: startServerWith(t, signer), Timeout: 2 * time.Second}).Scan()
+	if len(report.Problems) != 0 || len(report.HostKeys) != 1 || report.HostKeys[0].Algorithm != "ML-DSA-87" || report.HostKeys[0].KeyType != "ssh-mldsa-87" {
+		t.Errorf("problems %v, keys %+v", report.Problems, report.HostKeys)
+	}
 }
 
 func TestScanFindsCapabilities(t *testing.T) {

@@ -89,6 +89,9 @@ const (
 // certificateSuffix marks OpenSSH certificate versions of host key types.
 const certificateSuffix = "-cert-v01@openssh.com"
 
+// goCertificateSuffix marks those that Go's ssh package has of its own, for ML-DSA.
+const goCertificateSuffix = "-cert-v01@golang.org"
+
 // hostKeyAlgorithmDetails describes well-known host key algorithm names
 // (without any certificate suffix).
 var hostKeyAlgorithmDetails = map[string]string{
@@ -102,6 +105,9 @@ var hostKeyAlgorithmDetails = map[string]string{
 	"ssh-rsa":                            "RSA with SHA-1 (legacy)",
 	"ssh-dss":                            "DSA (legacy, weak)",
 	"ssh-mldsa44-ed25519":                "ML-DSA-44 with Ed25519 (post-quantum, hybrid)",
+	"ssh-mldsa-44":                       "ML-DSA-44 (post-quantum)",
+	"ssh-mldsa-65":                       "ML-DSA-65 (post-quantum)",
+	"ssh-mldsa-87":                       "ML-DSA-87 (post-quantum)",
 	"sk-ssh-ed25519@openssh.com":         "Ed25519 on a hardware security key",
 	"sk-ecdsa-sha2-nistp256@openssh.com": "ECDSA P-256 on a hardware security key",
 }
@@ -114,6 +120,9 @@ var hostKeyAlgorithmDetails = map[string]string{
 func hostKeyBaseName(name string) string {
 	if name == mldsaCertificate {
 		return strings.TrimSuffix(name, "-cert") // the one name with its own form
+	}
+	if base, is := strings.CutSuffix(name, goCertificateSuffix); is {
+		return base
 	}
 	base := strings.TrimSuffix(name, certificateSuffix)
 	if base != name && strings.HasPrefix(base, "sk-") {
@@ -179,6 +188,9 @@ var hostKeyAlgorithmPrimitives = map[string][]string{
 	"ssh-ed25519":                        {"Ed25519"},
 	"ssh-ed448":                          {"Ed448"},
 	"ssh-mldsa44-ed25519":                {"ML-DSA-44"}, // with Ed25519: the classical half is not judged, as for a hybrid key exchange
+	"ssh-mldsa-44":                       {"ML-DSA-44"}, // Go's ssh package has these three; OpenSSH does not (10.6)
+	"ssh-mldsa-65":                       {"ML-DSA-65"},
+	"ssh-mldsa-87":                       {"ML-DSA-87"},
 	"ecdsa-sha2-nistp256":                {"ECDSA", "P-256", "SHA-256"},
 	"ecdsa-sha2-nistp384":                {"ECDSA", "P-384", "SHA-384"},
 	"ecdsa-sha2-nistp521":                {"ECDSA", "P-521", "SHA-512"},

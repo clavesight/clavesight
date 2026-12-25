@@ -24,6 +24,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 
 	"golang.org/x/crypto/ssh"
 
@@ -73,7 +74,7 @@ func readAuthorizedKeys(root, setting, command string) (*opensshreport.Authorize
 		seen[path] = true
 		keys, err := readAuthorizedKeysFile(root, user, path)
 		switch {
-		case errors.Is(err, fs.ErrNotExist):
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR): // or a home of /dev/null (Alpine)
 		case err != nil:
 			notRead[user] = true
 		case len(keys) > 0:

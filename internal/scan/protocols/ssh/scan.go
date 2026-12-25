@@ -169,7 +169,8 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 		described := sshkey.Describe(key)
 		found := false
 		for i := range keys {
-			if keys[i].SHA256Fingerprint == described.SHA256Fingerprint {
+			// A certificate and its key have the same fingerprint, and are listed apart.
+			if keys[i].SHA256Fingerprint == described.SHA256Fingerprint && keys[i].KeyType == described.KeyType {
 				keys[i].UsedFor = append(keys[i].UsedFor, algorithm)
 				found = true
 				break

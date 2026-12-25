@@ -67,7 +67,8 @@ type HostKeyReport struct {
 	Bits      scalar.Bits `json:"bits"`
 	Curve     string      `json:"curve,omitempty"`
 
-	// SHA256Fingerprint is in the same form "ssh-keygen -l" shows.
+	// SHA256Fingerprint is in the same form "ssh-keygen -l" shows. A certificate has
+	// that of the key in it, as there.
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
 
 	// UsedFor lists the host key algorithms that gave us this key. One
