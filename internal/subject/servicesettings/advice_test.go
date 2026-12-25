@@ -68,3 +68,13 @@ func TestAdviceForTraefikServers(t *testing.T) {
 		t.Errorf("%q, %q", why, fix)
 	}
 }
+
+// Moving a replication group off XCom only helps from the release that has ML-KEM.
+func TestAdviceForMySQLXCom(t *testing.T) {
+	for version, upgrade := range map[string]bool{"8.4.13": true, "9.7.4": true, "26.7.0": false, "": false} {
+		why, fix := mySQL.restriction(servicereport.Setting{Service: servicereport.MySQL, Name: servicereport.MySQLXComGroups, Version: version, Default: true}, nil)
+		if why == "" || !strings.Contains(fix, "`group_replication_communication_stack = MYSQL`") || strings.Contains(fix, "upgrade") != upgrade {
+			t.Errorf("%q: %q, %q", version, why, fix)
+		}
+	}
+}

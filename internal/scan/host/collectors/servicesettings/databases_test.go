@@ -157,3 +157,57 @@ func TestMySQLPorts(t *testing.T) {
 			"/etc/my.cnf": "[mysqld]\n" + config}, "key_exchange_groups P-256, P-384, P-521 default"+local+" restricts")
 	}
 }
+
+// The members of a replication group, each case as tried with pairs of servers.
+func TestMySQLGroup(t *testing.T) {
+	const (
+		in       = "loose-group_replication_group_name = aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\n"
+		groups   = "loose-group-replication-tls-kex = X25519\n"
+		versions = "group_replication_recovery_tls_version = TLSv1.2\n"
+		xcom     = "group_replication_communication_stack = XCOM\n"
+		plain    = "group_replication_ssl_mode = DISABLED\n"
+		noFetch  = "group_replication_recovery_use_ssl = OFF\n"
+
+		groupsRow   = "group_replication_tls_kex X25519 restricts"
+		versionsRow = "group_replication_recovery_tls_version TLSv1.2 restricts"
+		xcomRow     = servicereport.MySQLXComGroups + " X25519, P-256, X448, P-521, P-384 default restricts"
+		builtIn     = "key_exchange_groups P-256, P-384, P-521 default restricts"
+	)
+	for name, test := range map[string]struct {
+		version, config string
+		want            []string
+	}{
+		"in no group":                     {"26.7.0", groups + versions + xcom, nil},
+		"new, with its defaults":          {"26.7.0", in, nil},
+		"new, with settings":              {"26.7.0", in + groups + versions, []string{groupsRow, versionsRow}},
+		"new, over XCom":                  {"26.7.0", in + groups + xcom, []string{groupsRow, xcomRow}},
+		"new, XCom, fetching without TLS": {"26.7.0", in + groups + xcom + noFetch, []string{xcomRow}},
+		"new, messages not encrypted":     {"26.7.0", in + groups + xcom + plain, []string{groupsRow}},
+		"new, nothing encrypted":          {"26.7.0", in + groups + plain + noFetch, nil},
+		"new, by number":                  {"26.7.0", in + xcom + "group_replication_ssl_mode = 0\n", nil},
+		"all on this machine": {"26.7.0", in + xcom + "group_replication_local_address = 127.0.0.1:33061\n",
+			[]string{strings.Replace(xcomRow, " default", " default local", 1)}},
+		"not on this machine alone": {"26.7.0", in + xcom + "group_replication_local_address = db1:33061\n", []string{xcomRow}},
+		"release not known":         {"", in + groups, []string{groupsRow}},
+		"9.7 with its defaults":     {"9.7.4", in, []string{xcomRow, builtIn}},
+		"9.5 with its defaults":     {"9.5.0", in, []string{xcomRow, builtIn}},
+		"9.4 with its defaults":     {"9.4.0", in, []string{builtIn}},
+		"8.4 with its defaults":     {"8.4.13", in + versions, []string{builtIn}},
+		"8.4, encrypted":            {"8.4.13", in + "group_replication_ssl_mode = REQUIRED\n", []string{xcomRow, builtIn}},
+		"8.4, over MySQL's own":     {"8.4.13", in + versions + "group_replication_ssl_mode = REQUIRED\ngroup_replication_communication_stack = mysql\n", []string{versionsRow, builtIn}},
+	} {
+		files := map[string]string{"/usr/sbin/mysqld": "", "/etc/my.cnf": "[mysqld]\n" + test.config}
+		if test.version != "" {
+			files["/var/lib/mysql/mysql_upgrade_history"] = `{"upgrade_history":[{"version":"` + test.version + `"}]}`
+		}
+		expect(t, name, files, test.want...)
+	}
+
+	// As MySQL Shell leaves them: saved by MySQL itself.
+	expect(t, "saved", map[string]string{"/usr/sbin/mysqld": "", "/var/lib/mysql/mysql_upgrade_history": `{"upgrade_history":[{"version":"26.7.0"}]}`,
+		"/var/lib/mysql/mysqld-auto.cnf": `{"Version": 2, "mysql_static_variables": {"group_replication_group_name": {"Value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"},
+			"group_replication_communication_stack": {"Value": "XCOM"}}, "mysql_dynamic_variables": {"group_replication_tls_kex": {"Value": "X25519"}}}`},
+		groupsRow, xcomRow)
+	// MariaDB has nothing of the kind.
+	expect(t, "MariaDB", map[string]string{"/usr/sbin/mariadbd": "", "/etc/my.cnf": "[mysqld]\n" + in + groups + xcom})
+}

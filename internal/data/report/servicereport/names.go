@@ -87,6 +87,9 @@ const (
 const (
 	// MySQLGroups are the key exchange groups of MySQL 8 and 9.
 	MySQLGroups = "key_exchange_groups"
+	// MySQLXComGroups are those of XCom, one of the two ways in which the members of a
+	// MySQL replication group can talk to each other.
+	MySQLXComGroups = "MySQL's own groups for group replication over XCom"
 	// ErlangLibrary is the TLS library of an older Erlang, which RabbitMQ runs on.
 	ErlangLibrary = "Erlang's TLS library"
 	// EnvoyHTTP3Groups are the key exchange groups of HTTP/3 in Envoy before 1.41.

@@ -19,6 +19,9 @@ package servicesettings
 //
 // replication_tls_kex (26.7 on) is for the connection that a replica makes to its source.
 //
+// Group replication, where several MySQLs hold the same data, has settings of its own: see
+// mysqlGroup.
+//
 // MySQL 8 and later also keep settings in their data folder: those made with the SQL
 // commands SET PERSIST and SET PERSIST_ONLY. They win over the configuration files, and
 // over the command line too (see mysqlSaved).
@@ -26,6 +29,7 @@ package servicesettings
 import (
 	"encoding/json"
 	"maps"
+	"net"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
@@ -142,11 +146,55 @@ func readMySQL(root string) []servicereport.Setting {
 		// tls_kex says (26.10). No port is opened for it, so none can be closed.
 		addSet(true, "replication_tls_kex")
 	}
+	group := mysqlGroupOf(values, mariaDB, version)
+	if group.offers {
+		addSet(!group.local, "group_replication_tls_kex", "group_replication_recovery_tls_version")
+	}
+	if group.xcom {
+		add(servicereport.Setting{File: main, Name: servicereport.MySQLXComGroups, Value: "X25519, P-256, X448, P-521, P-384", Default: true}, !group.local)
+	}
 	// These choose their key exchange groups themselves, with no setting.
 	if major := vercmp.Major(version); !mariaDB && (major == 8 || major == 9) {
 		add(servicereport.Setting{File: main, Name: servicereport.MySQLGroups, Value: "P-256, P-384, P-521", Default: true}, shared || x.away() || admin.away())
 	}
 	return found
+}
+
+// mysqlGroup is how a member of a replication group talks to the others. All of it was
+// tried 2026-12-25, with pairs of servers and a record of their TLS handshakes.
+//
+// The messages go over XCom, on a port of its own, or over MySQL's own connections
+// (group_replication_communication_stack). In the second case the member that connects
+// offers what group_replication_tls_kex and group_replication_recovery_tls_version say, and
+// the other accepts what the main port does. A new member fetches the data it lacks over an
+// ordinary connection in both cases, and offers the same there; not replication_tls_kex.
+type mysqlGroup struct {
+	xcom   bool // its messages go over XCom, encrypted
+	offers bool // it connects to other members' main port with TLS
+	local  bool // every member is on this machine
+}
+
+// mysqlGroupOf works that out. The defaults depend on the release: XCom in 8 and 9, and no
+// encryption before 9.5. A release that is not known is taken for a new one.
+func mysqlGroupOf(values effective, mariaDB bool, version string) mysqlGroup {
+	if mariaDB || values["group_replication_group_name"].Value == "" {
+		return mysqlGroup{} // in no group
+	}
+	major := vercmp.Major(version)
+	newer := !vercmp.Before(version, 9, 5)
+	xcom, encrypted, fetches := major == 8 || major == 9, newer, newer
+	if stack := values["group_replication_communication_stack"].Value; stack != "" {
+		xcom = strings.EqualFold(stack, "XCOM")
+	}
+	if mode := values["group_replication_ssl_mode"].Value; mode != "" {
+		encrypted = !strings.EqualFold(mode, "DISABLED") && mode != "0"
+	}
+	// This one is about fetching the data alone.
+	if use, set := values["group_replication_recovery_use_ssl"]; set {
+		fetches = !isOff(use.Value)
+	}
+	host, _, err := net.SplitHostPort(values["group_replication_local_address"].Value)
+	return mysqlGroup{xcom: xcom && encrypted, offers: fetches || encrypted && !xcom, local: err == nil && host != "" && localOnly(host)}
 }
 
 // mysqlVersion is the version that last started on a data folder, from the
@@ -170,7 +218,10 @@ func mysqlVersion(root, folder string) string {
 // mysqlSavable are the settings used here that MySQL can save. It refuses the others,
 // such as bind_address (tried with 8.4.13 and 26.7).
 var mysqlSavable = []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites", "mysqlx_bind_address", "mysqlx_tls_kex", "replication_tls_kex",
-	"admin_ssl_cert", "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites"}
+	"admin_ssl_cert", "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites",
+	// MySQL Shell sets up a group (an InnoDB Cluster) by saving these.
+	"group_replication_group_name", "group_replication_communication_stack", "group_replication_ssl_mode", "group_replication_recovery_use_ssl",
+	"group_replication_local_address", "group_replication_tls_kex", "group_replication_recovery_tls_version"}
 
 // mysqlSaved gives the settings saved in a data folder by SET PERSIST.
 func mysqlSaved(root, folder string) effective {
