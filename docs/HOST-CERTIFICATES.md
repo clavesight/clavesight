@@ -295,6 +295,10 @@ an RSA key, so such a key is judged as RSA alone.
   certificates.
 - **Users' own Windows stores** are not read.
 - **A settings line with a variable in it**, such as `$host`, is skipped.
+- **Parts of ProFTPD's settings that are switched off** (`<IfDefine TLS>`) are left out.
+  Clavesight looks for the name in the settings, and in the options in
+  `/etc/sysconfig/proftpd` or `/etc/default/proftpd`. If it cannot tell, the part counts.
+  It does not see a `-D` option that was typed by hand.
 - **A few very old Windows certificates** cannot be read, and are listed so.
 
 ## Reference
