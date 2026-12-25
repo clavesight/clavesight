@@ -77,6 +77,7 @@ func TestRowName(t *testing.T) {
 	for want, s := range map[string]servicereport.Setting{
 		"Traefik setting `maxVersion` in one":                           {Service: servicereport.Traefik, Name: "maxVersion", Container: "one"},
 		"MySQL 9.1 key exchange groups":                                 {Service: servicereport.MySQL, Version: "9.1", Name: servicereport.MySQLGroups},
+		"MySQL key exchange groups for group replication over XCom":     {Service: servicereport.MySQL, Name: servicereport.MySQLXComGroups},
 		"Envoy key exchange groups for HTTP/3":                          {Service: servicereport.Envoy, Name: servicereport.EnvoyHTTP3Groups},
 		"Envoy key exchange groups for HTTP/3 to the servers behind it": {Service: servicereport.Envoy, Name: servicereport.EnvoyUpstreamHTTP3Groups},
 	} {

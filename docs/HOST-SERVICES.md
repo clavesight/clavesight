@@ -203,7 +203,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command`; for the servers behind it, those after `proxy_`, `grpc_` or `uwsgi_` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
-| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex` |
+| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex`; for a replication group `group_replication_tls_kex` and `group_replication_recovery_tls_version` |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
@@ -256,7 +256,8 @@ Without a setting, most servers use their library's own list. These differ:
 | PostgreSQL before 18 | upgrade, then set `ssl_groups` |
 | PostgreSQL 18 | set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` |
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
-| RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
+| MySQL group replication over XCom | XCom has no ML-KEM. From 26.7, use MySQL's own connections instead: `group_replication_communication_stack = MYSQL` |
+| RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
 | Envoy, for the servers behind it | set `tls_maximum_protocol_version: TLSv1_3` in the cluster: before 1.41, its own highest is TLS 1.2 |
 | Envoy's HTTP/3 before 1.39 | upgrade: it has no ML-KEM, whatever `ecdh_curves` says. Later releases have it; from 1.41 the settings decide, for clients only |
@@ -265,11 +266,11 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
 | coturn | remove `ec-curve-name`: whatever it says, coturn then uses classical key exchange only |
-| Prosody | its own list has no ML-KEM in 13.0. Clavesight reads the list from Prosody's code. Set `curveslist = { "X25519MLKEM768", "X25519", "P-256", "P-384" }` in the global `ssl` table |
+| Prosody | its own list has no ML-KEM in 13.0. Set `curveslist = { "X25519MLKEM768", "X25519", "P-256", "P-384" }` in the global `ssl` table |
 | Samba, as a domain controller | its directory (LDAP) uses GnuTLS's `NORMAL` set, which has no ML-KEM. Set `tls priority = NORMAL:-VERS-SSL3.0:+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM |
 | CUPS built with GnuTLS | `SSLOptions NoSystem` leaves the crypto policy for the same `NORMAL` set. Take `NoSystem` out |
 | Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
-| stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
+| stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
 `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. Postfix's
@@ -291,9 +292,8 @@ manual says this; only 3.10.6 was tried.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
   database's user.
 - MySQL's second port, 33060 (the X Protocol), is open to every address unless
-  `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. A MySQL
-  with only the second set therefore counts. If you do not use that port, close it with
-  `mysqlx = 0`.
+  `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. If you do not
+  use that port, close it with `mysqlx = 0`.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
   them too, with root. Use `RESET PERSIST tls_version`, then restart.
