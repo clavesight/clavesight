@@ -88,6 +88,60 @@ func TestPostfixProtocols(t *testing.T) {
 	}
 }
 
+// Only TLS 1.3 is left if every older version is out, in any of the ways to say so.
+func TestPostfixOnlyTLS13(t *testing.T) {
+	for value, want := range map[string]bool{
+		">=TLSv1.3": true, ">=0304": true, "TLSv1.3": true, ">=TLSv1.3, <=TLSv1.3": true, ">=tlsv1.3:<=0305": true,
+		"!SSLv2, !SSLv3, !TLSv1, !TLSv1.1, !TLSv1.2": true,
+		"": false, ">=TLSv1": false, ">=TLSv1.2": false, "TLSv1.3 TLSv1.2": false, "!TLSv1, !TLSv1.1, !TLSv1.2": false, // SSL 3.0 is left
+		">=TLSv1.3, !TLSv1.3": false, "<=TLSv1.3": false,
+	} {
+		if got := postfixOnlyTLS13(value); got != want {
+			t.Errorf("%q: %v", value, got)
+		}
+	}
+}
+
+// Postfix with ML-KEM alone in its first list, as 3.10.6 answered (see postfix.go).
+func TestPostfixOnlyMLKEM(t *testing.T) {
+	const kem, ffdhe, versions = "X25519MLKEM768", servicereport.PostfixFFDHE, "smtpd_tls_protocols"
+	for name, test := range map[string]struct {
+		version, list string
+		others        [][2]string
+		want          string // how the remark goes on, "" for none
+		only          bool
+	}{
+		"nothing classical":         {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}}, "allows post-quantum key exchange only", true},
+		"both lists":                {"3.11.7", kem, [][2]string{{ffdhe, kem}, {versions, "TLSv1.3"}}, "allows post-quantum key exchange only", true},
+		"the second list":           {"3.10.6", kem, [][2]string{{ffdhe, "ffdhe2048 ffdhe3072"}, {versions, ">=TLSv1.3"}}, "names ML-KEM alone, but `tls_ffdhe_auto_groups` still allows classical groups (`ffdhe2048 ffdhe3072`)", false},
+		"TLS 1.2":                   {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1"}}, "leaves only post-quantum key exchange in TLS 1.3, but", false},
+		"TLS 1.2 for sending":       {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}, {"smtp_tls_protocols", ">=TLSv1"}}, "leaves only post-quantum key exchange in TLS 1.3, but", false},
+		"another list for a port":   {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}, {servicereport.PostfixCurves, "X25519"}}, "", false},
+		"a variable":                {"3.10.6", kem, [][2]string{{ffdhe, "$x"}, {versions, ">=TLSv1.3"}}, "", false},
+		"saved before":              {"3.10.6", kem, [][2]string{{versions, ">=TLSv1.3"}}, "", false},
+		"a classical one beside it": {"3.10.6", kem + " X25519", [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}}, "", false},
+		"too old for the name":      {"3.8.5", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}}, "", false},
+		"version not known":         {"", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}}, "", false},
+	} {
+		all := []servicereport.Setting{{Service: "nginx", Name: "ssl_ecdh_curve", Value: "$x"}, {Service: "Postfix", Version: test.version, Name: servicereport.PostfixCurves, Value: test.list}}
+		for _, other := range test.others {
+			all = append(all, servicereport.Setting{Service: "Postfix", Version: test.version, Name: other[0], Value: other[1]})
+		}
+		text, only := remarkOn(all[1], all)
+		// The second list holds nothing back beside a first one with ML-KEM in it.
+		if why, _ := postfixRestriction(all[2], all); why != "" {
+			t.Errorf("%s: the second setting %q", name, why)
+		}
+		if !strings.HasPrefix(text, test.want) || (text == "") != (test.want == "") || only != test.only {
+			t.Errorf("%s: %q, %v", name, text, only)
+		}
+	}
+	// Its own versions are listed, and judged for nobody.
+	if got := VersionsNamed(servicereport.Setting{Service: "Postfix", Name: versions, Value: ">=TLSv1", Default: true}); len(got) != 0 {
+		t.Errorf("default versions: %q", got)
+	}
+}
+
 // A setting of a service this version does not know (from a newer release's
 // results) is shown and not judged.
 func TestUnknownService(t *testing.T) {

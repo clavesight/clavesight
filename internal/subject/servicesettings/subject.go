@@ -144,7 +144,7 @@ func settingWhere(s servicereport.Setting) string {
 	case isBuiltIn(s):
 		return "its own list" + builtInFor(s) + " (`" + s.Value + "`)"
 	case s.Default:
-		return "`" + s.Name + "` is not set, and its default (`" + s.Value + "`)"
+		return "`" + s.Name + "` is not set, and its default (`" + shownValue(s) + "`)"
 	}
 	return "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
 }

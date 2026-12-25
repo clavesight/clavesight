@@ -11,6 +11,15 @@ package servicesettings
 //     leaves the choice to OpenSSL;
 //   - its own lists, for a setting that is not there, have ML-KEM in 3.11 and not
 //     in 3.10 (tried with 3.10.6 on Ubuntu and 3.11.7 on FreeBSD).
+//
+// With ML-KEM alone in the first list, tried 2026-12-25 with 3.10.6 as the server and,
+// for the groups it offers, as the client:
+//
+//   - TLS 1.3 still takes the classical groups of the second list, which has some unless it
+//     is set to nothing (from 3.11 it is empty by itself);
+//   - TLS 1.2 takes RSA and DHE, whatever both lists say. With TLS 1.3 alone nothing
+//     classical is left. (Nor with the suites excluded, but Postfix's lists of cipher
+//     suites are not read.)
 
 import (
 	"slices"
@@ -24,8 +33,10 @@ import (
 var postfix = service{
 	names:       []string{servicereport.Postfix},
 	restriction: postfixRestriction,
+	remark:      postfixRemark,
 	versions: func(s servicereport.Setting) []string {
-		if strings.HasSuffix(s.Name, "_protocols") {
+		// Its own versions are listed for postfixRemark alone, not to be judged.
+		if !s.Default && strings.HasSuffix(s.Name, "_protocols") {
 			return postfixNamed(s.Value)
 		}
 		return nil
@@ -54,7 +65,7 @@ func emptyListsWork(minor, patch int) bool {
 }
 
 // postfixRestriction is restriction for Postfix's settings.
-func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
+func postfixRestriction(s servicereport.Setting, all []servicereport.Setting) (why, fix string) {
 	if strings.Contains(s.Value, "$") {
 		return "", ""
 	}
@@ -70,7 +81,7 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 	const addToIt = "add `X25519MLKEM768` to it (this needs OpenSSL 3.5 or later)"
 	if s.Name == servicereport.PostfixFFDHE {
 		switch {
-		case s.Value == "" || !known || !emptyListsWork(minor, patch):
+		case s.Value == "" || !known || !emptyListsWork(minor, patch) || !postfixFirstEmpty(all):
 			return "", "" // the other list has the answer
 		case minor >= 10:
 			return noMLKEM + ", and the other list is empty", "set it to nothing too, or set " + setList
@@ -100,6 +111,66 @@ func postfixRestriction(s servicereport.Setting, _ []servicereport.Setting) (why
 			"upgrade to Postfix 3.11 or later, or to 3.8.8 or later and " + setEmpty + " (ML-KEM also needs OpenSSL 3.5 or later)"
 	}
 	return "", ""
+}
+
+// PostfixOnlyMLKEM says whether a value of the first list leaves ML-KEM alone in it, in a
+// version that can be given ML-KEM by name.
+func PostfixOnlyMLKEM(value, version string) bool {
+	minor, _, known := PostfixVersion(version)
+	return known && minor >= 10 && opensslrules.OnlyMLKEM(value)
+}
+
+// postfixRemark is the remark (see service) for a first list with ML-KEM alone. Which
+// settings one program of Postfix's has is not in the report, so all of them must agree
+// that nothing classical is left.
+func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text string, only bool) {
+	if s.Name != servicereport.PostfixCurves || !PostfixOnlyMLKEM(s.Value, s.Version) {
+		return "", false
+	}
+	classical, older, lists, versions := "", false, 0, 0
+	for _, other := range all {
+		switch {
+		case other.Service != servicereport.Postfix:
+		case strings.Contains(other.Value, "$"):
+			return "", false
+		case other.Name == servicereport.PostfixCurves:
+			if !opensslrules.OnlyMLKEM(other.Value) {
+				return "", false // which of the two counts is not worked out
+			}
+		case other.Name == servicereport.PostfixFFDHE:
+			lists++
+			if other.Value != "" && !opensslrules.OnlyMLKEM(other.Value) {
+				classical = other.Value
+			}
+		case strings.HasSuffix(other.Name, "_protocols"):
+			versions++
+			older = older || !postfixOnlyTLS13(other.Value)
+		}
+	}
+	switch {
+	case lists == 0 || versions == 0:
+		return "", false // saved before they were listed
+	case classical != "":
+		return "names ML-KEM alone, but `" + servicereport.PostfixFFDHE + "` still allows classical groups (`" + classical + "`)", false
+	case older:
+		return onlyInTLS13 + " (Postfix's lists of cipher suites are not read)", false
+	}
+	return onlyPostQuantum, true
+}
+
+// postfixFirstEmpty says whether a program of Postfix's may have the first list empty: one
+// is, or none is in the report. Otherwise the second list is there for postfixRemark.
+func postfixFirstEmpty(all []servicereport.Setting) bool {
+	listed := false
+	for _, s := range all {
+		if s.Service == servicereport.Postfix && s.Name == servicereport.PostfixCurves {
+			if s.Value == "" {
+				return true
+			}
+			listed = true
+		}
+	}
+	return !listed
 }
 
 // postfixWords splits a protocols setting into its words.
@@ -134,25 +205,39 @@ func postfixNamed(value string) []string {
 	return names
 }
 
-// postfixLeavesTLS13 says whether a protocols setting leaves TLS 1.3 on: not
-// excluded, not above the maximum, and among the versions listed if it lists
-// them.
-func postfixLeavesTLS13(value string) bool {
+// postfixLeavesTLS13 says whether a protocols setting leaves TLS 1.3 on.
+func postfixLeavesTLS13(value string) bool { return postfixAllows(value, "tlsv1.3") }
+
+// postfixOnlyTLS13 says whether it leaves nothing else on.
+func postfixOnlyTLS13(value string) bool {
+	return postfixLeavesTLS13(value) && !slices.ContainsFunc(belowTLS13, func(older string) bool { return postfixAllows(value, older) })
+}
+
+// postfixAllows says whether a protocols setting leaves a version on (in small letters):
+// not excluded, not outside the bounds, and among the versions listed if it lists them.
+func postfixAllows(value, version string) bool {
+	order := append(slices.Clone(belowTLS13), "tlsv1.3")
+	place := slices.Index(order, version)
 	listed, includes := false, false
 	for _, word := range postfixWords(strings.ToLower(value)) {
-		highest, bound := strings.CutPrefix(word, "<=")
+		highest, atMost := strings.CutPrefix(word, "<=")
+		lowest, atLeast := strings.CutPrefix(word, ">=")
 		switch {
-		case word == "!tlsv1.3":
+		case word == "!"+version:
 			return false
-		case bound:
+		case atMost:
 			// Any other number is a version still to come.
-			if slices.Contains(belowTLS13, strings.ToLower(postfixBound(highest))) {
+			if bound := slices.Index(order, strings.ToLower(postfixBound(highest))); bound >= 0 && place > bound {
 				return false
 			}
-		case strings.HasPrefix(word, "!"), strings.HasPrefix(word, ">="):
+		case atLeast:
+			if place < slices.Index(order, strings.ToLower(postfixBound(lowest))) {
+				return false
+			}
+		case strings.HasPrefix(word, "!"):
 		default:
 			listed = true
-			includes = includes || word == "tlsv1.3"
+			includes = includes || word == version
 		}
 	}
 	return !listed || includes

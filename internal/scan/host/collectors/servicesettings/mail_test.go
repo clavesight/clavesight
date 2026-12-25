@@ -56,6 +56,13 @@ func TestPostfix(t *testing.T) {
 		{"3.10, by default", "3.10.6", tlsOn, []string{oldDefault + bad}},
 		{"new, by default", "3.11.7", tlsOn, []string{}},
 		{"new, both empty", "3.11.7", tlsOn + "tls_eecdh_auto_curves =\n", []string{"tls_eecdh_auto_curves "}},
+		// What else decides whether anything classical is left is listed too.
+		{"3.10, ML-KEM alone", "3.10.6", tlsOn + "smtp_tls_security_level = encrypt\ntls_eecdh_auto_curves = X25519MLKEM768\nsmtpd_tls_protocols = >=TLSv1.3\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768", "tls_ffdhe_auto_groups ffdhe2048 ffdhe3072 default", "smtpd_tls_protocols >=TLSv1.3",
+				"smtp_tls_mandatory_protocols >=TLSv1 default"}},
+		{"new, ML-KEM alone", "3.11.7", tlsOn + "tls_eecdh_auto_curves = X25519MLKEM768\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768", "tls_ffdhe_auto_groups  default", "smtpd_tls_protocols >=TLSv1 default"}},
+		{"old, ML-KEM alone", "3.8.5", tlsOn + "tls_eecdh_auto_curves = X25519MLKEM768\n", []string{"tls_eecdh_auto_curves X25519MLKEM768" + bad}},
 		{"new, classical", "3.11.7", tlsOn + "tls_eecdh_auto_curves = prime256v1\n",
 			[]string{"tls_eecdh_auto_curves prime256v1" + bad}},
 		{"new, TLS 1.3 capped", "3.11.7", tlsOn + "smtpd_tls_protocols = >=TLSv1.2, <=TLSv1.2\n",
