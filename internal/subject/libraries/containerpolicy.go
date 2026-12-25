@@ -70,18 +70,17 @@ func imagePolicies(report *hostreport.Report, library softwarereport.Library) []
 	}
 	found := []oneImage{}
 	for _, image := range report.ReadinessFacts.Images {
-		if image.Container || !holds(image, library.Path) {
+		if image.Container || !image.Holds(library.Path) {
 			continue
 		}
 		one := oneImage{name: image.Name, layers: image.Layers}
 		for i := range report.ContainerCryptoPolicies {
 			p := &report.ContainerCryptoPolicies[i]
-			if p.Container != "" || p.Policy == nil || !holds(image, p.Path) {
+			if p.Container != "" || p.Policy == nil || !image.Holds(p.Path) {
 				continue
 			}
-			if library.Name == "OpenSSL" && (!slices.ContainsFunc(p.OpenSSLConfigs, func(config string) bool { return holds(image, config) }) ||
-				slices.ContainsFunc(p.NotFollowedIn, func(one containerpaths.Image) bool { return one.Is(image.Name, image.Layers) })) {
-				continue
+			if library.Name == "OpenSSL" && !slices.ContainsFunc(p.OpenSSLConfigs, func(config string) bool { return image.Holds(config) }) {
+				continue // its OpenSSL reads none that brings the policy in
 			}
 			one.policy, one.answer = p, containerPolicyAllows(p.Policy, library.Name)
 		}
@@ -109,12 +108,6 @@ func answersInImages(report *hostreport.Report, library softwarereport.Library, 
 		answers = append(answers, answer)
 	}
 	return answers
-}
-
-// holds says whether a container made from the image would see a file.
-func holds(image hostreport.ContainerImage, file string) bool {
-	return !slices.Contains(image.Hidden, file) &&
-		slices.ContainsFunc(image.Layers, func(layer string) bool { return strings.HasPrefix(file, layer+"/") })
 }
 
 // distributions says whether a library in an image is one that follows the crypto

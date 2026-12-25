@@ -74,7 +74,9 @@ type InContainers struct {
 	OpenSSLConfigs []string `json:"openssl_configs"`
 
 	// NotFollowedIn is each image whose OpenSSL does not follow the policy, as
-	// OPENSSL_CONF has it read another file that does not bring it in.
+	// OPENSSL_CONF has it read another file that does not bring it in. The scan adds the
+	// OpenSSLConfigs to the files it says the image hides, which is what is saved
+	// (hostreport.ContainerImage).
 	NotFollowedIn []containerpaths.Image `json:"-"`
 
 	Policy *Policy `json:"policy"`

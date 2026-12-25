@@ -1,5 +1,10 @@
 package hostreport
 
+import (
+	"slices"
+	"strings"
+)
+
 // This file holds what the scan saw on the machine that the post-quantum
 // readiness answer needs, beyond the rest of the report. Only the machine
 // itself can tell these; the answer is worked out from the report alone,
@@ -54,4 +59,11 @@ type ContainerImage struct {
 	// deletes them. A settings file that is there but not read, as nothing
 	// leads to it any more, is among them (subject.Unused).
 	Hidden []string `json:"hidden"`
+}
+
+// Holds says whether a container made from the image would see a file, which is given by
+// its place on the machine.
+func (i ContainerImage) Holds(file string) bool {
+	return !slices.Contains(i.Hidden, file) &&
+		slices.ContainsFunc(i.Layers, func(layer string) bool { return strings.HasPrefix(file, layer+"/") })
 }

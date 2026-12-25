@@ -155,7 +155,7 @@ var offered = map[string]map[string][]string{
 		"signing-keys":         {"Split", "Placed", "Showing", "Referring"},
 		"trust-stores":         {"Sectioned", "Placed", "Showing", "Rooting"},
 		"disk":                 {"Sectioned", "Placed", "Pathed", "Showing"},
-		"crypto-policy":        {"Split", "Described", "Pathed", "Showing"},
+		"crypto-policy":        {"Split", "Described", "Pathed", "Unused", "Showing"},
 		"openssh-server":       {"Sectioned", "Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"openssh-client":       {"Sectioned", "Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"tls-stacks":           {},

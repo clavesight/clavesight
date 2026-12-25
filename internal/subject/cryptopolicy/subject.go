@@ -12,8 +12,10 @@
 package cryptopolicy
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -31,7 +33,7 @@ var (
 	_ subject.Host      = Subject{}
 	_ subject.Described = Subject{}
 	_ subject.Showing   = Subject{}
-	_ subject.Pathed    = Subject{}
+	_ subject.Unused    = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -49,6 +51,18 @@ func (Subject) Paths(report *hostreport.Report) []string {
 	for _, p := range report.ContainerCryptoPolicies {
 		if p.Path != cryptopolicyreport.StateFile { // else a running container's own name for it
 			paths = append(append(paths, p.Path), p.OpenSSLConfigs...)
+		}
+	}
+	return paths
+}
+
+// UnusedIn gives the openssl.cnf files that bring a policy in and that this image has, but
+// does not read.
+func (Subject) UnusedIn(report *hostreport.Report, name string, layers []string) []string {
+	paths := []string{}
+	for _, p := range report.ContainerCryptoPolicies {
+		if slices.ContainsFunc(p.NotFollowedIn, func(image containerpaths.Image) bool { return image.Is(name, layers) }) {
+			paths = append(paths, p.OpenSSLConfigs...)
 		}
 	}
 	return paths
