@@ -8,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
+	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -112,6 +113,12 @@ type Report struct {
 	// were started with (OPENSSL_CONF, or Node.js's --openssl-config), in place
 	// of openssl.cnf.
 	RunningOpenSSLConfigs []opensslreport.RunningConfig `json:"running_openssl_configs"`
+
+	// GnuTLSConfig is the system's own settings file of GnuTLS, nil if there is none, and
+	// RunningGnuTLSConfigs those that running programs were started with in its place
+	// (GNUTLS_SYSTEM_PRIORITY_FILE).
+	GnuTLSConfig         *gnutlsreport.Config  `json:"gnutls_config"`
+	RunningGnuTLSConfigs []gnutlsreport.Config `json:"running_gnutls_configs"`
 
 	// NodePrograms are the running Node.js programs with an option that
 	// switches TLS 1.3 off.

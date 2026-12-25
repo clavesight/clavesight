@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dotnet"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
+	"github.com/clavesight/clavesight/internal/subject/gnutlssettings"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/installed"
@@ -96,6 +97,7 @@ var hosts = []subject.Host{
 	certfiles.Subject{},
 	servicesettings.Subject{},
 	opensslsettings.Subject{},
+	gnutlssettings.Subject{},
 	nodejs.Subject{},
 	services.Subject{},
 }

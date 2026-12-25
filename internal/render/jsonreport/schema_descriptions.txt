@@ -504,6 +504,8 @@ ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
 container_ssh: The OpenSSH servers and clients in images and containers, with their key exchange settings.
 openssl_configs: The configuration file of each OpenSSL found.
+gnutls_config: The system's own settings file of GnuTLS; null if there is none.
+running_gnutls_configs: The GnuTLS settings files that running programs were started with (GNUTLS_SYSTEM_PRIORITY_FILE).
 container_openssl_configs: The openssl.cnf files of images and containers that change every TLS connection.
 schannel: Windows' own TLS settings; null on other systems.
 dotnet_framework: The .NET Framework and its TLS settings (Windows).
@@ -1213,6 +1215,14 @@ path: The file: its place in the container if there is one, and on the machine o
 container: The container that uses the file: a running one, or one that the file is mounted into; absent for a file of an image's layers.
 programs: The programs seen using the file; empty if none was seen.
 default_settings: The TLS settings that OpenSSL applies to every TLS connection.
+
+== gnutlsreport.Config: A settings file of GnuTLS.
+path: The file.
+container: The running container the programs are in, where path is the file's place; absent if they are in none.
+programs: The programs that were started with the file; empty for the system's own.
+read: Whether the file could be read.
+settings: The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).
+system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.
 
 == nodereport.Program: A Node.js that is running with an option that holds its TLS back.
 path: The file of Node.js, or its place in the container.

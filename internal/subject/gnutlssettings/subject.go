@@ -1,0 +1,134 @@
+// Package gnutlssettings is the subject (see package subject) of the settings files that
+// running programs gave GnuTLS in place of the system's own (GNUTLS_SYSTEM_PRIORITY_FILE).
+// Reading them is package collectors/gnutlssettings. Here a file that leaves
+// post-quantum key exchange out is a part of the TLS answer, and each other file a row
+// of the Settings table. The system's own file decides the answer of the library
+// itself (package libraries).
+package gnutlssettings
+
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/gnutlsrules"
+	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the subject's name.
+const Name = "gnutls-settings"
+
+// ConfigVariable is the environment variable that names a settings file, and what its
+// value is kept under when a program's settings are read.
+const ConfigVariable = "GNUTLS_SYSTEM_PRIORITY_FILE"
+
+// Subject holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host    = Subject{}
+	_ subject.Stacked = Subject{}
+	_ subject.Showing = Subject{}
+)
+
+func (Subject) Name() string { return Name }
+
+// ReadinessAnswer is empty: the parts count towards the TLS answer.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
+
+func (Subject) Present(report *hostreport.Report) bool {
+	return report.GnuTLSConfig != nil || len(report.RunningGnuTLSConfigs) > 0
+}
+
+// Readiness gives no parts: see Stacks.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Stacks gives a part for each file that leaves post-quantum key exchange out.
+func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
+	parts := []hostreport.PQPart{}
+	for _, c := range report.RunningGnuTLSConfigs {
+		if why := leavesOut(c); why != "" {
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "GnuTLS settings", What: rowName(c), Path: c.Path, Item: c.Container,
+				PostQuantum: hostreport.ReadyNo, Why: "named by `" + ConfigVariable + "`: " + why})
+		}
+	}
+	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
+}
+
+// leavesOut says why programs with this file offer no post-quantum key exchange, "" if
+// they do, or if the file could not be read.
+func leavesOut(c gnutlsreport.Config) string {
+	answer := gnutlsrules.File(c.Settings, c.SystemDefault)
+	switch {
+	case !c.Read || answer.Offers:
+		return ""
+	case answer.Everyone:
+		return answer.Why
+	}
+	return answer.Why + ", for programs that do not set their own"
+}
+
+// Rows gives a row for each other file.
+func (Subject) Rows(report *hostreport.Report, _ *judgement.Report, _ subject.Drawing) subject.TableRows {
+	rows := []subject.ExtraRow{}
+	for _, c := range report.RunningGnuTLSConfigs {
+		if leavesOut(c) != "" {
+			continue
+		}
+		reason := "named by `" + ConfigVariable + "`: asks for ML-KEM"
+		if !c.Read {
+			reason = "named by `" + ConfigVariable + "`, and could not be read"
+		}
+		rows = append(rows, subject.ExtraRow{Name: rowName(c), Kind: hostreport.KindSetting, Reason: reason, Path: c.Path, Item: c.Container})
+	}
+	return subject.TableRows{Extra: rows}
+}
+
+// rowName names the programs a file was given to, the first few of them, and the
+// container they are in.
+func rowName(c gnutlsreport.Config) string {
+	names := c.Programs
+	if len(names) > 3 {
+		names = append(names[:3:3], "others")
+	}
+	return "GnuTLS settings of " + strings.Join(names, ", ") + inContainer(c)
+}
+
+// inContainer is " in Docker container web" for a file there.
+func inContainer(c gnutlsreport.Config) string {
+	if c.Container == "" {
+		return ""
+	}
+	return " in " + c.Container
+}
+
+// Shown says no findings are its own.
+func (Subject) Shown() subject.Shown { return subject.Shown{} }
+
+// Judge has nothing to classify.
+func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
+
+// Draw writes nothing: the files are rows of the Settings table.
+func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadiness, subject.Drawing) {
+}
+
+// AddToCBOM adds no component: the files are properties of the machine
+// (MachineProperties).
+func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
+
+// MachineProperties gives a property of the machine for each file.
+func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
+	properties := []subject.Property{}
+	if c := report.GnuTLSConfig; c != nil {
+		properties = append(properties, subject.Property{Name: "clavesight:gnutls-config", Value: strings.Join(append([]string{c.Path}, c.Settings...), "; ")})
+	}
+	for _, c := range report.RunningGnuTLSConfigs {
+		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c)
+		if why := leavesOut(c); why != "" {
+			text += "; " + why
+		}
+		properties = append(properties, subject.Property{Name: "clavesight:gnutls-run-config", Value: text})
+	}
+	return properties
+}

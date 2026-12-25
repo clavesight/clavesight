@@ -166,11 +166,11 @@ been built with ML-KEM, from 3.8.8 on (Red Hat's is, Debian 13's is not).
 | GnuTLS | Answer |
 | --- | --- |
 | allowed by Red Hat's or Fedora's crypto policy | ready |
-| the system's copy, with no crypto policy | not ready: fix it with a setting |
+| the system's copy, with no crypto policy | ready if `/etc/gnutls/config` asks for ML-KEM |
 | a bundled copy, or one in a container image | unknown: its settings cannot be told |
 
-GnuTLS's own file, `/etc/gnutls/config`, is not read. A program can also
-choose the groups itself.
+To ask for it there, put this under `[overrides]`:
+`default-priority-string = NORMAL:+GROUP-X25519-MLKEM768`. A program can also choose itself.
 
 ### Botan and wolfSSL
 

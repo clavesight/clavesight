@@ -25,6 +25,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/disk"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnet"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/dotnetprog"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/gnutlssettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/goprog"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/java"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/libraries"
@@ -45,6 +46,7 @@ import (
 	disksubject "github.com/clavesight/clavesight/internal/subject/disk"
 	dotnetsubject "github.com/clavesight/clavesight/internal/subject/dotnet"
 	dotnetprogsubject "github.com/clavesight/clavesight/internal/subject/dotnetprog"
+	gnutlssettingssubject "github.com/clavesight/clavesight/internal/subject/gnutlssettings"
 	goprogsubject "github.com/clavesight/clavesight/internal/subject/goprog"
 	javasubject "github.com/clavesight/clavesight/internal/subject/java"
 	librariessubject "github.com/clavesight/clavesight/internal/subject/libraries"
@@ -66,6 +68,7 @@ import (
 var bySubject = map[string]any{
 	cryptopolicysubject.Name:      cryptopolicy.Collector{},
 	opensslsettingssubject.Name:   opensslsettings.Collector{},
+	gnutlssettingssubject.Name:    gnutlssettings.Collector{},
 	opensshsubject.ServerName:     openssh.Server{},
 	opensshsubject.ClientName:     openssh.Client{},
 	opensshsubject.ContainersName: openssh.Containers{},

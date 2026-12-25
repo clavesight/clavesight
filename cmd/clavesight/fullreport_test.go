@@ -28,6 +28,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
+	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
@@ -139,6 +140,10 @@ func linuxMachine() *hostreport.Report {
 	r.RunningOpenSSLConfigs = []opensslreport.RunningConfig{
 		{Path: "/srv/run.cnf", Programs: []string{"one", "two", "three", "four", "five"}, Read: true, UsesCryptoPolicy: true, Settings: []string{"Groups = X25519"}, DefaultSettings: []string{"Groups = X25519"}},
 		{Path: "/srv/hidden.cnf", Programs: []string{"hidden"}}}
+	r.GnuTLSConfig = &gnutlsreport.Config{Path: "/etc/gnutls/config", Programs: []string{}, Read: true, Settings: []string{"disabled-version = TLS1.0"}}
+	r.RunningGnuTLSConfigs = []gnutlsreport.Config{
+		{Path: "/srv/gnutls-off", Programs: []string{"exim4"}, Read: true, Settings: []string{"disabled-version = TLS1.3"}},
+		{Path: "/srv/gnutls-on", Container: "Docker container mail", Programs: []string{"exim4"}, Read: true, Settings: []string{"default-priority-string = NORMAL:+GROUP-X25519-MLKEM768"}}}
 
 	r.ServiceSettings = []servicereport.Setting{
 		{Service: "nginx", Programs: []string{"nginx"}, File: "/etc/nginx/nginx.conf", Line: 3, Name: "ssl_protocols", Value: "TLSv1 TLSv1.2"},
