@@ -9,7 +9,7 @@
 //   - include lines are read where they stand (a relative name is under the
 //     main file's folder, and may hold wildcards);
 //   - macros are replaced where a service has them (Exim);
-//   - a part that is known to be switched off is left out (ProFTPD);
+//   - a part that is known to be switched off is left out (Apache, ProFTPD);
 //   - a service that is configured is not necessarily running: the caller
 //     checks that separately.
 package serviceconf
@@ -80,9 +80,10 @@ type Layout struct {
 	// knows which one it is in (see Line.Block). BlocksNone, the usual, keeps
 	// no track.
 	Blocks BlockStyle
-	// Conditions: the file has parts that count only if a name is defined, and this says
-	// where else names are (conditions.go). Nil if every part counts.
-	Conditions *Conditions
+	// Conditions: the file has parts that count only if a name is defined, and this says how
+	// distributions start the service, which can define names too (conditions.go). Empty if
+	// every part counts.
+	Conditions []Start
 }
 
 // BlockStyle is how a configuration file writes blocks of settings.
@@ -186,8 +187,8 @@ type inclusion struct {
 func newConfig(root string, layout Layout, main, base string) *Config {
 	config := &Config{Main: main, Base: base, root: root, layout: layout,
 		seen: map[inclusion]bool{}, files: map[string]bool{}, reading: map[string]bool{}, expanded: map[string][]string{}}
-	if layout.Conditions != nil {
-		config.conditions = newConditions(root, *layout.Conditions)
+	if len(layout.Conditions) > 0 {
+		config.conditions = newConditions(root, main, layout.Conditions)
 	}
 	return config
 }
