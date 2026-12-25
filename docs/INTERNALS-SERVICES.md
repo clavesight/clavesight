@@ -197,7 +197,9 @@ the reason, and does not count. One in a place that is not understood does count
 A list of cipher suites is worked out by OpenSSL's rules, from a table of the suites of
 OpenSSL 1.1.1 to 3.5, and the policy is asked about each as a fallback beside TLS 1.3. The
 security level counts (`@SECLEVEL`, or 1 if the list has none), so suites with no
-authentication or no encryption are named only at level 0.
+authentication or no encryption are named only at level 0. GnuTLS's priority strings are worked
+out by rules checked against GnuTLS 3.6 to 3.8. One that changes only groups or versions
+leaves GnuTLS its own suites, and is not judged.
 
 The settings are saved as written and judged when a report is made, so better
 rules reach saved results. Connecting and reading complete each other: the

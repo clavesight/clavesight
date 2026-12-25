@@ -34,10 +34,11 @@ func TestSettingsIn(t *testing.T) {
 		"":                {},
 		"# SYSTEM = a\n[": {},
 		"SYSTEM = NORMAL": {"@SYSTEM = NORMAL"},
-		"[priorities]\r\nOwn=NORMAL:+GROUP-X25519-MLKEM768 # why\r\n":         {"@Own = NORMAL:+GROUP-X25519-MLKEM768"},
-		"[Global]\nOverride-Mode = allowlist\n[overrides]\nsecure-hash = a\n": {"override-mode = allowlist"},
-		"[overrides]\ntls-disabled-group = b\ntls-disabled-group = c\n":       {"tls-disabled-group = b", "tls-disabled-group = c"},
-		"[other]\ndisabled-version = TLS1.3\n":                                {},
+		"[priorities]\r\nOwn=NORMAL:+GROUP-X25519-MLKEM768 # why\r\n":                         {"@Own = NORMAL:+GROUP-X25519-MLKEM768"},
+		"[Global]\nOverride-Mode = allowlist\n[overrides]\nsecure-hash = a\n":                 {"override-mode = allowlist"},
+		"[overrides]\ntls-disabled-group = b\ntls-disabled-group = c\n":                       {"tls-disabled-group = b", "tls-disabled-group = c"},
+		"[overrides]\nTLS-disabled-KX = rsa\ninsecure-hash = sha1\ntls-disabled-mac = sha1\n": {"tls-disabled-kx = rsa", "tls-disabled-mac = sha1"},
+		"[other]\ndisabled-version = TLS1.3\n":                                                {},
 	} {
 		if got := settingsIn(text); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: got %q, want %q", text, got, want)

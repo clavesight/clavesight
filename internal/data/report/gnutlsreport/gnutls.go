@@ -17,7 +17,7 @@ type Config struct {
 	// Read is false if the file could not be read, when Settings says nothing.
 	Read bool `json:"read"`
 
-	// Settings are the lines that decide the TLS versions and groups, in the file's order:
+	// Settings are the lines that decide the TLS versions, groups and cipher suites, in the file's order:
 	// "default-priority-string = NORMAL". One that sets a named list is written as
 	// programs ask for it: "@SYSTEM = NORMAL".
 	Settings []string `json:"settings"`

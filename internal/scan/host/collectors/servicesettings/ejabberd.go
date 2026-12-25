@@ -1,8 +1,8 @@
 package servicesettings
 
 // ejabberd, a chat (XMPP) server. "c2s_" settings are for clients and "s2s_" for other
-// servers, for all domains or for one in host_config; "protocol_options" is a
-// listener's own.
+// servers, for all domains or for one in host_config; "protocol_options" and
+// "ciphers" are a listener's own.
 
 import (
 	"slices"
@@ -24,7 +24,8 @@ func readEjabberd(root string) []servicereport.Setting {
 	for _, config := range serviceconf.EjabberdConfigs(root) {
 		for _, s := range config.Settings {
 			last := s.Keys[len(s.Keys)-1]
-			if !slices.Contains(wanted, last) && (last != "protocol_options" || s.Keys[0] != "listen") {
+			listeners := s.Keys[0] == "listen" && (last == "protocol_options" || last == "ciphers")
+			if !slices.Contains(wanted, last) && !listeners {
 				continue
 			}
 			found = append(found, servicereport.Setting{Service: servicereport.Ejabberd, Programs: serviceconf.Ejabberd.Programs,
