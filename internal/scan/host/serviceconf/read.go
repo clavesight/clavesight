@@ -50,9 +50,6 @@ type Layout struct {
 	// Semicolons: a setting ends at ";", "{" or "}", whatever its lines
 	// (nginx; see nginxtext.go).
 	Semicolons bool
-	// KeepIncludes: the line that includes a file is given as a line too, as it can
-	// name something else (a piece of the same file, in Caddy's).
-	KeepIncludes bool
 	// Lighttpd: the file is in lighttpd's own language (see lighttpdtext.go).
 	Lighttpd bool
 	// Lua: the file is written in Lua (see luatext.go). A setting in a table
@@ -330,10 +327,6 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			}
 			found = append(found, line)
 			continue
-		}
-		if c.layout.KeepIncludes {
-			c.lines++
-			found = append(found, Line{Word: word, Values: values, Number: entry.number, Block: block, place: c.lines})
 		}
 		within := block
 		if entry.table != nil {
