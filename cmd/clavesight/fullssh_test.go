@@ -45,7 +45,10 @@ func sshMachine() *hostreport.Report {
 			// The Ed25519 keys and authorities below are then refused.
 			SignatureSettings: []opensshreport.SignatureSetting{
 				{Name: "PubkeyAcceptedAlgorithms", Setting: "rsa-sha2-512", SetIn: "/etc/ssh/sshd_config", Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "rsa-sha2-512")},
-				{Name: "CASignatureAlgorithms", Setting: "-*ed25519*", SetIn: "/etc/ssh/sshd_config"}},
+				{Name: "CASignatureAlgorithms", Setting: "-*ed25519*", SetIn: "/etc/ssh/sshd_config"},
+				{Name: "HostbasedAuthentication", Setting: "yes", SetIn: "/etc/ssh/sshd_config"},
+				{Name: "HostbasedAcceptedAlgorithms", Setting: "ssh-ed25519", SetIn: "/etc/ssh/sshd_config", Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "ssh-ed25519")},
+				{Name: "RequiredRSASize", Setting: "2048", SetIn: "/etc/ssh/sshd_config"}},
 			HostKeys: []opensshreport.HostKey{
 				{Path: "/etc/ssh/rsa", Type: "ssh-rsa", Kind: "RSA", Bits: 1024, SHA256Fingerprint: "SHA256:one", Algorithm: rsa},
 				{Path: "/etc/ssh/ecdsa", Type: "ecdsa-sha2-nistp256", Kind: "ECDSA", Bits: 256, Curve: "P-256", SHA256Fingerprint: "SHA256:two", Algorithm: ecdsa, NotOffered: true},

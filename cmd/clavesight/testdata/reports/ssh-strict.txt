@@ -46,26 +46,33 @@ SSH
     keys that prove its identity.
 
     /etc/ssh/sshd_config
-      Program:                   /usr/sbin/sshd (version not known)
-      Starts:                    with the machine, or when somebody connects
-      KexAlgorithms:             curve25519-sha256
-      Set in:                    /etc/ssh/sshd_config
-      HostKeyAlgorithms:         not known: could not read /etc/ssh/keys.conf
-      PubkeyAcceptedAlgorithms:  rsa-sha2-512
-      Set in:                    /etc/ssh/sshd_config
-      CASignatureAlgorithms:     -*ed25519*
-      Set in:                    /etc/ssh/sshd_config
-      Ciphers:                   aes128-cbc
-      Set in:                    /etc/ssh/sshd_config
-      MACs:                      -hmac-sha1
-      Set in:                    /etc/ssh/sshd_config
+      Program:                      /usr/sbin/sshd (version not known)
+      Starts:                       with the machine, or when somebody connects
+      KexAlgorithms:                curve25519-sha256
+      Set in:                       /etc/ssh/sshd_config
+      HostKeyAlgorithms:            not known: could not read /etc/ssh/keys.conf
+      PubkeyAcceptedAlgorithms:     rsa-sha2-512
+      Set in:                       /etc/ssh/sshd_config
+      CASignatureAlgorithms:        -*ed25519*
+      Set in:                       /etc/ssh/sshd_config
+      HostbasedAuthentication:      yes
+      Set in:                       /etc/ssh/sshd_config
+      HostbasedAcceptedAlgorithms:  ssh-ed25519
+      Set in:                       /etc/ssh/sshd_config
+      RequiredRSASize:              2048
+      Set in:                       /etc/ssh/sshd_config
+      Ciphers:                      aes128-cbc
+      Set in:                       /etc/ssh/sshd_config
+      MACs:                         -hmac-sha1
+      Set in:                       /etc/ssh/sshd_config
       Algorithms the settings above allow:
-        NAME                                COMPLIANCE
-        curve25519-sha256                   non-compliant (X25519: quantum-vulnerable)
-        rsa-sha2-512 (login key algorithm)  non-compliant (RSA: quantum-vulnerable)
-        aes128-cbc (cipher)                 compliant (AES-128: Grover's algorithm halves its strength,
-                                            so AES-256 is preferred; CBC: the mode does not check
-                                            integrity itself; AEAD modes are preferred)
+        NAME                                      COMPLIANCE
+        curve25519-sha256                         non-compliant (X25519: quantum-vulnerable)
+        rsa-sha2-512 (login key algorithm)        non-compliant (RSA: quantum-vulnerable)
+        ssh-ed25519 (host-based login algorithm)  non-compliant (Ed25519: quantum-vulnerable)
+        aes128-cbc (cipher)                       compliant (AES-128: Grover's algorithm halves its
+                                                  strength, so AES-256 is preferred; CBC: the mode does
+                                                  not check integrity itself; AEAD modes are preferred)
 
     Host keys (/etc/ssh/sshd_config)
       These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
@@ -73,7 +80,9 @@ SSH
       Host keys may be incomplete: could not read /etc/ssh/keys.conf.
       FILE            COMPLIANCE     FINGERPRINT
       /etc/ssh/rsa    non-compliant  SHA256:one
-          Key: RSA 1024 bits   Compliance: (RSA: quantum-vulnerable; SHA-1: deprecated)
+          Key:         RSA 1024 bits
+          Compliance:  (RSA: quantum-vulnerable; SHA-1: deprecated; not offered, because it is shorter
+                       than `RequiredRSASize` allows)
       /etc/ssh/ecdsa  non-compliant  SHA256:two
           Key:         ECDSA P-256
           Compliance:  (ECDSA, P-256: quantum-vulnerable; not offered, because `HostKeyAlgorithms` leaves
@@ -106,7 +115,8 @@ SSH
       could not be read (run as root); more keys come from AuthorizedKeysCommand (/usr/bin/keys), which
       is not run, so they are not known.
       KEY            KEYS  USERS  COMPLIANCE
-      RSA 1024 bits  2     1      non-compliant (RSA: quantum-vulnerable; RSA-1024: RSA key too small)
+      RSA 1024 bits  2     1      non-compliant (RSA: quantum-vulnerable; RSA-1024: RSA key too small;
+                                  not accepted, because it is shorter than `RequiredRSASize` allows)
       Ed25519        1     1      non-compliant (Ed25519: quantum-vulnerable; not accepted, because
                                   `PubkeyAcceptedAlgorithms` leaves it out)
       Keys the policy rejects for another reason, by user:
@@ -217,6 +227,12 @@ PLATFORMS
     section lists each installation's post-quantum answer as well.
     (none found)
 
+OTHER NON-COMPLIANT FINDINGS
+----------------------------
+  Non-compliant items not shown in the sections above.
+  * /etc/ssh/sshd_config allows SSH server host-based login algorithm: ssh-ed25519 (Ed25519:
+    quantum-vulnerable)
+
 PROBLEMS
 --------
   This section lists what the scan could not do. The report may be incomplete there.
@@ -265,6 +281,19 @@ PROBLEMS
         {
           "primitives": [
             "RSA"
+          ],
+          "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "ssh_signature_algorithm",
+      "item": "HostbasedAcceptedAlgorithms ssh-ed25519",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
           ],
           "text": "quantum-vulnerable"
         }
@@ -524,6 +553,7 @@ PROBLEMS
     "OpenSSH server (/etc/ssh/sshd_config) (SSH-server-no-post-quantum: no post-quantum key exchange)",
     "/etc/ssh/sshd_config allows SSH server key exchange: curve25519-sha256 (X25519: quantum-vulnerable)",
     "/etc/ssh/sshd_config allows SSH server login key algorithm: rsa-sha2-512 (RSA: quantum-vulnerable)",
+    "/etc/ssh/sshd_config allows SSH server host-based login algorithm: ssh-ed25519 (Ed25519: quantum-vulnerable)",
     "SSH server host key /etc/ssh/ecdsa: ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
     "SSH host certificate /etc/ssh/ecdsa-cert.pub key: ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
     "SSH host certificate /etc/ssh/ecdsa-cert.pub authority key: Ed25519 (Ed25519: quantum-vulnerable, and only the CA can replace the key)",

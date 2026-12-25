@@ -61,14 +61,23 @@ func listedNames(setting string, primitives func(string) []string) []settingrepo
 	return names
 }
 
-// signatureSettings gives the lists of signature algorithms that are set, in a
-// fixed order.
+// signatureSettings gives the settings about keys that are written, in a fixed
+// order. Those about logging in with a machine's key are left out while that is off, as
+// Red Hat's crypto policy writes the list on every machine.
 func signatureSettings(set sysconfig.SSHSignatures) []opensshreport.SignatureSetting {
 	settings := []opensshreport.SignatureSetting{}
-	for _, name := range []string{"HostKeyAlgorithms", sysconfig.PubkeyAccepted, sysconfig.CASignature} {
+	for _, name := range []string{"HostKeyAlgorithms", sysconfig.PubkeyAccepted, sysconfig.CASignature,
+		sysconfig.HostbasedAuthentication, sysconfig.HostbasedAccepted, sysconfig.RequiredRSASize} {
+		if strings.HasPrefix(name, "Hostbased") && !set.HostbasedOn() {
+			continue
+		}
 		if list, found := set[name]; found {
+			algorithms := []settingreport.Algorithm{}
+			if name != sysconfig.HostbasedAuthentication && name != sysconfig.RequiredRSASize { // these two are no lists
+				algorithms = listedNames(list.Value, sshreport.HostKeyAlgorithmPrimitives)
+			}
 			settings = append(settings, opensshreport.SignatureSetting{Name: name, Setting: list.Value, SetIn: list.File, ForSome: list.ForSome,
-				Algorithms: listedNames(list.Value, sshreport.HostKeyAlgorithmPrimitives)})
+				Algorithms: algorithms})
 		}
 	}
 	return settings

@@ -3,6 +3,7 @@ package openssh
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -258,5 +259,25 @@ func TestSSHAuthorityKeys(t *testing.T) {
 	}
 	if got := readAuthorityKeys(root, "/etc/ssh/missing_ca.pub", false); len(got) != 1 || !strings.Contains(got[0].Note, "could not read") {
 		t.Errorf("a missing user CA file is worth saying: %+v", got)
+	}
+}
+
+// The settings about machines that log in with their own key are there only if that is on.
+func TestSignatureSettings(t *testing.T) {
+	const policy = "HostbasedAcceptedAlgorithms ssh-ed25519,rsa-sha2-512\nRequiredRSASize 2048\n"
+	for config, want := range map[string]string{
+		policy:                                   "RequiredRSASize 2048 0",
+		"HostbasedAuthentication no\n" + policy:  "RequiredRSASize 2048 0",
+		"HostbasedAuthentication yes\n" + policy: "HostbasedAuthentication yes 0, HostbasedAcceptedAlgorithms ssh-ed25519,rsa-sha2-512 2, RequiredRSASize 2048 0",
+	} {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "etc/ssh/sshd_config"), config)
+		got := []string{}
+		for _, s := range signatureSettings(sysconfig.ReadSSHDConfig(root, "/etc/ssh/sshd_config").Signatures) {
+			got = append(got, fmt.Sprintf("%s %s %d", s.Name, s.Setting, len(s.Algorithms)))
+		}
+		if strings.Join(got, ", ") != want {
+			t.Errorf("%q: %q, want %q", config, got, want)
+		}
 	}
 }
