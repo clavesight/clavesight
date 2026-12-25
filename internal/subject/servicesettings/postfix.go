@@ -37,11 +37,17 @@ var postfix = service{
 	remark:      postfixRemark,
 	versions: func(s servicereport.Setting) []string {
 		// Its own versions are listed for postfixRemark alone, not to be judged.
-		if !s.Default && strings.HasSuffix(s.Name, "_protocols") {
+		if !s.Default && postfixVersionsSetting(s.Name) {
 			return postfixNamed(s.Value)
 		}
 		return nil
 	},
+}
+
+// postfixVersionsSetting says whether a setting is one of TLS versions, in main.cf or in a
+// table of destinations.
+func postfixVersionsSetting(name string) bool {
+	return strings.HasSuffix(name, "_protocols") || name == servicereport.PostfixPolicyProtocols
 }
 
 // PostfixVersion gives the minor and patch numbers of a 3.x version. A
@@ -70,9 +76,12 @@ func postfixRestriction(s servicereport.Setting, all []servicereport.Setting) (w
 	if strings.Contains(s.Value, "$") {
 		return "", ""
 	}
-	if strings.HasSuffix(s.Name, "_protocols") {
+	if postfixVersionsSetting(s.Name) {
 		if postfixLeavesTLS13(s.Value) {
 			return "", ""
+		}
+		if s.Name == servicereport.PostfixPolicyProtocols {
+			return noTLS13, "allow `TLSv1.3`, or remove `protocols` from the line" // which has more in it
 		}
 		return noTLS13, "allow `TLSv1.3`, or remove the line"
 	}
@@ -146,7 +155,7 @@ func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text s
 			if other.Value != "" && !opensslrules.OnlyMLKEM(other.Value) {
 				classical = other.Value
 			}
-		case strings.HasSuffix(other.Name, "_protocols"):
+		case postfixVersionsSetting(other.Name):
 			versions++
 			older = older || !PostfixOnlyTLS13(other.Value)
 		}

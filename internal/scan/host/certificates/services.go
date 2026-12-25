@@ -122,8 +122,8 @@ var serviceSpecs = []serviceSpec{
 	{
 		layout: serviceconf.Postfix,
 		cert: []string{"smtpd_tls_cert_file", "smtpd_tls_eccert_file", "smtpd_tls_dcert_file", "smtp_tls_cert_file",
-			"smtpd_tls_chain_files", "smtp_tls_chain_files"},
-		key: []string{"smtpd_tls_key_file", "smtpd_tls_eckey_file", "smtpd_tls_dkey_file", "smtp_tls_key_file"},
+			"lmtp_tls_cert_file", "tlsproxy_tls_cert_file", "smtpd_tls_chain_files", "smtp_tls_chain_files", "lmtp_tls_chain_files", "tlsproxy_tls_chain_files"},
+		key: []string{"smtpd_tls_key_file", "smtpd_tls_eckey_file", "smtpd_tls_dkey_file", "smtp_tls_key_file", "lmtp_tls_key_file", "tlsproxy_tls_key_file"},
 	},
 	{
 		layout: serviceconf.Dovecot,

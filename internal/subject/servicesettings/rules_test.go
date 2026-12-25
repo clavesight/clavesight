@@ -86,6 +86,11 @@ func TestPostfixProtocols(t *testing.T) {
 			t.Errorf("%q names %q, want %q", test.value, got, test.named)
 		}
 	}
+	// The line of a policy table has more in it than the versions.
+	policy := servicereport.Setting{Service: servicereport.Postfix, Name: servicereport.PostfixPolicyProtocols, Value: "TLSv1.2"}
+	if _, fix := postfixRestriction(policy, nil); !strings.Contains(fix, "remove `protocols` from the line") {
+		t.Errorf("the advice for a policy: %q", fix)
+	}
 }
 
 // Only TLS 1.3 is left if every older version is out, in any of the ways to say so.
@@ -116,6 +121,7 @@ func TestPostfixOnlyMLKEM(t *testing.T) {
 		"the second list":           {"3.10.6", kem, [][2]string{{ffdhe, "ffdhe2048 ffdhe3072"}, {versions, ">=TLSv1.3"}}, "names ML-KEM alone, but `tls_ffdhe_auto_groups` still allows classical groups (`ffdhe2048 ffdhe3072`)", false},
 		"TLS 1.2":                   {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1"}}, "leaves only post-quantum key exchange in TLS 1.3, but", false},
 		"TLS 1.2 for sending":       {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}, {"smtp_tls_protocols", ">=TLSv1"}}, "leaves only post-quantum key exchange in TLS 1.3, but", false},
+		"TLS 1.2 for a destination": {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}, {servicereport.PostfixPolicyProtocols, "TLSv1.2"}}, "leaves only post-quantum key exchange in TLS 1.3, but", false},
 		"another list for a port":   {"3.10.6", kem, [][2]string{{ffdhe, ""}, {versions, ">=TLSv1.3"}, {servicereport.PostfixCurves, "X25519"}}, "", false},
 		"a variable":                {"3.10.6", kem, [][2]string{{ffdhe, "$x"}, {versions, ">=TLSv1.3"}}, "", false},
 		"saved before":              {"3.10.6", kem, [][2]string{{versions, ">=TLSv1.3"}}, "", false},

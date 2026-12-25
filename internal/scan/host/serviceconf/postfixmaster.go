@@ -22,7 +22,9 @@ import (
 
 // PostfixProgram is one entry of master.cf.
 type PostfixProgram struct {
-	Command string // "smtpd" receives mail, and "smtp" sends it
+	// Command is "smtpd", which receives mail, "smtp" and "lmtp", which send it, or
+	// another, such as "tlsproxy", which does TLS for "postscreen".
+	Command string
 
 	// LocalOnly says that the entry names an address that only this machine can
 	// reach. It is false for an entry that is not a port: postscreen passes
@@ -132,8 +134,9 @@ func postfixProgram(entry []masterWord) (program PostfixProgram, is bool) {
 // The settings of PostfixProgram.Options that name certificates and their keys.
 var (
 	postfixCertificates = map[string]string{"smtpd_tls_cert_file": "smtpd_tls_key_file", "smtpd_tls_eccert_file": "smtpd_tls_eckey_file",
-		"smtpd_tls_dcert_file": "smtpd_tls_dkey_file", "smtp_tls_cert_file": "smtp_tls_key_file"}
-	postfixChains = []string{"smtpd_tls_chain_files", "smtp_tls_chain_files"}
+		"smtpd_tls_dcert_file": "smtpd_tls_dkey_file", "smtp_tls_cert_file": "smtp_tls_key_file",
+		"lmtp_tls_cert_file": "lmtp_tls_key_file", "tlsproxy_tls_cert_file": "tlsproxy_tls_key_file"}
+	postfixChains = []string{"smtpd_tls_chain_files", "smtp_tls_chain_files", "lmtp_tls_chain_files", "tlsproxy_tls_chain_files"}
 )
 
 // PostfixCertificates gives the certificates that master.cf names for one program.

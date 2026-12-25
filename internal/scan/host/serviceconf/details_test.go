@@ -18,7 +18,7 @@ func TestSplitLine(t *testing.T) {
 		{"  Word value ;", false, []string{"word", "value"}}, {"a\t1\t# note", false, []string{"a", "1"}},
 		{"a 1 # note", false, []string{"a", "1"}}, {"a 1#2", false, []string{"a", "1#2"}}, {" # note", false, []string{""}}, {"", false, []string{""}},
 		{"a = 'x', \"y\"", false, []string{"a", "x", "y"}}, {"a=x,y z", false, []string{"a", "x,y", "z"}}, {"a=x,y z", true, []string{"a", "x", "y", "z"}},
-		{"ssl_cert = </a", false, []string{"ssl_cert", "/a"}}, {"Alone", false, []string{"alone"}},
+		{"ssl_cert = </a", false, []string{"ssl_cert", "/a"}}, {"v = <=TLSv1.2, x", true, []string{"v", "<=TLSv1.2", "x"}}, {"Alone", false, []string{"alone"}},
 	} {
 		word, values := splitLine(c.line, c.several)
 		if got := append([]string{word}, values...); !slices.Equal(got, c.want) {

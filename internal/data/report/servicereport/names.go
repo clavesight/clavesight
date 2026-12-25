@@ -60,6 +60,8 @@ const (
 	// PostfixCurves and PostfixFFDHE are Postfix's two lists of groups.
 	PostfixCurves = "tls_eecdh_auto_curves"
 	PostfixFFDHE  = "tls_ffdhe_auto_groups"
+	// PostfixPolicyProtocols is the TLS versions of one destination, in a policy table.
+	PostfixPolicyProtocols = "protocols"
 
 	// RabbitGroups and RabbitVersions are for messages, and RabbitPageVersions for the
 	// management pages, which have settings of their own.
