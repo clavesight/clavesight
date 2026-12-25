@@ -65,12 +65,6 @@ func TestRead(t *testing.T) {
 			want: []string{"more: d included", "main.conf: c server"},
 		},
 		{
-			name:   "macros",
-			layout: Layout{Files: files, Macros: true},
-			files:  map[string]string{"main.conf": "DIR = /etc/s\ncert = DIR/a.crt\nkey = UNDEFINED/a.key\n"},
-			want:   []string{"main.conf: dir /etc/s", "main.conf: cert /etc/s/a.crt", "main.conf: key"},
-		},
-		{
 			name:   "words written as two, and lists",
 			layout: Layout{Files: files, JoinWords: true, Several: true},
 			files:  map[string]string{"main.conf": "tls certfile = /a, /b\n"},
@@ -121,7 +115,7 @@ func FuzzRead(f *testing.F) {
 	f.Add("include main.conf\ninclude .\ninclude /\nAAAA = AAAAAAAA\n")
 	f.Add("a = b,\n c\n# d\n\te\n f\n")
 	layout := Layout{Files: []File{{Glob: "/main.conf"}}, Include: []string{"include"},
-		Macros: true, Several: true, LDIF: true, JoinWords: true,
+		Several: true, LDIF: true, JoinWords: true,
 		Continued: true}
 	f.Add("server {\nserver_name a;\n}\n<VirtualHost *:1>\n</VirtualHost>\n}\n}\n{{{{\n<<\n</\n")
 	braces, tags := layout, layout

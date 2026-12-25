@@ -97,3 +97,6 @@ const (
 
 // SambaDefault is the value of Samba's "tls priority" when it is not set (4.21 to 4.25).
 const SambaDefault = "NORMAL:-VERS-SSL3.0"
+
+// EximDefault is what an Exim built with GnuTLS uses when tls_require_ciphers is not set.
+const EximDefault = "NORMAL"

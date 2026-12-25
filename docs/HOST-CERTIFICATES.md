@@ -299,7 +299,8 @@ an RSA key, so such a key is judged as RSA alone.
   left out. Clavesight looks for the name in the settings, and in the options that the
   distribution starts the server with (AlmaLinux, Red Hat, Debian and Ubuntu, with systemd). If it
   cannot tell, as in most containers, the part counts. It does not see a `-D` option that
-  was typed by hand.
+  was typed by hand. Exim's `.ifdef` parts are treated the same, except that a name found
+  nowhere in the settings counts as not defined.
 - **A few very old Windows certificates** cannot be read, and are listed so.
 
 ## Reference

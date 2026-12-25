@@ -130,6 +130,16 @@ func TestEximSending(t *testing.T) {
 		ciphers = "  tls_require_ciphers = AES128-SHA256\n"
 		listed  = "transport tls_require_ciphers AES128-SHA256"
 		held    = "openssl_options +no_tlsv1_3 restricts"
+
+		own        = "tls_require_ciphers NORMAL default restricts"
+		ownSending = "transport tls_require_ciphers NORMAL default restricts"
+		parts      = ".ifdef _HAVE_TLS\n.ifdef _HAVE_OPENSSL\n  tls_require_ciphers = HIGH\n.endif\n" +
+			".ifdef _HAVE_GNUTLS\n  tls_require_ciphers = SECURE192\n.endif\n.endif\n"
+		hosts    = "begin routers\nhubbed_hosts:\n  driver = manualroute\n  transport = remote\n  domains = \"${if exists{"
+		hostsEnd = "}\\\n     {partial-lsearch;/x}\\\n   fail}\"\n"
+		// As Debian writes it: one file for every kind of server.
+		debian = "MAIN_LOCAL_INTERFACES=<; 127.0.0.1 ; ::1\nlocal_interfaces = MAIN_LOCAL_INTERFACES\n" +
+			"begin routers\n.ifdef DCconfig_internet\nout:\n  driver = dnslookup\n  transport = remote\n.endif\n" + smtp
 	)
 	openSSL, gnuTLS := needing("libssl.so.3"), needing("libgnutls.so.30")
 	for name, test := range map[string]struct {
@@ -148,10 +158,28 @@ func TestEximSending(t *testing.T) {
 		"a transport in a route":        {openSSL, "begin routers\nr:\n  route_list = * mail.test remote\n" + smtp + ciphers, []string{listed}},
 		"ciphers of another transport":  {openSSL, router + smtp + "other:\n  driver = smtp\n" + ciphers, nil},
 		"GnuTLS, no TLS 1.3": {gnuTLS, router + smtp + "  tls_require_ciphers = NORMAL:-VERS-TLS1.3\n",
-			[]string{"transport tls_require_ciphers NORMAL:-VERS-TLS1.3 restricts"}},
+			[]string{own, "transport tls_require_ciphers NORMAL:-VERS-TLS1.3 restricts"}},
 		"GnuTLS, no ML-KEM": {gnuTLS, "tls_require_ciphers = NORMAL\n", []string{"tls_require_ciphers NORMAL restricts"}},
 		"GnuTLS, ML-KEM":    {gnuTLS, "tls_require_ciphers = NORMAL:+GROUP-X25519-MLKEM768\n", []string{"tls_require_ciphers NORMAL:+GROUP-X25519-MLKEM768"}},
-		"GnuTLS, a macro":   {gnuTLS, router + smtp + "  tls_require_ciphers = REMOTE_CIPHERS\n", []string{"transport tls_require_ciphers REMOTE_CIPHERS"}},
+		"GnuTLS, a macro":   {gnuTLS, router + smtp + "  tls_require_ciphers = REMOTE_CIPHERS\n", []string{own, "transport tls_require_ciphers REMOTE_CIPHERS"}},
+		// With nothing set, GnuTLS's "NORMAL" set is asked for.
+		"GnuTLS, nothing set":      {gnuTLS, "", []string{own}},
+		"GnuTLS, set to nothing":   {gnuTLS, "tls_require_ciphers =\n", []string{own}},
+		"GnuTLS, takes no TLS":     {gnuTLS, off, nil},
+		"GnuTLS, from here":        {gnuTLS, local, []string{"tls_require_ciphers NORMAL default local restricts"}},
+		"GnuTLS, sends":            {gnuTLS, off + router + smtp, []string{ownSending}},
+		"GnuTLS, one of two sends": {gnuTLS, off + router + "begin routers\nr:\n  transport = other\n" + smtp + "other:\n  driver = smtp\n  tls_require_ciphers = SECURE128\n", []string{"transport tls_require_ciphers SECURE128 restricts", ownSending}},
+		"GnuTLS, both the same":    {gnuTLS, off + router + "begin routers\nr:\n  transport = other\n" + smtp + "other:\n  driver = smtp\n", []string{ownSending}},
+		// Exim's own example has a list for each library.
+		"the GnuTLS part":             {gnuTLS, off + router + smtp + parts, []string{"transport tls_require_ciphers SECURE192 restricts"}},
+		"the OpenSSL part":            {openSSL, off + router + smtp + parts, []string{"transport tls_require_ciphers HIGH"}},
+		"neither is known":            {"", off + router + smtp + parts, []string{"transport tls_require_ciphers SECURE192 restricts"}},
+		"a file for hosts, not there": {gnuTLS, off + "DIR=/etc/exim4\n" + hosts + "DIR/none" + hostsEnd + smtp, nil},
+		"a file for hosts":            {gnuTLS, off + "DIR=/etc/exim\n" + hosts + "DIR/exim.conf" + hostsEnd + smtp, []string{ownSending}},
+		"another router beside it":    {gnuTLS, off + hosts + "/none" + hostsEnd + "out:\n  transport = remote\n" + smtp, []string{ownSending}},
+		"OpenSSL, nothing set":        {openSSL, router + smtp, nil},
+		"Debian's, for this machine":  {gnuTLS, debian, []string{"tls_require_ciphers NORMAL default local restricts"}},
+		"Debian's, internet":          {gnuTLS, "DCconfig_internet=1\n" + debian, []string{"tls_require_ciphers NORMAL default local restricts", ownSending}},
 	} {
 		expect(t, name, map[string]string{"/usr/sbin/exim": test.program, config: test.text}, test.want...)
 	}
