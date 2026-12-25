@@ -22,6 +22,8 @@ type service struct {
 	// builtIn is the name under which something the program has built in,
 	// with no setting for it, is listed as one; "" if there is none.
 	builtIn string
+	// builtInFor is what that is for, where it is not for all the program does: "HTTP/3".
+	builtInFor string
 	// restriction says what one of its settings rules out, and how to
 	// change it; "" for a setting that does not. all is every setting in
 	// the report from the same machine or container, for a program whose

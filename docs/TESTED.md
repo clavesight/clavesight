@@ -337,6 +337,7 @@ QUIC runs over UDP and is scanned with `--protocol quic`. It is also scanned aut
 - The same server, asked by its address alone (2026-12-23), refuses with `CONNECTION_REFUSED`, the code a busy server also uses, and not with a TLS alert. Clavesight now says it could be either, and never takes it as a "no" for a key exchange group. With `--sni`, HTTP/3 and SMB over QUIC were reported as before.
 - A list with both `172.28.135.60 443` and the same with `protocol=quic` (both `sni=server2028.pqc.test`), 2026-12-13: QUIC was scanned twice (by advert and on its own) and the readiness report showed one QUIC line.
 - An OpenSSL 3.5 `s_server -dtls1_2` on AlmaLinux 10 FIPS scanned with `--protocol quic` (2026-12-13): no QUIC answer, so DTLS was tried and the port scanned as DTLS 1.2 with its certificate; `s_server` serves one client at a time, so it must be fresh for the one-hello check to be answered.
+- Envoy 1.31 to 1.40, and 1.41 in development (official Docker images, 2026-12-25), each with several settings: up to 1.38 *No PQ*, from 1.39 X25519MLKEM768 as well. Only 1.41 followed its `ecdh_curves`, which Envoy's own release notes for 1.41 agree with. No other QUIC client was used to compare.
 - CDNs, other QUIC servers, DNS over QUIC and lossy networks have not been tried.
 
 ### DTLS

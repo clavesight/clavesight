@@ -384,7 +384,9 @@ func TestProxyServices(t *testing.T) {
 		"/etc/mongos.conf":                 "net:\n  ssl: {mode: disabled, PEMKeyFile: /srv/unused.pem}\n",
 		"/etc/rabbitmq/conf.d/10-tls.conf": "ssl_options.certfile = /srv/r.pem\nssl_options.keyfile = /srv/r.key\n",
 		"/etc/envoy/envoy.yaml": "a:\n  " + context + "DownstreamTlsContext\n  common_tls_context:\n    tls_certificates:\n    - certificate_chain: { filename: /srv/e1.pem }\n      private_key: { filename: /srv/e1.key }\n" +
-			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n",
+			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n" +
+			"c: { \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport, downstream_tls_context: { common_tls_context: { " +
+			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n",
 	} {
 		write(t, root, file, []byte(text))
 	}
@@ -405,6 +407,7 @@ func TestProxyServices(t *testing.T) {
 		"Traefik /etc/traefik/dynamic/a.yml /srv/t2.pem /srv/t2.key",
 		"Traefik /etc/traefik/dynamic/b.toml /srv/t3.pem /srv/t3.key",
 		"Envoy /etc/envoy/envoy.yaml /srv/e1.pem /srv/e1.key",
+		"Envoy /etc/envoy/envoy.yaml /srv/e2.pem /srv/e2.key",
 		"MongoDB /etc/mongod.conf /srv/m.pem ",
 	}
 	if !slices.Equal(got, want) {

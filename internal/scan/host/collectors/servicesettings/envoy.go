@@ -2,9 +2,8 @@ package servicesettings
 
 // Envoy: the TLS parameters of its listeners (see serviceconf/envoyoptions.go).
 //
-// Envoy has its version nowhere that can be told from other text. Whether ML-KEM is
-// in its own list is told by the name of a runtime setting that came with it
-// (servicereport.EnvoySwitch).
+// Envoy has its version nowhere that can be told from other text. What its own lists have
+// is told by names in the program that came or went with a change: see envoyRelease.
 
 import (
 	"bytes"
@@ -19,11 +18,15 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
-// envoyOldCurves are the curves used before 1.40 when none are set.
-const envoyOldCurves = "X25519 P-256"
+// envoyOldCurves are the curves used before 1.40 when none are set, and
+// envoyOldHTTP3 those that HTTP/3 always uses before 1.39.
+const (
+	envoyOldCurves = "X25519 P-256"
+	envoyOldHTTP3  = "X25519 P-256 P-384"
+)
 
-// readEnvoy gives the TLS settings of Envoy's listeners, and what its own list of
-// curves does where they set none.
+// readEnvoy gives the TLS settings of Envoy's listeners, and what its own lists of
+// curves do where the settings name none, or are not followed.
 func readEnvoy(root string) []servicereport.Setting {
 	found := []servicereport.Setting{}
 	layout := serviceconf.Envoy
@@ -31,41 +34,77 @@ func readEnvoy(root string) []servicereport.Setting {
 	if len(programs) == 0 {
 		return found
 	}
-	for _, config := range serviceconf.EnvoyConfigs(root) {
+	configs := serviceconf.EnvoyConfigs(root)
+	release := envoyAge{}
+	// The program is large, and is read only if a listener depends on its release.
+	if slices.ContainsFunc(configs, func(c serviceconf.EnvoyConfig) bool { return c.TCP.DefaultCurves || c.HTTP3.Used }) {
+		release = envoyRelease(root, programs)
+	}
+	for _, config := range configs {
 		add := func(option serviceconf.EnvoyOption, isDefault bool) {
 			found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: config.Path, Line: option.Line,
 				Name: option.Name, Value: strings.Join(option.Values, " "), Default: isDefault, LocalOnly: config.LocalOnly})
 		}
-		for _, option := range config.Options {
+		for _, option := range config.TCP.Options {
 			add(option, false)
 		}
-		if !config.DefaultCurves {
-			continue
+		switched := false // Envoy's own list, by the runtime setting
+		if config.TCP.DefaultCurves {
+			if release.known && !release.hybrid {
+				add(serviceconf.EnvoyOption{Name: servicereport.EnvoyCurves, Values: []string{envoyOldCurves}}, true)
+			} else {
+				switched = true
+			}
 		}
-		hybrid, known := envoyDefaultHybrid(root, programs)
-		switch {
-		case known && !hybrid:
-			add(serviceconf.EnvoyOption{Name: servicereport.EnvoyCurves, Values: []string{envoyOldCurves}}, true)
-		case config.Switch != nil:
+		if config.HTTP3.Used && release.known {
+			switch {
+			case release.oldHTTP3:
+				add(serviceconf.EnvoyOption{Name: servicereport.EnvoyHTTP3Groups, Values: []string{envoyOldHTTP3}}, true)
+			case release.followsHTTP3 && !config.HTTP3Ignores:
+				for _, option := range config.HTTP3.Options {
+					// HTTP/3 has TLS 1.3 alone, with ciphers of its own.
+					if option.Name == servicereport.EnvoyCurves || option.Name == servicereport.EnvoyCompliance {
+						add(option, false)
+					}
+				}
+				switched = switched || config.HTTP3.DefaultCurves
+			}
+		}
+		if switched && config.Switch != nil {
 			add(*config.Switch, false)
 		}
 	}
 	return found
 }
 
-// envoyDefaultHybrid says whether Envoy's own list of curves has ML-KEM in it. It is
-// not known if the program cannot be read, is not Envoy itself (a script that starts
-// it), or if there are two that differ.
-func envoyDefaultHybrid(root string, programs []string) (hybrid, known bool) {
+// envoyAge is what the words in the program tell of its release.
+type envoyAge struct {
+	known        bool // the rest is known
+	hybrid       bool // ML-KEM is in its own list of curves (1.40 and later)
+	oldHTTP3     bool // HTTP/3 never uses ML-KEM (before 1.39)
+	followsHTTP3 bool // HTTP/3 follows the TLS parameters (1.41 and later)
+}
+
+// envoyRelease gives the age of the Envoy installed. It is not known if the program
+// cannot be read, is not Envoy itself (a script that starts it), or if there are two
+// that differ.
+func envoyRelease(root string, programs []string) envoyAge {
+	all := []envoyAge{}
 	for _, program := range programs {
-		// The first name is in every Envoy.
-		has, err := programHas(root, program, servicereport.EnvoyCurves, "pqc_default_ecdh_curves")
-		if err != nil || !has[0] || known && has[1] != hybrid {
-			return false, false
+		// The first name is in every Envoy. The third is of a key exchange that was
+		// taken out of its TLS library in 1.39, with which ML-KEM came to HTTP/3.
+		// HTTP/3 was tried with every release from 1.31 to 1.40: see envoy.go in
+		// subject/servicesettings.
+		has, err := programHas(root, program, servicereport.EnvoyCurves, "pqc_default_ecdh_curves", "X25519Kyber768KeyShare", serviceconf.EnvoyHTTP3Follows)
+		if err != nil || !has[0] {
+			return envoyAge{}
 		}
-		hybrid, known = has[1], true
+		all = append(all, envoyAge{known: true, hybrid: has[1], oldHTTP3: has[2], followsHTTP3: has[3]})
 	}
-	return hybrid, known
+	if len(slices.Compact(slices.Clone(all))) != 1 {
+		return envoyAge{}
+	}
+	return all[0]
 }
 
 // maxEnvoy is the most of Envoy that is read (1.40 is 107 MB).

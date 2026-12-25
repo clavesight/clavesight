@@ -23,6 +23,12 @@ func envoyText(address, more string, params ...string) string {
 	return text + more
 }
 
+// quic is a transport socket for HTTP/3 with this in its TLS context.
+func quic(context string) string {
+	return "quic:\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport\n" +
+		"    downstream_tls_context:\n      " + context + "\n"
+}
+
 // Tried with Envoy 1.40.2 and 1.31 to 1.39: see servicesettings/envoy.go.
 func TestEnvoyConfig(t *testing.T) {
 	const upstream = "  clusters:\n  - transport_socket:\n      typed_config:\n        \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext\n" +
@@ -43,18 +49,36 @@ func TestEnvoyConfig(t *testing.T) {
 		"the switch in maps": {envoyText(all, "x: { envoy: { reloadable_features: { pqc_default_ecdh_curves: false } } }\n", "tls_params: {}"), "default, switch 11=false"},
 		"this machine only":  {envoyText("127.0.0.1", "admin: { address: { socket_address: { address: 0.0.0.0 } } }\n", "tls_params: {}"), "default, local"},
 		"no TLS":             {upstream, "no TLS"},
-		"nothing":            {"", "no TLS"},
+		"HTTP/3":             {quic("common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"), "HTTP/3 5 ecdh_curves=X25519"},
+		"HTTP/3, no curves":  {quic("common_tls_context: {}"), "HTTP/3 default"},
+		"HTTP/3, an alias":   {quic("<<: *shared"), ""},
+		"both kinds":         {envoyText(all, quic("common_tls_context: {}"), "tls_params: { ecdh_curves: [X25519] }"), "9 ecdh_curves=X25519, HTTP/3 default"},
+		"HTTP/3 as before": {quic("common_tls_context: {}") + "r: { envoy.reloadable_features.quic_apply_tls_params: false }\n",
+			"HTTP/3 default, HTTP/3 ignores them"},
+		"HTTP/3 as it is": {quic("common_tls_context: {}") + "r: { envoy.reloadable_features.quic_apply_tls_params: true }\n", "HTTP/3 default"},
+		"nothing":         {"", "no TLS"},
 		"JSON": {`{"static_resources": {"listeners": [{"filter_chains": [{"transport_socket": {"typed_config": {
 			"@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext",
 			"common_tls_context": {"tls_params": {"ecdh_curves": ["P-256"]}}}}}]}]}}`, "3 ecdh_curves=P-256"},
 	} {
 		config, hasTLS := envoyConfig(test.text)
 		got := []string{}
-		for _, o := range config.Options {
-			got = append(got, fmt.Sprintf("%d %s=%s", o.Line, o.Name, strings.Join(o.Values, "|")))
+		for _, kind := range []struct {
+			name string
+			EnvoyTLS
+		}{{"", config.TCP}, {"HTTP/3 ", config.HTTP3}} {
+			for _, o := range kind.Options {
+				got = append(got, fmt.Sprintf("%s%d %s=%s", kind.name, o.Line, o.Name, strings.Join(o.Values, "|")))
+			}
+			if kind.DefaultCurves {
+				got = append(got, kind.name+"default")
+			}
+			if !kind.Used && (kind.DefaultCurves || len(kind.Options) > 0) {
+				t.Errorf("%s: %snot marked as used", name, kind.name)
+			}
 		}
-		if config.DefaultCurves {
-			got = append(got, "default")
+		if config.HTTP3Ignores {
+			got = append(got, "HTTP/3 ignores them")
 		}
 		if config.Switch != nil {
 			got = append(got, fmt.Sprintf("switch %d=%s", config.Switch.Line, config.Switch.Values[0]))

@@ -11,6 +11,15 @@ package servicesettings
 //     SecP256r1MLKEM768, or a name in other capitals.
 //   - compliance_policies FIPS_202205 leaves P-256 alone, whatever the curves say.
 //     CNSA2_202603 leaves no classical group.
+//
+// HTTP/3, tried 2026-12-25 with every release from 1.31 to 1.40 and with a build of 1.41
+// in development:
+//
+//   - Up to 1.38 it accepts X25519, P-256 and P-384, and in 1.39 and 1.40 X25519MLKEM768
+//     too. The TLS parameters and the runtime setting change nothing.
+//   - 1.41 follows ecdh_curves, compliance_policies and the runtime setting, unless
+//     envoy.reloadable_features.quic_apply_tls_params is false.
+//   - A highest version of TLS 1.2 changes nothing in any, as HTTP/3 has TLS 1.3 alone.
 
 import (
 	"slices"
@@ -24,7 +33,9 @@ import (
 var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1", "TLSv1_2": "TLSv1.2", "TLSv1_3": "TLSv1.3"}
 
 var envoy = service{
-	names: []string{servicereport.Envoy},
+	names:      []string{servicereport.Envoy},
+	builtIn:    servicereport.EnvoyHTTP3Groups,
+	builtInFor: "HTTP/3",
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const name = "add `X25519MLKEM768` to it if Envoy is 1.33 or later (an older one does not start with that name)"
 		switch s.Name {
@@ -35,6 +46,8 @@ var envoy = service{
 			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, name + ", or upgrade to 1.40 or later and remove the setting"
 			}
+		case servicereport.EnvoyHTTP3Groups:
+			return noMLKEM + ", and no setting changes it", "upgrade to Envoy 1.39 or later"
 		case servicereport.EnvoyMaxVersion:
 			if slices.Contains([]string{"TLSv1.0", "TLSv1.1", "TLSv1.2"}, envoyVersions[s.Value]) {
 				return noTLS13, "remove the setting"

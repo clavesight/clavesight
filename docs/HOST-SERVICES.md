@@ -218,7 +218,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | coturn | `ec-curve-name`, `cipher-list` |
 | Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
-| Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners |
+| Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
 | RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
@@ -258,6 +258,7 @@ Without a setting, most servers use their library's own list. These differ:
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
 | RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
+| Envoy's HTTP/3 before 1.39 | upgrade: it has no ML-KEM, whatever `ecdh_curves` says. In 1.39 and 1.40 it always has ML-KEM; from 1.41 it follows the settings |
 | Postfix 3.10 | its own list has no ML-KEM. Set `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1` |
 | Postfix before 3.10 | upgrade to 3.11 or later, whose own list has ML-KEM |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
@@ -320,8 +321,7 @@ FIPS mode. TLS versions and cipher suites are judged by your
   Docker's official images. A file somewhere else that a service was told of when it
   started is missed, except Traefik's. The connection check still shows what such a
   service accepts.
-- **Envoy's settings from a control plane** (as in a service mesh), and those for HTTP/3,
-  are not read.
+- **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Most connections onwards are not read:** what nginx, Caddy, Traefik, Envoy or Exim use
   to connect to other servers. HAProxy's and Postfix's are.
 - **Some sites are not found:** from Traefik's Docker labels, command line or

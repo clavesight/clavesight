@@ -77,6 +77,7 @@ func TestRowName(t *testing.T) {
 	for want, s := range map[string]servicereport.Setting{
 		"Traefik setting `maxVersion` in one": {Service: servicereport.Traefik, Name: "maxVersion", Container: "one"},
 		"MySQL 9.1 key exchange groups":       {Service: servicereport.MySQL, Version: "9.1", Name: servicereport.MySQLGroups},
+		"Envoy HTTP/3 key exchange groups":    {Service: servicereport.Envoy, Name: servicereport.EnvoyHTTP3Groups},
 	} {
 		if got := rowName(s); got != want {
 			t.Errorf("got %q, want %q", got, want)

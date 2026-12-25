@@ -97,9 +97,15 @@ func Key(s servicereport.Setting) string { return Where(s) + " " + s.Name }
 func rowName(s servicereport.Setting) string {
 	service := strings.TrimSpace(s.Service + " " + s.Version)
 	if isBuiltIn(s) {
-		return service + " key exchange groups" + inContainer(s)
+		return service + " " + builtInGroups(s) + inContainer(s)
 	}
 	return service + " setting `" + s.Name + "`" + inContainer(s)
+}
+
+// builtInGroups names what is built in: "key exchange groups", or those for one use
+// ("HTTP/3 key exchange groups").
+func builtInGroups(s servicereport.Setting) string {
+	return strings.TrimSpace(serviceOf(s).builtInFor + " key exchange groups")
 }
 
 // settingWhere says where a setting is, and what it says, as the start of
@@ -107,7 +113,11 @@ func rowName(s servicereport.Setting) string {
 func settingWhere(s servicereport.Setting) string {
 	switch {
 	case isBuiltIn(s):
-		return "its own list (`" + s.Value + "`)"
+		own := "its own list"
+		if what := serviceOf(s).builtInFor; what != "" {
+			own += " for " + what
+		}
+		return own + " (`" + s.Value + "`)"
 	case s.Default:
 		return "`" + s.Name + "` is not set, and its default (`" + s.Value + "`)"
 	}
@@ -160,7 +170,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 func SettingName(s servicereport.Setting) string {
 	switch {
 	case isBuiltIn(s):
-		return "its built-in key exchange groups"
+		return "its built-in " + builtInGroups(s)
 	case s.Default:
 		return "`" + s.Name + "` (not set)"
 	}
@@ -277,7 +287,7 @@ func settingFact(s servicereport.Setting, version string) string {
 	text := s.Name + " " + shownValue(s) + " (" + Where(s)
 	switch {
 	case isBuiltIn(s):
-		text = "built-in key exchange groups " + s.Value + " (" + Where(s)
+		text = "built-in " + builtInGroups(s) + " " + s.Value + " (" + Where(s)
 	case s.Default:
 		text = s.Name + " not set, so " + s.Value + " (" + Where(s)
 	}
