@@ -72,7 +72,7 @@ func TestPostQuantumKeys(t *testing.T) {
 		"two of three":   {version: "10.6", settings: []opensshreport.SignatureSetting{list(hostKeyList, "ssh-*"), list(pubkeyList, "ssh-ed25519"), list(authorityList, "-ssh-m*")}, want: "`PubkeyAcceptedAlgorithms` and `CASignatureAlgorithms`:"},
 		"all allow them": {version: "10.6", settings: []opensshreport.SignatureSetting{list(hostKeyList, "ssh-*"), list(pubkeyList, "+ssh-rsa")}, want: "accepted"},
 	} {
-		got := postQuantumKeys(test.version, test.windows, test.unreadable, test.settings)
+		got := postQuantumKeys(test.version, test.windows, test.unreadable, test.settings, signatureLists)
 		if !strings.Contains(got, test.want) || (got == "") != (test.want == "") {
 			t.Errorf("%s: %q, want %q", name, got, test.want)
 		}

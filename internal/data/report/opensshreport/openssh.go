@@ -4,6 +4,8 @@
 package opensshreport
 
 import (
+	"strings"
+
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
@@ -141,6 +143,14 @@ type Server struct {
 	MACsSetIn      string                    `json:"macs_set_in,omitempty"`
 	MACs           []settingreport.Algorithm `json:"macs"`
 
+	// PubkeyAuthentication is whether people may log in with keys, as written
+	// ("" if not set, which means yes, or if a file could not be read), in
+	// PubkeyAuthenticationSetIn. PubkeyAuthenticationForSome says that a Match
+	// block allows it for some connections, or may.
+	PubkeyAuthentication        string `json:"pubkey_authentication,omitempty"`
+	PubkeyAuthenticationSetIn   string `json:"pubkey_authentication_set_in,omitempty"`
+	PubkeyAuthenticationForSome bool   `json:"pubkey_authentication_for_some"`
+
 	// SignatureSettings are the other lists of signature algorithms.
 	SignatureSettings []SignatureSetting `json:"signature_settings"`
 
@@ -171,6 +181,12 @@ const (
 	StartsYes = "yes"
 	StartsNo  = "no"
 )
+
+// RefusesLoginKeys says that nobody can log in to the server with a key. False if
+// that is not certain.
+func (s Server) RefusesLoginKeys() bool {
+	return strings.EqualFold(s.PubkeyAuthentication, "no") && !s.PubkeyAuthenticationForSome
+}
 
 // SignatureSetting is a list of the signature algorithms that OpenSSH accepts, so
 // of the kinds of key: PubkeyAcceptedAlgorithms for logging in, or

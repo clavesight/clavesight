@@ -109,3 +109,43 @@ func TestConclude(t *testing.T) {
 		}
 	}
 }
+
+// TestRefusedLoginKeys: a server that lets nobody log in with a key is judged by its
+// host keys alone.
+func TestRefusedLoginKeys(t *testing.T) {
+	for name, test := range map[string]struct {
+		value   string
+		forSome bool
+		parts   int
+		row     string // what the report says of the setting
+		pq      string // and of post-quantum keys, with HostKeyAlgorithms leaving them out
+	}{
+		"not set":          {"", false, 2, "", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
+		"yes":              {"yes", false, 2, "yes", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
+		"no":               {"no", false, 1, "no (nobody can log in with a key)", "left out by `HostKeyAlgorithms`:"},
+		"in capitals":      {"NO", false, 1, "NO (nobody can log in with a key)", "left out by `HostKeyAlgorithms`:"},
+		"no, but for some": {"no", true, 2, "no (a `Match` block may allow it for some connections)", "left out by `HostKeyAlgorithms` and `PubkeyAcceptedAlgorithms`"},
+	} {
+		server := opensshreport.Server{Path: etcConfig, Program: "/usr/sbin/sshd", Version: "10.6", HostKeys: []opensshreport.HostKey{hostKeyOf("Ed25519", "ssh-ed25519")},
+			HostKeyAlgorithmsSetting: "ssh-ed25519", PubkeyAuthentication: test.value, PubkeyAuthenticationSetIn: etcConfig, PubkeyAuthenticationForSome: test.forSome,
+			SignatureSettings: []opensshreport.SignatureSetting{{Name: pubkeyList, Setting: "ssh-ed25519"}}}
+		parts := Server{}.Conclude(&hostreport.Report{SSHServers: []opensshreport.Server{server}}, nil)
+		if len(parts) != test.parts || parts[0].Item != hostKeysItem {
+			t.Errorf("%s: %+v", name, parts)
+		}
+		row := ""
+		if rows := loginKeyRows(server); len(rows) > 0 {
+			row = rows[0][1]
+		}
+		if row != test.row {
+			t.Errorf("%s: %q, want %q", name, row, test.row)
+		}
+		lists := signatureLists
+		if server.RefusesLoginKeys() {
+			lists = []string{hostKeyList}
+		}
+		if got := postQuantumKeys("10.6", false, "", serverSignatureSettings(server), lists); !strings.HasPrefix(got, test.pq) {
+			t.Errorf("%s: %q, want %q", name, got, test.pq)
+		}
+	}
+}

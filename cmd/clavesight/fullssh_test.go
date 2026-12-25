@@ -62,10 +62,12 @@ func sshMachine() *hostreport.Report {
 					{User: "bob", File: "/home/bob/.ssh/authorized_keys", Lines: []int{2}, Key: "Ed25519", Algorithm: "Ed25519"}},
 				Authorities: []opensshreport.AuthorizedAuthority{{User: "bob", File: "/home/bob/.ssh/authorized_keys", Line: 3, Key: "Ed25519", Algorithm: "Ed25519"}}}},
 		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.6", Starts: opensshreport.StartsNo,
-			SignatureSettings: []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
-			// Nobody can log in with a key, which leaves nothing to show; and
-			// nothing it allows goes in the CBOM.
-			AuthorizedKeys: &opensshreport.AuthorizedKeys{Files: "none"}}}
+			SignatureSettings:    []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
+			PubkeyAuthentication: "no", PubkeyAuthenticationSetIn: "/usr/local/etc/ssh/sshd_config",
+			// Nobody can log in with a key, so the one there is not accepted.
+			AuthorizedKeys: &opensshreport.AuthorizedKeys{Files: ".ssh/authorized_keys", Users: 1, Keys: 1,
+				Kinds:    []opensshreport.AuthorizedKeyKind{{Key: "Ed25519", Algorithm: "Ed25519", Count: 1}},
+				UserKeys: []opensshreport.UserKey{{User: "eve", File: "/home/eve/.ssh/authorized_keys", Lines: []int{1}, Key: "Ed25519", Algorithm: "Ed25519"}}}}}
 	r.SSHClients = []opensshreport.Client{
 		{Software: "OpenSSH", Path: "/etc/ssh/ssh_config", Files: []string{"/etc/ssh/ssh_config"}, Program: "/usr/bin/ssh", Version: "10.0",
 			CiphersSetting: "aes256-ctr", CiphersSetIn: "/etc/ssh/ssh_config", Ciphers: sshNames(sshreport.CipherPrimitives, "aes256-ctr"),
