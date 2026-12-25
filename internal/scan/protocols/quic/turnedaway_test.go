@@ -174,7 +174,8 @@ func groupNames(report *tlsreport.Report) []string {
 // TestTurnedAwayIsNotNo: a server that turns a connection away has not said
 // what it thinks of the group offered.
 func TestTurnedAwayIsNotNo(t *testing.T) {
-	good, refusing := startServer(t, []tls.CurveID{tls.X25519MLKEM768, tls.CurveP256}), turningAway(t)
+	good, refusing := startServer(t, []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.CurveP256}), turningAway(t)
+	all := []string{"X25519MLKEM768", "SecP256r1MLKEM768", "secp256r1 (P-256)"}
 	const firstGroup = 4 // after the opening offer and three services
 	for _, c := range []struct {
 		name    string
@@ -182,14 +183,16 @@ func TestTurnedAwayIsNotNo(t *testing.T) {
 		groups  []string
 		problem string // the start of the first
 	}{
-		{"never", nil, []string{"X25519MLKEM768", "secp256r1 (P-256)"}, ""},
-		{"at first", []int{0}, []string{"X25519MLKEM768", "secp256r1 (P-256)"}, ""},
-		{"once", []int{firstGroup}, []string{"X25519MLKEM768", "secp256r1 (P-256)"}, ""},
-		{"twice", []int{firstGroup, firstGroup + 1}, []string{"secp256r1 (P-256)"}, tlsreport.UnansweredPostQuantum + " (X25519MLKEM768), so"},
+		{"never", nil, all, ""},
+		{"at first", []int{0}, all, ""},
+		{"once", []int{firstGroup}, all, ""},
+		// The opening offer was answered with this one, which settles it.
+		{"twice, the group in use", []int{firstGroup, firstGroup + 1}, all, ""},
+		{"twice", []int{firstGroup + 1, firstGroup + 2}, []string{"X25519MLKEM768", "secp256r1 (P-256)"}, tlsreport.UnansweredPostQuantum + " (SecP256r1MLKEM768), so"},
 		// The four groups before P-256 are refused or accepted at once.
-		{"a classical group", []int{firstGroup + 4, firstGroup + 5}, []string{"X25519MLKEM768"}, "no answer to the offers of secp256r1 (P-256), so"},
+		{"a classical group", []int{firstGroup + 4, firstGroup + 5}, []string{"X25519MLKEM768", "SecP256r1MLKEM768"}, "no answer to the offers of secp256r1 (P-256), so"},
 		// The server has no such service, says Windows in this way.
-		{"a service", []int{2, 3}, []string{"X25519MLKEM768", "secp256r1 (P-256)"}, ""},
+		{"a service", []int{2, 3}, all, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

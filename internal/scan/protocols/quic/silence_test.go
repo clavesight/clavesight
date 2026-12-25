@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 )
 
 // losesBigOffers passes packets on to a QUIC server and back, except that an
@@ -124,5 +126,74 @@ func TestRefusal(t *testing.T) {
 		if scanner.NoAnswer || !slices.Equal(report.Incomplete, []string{coverage.NoHandshake}) {
 			t.Errorf("%s: no answer %v, incomplete %v", host, scanner.NoAnswer, report.Incomplete)
 		}
+	}
+}
+
+// stopsAfter passes packets on to a QUIC server and back, until the client has sent this
+// many.
+func stopsAfter(t *testing.T, server string, packets int) string {
+	t.Helper()
+	front, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := net.Dial("udp", server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { front.Close(); back.Close() })
+	var client atomic.Pointer[net.Addr]
+	go func() {
+		buffer := make([]byte, 2048)
+		for {
+			n, err := back.Read(buffer)
+			if err != nil {
+				return
+			}
+			_, _ = front.WriteTo(buffer[:n], *client.Load())
+		}
+	}()
+	go func() {
+		buffer := make([]byte, 2048)
+		for sent := 1; ; sent++ {
+			n, from, err := front.ReadFrom(buffer)
+			if err != nil {
+				return
+			}
+			client.Store(&from)
+			if sent <= packets {
+				_, _ = back.Write(buffer[:n])
+			}
+		}
+	}()
+	return front.LocalAddr().String()
+}
+
+// TestCutOff: a server that accepts both kinds of key exchange and stops answering,
+// wherever in the scan, is never said to accept only one kind. (It was called "PQ only"
+// when it stopped between the two.) The scan does not wait for every offer left.
+func TestCutOff(t *testing.T) {
+	const timeout = 300 * time.Millisecond
+	server := startServer(t, []tls.CurveID{tls.X25519MLKEM768, tls.X25519})
+	stopped := 0
+	for packets := 4; packets <= 52; packets += 4 {
+		scanner := &Scanner{Address: stopsAfter(t, server, packets), Host: "127.0.0.1", Timeout: timeout}
+		started := time.Now()
+		report := scanner.Scan()
+		if took := time.Since(started); took > 6*timeout {
+			t.Errorf("%d packets: took %v", packets, took)
+		}
+		if got := tlsanswer.Summarise(judgement.Trust{}, report).KeyExchange; got.State == judgement.PQOnly || got.State == judgement.NoPQ {
+			t.Errorf("%d packets: %+v, problems %q", packets, got, report.Problems)
+		}
+		if scanner.cutOff {
+			stopped++
+			if !slices.Contains(report.Incomplete, coverage.Blocked) || !slices.Contains(report.Problems, stoppedEarly) || len(report.KeyExchange.TLS13Groups) == 0 {
+				t.Errorf("%d packets: problems %q, incomplete %v, groups %v", packets, report.Problems, report.Incomplete, report.KeyExchange.TLS13Groups)
+			}
+		}
+	}
+	if stopped < 3 {
+		t.Errorf("only %d of the scans were cut off", stopped)
 	}
 }
