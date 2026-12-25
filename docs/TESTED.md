@@ -312,6 +312,7 @@ IPsec VPNs agree their keys with IKEv2, on UDP ports 500 and 4500.
 - strongSwan 6.0.1 (Debian 13) and 6.1.0 (Alpine, for ML-KEM), each given a known list of algorithms.
 - The key exchange groups, ciphers, PRFs, integrity algorithms and ML-KEM sizes reported matched the lists, including servers that allow some algorithms with some groups only, and servers that require ML-KEM.
 - IKEv1 was reported only when strongSwan accepted it.
+- strongSwan 6.2.0 with 5% to 20% of packets lost in both directions (2026-12-25), 18 scans: 17 complete, one said what was missing. They took 20 seconds to nearly two minutes.
 - Windows Server 2025's own IKE service, answering through a temporary IPsec rule: the groups, ciphers, PRFs and integrity algorithms matched its built-in default set (3DES, SHA-1 and 1024-bit DH among them) and a custom default set.
 - Windows accepts any post-quantum part of an offer, even a made-up one; Clavesight detects this and counts none.
 - strongSwan 6.0.6 (AlmaLinux 10, 2026-12-13) with its default proposal: 41 ciphers found, Camellia-CCM included, each key length listed 256, 192, 128 as offered; its own choice AES-CBC 128, HMAC-SHA2-256, P-256.
@@ -342,6 +343,7 @@ PPTP is detected automatically on port 1723, or scanned with `--protocol pptp`. 
 
 - OpenVPN 2.6.14 on Linux over UDP and TCP, with identical results, and 2.7.5 in [OPNsense 26.7](#opnsense-267).
 - A Debian server (2026-12-25) that stopped answering after 3 to 50 packets: *Unknown* each time, in 6 to 12 seconds.
+- With 5% to 20% of packets lost in both directions (2026-12-25), 13 scans: no wrong key exchange verdict. Nine found less than a scan without loss. Every report of this server, with loss or without, says that some offers got no answer.
 - `tls-auth` (SHA1, SHA256, SHA512) and `tls-crypt` servers, with `--openvpn-key FILE`.
 
 ## QUIC and DTLS
@@ -360,7 +362,8 @@ QUIC runs over UDP and is scanned with `--protocol quic`. It is also scanned aut
 - A list with both `172.28.135.60 443` and the same with `protocol=quic` (both `sni=server2028.pqc.test`), 2026-12-13: QUIC was scanned twice (by advert and on its own) and the readiness report showed one QUIC line.
 - An OpenSSL 3.5 `s_server -dtls1_2` on AlmaLinux 10 FIPS scanned with `--protocol quic` (2026-12-13): no QUIC answer, so DTLS was tried and the port scanned as DTLS 1.2 with its certificate; `s_server` serves one client at a time, so it must be fresh for the one-hello check to be answered.
 - Envoy 1.31 to 1.40, and 1.41 in development (official Docker images, 2026-12-25), each with several settings: up to 1.38 *No PQ*, from 1.39 X25519MLKEM768 as well. Only 1.41 followed its `ecdh_curves`, which Envoy's own release notes for 1.41 agree with. No other QUIC client was used to compare.
-- CDNs, other QUIC servers, DNS over QUIC and lossy networks have not been tried.
+- Caddy 2 with 5%, 10% and 20% of packets lost in both directions (2026-12-25): 71 scans in 75 were complete, the other four said what was missing, and none was wrong.
+- CDNs, other QUIC servers and DNS over QUIC have not been tried.
 
 ### DTLS
 
@@ -371,6 +374,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 - OpenSSL 3.5's own DTLS server (`openssl s_server`) serves one client at a time, so it cannot be scanned reliably.
 - Net-SNMP 5.9.4 `snmpd` over DTLS (UDP 10161, ECDSA P-256 certificate, OpenSSL 3.5.10): DTLS 1.2 only, 7 cipher suites, five curves, the certificate read, no problems; it took 11 to 13 seconds (20 before the waits were shortened, 6 with the shorter waits alone), because DTLS 1.0, DTLS 1.3 and the end of each list are met with silence, and a silent probe is made twice at 1.5 seconds each.
 - With 10% packet loss on the server, 8 scans in 8 were complete with the second try and 5 in 8 without it.
+- Packets lost at random in both directions (2026-12-25), OpenSSL and wolfSSL servers: no wrong key exchange verdict. With 5% or 10% lost, 100 scans in 102 were complete and the other two said what was missing. With 20% lost, 28 in 36 were complete, seven said so and one did not.
 - ocserv 1.3.0 (OpenConnect VPN): **cannot be scanned**.
 - Its UDP port ignores every client that has not already logged in over TCP (`gnutls-cli --udp` with a PSK got silence too), so the report says nothing answered, after 15 seconds.
 - Pre-shared-key servers (2026-12-10): libcoap (OpenSSL build) started with `-k`: DTLS 1.2, six PSK suites (five plain PSK, one `ECDHE_PSK`) listed with no certificate; a unit-test server that accepts only a plain PSK suite gets the "no public-key cryptography" note.

@@ -112,8 +112,12 @@ type Scanner struct {
 	// alert that asks for a server name it knows.
 	unrecognizedName bool
 
-	// sawAlert is set when any probe was answered with a TLS alert.
+	// sawAlert is set when a version check was answered with a TLS alert.
 	sawAlert bool
+
+	// sentAlert is set when any offer at all was refused with an alert, which over
+	// UDP shows that the server does not refuse in silence (see refusesInSilence).
+	sentAlert bool
 
 	// plainStart is what the server's text answer began with.
 	plainStart []byte
@@ -344,6 +348,9 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		"Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
+	if s.refusesInSilence() {
+		s.unanswered, s.unansweredVersions = nil, nil // those were refusals
+	}
 	if len(s.unanswered) > 0 {
 		// The readiness answer is "unknown" for these, not "no".
 		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
@@ -513,6 +520,14 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 			unsure = append(unsure, version) // (TLS 1.3 has probeConfirmed)
 		}
 	}
+	if s.Datagram && !supported[tlsreport.VersionTLS13] && len(s.unanswered) > 0 && !s.refusesInSilence() {
+		// The TLS 1.3 offer went unanswered, perhaps before an alert showed that this
+		// server does not refuse in silence. It decides the post-quantum answer.
+		s.unanswered = nil
+		if ok, answer, _ := s.supportsVersion(tlsreport.VersionTLS13); ok {
+			supported[tlsreport.VersionTLS13], answers[tlsreport.VersionTLS13] = true, answer
+		}
+	}
 	s.askVersionsAgain(unsure, supported, answers)
 	return supported, answers
 }
@@ -524,13 +539,16 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 //
 // The newest goes first. If that gets no answer either, silence is probably how
 // this server refuses, so the others are not waited for again. What is still
-// not known is noted for the report. Over UDP silence is the usual refusal, and
-// each offer has been made twice (see probe).
+// not known is noted for the report. Over UDP see refusesInSilence.
 func (s *Scanner) askVersionsAgain(unsure []uint16, supported map[uint16]bool, answers map[uint16]*serverResponse) {
-	if !s.answered || s.Datagram {
+	if !s.answered {
 		return
 	}
 	s.unansweredVersions = nil // (the versions may be scanned more than once)
+	if s.refusesInSilence() {
+		s.unansweredVersions = unsure // counts only if an alert is seen later
+		return
+	}
 	for _, version := range slices.Backward(unsure) {
 		if len(s.unansweredVersions) == 0 && s.blocked == nil {
 			ok, answer, err := s.supportsVersion(version)
@@ -1342,6 +1360,8 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 
 	response, err := readServerResponse(conn)
 	if err != nil {
+		var alert *alertError
+		s.sentAlert = s.sentAlert || errors.As(err, &alert)
 		return nil, err
 	}
 	if response.Hello == nil {
@@ -1370,6 +1390,15 @@ func inconclusive(err error) bool {
 	return isSilence(err) || errors.As(err, &transport)
 }
 
+// refusesInSilence says whether silence has to be taken as how this server refuses an
+// offer. Over UDP it usually is, and each offer has then been made twice (see probe).
+// A server that has sent an alert refuses in words, so its silence means that packets
+// were lost, as over TCP. The first alert may come late in the scan, so every silence
+// is noted when it happens, and what it meant is settled at the end (see Scan).
+func (s *Scanner) refusesInSilence() bool {
+	return s.Datagram && !s.sentAlert
+}
+
 // probeConfirmed is probe for an offer whose refusal would change an answer
 // (TLS 1.3, the key exchange groups). If the server had answered other offers
 // and this one is inconclusive, it is asked once more, as a lost packet or a
@@ -1377,10 +1406,12 @@ func inconclusive(err error) bool {
 // (see Scan) so that the report says "unknown", not "no".
 func (s *Scanner) probeConfirmed(options clientHelloOptions, what string) (*serverResponse, error) {
 	response, err := s.probe(options)
-	if err == nil || !inconclusive(err) || !s.answered || s.Datagram || s.blocked != nil {
+	if err == nil || !inconclusive(err) || !s.answered || s.blocked != nil {
 		return response, err
 	}
-	response, err = s.probe(options)
+	if !s.refusesInSilence() {
+		response, err = s.probe(options)
+	}
 	if err != nil && inconclusive(err) && !slices.Contains(s.unanswered, what) {
 		s.unanswered = append(s.unanswered, what)
 	}
@@ -1392,10 +1423,20 @@ func (s *Scanner) probeConfirmed(options clientHelloOptions, what string) (*serv
 // the list. A server that says nothing may be busy, so it is asked once more.
 // If that is no better the list is noted, so that the report says it may be
 // too short. Some servers refuse by saying nothing, so only the first silence
-// costs the second wait. Over UDP silence is the usual refusal (see probe).
+// costs the second wait.
+//
+// Over UDP see refusesInSilence. Nothing is noted there: some servers (libcoap with
+// GnuTLS) refuse a version with an alert and the end of a list in silence, and each
+// offer has been made four times, with others answered in between (see goneSilent).
 func (s *Scanner) probeListed(options clientHelloOptions, list string) (*serverResponse, error) {
 	response, err := s.probe(options)
-	if !isSilence(err) || !s.answered || s.Datagram || s.blocked != nil {
+	if !isSilence(err) || !s.answered || s.blocked != nil {
+		return response, err
+	}
+	if s.Datagram {
+		if !s.refusesInSilence() {
+			response, err = s.probe(options)
+		}
 		return response, err
 	}
 	if len(s.cutShort) == 0 {

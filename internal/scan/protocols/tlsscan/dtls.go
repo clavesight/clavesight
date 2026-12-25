@@ -18,6 +18,10 @@ import (
 // dtlsNames gives the DTLS name of the TLS version with each name.
 var dtlsNames = map[string]string{"TLS 1.1": "DTLS 1.0", "TLS 1.2": "DTLS 1.2", "TLS 1.3": "DTLS 1.3"}
 
+// dtlsOffers renames the versions in the problems about offers that got no answer
+// ("no answer to the TLS 1.2 offer").
+var dtlsOffers = strings.NewReplacer("the TLS 1.1 ", "the DTLS 1.0 ", "the TLS 1.2 ", "the DTLS 1.2 ", "the TLS 1.3 ", "the DTLS 1.3 ")
+
 // ConvertToDTLS renames what a TLS scan, made through the DTLS translating
 // connection, found: the versions, their building blocks and the cipher
 // suite groups. TLS 1.0, which has no DTLS twin, is left out.
@@ -57,6 +61,8 @@ func ConvertToDTLS(report *tlsreport.Report) {
 	for i, problem := range report.Problems {
 		if strings.HasPrefix(problem, "TLS 1.3 signature schemes") {
 			report.Problems[i] = "D" + problem
+		} else {
+			report.Problems[i] = dtlsOffers.Replace(problem)
 		}
 	}
 }

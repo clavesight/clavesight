@@ -138,7 +138,9 @@ These are TLS carried over UDP.
   A DTLS server that goes silent is sent the first offer it answered, twice.
 - **Silence:** over UDP a refusal is often silence, so the wait follows the
   measured round trip time. A silent probe is asked again once, so that a
-  lost packet is not taken for a refusal.
+  lost packet is not taken for a refusal. A DTLS server that sends alerts refuses in
+  words, so its silence is asked about four times. If the offer of a version is still
+  unanswered, the report says that the answer is not known.
 
 ---
 
