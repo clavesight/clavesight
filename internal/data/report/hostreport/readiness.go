@@ -109,7 +109,8 @@ type PQPart struct {
 	UDPPorts     []int          `json:"udp_ports"`
 	ProgramPorts []ProgramPorts `json:"program_ports"`
 
-	// In is the container or image the file is in, if any.
+	// In is the container or image the file is in, if any. An image that has the file and
+	// does not use it is left out, unless none does.
 	In string `json:"in,omitempty"`
 
 	// Kind says what sort of thing the part is (KindProgram, KindSetting,

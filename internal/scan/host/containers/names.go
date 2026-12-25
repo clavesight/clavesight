@@ -23,7 +23,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/containerpaths"
@@ -152,11 +151,7 @@ func (n *Names) Of(path string) (folder, is string) {
 	}
 	for folder, names := range n.folders {
 		if strings.HasPrefix(path, folder+"/") {
-			sort.Strings(names)
-			if len(names) > 3 {
-				names = append(names[:3:3], fmt.Sprintf("%d others", len(names)-3))
-			}
-			return folder, strings.Join(names, ", ")
+			return folder, containerpaths.ListNames(names)
 		}
 	}
 	return "", ""

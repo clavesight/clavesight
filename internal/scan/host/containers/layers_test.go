@@ -166,13 +166,13 @@ func TestDockerNames(t *testing.T) {
 		"Docker container aaaaaaaaaaaa (its own files)|/var/lib/docker/overlay2/w1/diff"}; !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
-	if _, is := names.Of(base + "/x"); is != "Docker image 333333333333 (untagged), Docker image a:9, Docker image y@sha256:7" {
+	if _, is := names.Of(base + "/x"); is != "Docker image a:9, Docker image y@sha256:7, Docker image 333333333333 (untagged)" {
 		t.Errorf("shared layer: %s", is)
 	}
 	names.add(base, "Docker image a:9") // twice is once
 	names.add(base, "Docker image zz")
 	names.add(base, "Docker image zzz")
-	if _, is := names.Of(base + "/x"); !strings.HasSuffix(is, "y@sha256:7, 2 others") {
+	if _, is := names.Of(base + "/x"); !strings.HasSuffix(is, "y@sha256:7, Docker image zz, 2 others") {
 		t.Errorf("many images: %s", is)
 	}
 }

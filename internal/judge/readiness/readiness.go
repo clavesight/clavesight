@@ -122,7 +122,7 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 	}
 	for i := range r.Parts {
 		part := &r.Parts[i]
-		if is := containerOf(report.ContainerFolders, part.Path); is != "" {
+		if is := whereUsed(report, part.Path); is != "" {
 			part.In = is // not for a certificate in a running container, which has its own
 		}
 	}
@@ -130,18 +130,6 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 		r.Images = ImageAnswers(r.Parts, report.ReadinessFacts.Images)
 	}
 	return r
-}
-
-// containerOf says which container or image a path is in, "" for none: the
-// innermost of the report's container folders that holds it.
-func containerOf(folders []hostreport.ContainerFolder, path string) string {
-	is, longest := "", 0
-	for _, f := range folders {
-		if len(f.Folder) > longest && strings.HasPrefix(path, f.Folder+"/") {
-			is, longest = f.Is, len(f.Folder)
-		}
-	}
-	return is
 }
 
 // answerIn gives a part the answer it has in one image (PQPart.InImages).
