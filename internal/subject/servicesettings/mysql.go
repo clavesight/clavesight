@@ -25,7 +25,9 @@ package servicesettings
 // ML-KEM group, whatever "tls_kex" says.
 //
 // The members of a replication group talk to each other over XCom or over MySQL's own
-// connections (what counts when is in the collector). XCom has a list of its own, tried
+// connections (what counts when is in the collector). With a name in the group's list that
+// MySQL does not know, a server cannot join, whatever good names are beside it (tried
+// 2026-12-25 with 26.7). XCom has a list of its own, tried
 // 2026-12-25 with 8.4, 9.7, 26.7 and 26.10: X25519, P-256, X448, P-521 and P-384, and no
 // setting changes it. MySQL's own connections offer "group_replication_tls_kex" (26.7 on;
 // no value: every ML-KEM group), and so does a new member that fetches the data.
@@ -38,6 +40,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/subject/cipherlists"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -45,7 +48,7 @@ var mySQL = service{
 	names:   []string{servicereport.MariaDB, servicereport.MySQL},
 	ciphers: listIn("ssl_cipher", "admin_ssl_cipher"),
 	builtIn: map[string]string{servicereport.MySQLGroups: "", servicereport.MySQLXComGroups: "group replication over XCom"},
-	remark:  mysqlForcing,
+	remark:  mysqlRemark,
 	restriction: func(s servicereport.Setting, all []servicereport.Setting) (why, fix string) {
 		defer func() {
 			if why != "" && path.Base(s.File) == servicereport.MySQLSavedFile {
@@ -99,9 +102,9 @@ var mysqlNames = map[string]bool{"X25519MLKEM768": true, "MLKEM768": true, "MLKE
 	"X25519": false, "secp256r1": false, "secp384r1": false, "secp521r1": false}
 
 // mysqlForcedBy has the switch that allows post-quantum key exchange only, by the list of
-// groups that it is about.
+// groups that it is about: "" for a list that has none.
 var mysqlForcedBy = map[string]string{"tls_kex": "force_pqc", "mysqlx_tls_kex": "mysqlx_force_pqc",
-	"admin_tls_kex": "admin_force_pqc", "replication_tls_kex": "replication_force_pqc"}
+	"admin_tls_kex": "admin_force_pqc", "replication_tls_kex": "replication_force_pqc", "group_replication_tls_kex": ""}
 
 // mysqlVersions has the list of versions that a switch in mysqlForcedBy depends on. A
 // replica has none: its versions are set with SQL, for each server it copies from.
@@ -159,6 +162,8 @@ func mysqlNoTLS(s servicereport.Setting, all []servicereport.Setting) (why, fix 
 	switch s.Name {
 	case "replication_tls_kex":
 		result = "keeps the replica from connecting"
+	case "group_replication_tls_kex":
+		result = "keeps the server from joining its group"
 	case "mysqlx_tls_kex":
 		result = "leaves port 33060 (the X Protocol) with no TLS at all"
 	case "admin_tls_kex":
@@ -180,6 +185,41 @@ func mysqlNoTLS(s servicereport.Setting, all []servicereport.Setting) (why, fix 
 		return result + ", as it names a classical group (`" + classical + "`) and `" + force + "` allows none", "set it to `X25519MLKEM768` alone"
 	}
 	return "", ""
+}
+
+// mysqlRemark is the remark for MySQL's settings.
+func mysqlRemark(s servicereport.Setting, all []servicereport.Setting) (text string, only bool) {
+	if _, isList := mysqlForcedBy[s.Name]; isList {
+		return mysqlOnlyMLKEM(s, all)
+	}
+	return mysqlForcing(s, all)
+}
+
+// mysqlBeside has the versions and the cipher suites that go with each list of groups. (Not
+// known: the versions for a replica, and the suites where there is no name here.)
+var mysqlBeside = map[string]struct{ versions, suites string }{"tls_kex": {"tls_version", "ssl_cipher"},
+	"mysqlx_tls_kex": {"tls_version", ""}, "admin_tls_kex": {"admin_tls_version", "admin_ssl_cipher"},
+	"group_replication_tls_kex": {"group_replication_recovery_tls_version", ""}}
+
+// mysqlOnlyMLKEM is onlyMLKEM for MySQL, whose settings go together by their names. Tried
+// 2026-12-25 with 26.7 and X25519MLKEM768 alone, "force_pqc" being off: TLS 1.2 is accepted
+// with DHE, but not with "tls_version = TLSv1.3" or with ECDHE suites alone.
+func mysqlOnlyMLKEM(s servicereport.Setting, all []servicereport.Setting) (text string, only bool) {
+	for _, name := range strings.Split(s.Value, ":") {
+		if !mysqlNames[strings.TrimSpace(name)] {
+			return "", false // a classical one, none, or one that only a later MySQL may know
+		}
+	}
+	force, beside := mysqlForcedBy[s.Name], mysqlBeside[s.Name]
+	if _, set := mysqlValue(s, all, force); !set && force == "mysqlx_force_pqc" {
+		force = "force_pqc"
+	}
+	versions, _ := mysqlValue(s, all, beside.versions)
+	suites, _ := mysqlValue(s, all, beside.suites)
+	if mysqlForced(s, all, force) || strings.EqualFold(strings.TrimSpace(versions), "TLSv1.3") || cipherlists.NeedGroup(suites) {
+		return onlyPostQuantum, true
+	}
+	return onlyInTLS13, false
 }
 
 // mysqlForcing says what a switch in mysqlForcedBy does.

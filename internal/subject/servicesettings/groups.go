@@ -23,6 +23,12 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/cipherlists"
 )
 
+// What a list with ML-KEM alone does.
+const (
+	onlyPostQuantum = "allows post-quantum key exchange only"
+	onlyInTLS13     = "leaves only post-quantum key exchange in TLS 1.3, but TLS 1.2, where it is on, can still use a classical one"
+)
+
 // groupsIn gives the function that a program has in service.groups: the value of a setting
 // with one of these names.
 func groupsIn(names ...string) func(servicereport.Setting) string { return listIn(names...) }
@@ -55,9 +61,9 @@ func onlyMLKEM(s servicereport.Setting, all []servicereport.Setting) (text strin
 		}
 	}
 	if onlyTLS13(s, all) || onlyGroupSuites(s, all) {
-		return "allows post-quantum key exchange only", true
+		return onlyPostQuantum, true
 	}
-	return "leaves only post-quantum key exchange in TLS 1.3, but TLS 1.2, where it is on, can still use a classical one", false
+	return onlyInTLS13, false
 }
 
 // onlyGroupSuites says whether every cipher suite that TLS 1.2 can use beside a list of
