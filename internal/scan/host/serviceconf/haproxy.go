@@ -30,7 +30,7 @@ import (
 // maxCertList is the most of a crt-list file that is read.
 const maxCertList = 1 << 20
 
-// haproxySections are the words that start a section. Only the first two
+// haproxySections are the words that start a section. Only "frontend" and "listen"
 // have clients of their own.
 var haproxySections = map[string]bool{
 	"global": true, "defaults": true, "frontend": true, "backend": true, "listen": true,
@@ -38,6 +38,9 @@ var haproxySections = map[string]bool{
 	"program": true, "ring": true, "http-errors": true, "fcgi-app": true, "crt-store": true,
 	"log-forward": true,
 }
+
+// HAProxySection says whether a line that begins with the word starts a section.
+func HAProxySection(word string) bool { return haproxySections[word] }
 
 // haproxySNIFetches are the sample fetches that give the name sent. The last
 // two read it from a connection that HAProxy passes on without opening it.

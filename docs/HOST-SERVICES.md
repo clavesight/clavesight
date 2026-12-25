@@ -206,7 +206,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, and `admin_tls_version`, `admin_tls_kex` and the like |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
-| HAProxy | `ssl-default-bind-` options, and those on `bind` lines |
+| HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
 | Exim | `tls_eccurve`, `openssl_options` |
 | ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
 | vsftpd | `ssl_ciphers`, `ssl_ciphersuites` and the version switches |
@@ -286,6 +286,9 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
   them too. Do not edit that file: `RESET PERSIST tls_version` takes a setting out, and
   MySQL then has to be restarted. Reading the file needs root.
+- HAProxy's settings for the servers behind it count if it connects to one of them with
+  TLS (`ssl`) on another machine. A setting that every such server replaces with its own
+  is not listed.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - Where Exim or OpenLDAP is built with GnuTLS (Debian's Exim is), these OpenSSL
@@ -319,8 +322,8 @@ FIPS mode. TLS versions and cipher suites are judged by your
   service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh), and those for HTTP/3,
   are not read.
-- **Connections onwards are not read:** what HAProxy, nginx or Exim use to
-  connect to other servers.
+- **Most connections onwards are not read:** what nginx, Caddy, Traefik, Envoy or Exim use
+  to connect to other servers. HAProxy's and Postfix's are.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.

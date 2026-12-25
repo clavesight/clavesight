@@ -39,6 +39,8 @@ func TestLowestVersionIsAFallback(t *testing.T) {
 		{"Dovecot", "ssl_min_protocol", "TLSv1.2", true},
 		{"PostgreSQL", "ssl_min_protocol_version", "TLSv1.2", true},
 		{"HAProxy", "bind ssl-min-ver", "TLSv1.2", true},
+		{"HAProxy", "server ssl-min-ver", "TLSv1.2", true},
+		{"HAProxy", "ssl-default-server-options ssl-min-ver", "TLSv1.2", true},
 		{"OpenLDAP (slapd)", "tlsprotocolmin", "3.3", true},
 		{"OpenVPN", "tls-version-min", "1.2", true},
 		{"stunnel", "sslversionmin", "TLSv1.2", true},

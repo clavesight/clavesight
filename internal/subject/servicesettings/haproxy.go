@@ -1,7 +1,9 @@
 package servicesettings
 
 // HAProxy. A setting is either a default for every "bind" line with TLS
-// ("ssl-default-bind-curves") or a word on one of those lines ("bind curves").
+// ("ssl-default-bind-curves") or a word on one of those lines ("bind curves"). Those for
+// the connections HAProxy makes to the servers behind it are the same words, after
+// "ssl-default-server-", "default-server" or the word that names a server.
 
 import (
 	"slices"
@@ -15,11 +17,21 @@ var haproxy = service{
 	names:       []string{servicereport.HAProxy},
 	restriction: haproxyRestriction,
 	versions: func(s servicereport.Setting) []string {
-		if strings.TrimPrefix(s.Name, "bind ") == "ssl-min-ver" {
+		if haproxyWord(s.Name) == "ssl-min-ver" {
 			return []string{s.Value}
 		}
 		return nil
 	},
+}
+
+// haproxyWord is the word of a setting's name that says what it sets: "curves" for
+// "bind curves", "server curves" and "ssl-default-server-curves".
+func haproxyWord(name string) string {
+	name = name[strings.LastIndex(name, " ")+1:]
+	for _, start := range []string{"ssl-default-bind-", "ssl-default-server-"} {
+		name = strings.TrimPrefix(name, start)
+	}
+	return name
 }
 
 // HAProxyFlags are the words with no value that switch TLS 1.3 off.
@@ -30,9 +42,9 @@ var haproxyBelowTLS13 = []string{"sslv3", "tlsv1.0", "tlsv1.1", "tlsv1.2"}
 
 // haproxyRestriction is the restriction of HAProxy's settings.
 func haproxyRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-	name, onBind := strings.CutPrefix(s.Name, "bind ")
+	name := haproxyWord(s.Name)
 	switch {
-	case name == "ssl-default-bind-curves" || onBind && name == "curves":
+	case name == "curves":
 		if !opensslrules.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove it, or " + addMLKEM
 		}
