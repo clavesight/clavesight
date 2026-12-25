@@ -1041,7 +1041,7 @@ name: The setting's name, in lower case.
 value: Its value.
 version: The service's version, where the meaning depends on it.
 default: Whether the setting is not in the file, so value is the service's default.
-local_only: Whether the service takes connections from this machine only.
+local_only: Whether the setting is for connections within this machine only.
 container: The running container the service is in, whose own file this is; absent for a service of the machine itself.
 
 == trustreport.Store: A list of trusted certificate authorities.

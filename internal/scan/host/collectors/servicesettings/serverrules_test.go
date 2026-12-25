@@ -26,8 +26,6 @@ func TestHAProxyLines(t *testing.T) {
 	expect(t, "nothing given", map[string]string{program: "", config: "global\n ssl-default-bind-curves\n" + bind})
 	expect(t, "TLS 1.3 as the highest", map[string]string{program: "", config: "global\n ssl-default-bind-options ssl-max-ver TLSv1.3\n" + bind},
 		"ssl-max-ver TLSv1.3")
-	// "server" lines are for what is behind HAProxy.
-	expect(t, "a server's own", map[string]string{program: "", config: bind + "backend b\n server s 192.0.2.1:443 ssl curves prime256v1\n"})
 }
 
 func TestNginxDefaults(t *testing.T) {

@@ -77,7 +77,8 @@ type Setting struct {
 	// Default says the setting is not in the file: Value is what the service
 	// then does, and Line is 0.
 	Default bool `json:"default"`
-	// LocalOnly says the service takes connections from this machine only.
+	// LocalOnly says the setting is for connections within this machine only: those
+	// the service takes, or, for a setting of HAProxy's servers, those it makes.
 	LocalOnly bool `json:"local_only"`
 	// Container names the running container the service is in ("Docker
 	// container web"), "" for the machine's own. File is then the container's.

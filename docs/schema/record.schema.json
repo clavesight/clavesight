@@ -5491,7 +5491,7 @@
           "type": "integer"
         },
         "local_only": {
-          "description": "Whether the service takes connections from this machine only.",
+          "description": "Whether the setting is for connections within this machine only.",
           "type": "boolean"
         },
         "name": {
