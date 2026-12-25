@@ -11,14 +11,19 @@ package scanner
 // address is in the report. Working out the protocol connects anyway, so
 // trying them in turn costs nothing there while the first one answers.
 //
-// A protocol over UDP has no connection to try, and silence there can mean
-// many things, so for those the first address is always used.
+// A protocol over UDP has no connection to try, so the scan itself is the test: it
+// is made at the first address, and at the next only if nothing at all came back.
+// A refusal is an answer. Silence can mean many things, so the report names the
+// addresses that said nothing.
 
 import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
+	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/util/connect"
 	"github.com/clavesight/clavesight/internal/util/hostname"
@@ -122,4 +127,76 @@ func usesTCP(protocol string) bool {
 	}
 	scannable := subjects.Scannable(protocol)
 	return scannable != nil && len(scannable.UDPPorts()) == 0
+}
+
+// overUDP says whether the protocol settled on runs over UDP, or can.
+func overUDP(report *netreport.Server) bool {
+	return report.StartTLS == "" && !usesTCP(report.Protocol)
+}
+
+// scanAtAnyAddress scans a protocol that runs over UDP at each address of the name
+// in turn, until one answers. If none does, the report is that of the first, with
+// the others named.
+func scanAtAnyAddress(report *netreport.Server, options Options) error {
+	before := *report // each address starts from here
+	var first netreport.Server
+	var failures []error
+	silent := []string{}
+	for i, ip := range options.addresses {
+		*report = before
+		report.Target.IPAddress = ip
+		err := runScan(report, options, scannedAddress(report, options))
+		if err == nil && !isSilent(report) {
+			if len(silent) > 0 {
+				addNote(report, fmt.Sprintf("Nothing answered at %s, so the server at %s was scanned: the name leads to both.", strings.Join(silent, " or "), ip))
+			}
+			return nil
+		}
+		if err != nil {
+			failures = append(failures, err)
+		}
+		if i == 0 {
+			first = *report
+		}
+		silent = append(silent, ip)
+	}
+	*report = first
+	if len(failures) > 0 { // (OpenVPN, whose silence is an error)
+		return allFailed(failures)
+	}
+	if len(silent) > 1 {
+		addProblem(report, "nothing answered at the other addresses of this name either ("+strings.Join(silent[1:], ", ")+")")
+	}
+	return nil
+}
+
+// isSilent says whether a scan over UDP got nothing back.
+func isSilent(report *netreport.Server) bool {
+	switch {
+	case report.IKE != nil:
+		return report.IKE.Silent
+	case report.TLS != nil:
+		return !acceptedAnyVersion(report.TLS) && !report.TLS.AnsweredWithAlert &&
+			// QUIC that answered and then failed. (DTLS gives this for silence too.)
+			(report.Protocol != ProtocolQUIC || !slices.Contains(report.TLS.Incomplete, coverage.NoHandshake))
+	}
+	return false
+}
+
+// addNote and addProblem add a sentence to the part of the report that a scan over
+// UDP filled in.
+func addNote(report *netreport.Server, note string) {
+	if report.IKE != nil {
+		report.IKE.Notes = append(report.IKE.Notes, note)
+	} else if report.TLS != nil {
+		report.TLS.Notes = append(report.TLS.Notes, note)
+	}
+}
+
+func addProblem(report *netreport.Server, problem string) {
+	if report.IKE != nil {
+		report.IKE.Problems = append(report.IKE.Problems, problem)
+	} else if report.TLS != nil {
+		report.TLS.Problems = append(report.TLS.Problems, problem)
+	}
 }

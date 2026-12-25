@@ -75,6 +75,9 @@ type Scanner struct {
 	// incomplete says why the scan did not finish (package coverage).
 	incomplete []string
 
+	// heard is set once anything came back.
+	heard bool
+
 	// lost is set by acceptsAsGiven when an offer got no answer.
 	lost bool
 
@@ -130,6 +133,7 @@ func (s *Scanner) Scan() *ikereport.Report {
 		report.IKEv1Detected = enabled
 	}
 
+	report.Silent = !s.heard
 	report.Incomplete = s.incomplete
 	report.Problems = s.problems
 	if report.Problems == nil {
@@ -690,6 +694,7 @@ func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeRespons
 		if err != nil {
 			return nil, err
 		}
+		s.heard = true // even if it makes no sense
 		response, err := parseIKEv2Message(reply)
 		if err != nil {
 			return nil, err
@@ -714,6 +719,7 @@ func (s *Scanner) checkIKEv1() (description string, enabled bool) {
 		if err != nil {
 			break // silence: do not wait again for each further offer
 		}
+		s.heard = true
 		answer, accepted := describeIKEv1Reply(reply)
 		if accepted {
 			return answer, true

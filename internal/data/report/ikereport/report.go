@@ -71,6 +71,9 @@ type Report struct {
 	// Incomplete says why this scan did not finish (package coverage); it is
 	// gathered into the server report's Coverage.
 	Incomplete []string `json:"-"`
+
+	// Silent is set when nothing at all came back, in IKEv2 or IKEv1.
+	Silent bool `json:"-"`
 }
 
 // RequiresPostQuantum is true only if the scan showed that the server

@@ -152,7 +152,7 @@ Clavesight finds out what a server does by trying things. Most servers answer pl
 | It refuses clients that keep connecting (MySQL, OpenSSH, strongSwan, VNC) | wait a few minutes, and scan less often |
 | It serves one client at a time, as `openssl s_server` does | check it another way |
 | The network loses packets (UDP scans) | scan again |
-| A UDP port is silent | it may be closed, or ignoring strangers: the report cannot say which |
+| A UDP port is silent, at every address of the name | it may be closed, or ignoring strangers: the report cannot say which |
 
 If a server stops answering the offers that decide the post-quantum answer,
 Clavesight asks once more. Still nothing, and the answer is "unknown", not

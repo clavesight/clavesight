@@ -109,6 +109,11 @@ A Thales CipherTrust Manager virtual machine was scanned as it was found, on 202
 
 Thales' release announcements say that version 2.24 adds ML-KEM to KMIP and NAE, and that 2.21 has a preview of it for the web page. Neither has been tried.
 
+### Names with several addresses, over UDP
+
+Caddy (HTTP/3) and a FortiGate (IKEv2) were each found and scanned under a name whose first
+address does not answer (2026-12-25).
+
 ### Secure time (NTS)
 
 NTS (secure time) does its key exchange on port 4460, which is ordinary TLS.

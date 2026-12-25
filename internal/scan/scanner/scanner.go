@@ -189,15 +189,20 @@ func Scan(options Options) (*netreport.Server, error) {
 	if err := chooseProtocol(report, options); err != nil {
 		return nil, err
 	}
-	address := scannedAddress(report, options)
 	// By its greeting, or by the port number if it said nothing: a database
 	// that is slow to greet is better left alone too.
 	if options.StopAtMySQL && detects && report.StartTLS == starttls.MySQL {
 		return nil, ErrMySQLLeftAlone
 	}
-	err := runScan(report, options, address)
-	if err == nil {
-		err = retryOnLateGreeting(report, options, address)
+	var err error
+	if overUDP(report) {
+		err = scanAtAnyAddress(report, options) // addresses.go
+	} else {
+		address := scannedAddress(report, options)
+		err = runScan(report, options, address)
+		if err == nil {
+			err = retryOnLateGreeting(report, options, address)
+		}
 	}
 	if err != nil && guessedByProbePort(options) {
 		err = scanWithoutGuess(report, options, err)

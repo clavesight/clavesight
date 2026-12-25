@@ -24,7 +24,8 @@ listening mode reads what a client offers. It is part of
 
 The name is looked up once, so every probe reaches the same address. If the name
 has several, Clavesight scans the first that accepts a TCP connection, trying up
-to four. A protocol over UDP always uses the first address.
+to four. Over UDP the scan moves on only when
+an address says nothing at all, and the report names it.
 
 Many services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so Clavesight
 waits two seconds for a greeting and recognises it. A silent service is
