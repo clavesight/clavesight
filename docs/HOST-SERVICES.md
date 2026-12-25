@@ -200,7 +200,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
 | MariaDB, MySQL | `tls_version`, `tls_kex`, `force_pqc`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex`; for a replication group `group_replication_tls_kex` and `group_replication_recovery_tls_version` |
-| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, and `smtpd_tls_` and `smtp_tls_` with `protocols`, `ciphers` or `exclude_ciphers` (also `mandatory_`), `tls_high_cipherlist`, `tls_medium_cipherlist`, in `main.cf` and `master.cf` |
+| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, and `smtpd_tls_`, `smtp_tls_`, `lmtp_tls_` and `tlsproxy_tls_` with `protocols`, `ciphers` or `exclude_ciphers` (also `mandatory_`), `tls_high_cipherlist`, `tls_medium_cipherlist`, in `main.cf` and `master.cf`; `protocols` in `smtp_tls_policy_maps` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
 | Exim | `tls_eccurve`, `openssl_options`, `tls_require_ciphers`, also in transports |
@@ -269,7 +269,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
 | stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
-In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty should also work.
+In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty also work.
 
 ### Which settings count
 
@@ -293,12 +293,12 @@ In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty should also wo
   use that port, close it with `mysqlx = 0`.
 - MySQL's settings made with the SQL command `SET PERSIST` win over `my.cnf`. Clavesight
   reads them too, with root. Use `RESET PERSIST tls_version`, then restart.
-- Settings for the servers behind a proxy count unless all those servers are on this
+- Settings for the servers behind a proxy count unless all are on this
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - **For post-quantum only, Postfix 3.10 needs** `tls_ffdhe_auto_groups` empty, and TLS 1.3 alone or `kRSA, kDHE` excluded.
-- An OpenLDAP built with GnuTLS has no setting for groups.
+- OpenLDAP with GnuTLS has no setting for groups.
 
 ## Reading the results
 

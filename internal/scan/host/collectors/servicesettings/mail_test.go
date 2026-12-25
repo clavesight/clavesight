@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
@@ -111,6 +112,21 @@ func TestPostfixMaster(t *testing.T) {
 			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtp_tls_protocols !TLSv1.3 restricts"}},
 		"behind postscreen": {"smtpd_tls_security_level = may", "smtp inet n - y - 1 postscreen\nsmtpd pass - - y - - smtpd\n", []string{oldDefault + " restricts"}},
 		"no TLS anywhere":   {good, usual, []string{}},
+		// lmtp and "$name" were tried with 3.8.5, and tlsproxy with 3.11.7.
+		"lmtp, not smtp's settings": {good + "lmtp_tls_security_level = may\nsmtp_tls_protocols = TLSv1.2\nlmtp_tls_protocols = !TLSv1.3", usual + "lmtp unix - - y - - lmtp\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "lmtp_tls_protocols !TLSv1.3 restricts"}},
+		"the values of other settings": {good + "smtp_tls_security_level = $level\nlevel = may\nold = <=TLSv1.2\nsmtp_tls_protocols = ${versions}\nversions = >=TLSv1.1, $(old)", usual,
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtp_tls_protocols >=TLSv1.1 <=TLSv1.2 restricts"}},
+		"another setting's value for one port": {good + "smtpd_tls_security_level = may\nmua = TLSv1.2", "587 inet n - y - - smtpd -o smtpd_tls_protocols=$mua\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtpd_tls_protocols TLSv1.2 restricts"}},
+		"a value that is not known, and one of itself": {good + "smtp_tls_security_level = may\nsmtp_tls_protocols = $other\ntls_high_cipherlist = $tls_high_cipherlist $tls_high_cipherlist\nsmtp_tls_ciphers = high", usual,
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtp_tls_protocols $other", "smtp_tls_ciphers high", "tls_high_cipherlist $tls_high_cipherlist $tls_high_cipherlist"}},
+		"tlsproxy's own versions": {good + "smtpd_tls_security_level = may\ntlsproxy_tls_protocols = TLSv1.2", "smtp inet n - y - 1 postscreen\nsmtpd pass - - y - - smtpd\ntlsproxy unix - - y - 0 tlsproxy\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "tlsproxy_tls_protocols TLSv1.2 restricts"}},
+		"tlsproxy's own level": {good + "smtpd_tls_security_level = may\ntlsproxy_tls_security_level = encrypt\nsmtpd_tls_mandatory_protocols = TLSv1.2", "smtp inet n - y - 1 postscreen\nsmtpd pass - - y - - smtpd\ntlsproxy unix - - y - 0 tlsproxy\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519", "smtpd_tls_mandatory_protocols TLSv1.2 restricts"}},
+		"tlsproxy without postscreen": {good + "smtpd_tls_security_level = may\ntlsproxy_tls_protocols = TLSv1.2", "smtp inet n - y - - smtpd\ntlsproxy unix - - y - 0 tlsproxy\n",
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768 X25519"}},
 	} {
 		root := t.TempDir()
 		write(t, root, "/usr/lib/postfix/sbin/master", "")
@@ -247,5 +263,44 @@ func TestHAProxy(t *testing.T) {
 	write(t, root, config, global+"frontend web\n bind [::1]:9000 ssl crt /x.pem\n")
 	if parts := (servicesettings.Subject{}).Stacks(&hostreport.Report{ServiceSettings: read(root)}); len(parts) != 0 {
 		t.Errorf("local only: got %+v", parts)
+	}
+}
+
+// Tables of destinations. The levels were tried with 3.8.5.
+func TestPostfixPolicies(t *testing.T) {
+	const list = "tls_eecdh_auto_curves = X25519MLKEM768 X25519\n"
+	const curves = "tls_eecdh_auto_curves X25519MLKEM768 X25519"
+	for name, test := range map[string]struct {
+		main, table string
+		want        []string
+	}{
+		"its own versions": {"smtp_tls_security_level = may\nsmtp_tls_policy_maps = hash:/etc/postfix/policy", "# old\nexample.com  may protocols=!TLSv1.3 ciphers=high\nexample.net none protocols=TLSv1.2\n",
+			[]string{curves, "protocols !TLSv1.3 restricts"}},
+		"continued, with commas, in a second table": {"smtp_tls_policy_maps = mysql:/etc/postfix/sql.cf, texthash:/etc/postfix/policy", "example.com\n\tencrypt,\n# between\n  protocols=TLSv1.2:TLSv1.1\n",
+			[]string{curves, "protocols TLSv1.2:TLSv1.1 restricts"}},
+		"the versions of its level": {"smtp_tls_security_level = none\nsmtp_tls_mandatory_protocols = TLSv1.2\nsmtp_tls_protocols = TLSv1.1\nsmtp_tls_policy_maps = hash:/etc/postfix/policy", "example.com encrypt\n",
+			[]string{curves, "smtp_tls_mandatory_protocols TLSv1.2 restricts"}},
+		"written in main.cf": {"smtp_tls_policy_maps = inline:{ {example.com = encrypt protocols=TLSv1.2}, example.net=none } hash:/etc/postfix/policy", "example.org may protocols=<=TLSv1.1\n",
+			[]string{curves, "protocols TLSv1.2 restricts", "protocols <=TLSv1.1 restricts"}},
+		"lmtp's":              {"lmtp_tls_policy_maps = hash:/etc/postfix/policy", "example.com encrypt protocols=TLSv1.2\n", []string{curves, "protocols TLSv1.2 restricts"}},
+		"no TLS for any":      {"smtp_tls_policy_maps = hash:/etc/postfix/policy", "example.com none\n", []string{}},
+		"a table not there":   {"smtp_tls_policy_maps = hash:/etc/postfix/missing", "", []string{}},
+		"a table not written": {"smtp_tls_policy_maps = inline:{ {example.com = encrypt", "", []string{}},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/lib/postfix/sbin/master", "")
+		write(t, root, "/usr/lib/postfix/libpostfix-global.so", "\x003.10.6\x00")
+		write(t, root, "/etc/postfix/main.cf", list+test.main+"\n")
+		write(t, root, "/etc/postfix/policy", test.table)
+		if got := found(root); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", name, got, test.want)
+		}
+	}
+	// A destination's own suites are not read, which "PQ only" has to know.
+	policy := &servicereport.Setting{Value: "TLSv1.2"}
+	newer := &servicereport.Setting{Value: "TLSv1.3"}
+	got := postfixPolicySettings([]postfixPolicy{{level: "encrypt", protocols: policy}, {level: "encrypt", protocols: newer}, {level: "may"}})
+	if len(got) != 2 || !reflect.DeepEqual(got[0].CipherLists, []string{""}) || got[1].CipherLists != nil {
+		t.Errorf("%+v", got)
 	}
 }

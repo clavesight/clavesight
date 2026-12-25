@@ -182,7 +182,7 @@ their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is
 read too, from the data folder. The same goes for Postfix before 3.11: its version and its own
 lists are strings in its libraries, and are read from there. Its `master.cf` can change a
-setting for one port, so each program listed there is judged with the settings it gets. stunnel's
+setting for one port, so each program listed there is judged with the settings it gets, and its tables of TLS rules for single destinations are read. stunnel's
 default list is a string in its program, and is read from there. Envoy's list has
 ML-KEM from version 1.40, which its program shows by the name of the switch that came
 with it. Its HTTP/3 has ML-KEM from 1.39 and follows no settings, except that from clients from 1.41 on: other names

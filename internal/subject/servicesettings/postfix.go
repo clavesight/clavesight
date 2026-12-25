@@ -8,7 +8,8 @@ package servicesettings
 //   - earlier releases take elliptic curves only, so naming ML-KEM does
 //     nothing;
 //   - from 3.6.17, 3.7.13, 3.8.8 and 3.9.2 both lists can be set empty, which
-//     leaves the choice to OpenSSL;
+//     leaves the choice to OpenSSL (tried 2026-12-25 with 3.8.22 and OpenSSL 3.5: ML-KEM
+//     then works, and with the first alone empty no elliptic curve does);
 //   - its own lists, for a setting that is not there, have ML-KEM in 3.11 and not
 //     in 3.10 (tried with 3.10.6 on Ubuntu and 3.11.7 on FreeBSD).
 //
@@ -37,11 +38,17 @@ var postfix = service{
 	remark:      postfixRemark,
 	versions: func(s servicereport.Setting) []string {
 		// Its own versions are listed for postfixRemark alone, not to be judged.
-		if !s.Default && strings.HasSuffix(s.Name, "_protocols") {
+		if !s.Default && postfixVersionsSetting(s.Name) {
 			return postfixNamed(s.Value)
 		}
 		return nil
 	},
+}
+
+// postfixVersionsSetting says whether a setting is one of TLS versions, in main.cf or in a
+// table of destinations.
+func postfixVersionsSetting(name string) bool {
+	return strings.HasSuffix(name, "_protocols") || name == servicereport.PostfixPolicyProtocols
 }
 
 // PostfixVersion gives the minor and patch numbers of a 3.x version. A
@@ -70,9 +77,12 @@ func postfixRestriction(s servicereport.Setting, all []servicereport.Setting) (w
 	if strings.Contains(s.Value, "$") {
 		return "", ""
 	}
-	if strings.HasSuffix(s.Name, "_protocols") {
+	if postfixVersionsSetting(s.Name) {
 		if postfixLeavesTLS13(s.Value) {
 			return "", ""
+		}
+		if s.Name == servicereport.PostfixPolicyProtocols {
+			return noTLS13, "allow `TLSv1.3`, or remove `protocols` from the line" // which has more in it
 		}
 		return noTLS13, "allow `TLSv1.3`, or remove the line"
 	}
@@ -146,7 +156,7 @@ func postfixRemark(s servicereport.Setting, all []servicereport.Setting) (text s
 			if other.Value != "" && !opensslrules.OnlyMLKEM(other.Value) {
 				classical = other.Value
 			}
-		case strings.HasSuffix(other.Name, "_protocols"):
+		case postfixVersionsSetting(other.Name):
 			versions++
 			older = older || !PostfixOnlyTLS13(other.Value)
 		}

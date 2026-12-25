@@ -104,7 +104,7 @@ func readPostfix(root string) []servicereport.Setting {
 
 		master, programs := serviceconf.PostfixMaster(root, config.Main)
 		if len(programs) == 0 { // not to be read: as though it were as installed
-			programs = []serviceconf.PostfixProgram{{Command: "smtpd"}, {Command: "smtp"}}
+			programs = []serviceconf.PostfixProgram{{Command: "smtpd"}, {Command: "smtp"}, {Command: "lmtp"}}
 		}
 		of := []servicereport.Setting{}
 		for _, program := range programs {
@@ -114,14 +114,32 @@ func readPostfix(root string) []servicereport.Setting {
 				value := strings.Join(strings.FieldsFunc(option.Values[0], func(r rune) bool { return r == ',' || r == ' ' }), " ")
 				values[option.Word] = servicereport.Setting{File: master, Line: option.Number, Name: option.Word, Value: value}
 			}
-			names, level := postfixInForce(program.Command, values)
-			if len(names) == 0 {
+			values.expand()
+			command, policies := program.Command, []postfixPolicy{}
+			switch command {
+			case "tlsproxy":
+				if !slices.ContainsFunc(programs, func(p serviceconf.PostfixProgram) bool { return p.Command == "postscreen" }) {
+					continue // it does nothing
+				}
+				command = "smtpd"
+				values.forTLSProxy()
+			case "smtp", "lmtp":
+				policies = postfixPolicies(root, values[command+"_tls_policy_maps"])
+			}
+			uses := postfixInForce(command, values, policies)
+			own := postfixPolicySettings(policies)
+			if len(uses) == 0 && len(own) == 0 {
 				continue // it uses no TLS
+			}
+			names := []string{}
+			for _, use := range uses {
+				names = append(names, use.protocols)
 			}
 			// Mail that it sends leaves the machine.
 			local := program.Command == "smtpd" && (loopback || program.LocalOnly)
 			settings := append(postfixSettings(names, values, config.Main, version, curves, ffdhe),
-				postfixCiphers(program.Command, level, names, values, config.Main, version, ciphers)...)
+				postfixCiphers(command, uses, values, config.Main, version, ciphers)...)
+			settings = append(settings, own...)
 			for _, s := range settings {
 				s.Service, s.Programs, s.Version, s.LocalOnly = layout.Name, layout.Programs, version, local
 				same := func(o servicereport.Setting) bool { return o.File == s.File && o.Line == s.Line && o.Name == s.Name }
@@ -142,16 +160,35 @@ func readPostfix(root string) []servicereport.Setting {
 	return found
 }
 
-// postfixInForce names the settings of TLS versions that count for a program with
-// these settings, none if it uses no TLS, and gives its level. Where TLS must be used,
-// only the "mandatory" ones do (tried with 3.10.6).
-func postfixInForce(command string, values effective) (names []string, level string) {
-	if command != "smtpd" && command != "smtp" {
-		return nil, ""
+// forTLSProxy puts the settings of tlsproxy, which does TLS for postscreen, in the place
+// of smtpd's. Each has smtpd's as its default; one set to nothing counts as set (tried with
+// 3.11.7).
+func (e effective) forTLSProxy() {
+	delete(e, "smtpd_tls_wrappermode")
+	for name, setting := range maps.Clone(e) {
+		if ending, is := strings.CutPrefix(name, "tlsproxy_"); is && !strings.HasPrefix(ending, "client_") {
+			e["smtpd_"+ending] = setting
+		}
+	}
+}
+
+// postfixUse is a way in which a program uses TLS.
+type postfixUse struct {
+	protocols string // the setting of TLS versions that counts ("smtp_tls_protocols")
+	proof     bool   // the other side must prove itself, so no anonymous suite is of use
+}
+
+// postfixInForce gives the ways in which a program with these settings uses TLS, none if
+// it does not. Where TLS must be used, only the "mandatory" versions count (tried with
+// 3.10.6). lmtp has the settings of smtp under its own name (tried with 3.8.5). A policy
+// that names its own versions is not among them.
+func postfixInForce(command string, values effective, policies []postfixPolicy) []postfixUse {
+	if command != "smtpd" && command != "smtp" && command != "lmtp" {
+		return nil
 	}
 	// The old switches count only while the level is not set, even if it
 	// is set to "none" (tried with 3.8.5).
-	level = strings.ToLower(values[command+"_tls_security_level"].Value)
+	level := strings.ToLower(values[command+"_tls_security_level"].Value)
 	switch {
 	case command == "smtpd" && servicesettings.IsOn(values["smtpd_tls_wrappermode"].Value):
 		level = "encrypt" // TLS from the start, whatever the level
@@ -163,16 +200,50 @@ func postfixInForce(command string, values effective) (names []string, level str
 	default:
 		level = "none"
 	}
-	usual, mandatory := command+"_tls_protocols", command+"_tls_mandatory_protocols"
-	switch level {
-	case "none":
-		return nil, level
-	case "encrypt", "dane-only", "fingerprint", "verify", "secure":
-		return []string{mandatory}, level
-	case "dane": // TLS must be used with each server that publishes its key
-		return []string{usual, mandatory}, level
+	uses := []postfixUse{}
+	add := func(level string) {
+		proof := command != "smtpd" && slices.Contains([]string{"dane-only", "fingerprint", "verify", "secure"}, level) ||
+			command == "smtpd" && (servicesettings.IsOn(values["smtpd_tls_ask_ccert"].Value) || level == "encrypt" && servicesettings.IsOn(values["smtpd_tls_req_ccert"].Value))
+		usual, mandatory := command+"_tls_protocols", command+"_tls_mandatory_protocols"
+		names := []string{usual}
+		switch level {
+		case "none":
+			return
+		case "encrypt", "dane-only", "fingerprint", "verify", "secure":
+			names = []string{mandatory}
+		case "dane": // TLS must be used with each server that publishes its key
+			names = []string{usual, mandatory}
+		}
+		for _, name := range names {
+			if i := slices.IndexFunc(uses, func(u postfixUse) bool { return u.protocols == name }); i >= 0 {
+				uses[i].proof = uses[i].proof && proof
+			} else {
+				uses = append(uses, postfixUse{protocols: name, proof: proof})
+			}
+		}
 	}
-	return []string{usual}, level
+	add(level)
+	for _, policy := range policies {
+		if policy.protocols == nil {
+			add(policy.level)
+		}
+	}
+	return uses
+}
+
+// postfixPolicySettings gives the TLS versions that policies name.
+func postfixPolicySettings(policies []postfixPolicy) []servicereport.Setting {
+	found := []servicereport.Setting{}
+	for _, policy := range policies {
+		if policy.protocols == nil || policy.level == "none" {
+			continue
+		}
+		if !servicesettings.PostfixOnlyTLS13(policy.protocols.Value) {
+			policy.protocols.CipherLists = []string{""} // a policy's own suites are not read
+		}
+		found = append(found, *policy.protocols)
+	}
+	return found
 }
 
 // postfixSettings gives the settings of one program: the lists of groups, and those
@@ -219,17 +290,18 @@ func postfixCipherDefaults(root string) map[string]string {
 
 // postfixCiphers gives the settings that make up one program's lists of cipher suites, if
 // some are set: the grade ("high"), the list for that grade, and what to leave out of it.
-// The first of them carries the list they make. names are the settings of TLS versions
+// The first of them carries the list they make. uses names the settings of TLS versions
 // that count for the program: the grade and the exclusions go by the same rule.
 //
 // If the list of groups has ML-KEM alone, the list of suites decides whether anything
 // classical is left (servicesettings.postfixRemark), and is given in any case.
 //
 // Tried 2026-12-25 with 3.10.6, as the server and as the client.
-func postfixCiphers(command, level string, names []string, values effective, main, version string, defaults map[string]string) []servicereport.Setting {
+func postfixCiphers(command string, uses []postfixUse, values effective, main, version string, defaults map[string]string) []servicereport.Setting {
 	found := []servicereport.Setting{}
 	onlyMLKEM := servicesettings.PostfixOnlyMLKEM(values[servicereport.PostfixCurves].Value, version)
-	for _, protocols := range names {
+	for _, use := range uses {
+		protocols := use.protocols
 		if s, set := values[protocols]; set && servicesettings.PostfixOnlyTLS13(s.Value) {
 			continue // the lists are for older versions
 		}
@@ -247,9 +319,7 @@ func postfixCiphers(command, level string, names []string, values effective, mai
 		}
 		// Where the other side must prove itself, an anonymous suite is no use, and Postfix
 		// leaves them out (tried with "verify" and "smtpd_tls_ask_ccert").
-		proof := command == "smtp" && slices.Contains([]string{"dane-only", "fingerprint", "verify", "secure"}, level) ||
-			command == "smtpd" && (servicesettings.IsOn(values["smtpd_tls_ask_ccert"].Value) || level == "encrypt" && servicesettings.IsOn(values["smtpd_tls_req_ccert"].Value))
-		if proof {
+		if use.proof {
 			excluded = append(excluded, "aNULL")
 		}
 
@@ -279,7 +349,7 @@ func postfixCiphers(command, level string, names []string, values effective, mai
 			}
 			// Postfix lowers OpenSSL's security level, which would shut out the anonymous
 			// suites, unless the list sets one (tried with "may" and "encrypt").
-			if list != "" && !proof && !strings.Contains(list, "@SECLEVEL") {
+			if list != "" && !use.proof && !strings.Contains(list, "@SECLEVEL") {
 				list += ":@SECLEVEL=0"
 			}
 			lists = append(lists, list) // "" if it is not known

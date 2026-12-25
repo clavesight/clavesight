@@ -628,7 +628,9 @@ func splitLine(line string, several bool) (word string, values []string) {
 	}
 	word = strings.ToLower(line[:end])
 	rest := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line[end:]), "="))
-	rest = strings.TrimPrefix(rest, "<")
+	if !strings.HasPrefix(rest, "<=") { // Postfix's "<=TLSv1.2" is a value
+		rest = strings.TrimPrefix(rest, "<")
+	}
 	separators := " \t"
 	if several {
 		separators = " \t,"
