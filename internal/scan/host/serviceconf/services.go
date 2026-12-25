@@ -49,6 +49,11 @@ var (
 		Name: servicereport.ProFTPD, Programs: []string{"proftpd"},
 		Files:   []File{{Glob: "/etc/proftpd/proftpd.conf"}, {Glob: "/etc/proftpd.conf"}, {Glob: "/usr/local/etc/proftpd.conf"}},
 		Include: []string{"include"},
+		Conditions: &Conditions{
+			Options:   []string{"/etc/sysconfig/proftpd", "/etc/default/proftpd"}, // Red Hat family; Debian, Ubuntu
+			Variables: []string{"PROFTPD_OPTIONS", "OPTIONS"},
+			Units:     []string{"/etc/systemd/system/proftpd.service", "/etc/systemd/system/proftpd.service.d/*.conf"},
+		},
 	}
 	Samba = Layout{
 		Name: servicereport.Samba, Programs: []string{"smbd", "samba"}, JoinWords: true,

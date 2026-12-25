@@ -9,6 +9,7 @@
 //   - include lines are read where they stand (a relative name is under the
 //     main file's folder, and may hold wildcards);
 //   - macros are replaced where a service has them (Exim);
+//   - a part that is known to be switched off is left out (ProFTPD);
 //   - a service that is configured is not necessarily running: the caller
 //     checks that separately.
 package serviceconf
@@ -79,6 +80,9 @@ type Layout struct {
 	// knows which one it is in (see Line.Block). BlocksNone, the usual, keeps
 	// no track.
 	Blocks BlockStyle
+	// Conditions: the file has parts that count only if a name is defined, and this says
+	// where else names are (conditions.go). Nil if every part counts.
+	Conditions *Conditions
 }
 
 // BlockStyle is how a configuration file writes blocks of settings.
@@ -166,6 +170,8 @@ type Config struct {
 	macros   map[string]string
 	blocksID int // the last Block.ID given
 	lines    int // how many lines have been read, for Line.place
+
+	conditions *conditions // nil if the layout has none
 }
 
 // inclusion is a file read as part of a block. Sites often share a file ("include
@@ -178,8 +184,12 @@ type inclusion struct {
 
 // newConfig is the configuration that starts at a file.
 func newConfig(root string, layout Layout, main, base string) *Config {
-	return &Config{Main: main, Base: base, root: root, layout: layout,
+	config := &Config{Main: main, Base: base, root: root, layout: layout,
 		seen: map[inclusion]bool{}, files: map[string]bool{}, reading: map[string]bool{}, expanded: map[string][]string{}}
+	if layout.Conditions != nil {
+		config.conditions = newConditions(root, *layout.Conditions)
+	}
+	return config
 }
 
 const (
@@ -297,8 +307,12 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	}
 	var found []Line
 	section := ""
+	var open parts
 	for _, entry := range c.settings(string(data), lines) {
 		word, values := entry.word, entry.values
+		if c.conditions != nil && c.conditions.follow(&open, word, values) {
+			continue
+		}
 		include := slices.Contains(c.layout.Include, word)
 		if len(c.layout.Sections) > 0 {
 			if strings.HasPrefix(word, "[") {
