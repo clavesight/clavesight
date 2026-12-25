@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
@@ -65,12 +66,28 @@ func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedP
 	addConfigs(report, "", "/", started.Processes())
 	for _, container := range started.Containers {
 		addConfigs(report, container.Name, container.Root, container.Result.Processes)
+		dropRepeated(report, container)
 		addOwnConfigs(report, container)
 	}
 	if len(report.OpenSSLConfigs) == 0 {
 		return nil
 	}
 	return []string{"`" + opensslsettings.ConfigVariable + "`"}
+}
+
+// dropRepeated takes out what was found from the settings of a container that has now been
+// found from its running programs, which are then named with it.
+func dropRepeated(report *hostreport.Report, container subject.StartedContainer) {
+	view := containers.Rooted(container.Root)
+	report.ContainerOpenSSLConfigs = slices.DeleteFunc(report.ContainerOpenSSLConfigs, func(c opensslreport.ContainerConfig) bool {
+		return c.Container == container.Name && len(c.Programs) == 0 && slices.ContainsFunc(report.RunningOpenSSLConfigs, func(r opensslreport.RunningConfig) bool {
+			if r.Container != container.Name || !r.Read {
+				return false
+			}
+			inside, _ := view.Leads(r.Path) // its place there, as whereIs has it
+			return inside == c.Path || slices.ContainsFunc(r.IncludedSettings, func(s opensslreport.IncludedSetting) bool { return s.Path == c.Path })
+		})
+	})
 }
 
 // addConfigs adds the files that these programs name to the report, each once.

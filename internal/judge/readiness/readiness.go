@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -145,7 +146,9 @@ func containerOf(folders []hostreport.ContainerFolder, path string) string {
 
 // answerIn gives a part the answer it has in one image (PQPart.InImages).
 func answerIn(image hostreport.ContainerImage, part hostreport.PQPart) hostreport.PQPart {
-	i := slices.IndexFunc(part.InImages, func(a hostreport.AnswerInImage) bool { return slices.Equal(a.Layers, image.Layers) })
+	i := slices.IndexFunc(part.InImages, func(a hostreport.AnswerInImage) bool {
+		return containerpaths.Image{Name: a.Image, Layers: a.Layers}.Is(image.Name, image.Layers)
+	})
 	if i >= 0 {
 		part.PostQuantum, part.Why = part.InImages[i].PostQuantum, part.InImages[i].Why
 	}

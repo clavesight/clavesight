@@ -128,7 +128,7 @@ func TestContainerdNames(t *testing.T) {
 	diff1, diff2 := "sha256:"+sum("layer one"), "sha256:"+sum("layer two")
 	chain1 := diff1
 	chain2 := "sha256:" + sum(chain1+" "+diff2)
-	config := `{"rootfs":{"diff_ids":["` + diff1 + `","` + diff2 + `"]}}`
+	config := `{"config":{"Env":["PATH=/bin","OPENSSL_CONF=/srv/o.cnf"],"WorkingDir":"/srv"},"rootfs":{"diff_ids":["` + diff1 + `","` + diff2 + `"]}}`
 	manifest := `{"config":{"digest":"sha256:` + sum(config) + `"}}`
 	index := `{"manifests":[{"digest":"sha256:` + sum(manifest) + `"}]}`
 	for _, blob := range []string{config, manifest, index} {
@@ -197,6 +197,9 @@ func TestContainerdNames(t *testing.T) {
 	}
 	if len(images) != 1 || len(images[0].Layers) != 2 || images[0].Name != "containerd image docker.io/library/nginx:alpine" {
 		t.Errorf("images = %+v", images)
+	}
+	if start := images[0].Start; !start.HasOpenSSLConf || start.OpenSSLConf != "/srv/o.cnf" || start.Folder != "/srv" {
+		t.Errorf("what the image sets: %+v", start)
 	}
 }
 

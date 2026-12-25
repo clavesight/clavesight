@@ -332,14 +332,14 @@ func TestUnusedInImages(t *testing.T) {
 			}
 			Collector{}.Collect(report, root, nil)
 			layers := map[string][]string{"base": {storage + "/base/diff"}, "child": {storage + "/base/diff", storage + "/child/diff"}}
-			if got := (opensslsettings.Subject{}).UnusedIn(report, layers["base"]); len(got) > 0 {
+			if got := (opensslsettings.Subject{}).UnusedIn(report, "Podman image base:1", layers["base"]); len(got) > 0 {
 				t.Errorf("%s: the first image reads its own file: %q", name, got)
 			}
 			want := []string{}
 			if test.want && !unknown {
 				want = append(want, storage+"/base/diff"+file)
 			}
-			if got := (opensslsettings.Subject{}).UnusedIn(report, layers["child"]); !slices.Equal(got, want) {
+			if got := (opensslsettings.Subject{}).UnusedIn(report, "Podman image child:1", layers["child"]); !slices.Equal(got, want) {
 				t.Errorf("%s, unknown %v: got %q, want %q", name, unknown, got, want)
 			}
 		}

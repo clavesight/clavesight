@@ -57,6 +57,7 @@ func imagePolicyAnswer(report *hostreport.Report, library softwarereport.Library
 // oneImage is the policy that a library follows in one image, nil for none, and
 // what that says of the library.
 type oneImage struct {
+	name   string
 	layers []string
 	policy *cryptopolicyreport.InContainers
 	answer policyAnswer
@@ -72,13 +73,14 @@ func imagePolicies(report *hostreport.Report, library softwarereport.Library) []
 		if image.Container || !holds(image, library.Path) {
 			continue
 		}
-		one := oneImage{layers: image.Layers}
+		one := oneImage{name: image.Name, layers: image.Layers}
 		for i := range report.ContainerCryptoPolicies {
 			p := &report.ContainerCryptoPolicies[i]
 			if p.Container != "" || p.Policy == nil || !holds(image, p.Path) {
 				continue
 			}
-			if library.Name == "OpenSSL" && !slices.ContainsFunc(p.OpenSSLConfigs, func(config string) bool { return holds(image, config) }) {
+			if library.Name == "OpenSSL" && (!slices.ContainsFunc(p.OpenSSLConfigs, func(config string) bool { return holds(image, config) }) ||
+				slices.ContainsFunc(p.NotFollowedIn, func(one containerpaths.Image) bool { return one.Is(image.Name, image.Layers) })) {
 				continue
 			}
 			one.policy, one.answer = p, containerPolicyAllows(p.Policy, library.Name)
@@ -93,7 +95,7 @@ func imagePolicies(report *hostreport.Report, library softwarereport.Library) []
 func answersInImages(report *hostreport.Report, library softwarereport.Library, ready string) []hostreport.AnswerInImage {
 	answers := []hostreport.AnswerInImage{}
 	for _, one := range imagePolicies(report, library) {
-		answer := hostreport.AnswerInImage{Layers: one.layers, PostQuantum: hostreport.ReadyYes, Why: ready}
+		answer := hostreport.AnswerInImage{Image: one.name, Layers: one.layers, PostQuantum: hostreport.ReadyYes, Why: ready}
 		switch {
 		case one.policy == nil && library.Name == "GnuTLS":
 			answer = gnuTLSInImage(report, library, one.layers)

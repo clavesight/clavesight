@@ -490,8 +490,8 @@ type Pathed interface {
 // nothing in that image leads to the file any more.
 type Unused interface {
 	Pathed
-	// UnusedIn gives those files, for the image with these layers.
-	UnusedIn(report *hostreport.Report, layers []string) []string
+	// UnusedIn gives those files, for the image with this name and these layers.
+	UnusedIn(report *hostreport.Report, name string, layers []string) []string
 }
 
 // Showing is implemented by a host subject, or a finder, that shows each of

@@ -3,6 +3,7 @@
 package cryptopolicy
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"slices"
@@ -87,6 +88,35 @@ func TestImagePolicies(t *testing.T) {
 	}
 	if len(report.Problems) > 0 {
 		t.Errorf("problems: %q", report.Problems)
+	}
+}
+
+// An image that names another file in OPENSSL_CONF follows the policy only if that file brings
+// it in, whatever the image with the same layers does.
+func TestImagePolicyByVariable(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	for value, follows := range map[string]bool{"": false, "/srv/none.cnf": false, "/srv/with.cnf": true, openSSLConfig: true} {
+		root := t.TempDir()
+		base := storage + "/base/diff"
+		write(t, root, storage+"-layers/layers.json", `[{"id":"base"}]`)
+		write(t, root, storage+"-images/images.json", `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["child:1"],"layer":"base"}]`)
+		write(t, root, storage+"-images/2/="+base64.StdEncoding.EncodeToString([]byte("sha256:2")), `{"config":{"Env":["OPENSSL_CONF=`+value+`"]}}`)
+		write(t, root, base+cryptopolicyreport.StateFile, "DEFAULT\n")
+		write(t, root, base+policyfiles.OpenSSLFile, classical)
+		write(t, root, base+openSSLConfig, including)
+		write(t, root, base+"/srv/with.cnf", including)
+		report := &hostreport.Report{Libraries: []softwarereport.Library{{Name: "OpenSSL", Path: base + "/usr/lib64/libssl.so.3"}}}
+		collectImages(report, root)
+		if len(report.ContainerCryptoPolicies) != 1 {
+			t.Fatalf("%q: %+v", value, report.ContainerCryptoPolicies)
+		}
+		not := []string{}
+		for _, image := range report.ContainerCryptoPolicies[0].NotFollowedIn {
+			not = append(not, image.Name)
+		}
+		if want := map[bool]string{true: "", false: "Podman image child:1"}[follows]; strings.Join(not, ",") != want {
+			t.Errorf("%q: not followed in %q, want %q", value, not, want)
+		}
 	}
 }
 

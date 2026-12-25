@@ -5,6 +5,7 @@ package cryptopolicyreport
 import (
 	"slices"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
@@ -71,6 +72,10 @@ type InContainers struct {
 	// OpenSSLConfigs are the openssl.cnf files that bring this policy in, for an
 	// image. OpenSSL takes no notice of a policy without one.
 	OpenSSLConfigs []string `json:"openssl_configs"`
+
+	// NotFollowedIn is each image whose OpenSSL does not follow the policy, as
+	// OPENSSL_CONF has it read another file that does not bring it in.
+	NotFollowedIn []containerpaths.Image `json:"-"`
 
 	Policy *Policy `json:"policy"`
 }
