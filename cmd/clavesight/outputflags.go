@@ -95,8 +95,9 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 		what += " (" + b.Heading() + ")"
 	}
 	fmt.Fprintln(w, what)
+	width := max(22, len(b.CertificateLabel)+1) // a machine's label is long
 	line := func(label, value string) {
-		fmt.Fprintf(w, "  %-22s %s\n", label+":", value)
+		fmt.Fprintf(w, "  %-*s %s\n", width, label+":", value)
 	}
 	line("Key exchange", b.KeyExchange.String())
 	if b.Certificate.State != "" {

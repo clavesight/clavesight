@@ -81,18 +81,18 @@ func guide(of guideFor) []guidePart {
 				guideAnswer(judgement.ProofClassical, "RSA or elliptic curve, as nearly all are today. The policy decides whether that is good enough"),
 				{levelUnknown, judgement.ProofNotChecked, "the scan cannot see it, as with an IPsec VPN"},
 				unknown,
-			}, "A machine, which can have many certificates", []guideWord{
-				guideAnswer(judgement.ProofPostQuantum, "all its own certificates are post-quantum"),
-				guideAnswer(judgement.ProofSome, "some of them are"),
-				guideAnswer(judgement.ProofClassical, "none of them are. The policy decides whether that is good enough"),
-				{levelUnknown, judgement.ProofNoneFound, "it has no certificates of its own"},
+			}, "A machine, which can have many certificates, and SSH servers", []guideWord{
+				guideAnswer(judgement.ProofPostQuantum, "all its own certificates are post-quantum. Each SSH server offers a post-quantum host key, and accepts post-quantum keys for logging in"),
+				guideAnswer(judgement.ProofSome, "some of that is true"),
+				guideAnswer(judgement.ProofClassical, "none of it is. The policy decides whether that is good enough"),
+				{levelUnknown, judgement.ProofNoneFound, "it has no certificates of its own, and no SSH server"},
 				unknown,
 			})},
 		{heading: "Overall",
 			text: "Overall puts the two together, judged by the policy named at the top of the report.",
 			tables: []guideTable{{"", []guideWord{
 				guideAnswer(judgement.Ready, "there is nothing to do under that policy"),
-				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for a post-quantum certificate"),
+				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for post-quantum certificates and SSH keys too"),
 				// Its colour is that of the key exchange (statusLevel); red is the worst.
 				{levelBad, judgement.KeyExchangeNotReady, "the key exchange has to change first"},
 				guideAnswer(judgement.Unknown, "one of the two is not known, and the answer depends on it"),

@@ -13,9 +13,9 @@ Packages from:  (none)
 Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  Unknown (no TLS, SSH or VPN software found)
-Certificates:  None found
-Overall:       Unknown
+Key exchange:               Unknown (no TLS, SSH or VPN software found)
+Certificates and SSH keys:  None found
+Overall:                    Unknown
 
 PLATFORMS
 ---------
@@ -63,7 +63,8 @@ CERTIFICATES AND KEYS
 
   CERTIFICATE FILES
     The disk search found these certificates in files. They are an inventory of what is on disk, beyond
-    the certificates the machine presents. They do not change the Certificates answer.
+    the certificates the machine presents. They do not change the answer for the machine's own
+    certificates.
     PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  COMPLIANCE
     C:\one.crt   machine  RSA 4096 bits  self-signed  2040-01-02               compliant
         Subject:     File Root One (root CA)
@@ -74,7 +75,8 @@ CERTIFICATES AND KEYS
 
   WINDOWS CERTIFICATE STORES
     These certificates are in the machine's other certificate stores (users' stores are not read). They
-    are an inventory, like CERTIFICATE FILES. They do not change the Certificates answer.
+    are an inventory, like CERTIFICATE FILES. They do not change the answer for the machine's own
+    certificates.
     STORE                  KEY            SIGNATURE       VALID TO              PRIVATE KEY
     LocalMachine\AuthRoot  RSA 4096 bits  self-signed     2040-01-02
         Subject:     Store Root One (root CA)

@@ -38,7 +38,7 @@ func clientsIn(t *testing.T, files map[string]string) *hostreport.Report {
 func TestCollectClient(t *testing.T) {
 	report := clientsIn(t, map[string]string{
 		clientProgram: "OpenSSH_10.0p2",
-		clientConfig: "Host old\n  KexAlgorithms ecdh-sha2-nistp256\nHost *\n  KexAlgorithms mlkem768x25519-sha256\n  Ciphers aes256-ctr\n  MACs hmac-sha2-256\n" +
+		clientConfig: "Host old\n  KexAlgorithms ecdh-sha2-nistp256\nHost *\n  KexAlgorithms mlkem768x25519-sha256\n  Ciphers aes256-ctr\n  MACs hmac-sha2-256\n  HostKeyAlgorithms ^ssh-ed25519\n" +
 			"Host late\n  KexAlgorithms ecdh-sha2-nistp384\nMatch final host last\n  KexAlgorithms ecdh-sha2-nistp521\n",
 		"/etc/ssh/ssh_known_hosts":            "@cert-authority *.one.example " + ed25519Key + "\n",
 		"/etc/ssh/ssh_known_hosts2":           "@cert-authority *.two.example " + ed25519Key + "\n",
@@ -60,6 +60,10 @@ func TestCollectClient(t *testing.T) {
 		if got[0] != got[1] {
 			t.Errorf("%s: %s, want %s", what, got[0], got[1])
 		}
+	}
+	if s := c.SignatureSettings; len(s) != 1 || s[0].Name != "HostKeyAlgorithms" || s[0].Setting != "^ssh-ed25519" || s[0].SetIn != clientConfig || s[0].ForSome ||
+		algorithmNames(s[0].Algorithms) != "ssh-ed25519" || len(s[0].Algorithms[0].Primitives) == 0 {
+		t.Errorf("signature algorithms %+v", s)
 	}
 	// ssh takes the first value, so what follows the one for every host does
 	// nothing.

@@ -80,14 +80,17 @@ func TestCollectServer(t *testing.T) {
 // RHEL 8 gives sshd the crypto policy on its command line, where it wins over
 // sshd_config, unless it is told not to. Later releases include a file.
 func TestCollectServerWithPolicy(t *testing.T) {
-	const own = "KexAlgorithms own-kex\nHostKeyAlgorithms own-key\nCiphers own-cipher\nMACs own-mac\n"
-	const all = "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa -oCiphers=aes256-ctr -oMACs=hmac-sha1'"
+	const own = "KexAlgorithms own-kex\nHostKeyAlgorithms own-key\nCiphers own-cipher\nMACs own-mac\nCASignatureAlgorithms own-ca\n"
+	const all = "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa -oCiphers=aes256-ctr -oMACs=hmac-sha1 " +
+		"-oPubkeyAcceptedKeyTypes=ssh-ed25519,rsa-sha2-256 -oCASignatureAlgorithms=ssh-ed25519'"
 	for name, test := range map[string]struct {
 		policy, optOut string
 		want           string // the four settings
 		listed         string // the key exchanges listed with the server
+		signatures     string // the lists of signature algorithms
 	}{
-		"on the command line":      {policy: all, want: "curve25519-sha256 ssh-rsa aes256-ctr hmac-sha1"},
+		"on the command line": {policy: all, want: "curve25519-sha256 ssh-rsa aes256-ctr hmac-sha1",
+			signatures: "PubkeyAcceptedAlgorithms=ssh-ed25519,rsa-sha2-256 CASignatureAlgorithms=ssh-ed25519"},
 		"without ciphers and MACs": {policy: "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa'", want: "curve25519-sha256 ssh-rsa own-cipher own-mac"},
 		"not on the command line":  {policy: "KexAlgorithms curve25519-sha256\nCiphers aes256-ctr\n", want: "own-kex own-key own-cipher own-mac", listed: "own-kex"},
 		"opted out":                {policy: all, optOut: "CRYPTO_POLICY=\n", want: "own-kex own-key own-cipher own-mac", listed: "own-kex"},
@@ -100,6 +103,16 @@ func TestCollectServerWithPolicy(t *testing.T) {
 		s := report.SSHServers[0]
 		if got := strings.Join([]string{s.KexSetting, s.HostKeyAlgorithmsSetting, s.CiphersSetting, s.MACsSetting}, " "); got != test.want {
 			t.Errorf("%s: %s, want %s", name, got, test.want)
+		}
+		signatures := []string{}
+		for _, setting := range s.SignatureSettings {
+			signatures = append(signatures, setting.Name+"="+algorithmNames(setting.Algorithms))
+		}
+		if test.signatures == "" {
+			test.signatures = "CASignatureAlgorithms=own-ca"
+		}
+		if got := strings.Join(signatures, " "); got != test.signatures {
+			t.Errorf("%s: signatures %s, want %s", name, got, test.signatures)
 		}
 		setIn := etcConfig
 		if test.listed == "" {
@@ -147,6 +160,9 @@ func TestHostKeyOfferedOldAndExcepted(t *testing.T) {
 		{"ssh-dss", "ssh-dss", "9.0", true},
 		{"ssh-rsa", "", "9.9", true}, // with SHA-2
 		{"ssh-ed25519", "-*,!ssh-ed25519", "10.0", true},
+		{"ssh-mldsa44-ed25519", "", "10.5", false},
+		{"ssh-mldsa44-ed25519", "", "10.6", true},
+		{"ssh-mldsa44-ed25519", "", "", true},
 		{"ecdsa-sha2-nistp256", "-*,!ssh-ed25519", "10.0", false},
 	} {
 		if got := hostKeyOffered(test.keyType, test.setting, test.version, false); got != test.want {

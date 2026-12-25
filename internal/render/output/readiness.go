@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/estate"
+	"github.com/clavesight/clavesight/internal/judge/hostanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -211,7 +212,7 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 	}
 	subheading(text, name)
 	keyExchange, proof, overall := itemAnswers(item)
-	rows := [][]string{{"Key exchange:", keyExchange}, {"Certificates:", proof}, {"Overall:", overall}}
+	rows := [][]string{{"Key exchange:", keyExchange}, {hostanswer.ProofLabel + ":", proof}, {"Overall:", overall}}
 	if item.AnswerFor(hostreport.AnswerTLS) != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.AnswerFor(hostreport.AnswerTLS))}, []string{"SSH:", answerText(item.AnswerFor(hostreport.AnswerSSH))})
 	}
@@ -235,7 +236,7 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 		}
 	}
 	if len(item.CertificateLines) > 0 {
-		label(text, 4, "Certificates found:")
+		label(text, 4, "Certificates and SSH keys found:")
 		for _, certificate := range firstFewCertificates(item.CertificateLines) {
 			bulletAt(text, 6, certificate)
 		}
@@ -253,7 +254,7 @@ func firstFewCertificates(lines []string) []string {
 		return lines
 	}
 	kept := slices.Clone(lines[:maxCertificateLines])
-	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with `--format` csv, html or json)", len(lines)-maxCertificateLines))
+	return append(kept, fmt.Sprintf("... and %d more (all are listed with `--format` csv, html or json)", len(lines)-maxCertificateLines))
 }
 
 // shortenedReasons leaves out all but the first few of a kind the finders

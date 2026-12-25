@@ -106,13 +106,13 @@ parts: Each piece of software, setting, service, disk or certificate that the an
 images: The container images, each judged on its own.
 
 == hostreport.TopicAnswer: The answer on one topic.
-id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate}
+id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate|SSH-keys}
 label: What the readable reports call it.
 answer: Whether the machine is ready; "none" if it has nothing of the kind. {yes|partly|no|unknown|none}
 harvest_now: Whether the topic is traffic that somebody can record today to decrypt later.
 
 == hostreport.PQPart: One thing that can or cannot use post-quantum cryptography.
-answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate}
+answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate|SSH-keys}
 name: The software's name, such as "OpenSSL"; empty if it is not software.
 version: The software's version, where known.
 item: Which entry of the report it is, where the path does not say: a certificate's SHA-256 fingerprint, or the name of a VPN connection.
@@ -159,7 +159,7 @@ runs_on: The scanned machine that a server or client runs on.
 runs_on_answer: That machine's answer. {yes|partly|no|unknown|none}
 runs_on_key_exchange: The state of that machine's key_exchange line. {No PQ|PQ in some software|PQ in all software|Unknown}
 not_linked: Why Clavesight could not tell which machine it runs on.
-certificate_lines: A sentence for each of a machine's own certificates.
+certificate_lines: A sentence for each of a machine's own certificates, and for each SSH server's host keys and login keys.
 tpm: The machine's security chip, in words for you to read.
 serves: The scanned servers that run on this machine.
 checked: When Clavesight saved the result.
@@ -733,6 +733,7 @@ ciphers: The ciphers the setting allows or adds.
 macs_setting: MACs as written; empty if not set.
 macs_set_in: The file MACs is set in.
 macs: The message authentication codes the setting allows or adds.
+signature_settings: The other settings that list signature algorithms.
 host_keys: The server's own host keys.
 user_ca_keys: Certificate authority keys whose user certificates let people log in.
 host_certificates: The OpenSSH host certificates configured.
@@ -769,10 +770,18 @@ ciphers: The ciphers the setting allows or adds.
 macs_setting: MACs as written; empty if not set.
 macs_set_in: The file MACs is set in.
 macs: The message authentication codes the setting allows or adds.
+signature_settings: The settings that list signature algorithms.
 host_authorities: Certificate authorities whose host certificates the client accepts.
 overrides: KexAlgorithms settings for particular hosts or conditions.
 user_includes: Include lines naming users' own files, which are not read.
 unreadable: A file that could not be read, so the setting is not known.
+
+== opensshreport.SignatureSetting: A list of the signature algorithms, so of the kinds of key, that OpenSSH accepts.
+name: The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in) or CASignatureAlgorithms (for certificate authorities).
+setting: The setting as written, for every connection; absent if it is set only for some.
+set_in: The file it is set in.
+algorithms: The algorithms the setting allows or adds.
+for_some_connections: Whether a Host or Match block sets it for some connections.
 
 == opensshreport.ClientOverride: An SSH client setting for particular hosts.
 file: The file it is in.

@@ -42,6 +42,10 @@ func sshMachine() *hostreport.Report {
 			CiphersSetting: "aes128-cbc", CiphersSetIn: "/etc/ssh/sshd_config", Ciphers: sshNames(sshreport.CipherPrimitives, "aes128-cbc"),
 			MACsSetting: "-hmac-sha1", MACsSetIn: "/etc/ssh/sshd_config",
 			HostKeysUnreadable: "/etc/ssh/keys.conf",
+			// The Ed25519 keys and authorities below are then refused.
+			SignatureSettings: []opensshreport.SignatureSetting{
+				{Name: "PubkeyAcceptedAlgorithms", Setting: "rsa-sha2-512", SetIn: "/etc/ssh/sshd_config", Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "rsa-sha2-512")},
+				{Name: "CASignatureAlgorithms", Setting: "-*ed25519*", SetIn: "/etc/ssh/sshd_config"}},
 			HostKeys: []opensshreport.HostKey{
 				{Path: "/etc/ssh/rsa", Type: "ssh-rsa", Kind: "RSA", Bits: 1024, SHA256Fingerprint: "SHA256:one", Algorithm: rsa},
 				{Path: "/etc/ssh/ecdsa", Type: "ecdsa-sha2-nistp256", Kind: "ECDSA", Bits: 256, Curve: "P-256", SHA256Fingerprint: "SHA256:two", Algorithm: ecdsa, NotOffered: true},
@@ -57,7 +61,8 @@ func sshMachine() *hostreport.Report {
 				UserKeys: []opensshreport.UserKey{{User: "ann", File: "/home/ann/.ssh/authorized_keys", Lines: []int{1, 4}, Key: "RSA 1024 bits", Algorithm: "RSA", Bits: 1024},
 					{User: "bob", File: "/home/bob/.ssh/authorized_keys", Lines: []int{2}, Key: "Ed25519", Algorithm: "Ed25519"}},
 				Authorities: []opensshreport.AuthorizedAuthority{{User: "bob", File: "/home/bob/.ssh/authorized_keys", Line: 3, Key: "Ed25519", Algorithm: "Ed25519"}}}},
-		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.2",
+		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.6",
+			SignatureSettings: []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
 			// Nobody can log in with a key, which leaves nothing to show; and
 			// nothing it allows goes in the CBOM.
 			AuthorizedKeys: &opensshreport.AuthorizedKeys{Files: "none"}}}
@@ -65,13 +70,19 @@ func sshMachine() *hostreport.Report {
 		{Software: "OpenSSH", Path: "/etc/ssh/ssh_config", Files: []string{"/etc/ssh/ssh_config"}, Program: "/usr/bin/ssh", Version: "10.0",
 			CiphersSetting: "aes256-ctr", CiphersSetIn: "/etc/ssh/ssh_config", Ciphers: sshNames(sshreport.CipherPrimitives, "aes256-ctr"),
 			MACsSetting: "hmac-sha2-256", MACsSetIn: "/etc/ssh/ssh_config", MACs: sshNames(sshreport.MACPrimitives, "hmac-sha2-256"),
+			// The crypto policy's names are shown as written, and not listed.
+			SignatureSettings: []opensshreport.SignatureSetting{
+				{Name: "HostKeyAlgorithms", Setting: "+ssh-rsa", SetIn: "/etc/ssh/ssh_config", ForSome: true, Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "ssh-rsa")},
+				{Name: "CASignatureAlgorithms", Setting: "rsa-sha2-256", SetIn: "/etc/crypto-policies/back-ends/openssh.config", Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "rsa-sha2-256")}},
 			HostAuthorities: []opensshreport.AuthorityKey{{File: "/etc/ssh/ssh_known_hosts", Hosts: "*.example.com", Type: "ssh-ed25519", Kind: "Ed25519", SHA256Fingerprint: "SHA256:hosts", Algorithm: ed25519},
 				{File: "/etc/ssh/ssh_known_hosts2", Note: "damaged"}},
 			Overrides: []opensshreport.ClientOverride{
 				{File: "/etc/ssh/ssh_config", Condition: "Host old", Value: "-mlkem*,sntrup*"},
 				{File: "/etc/ssh/ssh_config", Condition: "Host older", Value: "-mlkem768x25519-sha256"},
 				{File: "/etc/ssh/ssh_config", Condition: "Host new", Value: "mlkem*"}}},
-		{Path: "/opt/ssh/ssh_config", Program: "/opt/ssh/ssh", KexSetting: "curve25519-sha256", KexSetIn: "/opt/ssh/ssh_config", KeyExchange: sshNames(sshreport.KeyExchangePrimitives, "curve25519-sha256")},
+		{Path: "/opt/ssh/ssh_config", Program: "/opt/ssh/ssh", Version: "10.6",
+			SignatureSettings: []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", Setting: "ssh-ed25519", SetIn: "/opt/ssh/ssh_config", Algorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "ssh-ed25519")}},
+			KexSetting:        "curve25519-sha256", KexSetIn: "/opt/ssh/ssh_config", KeyExchange: sshNames(sshreport.KeyExchangePrimitives, "curve25519-sha256")},
 		{Path: "/opt/unknown/ssh_config", Program: "/opt/unknown/ssh",
 			Overrides: []opensshreport.ClientOverride{{File: "/opt/unknown/ssh_config", Condition: "Host old", Value: "+curve25519-sha256"}}}}
 	return r

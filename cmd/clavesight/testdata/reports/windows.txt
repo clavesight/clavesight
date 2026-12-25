@@ -14,9 +14,9 @@ TPM:            1.2 (too old for Secure Boot measurements)
 Scanned:        2026-06-01 12:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  PQ in some software (TLS partly, SSH none found, VPN none found)
-Certificates:  None found
-Overall:       Key exchange not ready
+Key exchange:               PQ in some software (TLS partly, SSH none found, VPN none found)
+Certificates and SSH keys:  None found
+Overall:                    Key exchange not ready
 
 TLS
 ---
@@ -122,7 +122,8 @@ CERTIFICATES AND KEYS
 
   WINDOWS CERTIFICATE STORES
     These certificates are in the machine's other certificate stores (users' stores are not read). They
-    are an inventory, like CERTIFICATE FILES. They do not change the Certificates answer.
+    are an inventory, like CERTIFICATE FILES. They do not change the answer for the machine's own
+    certificates.
     Certificates left out: 12 Windows' own; 1 expired.
     STORE                       KEY            SIGNATURE         VALID TO    PRIVATE KEY   COMPLIANCE
     LocalMachine\CA             RSA 2048 bits  RSA with SHA-256  2029-06-01                compliant

@@ -57,16 +57,20 @@ func (Server) Paths(report *hostreport.Report) []string {
 func (Server) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ", "SSH authorized keys of "},
 		Contains: []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: ",
+			" allows SSH server login key algorithm: ", " allows SSH server certificate authority algorithm: ",
 			" allows SSH server cipher: ", " allows SSH server MAC: "}}
 }
 
-// ReadinessAnswer is empty: the server's part counts towards the SSH
-// answer, which is worked out with the libraries' (see subject.Stacked).
-func (Server) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
+// ReadinessAnswer is about the server's keys (key_readiness.go). Its key exchange
+// counts towards the SSH answer, which is worked out with the libraries' (see
+// subject.Stacked).
+func (Server) ReadinessAnswer() subject.MachineAnswer {
+	return subject.MachineAnswer{Protocol: hostreport.AnswerSSHKeys, Label: "SSH keys", Proof: true}
+}
 
 func (Server) Present(report *hostreport.Report) bool { return len(report.SSHServers) > 0 }
 
-// Readiness gives no parts: see Stacks.
+// Readiness gives no parts: see Stacks and Conclude.
 func (Server) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // Stacks gives the readiness of each server whose settings were read, or
@@ -106,6 +110,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			f.Judge(opensshreport.PartSSHDHostAlgo, algorithm.Name, verdict)
 			f.Note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm", algorithm.Name, verdict)
 		}
+		judgeSignatures(c, f, "SSH server", server.SignatureSettings)
 		judgeSymmetric(c, f, "SSH server", cipherUse(c, server.MACsSetting, server.Unreadable, server.MACs), server.CiphersSetIn, opensshreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, opensshreport.PartSSHDMAC, server.MACs)
 		for i := range server.HostKeys {
 			key := &server.HostKeys[i]
@@ -290,6 +295,10 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		if server.HostKeyAlgorithmsSetIn != "" {
 			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
 		}
+		rows = append(rows, signatureRows(server.SignatureSettings, "`Match`")...)
+		if text := postQuantumKeys(server.Version, server.WindowsBuild, server.HostKeysUnreadable, serverSignatureSettings(server)); text != "" {
+			rows = append(rows, []string{"Post-quantum keys:", text})
+		}
 		rows = append(rows, layout.SymmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
 		d.Table(4, rows)
 		rows = [][]string{}
@@ -299,9 +308,10 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		for _, a := range server.HostKeyAlgorithms {
 			rows = append(rows, []string{a.Name + " (host key algorithm)", d.VerdictCell(v.Of(opensshreport.PartSSHDHostAlgo, a.Name))})
 		}
+		rows = append(rows, signatureAlgorithmRows(d, v, server.SignatureSettings)...)
 		rows = append(rows, layout.SymmetricRows(d, v, opensshreport.PartSSHDCipher, server.Ciphers, opensshreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
-			d.Label(4, layout.AlgorithmsLabel(len(server.KeyExchange)+len(server.HostKeyAlgorithms) > 0))
+			d.Label(4, layout.AlgorithmsLabel(len(server.KeyExchange)+len(server.HostKeyAlgorithms)+len(ownSignatures(server.SignatureSettings)) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 
@@ -337,6 +347,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		if len(server.UserCAKeys) > 0 {
 			d.Subheading(partTitle(report, server, "Trusted user certificate authorities (TrustedUserCAKeys)"))
 			layout.AuthorityKeys(d, "", server.UserCAKeys, v, opensshreport.PartUserCA)
+			drawRefusedAuthorities(d, server.SignatureSettings, server.Version, server.UserCAKeys)
 		}
 		drawAuthorizedKeys(d, report, server, v)
 	}
@@ -406,7 +417,7 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server ope
 	}
 	d.NoteAt(4, strings.Join(notes, "; ")+".")
 	if len(a.Kinds) > 0 {
-		d.NamedTable(4, []string{"KEY", "KEYS", "USERS", d.VerdictColumn()}, authorizedKindRows(d, a, v))
+		d.NamedTable(4, []string{"KEY", "KEYS", "USERS", d.VerdictColumn()}, authorizedKindRows(d, server, v))
 	}
 	if poor := a.PoorKeys(v); len(poor) > 0 {
 		rows := [][]string{}
@@ -426,7 +437,11 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server ope
 		rows := [][]string{}
 		for _, k := range a.Authorities {
 			judged := v.Of(opensshreport.PartAuthorizedAuthority, k.Key)
-			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), d.RootVerdict(judged)})
+			verdict := d.RootVerdict(judged)
+			if leavesOut(server.SignatureSettings, authorityList, server.Version, k.Algorithm, k.Curve) {
+				verdict = addToVerdict(verdict, notAccepted(authorityList))
+			}
+			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), verdict})
 		}
 		d.Label(4, "Certificate authorities trusted for logging in (cert-authority lines):")
 		d.NamedTable(6, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
@@ -437,7 +452,8 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server ope
 // how many keys of the kind, for how many users, and the policy's verdict. A
 // result saved before every key was recorded by user has no count of users,
 // which is then left empty.
-func authorizedKindRows(d subject.Drawing, a *opensshreport.AuthorizedKeys, v *judgement.Report) [][]string {
+func authorizedKindRows(d subject.Drawing, server opensshreport.Server, v *judgement.Report) [][]string {
+	a := server.AuthorizedKeys
 	users := usersByKind(a)
 	rows := [][]string{}
 	for _, kind := range a.Kinds {
@@ -445,7 +461,11 @@ func authorizedKindRows(d subject.Drawing, a *opensshreport.AuthorizedKeys, v *j
 		if a.UserKeys != nil {
 			count = strconv.Itoa(users[kind.Key])
 		}
-		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, d.VerdictCell(v.Of(opensshreport.PartAuthorizedKind, kind.Key))})
+		verdict := d.VerdictCell(v.Of(opensshreport.PartAuthorizedKind, kind.Key))
+		if leavesOut(server.SignatureSettings, pubkeyList, server.Version, kind.Algorithm, kind.Curve) {
+			verdict = addToVerdict(verdict, notAccepted(pubkeyList))
+		}
+		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, verdict})
 	}
 	return rows
 }
@@ -476,6 +496,7 @@ func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		for _, key := range server.HostKeyAlgorithms {
 			assets = append(assets, subject.Algorithm{Name: key.Name, Role: subject.Signature, Primitives: key.Primitives})
 		}
+		assets = append(assets, signatureAssets(server.SignatureSettings)...)
 		assets = append(assets, symmetricAssets(server.Ciphers, server.MACs)...)
 		for _, key := range server.HostKeys {
 			if key.Type == "" {

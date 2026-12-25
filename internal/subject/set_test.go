@@ -71,7 +71,7 @@ func TestAnswersCounted(t *testing.T) {
 		madeUpHost{answer: MachineAnswer{HarvestNow: true}}, // no protocol, so no answer
 		madeUpHost{answer: MachineAnswer{Protocol: "disks"}},
 		madeUpHost{answer: MachineAnswer{Protocol: "TLS", HarvestNow: true, FromStacks: true}},
-		madeUpHost{answer: MachineAnswer{Protocol: "certificates", HarvestNow: true, Information: true}},
+		madeUpHost{answer: MachineAnswer{Protocol: "certificates", HarvestNow: true, Proof: true}},
 		madeUpHost{answer: MachineAnswer{Protocol: "VPN", HarvestNow: true}},
 	}}
 	names := func(answers []MachineAnswer) []string {
@@ -86,6 +86,9 @@ func TestAnswersCounted(t *testing.T) {
 	}
 	if got := names(set.MachineAnswers()); !slices.Equal(got, []string{"VPN", "disks"}) {
 		t.Errorf("the machine's: %q", got)
+	}
+	if got := names(set.ProofAnswers()); !slices.Equal(got, []string{"certificates"}) {
+		t.Errorf("proof: %q", got)
 	}
 }
 

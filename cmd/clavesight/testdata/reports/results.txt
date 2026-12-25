@@ -41,15 +41,15 @@ MACHINES
 --------
   This section lists every machine scanned with "clavesight host", with the answers of its own summary.
   localhost.localdomain (AlmaLinux 10.0 (Purple Lion))
-    Key exchange:  PQ in some software
-    Certificates:  Classical
-    Overall:       Key exchange not ready
-    TLS:           partly
-    SSH:           ready
-    VPN:           partly
-    Data at rest:  none found
-    TPM:           2.0, IBM SW TPM, firmware 8217.4131.22.13878
-    Serves:        172.28.135.80:22 on localhost.localdomain
+    Key exchange:               PQ in some software
+    Certificates and SSH keys:  Classical
+    Overall:                    Key exchange not ready
+    TLS:                        partly
+    SSH:                        ready
+    VPN:                        partly
+    Data at rest:               none found
+    TPM:                        2.0, IBM SW TPM, firmware 8217.4131.22.13878
+    Serves:                     172.28.135.80:22 on localhost.localdomain
     Why:
       * VPN: strongSwan connection defaults-only: no proposals set, so strongSwan's default ones apply,
         which have no ML-KEM (/etc/strongswan/swanctl/conf.d/pq.conf)
@@ -86,7 +86,7 @@ MACHINES
         (/usr/lib/jvm/java-25-openjdk) [on disk, not running]
       * VPN: Libreswan 5.4.2: in FIPS mode Libreswan refuses ML-KEM (/usr/libexec/ipsec/pluto) [on disk,
         not running]
-    Certificates found:
+    Certificates and SSH keys found:
       * exim.alma.test (private key: key file next to it, /etc/pki/tls/private/exim.pem): no (key RSA
         2048 bits classical) [used by Exim, running]
       * localhost (private key: key file next to it, /etc/pki/tls/private/localhost.key): no (key RSA
@@ -98,7 +98,7 @@ MACHINES
         (key RSA 3072 bits classical) [used by Dovecot, running]
       * ftp.example.test (private key: key file next to it, /srv/tls/ftp.key): no (key ECDSA P-256
         classical) [used by ProFTPD, running]
-      * ... and 8 more certificates (all are listed with `--format` csv, html or json)
+      * ... and 10 more (all are listed with `--format` csv, html or json)
 
 CONTAINER IMAGES
 ----------------
@@ -155,19 +155,20 @@ HOW TO READ THIS REPORT
       Not checked:       the scan cannot see it, as with an IPsec VPN
       Unknown:           the scan could not tell
 
-    A machine, which can have many certificates:
-      PQ:          all its own certificates are post-quantum
-      PQ in some:  some of them are
-      Classical:   none of them are. The policy decides whether that is good enough
-      None found:  it has no certificates of its own
+    A machine, which can have many certificates, and SSH servers:
+      PQ:          all its own certificates are post-quantum. Each SSH server offers a post-quantum host
+                   key, and accepts post-quantum keys for logging in
+      PQ in some:  some of that is true
+      Classical:   none of it is. The policy decides whether that is good enough
+      None found:  it has no certificates of its own, and no SSH server
       Unknown:     the scan could not tell
 
   Overall
     Overall puts the two together, judged by the policy named at the top of the report.
 
       Ready:                   there is nothing to do under that policy
-      Certificate not ready:   the key exchange is ready, but the policy asks for a post-quantum
-                               certificate
+      Certificate not ready:   the key exchange is ready, but the policy asks for post-quantum
+                               certificates and SSH keys too
       Key exchange not ready:  the key exchange has to change first
       Unknown:                 one of the two is not known, and the answer depends on it
 
@@ -634,9 +635,9 @@ TPM:            2.0, IBM SW TPM, firmware 8217.4131.22.13878
 Scanned:        2026-12-20 13:10:12 UTC, took 1.1 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  PQ in some software (TLS partly, SSH ready, VPN partly)
-Certificates:  Classical
-Overall:       Key exchange not ready
+Key exchange:               PQ in some software (TLS partly, SSH ready, VPN partly)
+Certificates and SSH keys:  Classical
+Overall:                    Key exchange not ready
 
 WHAT WAS SEARCHED
 -----------------
@@ -948,6 +949,7 @@ SSH
       HostKeyAlgorithms:
                           ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp521-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com
       Set in:             /etc/crypto-policies/back-ends/opensshserver.config
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
       Ciphers:            aes256-gcm@openssh.com,aes256-ctr,aes128-gcm@openssh.com,aes128-ctr
       Set in:             /etc/crypto-policies/back-ends/opensshserver.config
       MACs:
@@ -994,15 +996,16 @@ SSH
     connects to a server.
 
     /etc/ssh/ssh_config
-      Program:        /usr/bin/ssh (OpenSSH 9.9)
+      Program:            /usr/bin/ssh (OpenSSH 9.9)
       KexAlgorithms:
-                      mlkem768nistp256-sha256,mlkem1024nistp384-sha384,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
-      Set in:         /etc/crypto-policies/back-ends/openssh.config
-      Ciphers:        aes256-gcm@openssh.com,aes256-ctr,aes128-gcm@openssh.com,aes128-ctr
-      Set in:         /etc/crypto-policies/back-ends/openssh.config
+                          mlkem768nistp256-sha256,mlkem1024nistp384-sha384,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+      Set in:             /etc/crypto-policies/back-ends/openssh.config
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
+      Ciphers:            aes256-gcm@openssh.com,aes256-ctr,aes128-gcm@openssh.com,aes128-ctr
+      Set in:             /etc/crypto-policies/back-ends/openssh.config
       MACs:
-                      hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512
-      Set in:         /etc/crypto-policies/back-ends/openssh.config
+                          hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512
+      Set in:             /etc/crypto-policies/back-ends/openssh.config
       Symmetric algorithms (ciphers and MACs) the settings above allow:
         NAME                                 COMPLIANCE
         aes256-gcm@openssh.com (cipher)      compliant
@@ -1326,7 +1329,8 @@ CERTIFICATES AND KEYS
 
   CERTIFICATE FILES
     The disk search found these certificates in files. They are an inventory of what is on disk, beyond
-    the certificates the machine presents. They do not change the Certificates answer.
+    the certificates the machine presents. They do not change the answer for the machine's own
+    certificates.
     Certificate and key files left out: 2 CA lists, read with the trust stores; 2 CA bundles (more than
     20 certificates); 148 copies of certificates in the trust stores; 10 the machine's own certificates,
     listed with them.

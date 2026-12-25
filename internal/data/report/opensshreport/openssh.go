@@ -135,6 +135,9 @@ type Server struct {
 	MACsSetIn      string                    `json:"macs_set_in,omitempty"`
 	MACs           []settingreport.Algorithm `json:"macs"`
 
+	// SignatureSettings are the other lists of signature algorithms.
+	SignatureSettings []SignatureSetting `json:"signature_settings"`
+
 	// HostKeys are the server's own keys, from the HostKey lines or, if
 	// there are none, sshd's default files.
 	HostKeys []HostKey `json:"host_keys"`
@@ -156,6 +159,28 @@ type Server struct {
 	// not known.
 	Unreadable string `json:"unreadable,omitempty"`
 }
+
+// SignatureSetting is a list of the signature algorithms that OpenSSH accepts, so
+// of the kinds of key: PubkeyAcceptedAlgorithms for logging in, or
+// CASignatureAlgorithms for a certificate authority's, or a client's
+// HostKeyAlgorithms for a server's. Those not set are left out.
+type SignatureSetting struct {
+	Name string `json:"name"`
+
+	// Setting is as written for every connection, and SetIn the file; both are
+	// empty if only ForSome is true.
+	Setting string `json:"setting,omitempty"`
+	SetIn   string `json:"set_in,omitempty"`
+
+	// Algorithms are the names it allows or adds, those of the crypto policy too.
+	Algorithms []settingreport.Algorithm `json:"algorithms"`
+
+	// ForSome is true if a Host or Match block sets it for some connections.
+	ForSome bool `json:"for_some_connections"`
+}
+
+// SignatureItem names an algorithm of such a setting, as judged.
+func SignatureItem(setting, algorithm string) string { return setting + " " + algorithm }
 
 // Client is one OpenSSH client (the ssh program) and its key exchange
 // setting.
@@ -192,6 +217,9 @@ type Client struct {
 	MACsSetting    string                    `json:"macs_setting,omitempty"`
 	MACsSetIn      string                    `json:"macs_set_in,omitempty"`
 	MACs           []settingreport.Algorithm `json:"macs"`
+
+	// SignatureSettings are the lists of signature algorithms.
+	SignatureSettings []SignatureSetting `json:"signature_settings"`
 
 	// HostAuthorities are the "@cert-authority" lines of the machine's
 	// known hosts file: keys of authorities whose host certificates the
@@ -323,6 +351,7 @@ const (
 	PartSSHClientKex        = "ssh_client_kex"
 	PartSSHCipher           = "ssh_client_cipher"
 	PartSSHMAC              = "ssh_client_mac"
+	PartSSHSignature        = "ssh_signature_algorithm"        // SignatureItem
 	PartSSHDHostKey         = "sshd_host_key"                  // HostKey.Path
 	PartOpenSSHServer       = "openssh_server"                 // Server.Path
 	PartOpenSSHClient       = "openssh_client"                 // Client.Path

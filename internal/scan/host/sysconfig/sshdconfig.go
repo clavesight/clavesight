@@ -52,6 +52,9 @@ type SSHDConfig struct {
 	MACs        string
 	MACsFile    string
 
+	// Signatures are the other lists of signature algorithms.
+	Signatures SSHSignatures
+
 	// TrustedUserCAKeys is the file of certificate authority keys whose
 	// user certificates sshd accepts ("" if not set).
 	TrustedUserCAKeys string
@@ -102,7 +105,8 @@ func readSSHDConfig(files sshFiles, path string) *SSHDConfig {
 	return config
 }
 
-// read reads one file, to its end or its first Match line. After a file that
+// read reads one file. After its first Match line, only what Signatures says of
+// that is read. After a file that
 // could not be read, settings not yet found stay unknown.
 func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 	data, err := regularfile.Read(files.locate(path))
@@ -114,11 +118,20 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 	}
 	c.Files = append(c.Files, path)
 
+	matched := false
 	for _, line := range strings.Split(string(data), "\n") {
 		keyword, value := sshdLine(line)
+		if matched {
+			c.Signatures.afterMatch(keyword, value)
+			continue
+		}
 		switch strings.ToLower(keyword) {
 		case "match":
-			return nil
+			matched = true
+		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes", "casignaturealgorithms":
+			if c.Unreadable == "" {
+				c.Signatures.set(signatureSetting(strings.ToLower(keyword)), SSHList{Value: value, File: path})
+			}
 		case "kexalgorithms":
 			if value != "" && c.KexAlgorithms == "" && c.Unreadable == "" {
 				c.KexAlgorithms, c.KexFile = value, path

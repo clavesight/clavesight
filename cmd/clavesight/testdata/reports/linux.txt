@@ -14,9 +14,9 @@ TPM:            2.0, EXMP Model 1, firmware 7.2
 Scanned:        2026-06-01 12:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  PQ in some software (TLS partly, SSH ready, VPN partly)
-Certificates:  Classical
-Overall:       Key exchange not ready
+Key exchange:               PQ in some software (TLS partly, SSH ready, VPN partly)
+Certificates and SSH keys:  Classical
+Overall:                    Key exchange not ready
 
 TLS
 ---
@@ -225,6 +225,7 @@ SSH
       Set in:             /etc/ssh/sshd_config.d/50.conf
       HostKeyAlgorithms:  ssh-ed25519,ssh-rsa
       Set in:             /etc/ssh/sshd_config
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
       Ciphers:            aes256-ctr,3des-cbc
       Set in:             /etc/ssh/sshd_config
       MACs:               not set: sshd's default list applies
@@ -299,10 +300,11 @@ SSH
     connects to a server.
 
     /etc/ssh/ssh_config
-      Program:        /usr/bin/ssh (OpenSSH 9.2)
-      KexAlgorithms:  not set: ssh's default list applies
-      Ciphers:        not set: ssh's default list applies
-      MACs:           not set: ssh's default list applies
+      Program:            /usr/bin/ssh (OpenSSH 9.2)
+      KexAlgorithms:      not set: ssh's default list applies
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
+      Ciphers:            not set: ssh's default list applies
+      MACs:               not set: ssh's default list applies
       Algorithms the settings above allow:
         NAME               COMPLIANCE
         curve25519-sha256  non-compliant (X25519: quantum-vulnerable)
@@ -473,7 +475,8 @@ CERTIFICATES AND KEYS
 
   CERTIFICATE FILES
     The disk search found these certificates in files. They are an inventory of what is on disk, beyond
-    the certificates the machine presents. They do not change the Certificates answer.
+    the certificates the machine presents. They do not change the answer for the machine's own
+    certificates.
     Certificate and key files left out: 140 in a trust store; 1 in containers.
     PATH              OWNER     KEY            SIGNATURE       VALID TO              PRIVATE KEY
     /srv/root.crt     machine   RSA 4096 bits  self-signed     2029-06-01

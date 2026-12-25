@@ -66,6 +66,9 @@ type SSHClientConfig struct {
 	MACs        string
 	MACsFile    string
 
+	// Signatures are the lists of signature algorithms.
+	Signatures SSHSignatures
+
 	// GlobalKnownHosts is the list of the machine's known hosts files, for every
 	// connection, to be split by SSHWords; "" if not set, for the usual ones.
 	GlobalKnownHosts string
@@ -92,6 +95,7 @@ type SSHClientConfig struct {
 // connection, and the files they are in.
 type finalSettings struct {
 	kex, kexFile, ciphers, ciphersFile, macs, macsFile, knownHosts string
+	signatures                                                     SSHSignatures
 }
 
 // sshBlock is the Host or Match line in force.
@@ -146,6 +150,12 @@ func readSSHClientConfig(files sshFiles, path string) *SSHClientConfig {
 		setFirst(&config.Ciphers, &config.CiphersFile, final.ciphers, final.ciphersFile)
 		setFirst(&config.MACs, &config.MACsFile, final.macs, final.macsFile)
 		setFirst(&config.GlobalKnownHosts, new(string), final.knownHosts, "")
+		for name, list := range final.signatures {
+			if list.ForSome && config.Signatures[name].Value == "" {
+				config.Signatures.setForSome(name)
+			}
+			config.Signatures.set(name, list)
+		}
 	}
 	if config.KexAlgorithms != "" {
 		config.Unreadable = ""
@@ -187,6 +197,10 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 			if value != "" {
 				c.set(keyword, value, path, block)
 			}
+		case "hostkeyalgorithms":
+			c.setSignature(hostKeyList, SSHList{Value: value, File: path}, block)
+		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes", "casignaturealgorithms":
+			c.setSignature(signatureSetting(keyword), SSHList{Value: value, File: path}, block)
 		case "include":
 			if depth < maxIncludes {
 				for _, pattern := range SSHWords(value) {
@@ -201,6 +215,24 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 		}
 	}
 	return nil
+}
+
+// setSignature records a list of signature algorithms, by the block it is in.
+// One for some connections does nothing after one for every connection.
+func (c *SSHClientConfig) setSignature(name string, list SSHList, block sshBlock) {
+	in := &c.Signatures
+	if block.final {
+		in = &c.final.signatures
+	}
+	switch {
+	case list.Value == "":
+	case !block.everyone:
+		if (*in)[name].Value == "" {
+			in.setForSome(name)
+		}
+	case c.Unreadable == "": // or else a file before it may have set this first
+		in.set(name, list)
+	}
 }
 
 // set records one algorithm list, by the block it is in.

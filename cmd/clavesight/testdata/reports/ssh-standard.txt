@@ -13,9 +13,9 @@ Packages from:  (none)
 Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  PQ in some software (TLS none found, SSH partly, VPN none found)
-Certificates:  None found
-Overall:       Key exchange not ready
+Key exchange:               PQ in some software (TLS none found, SSH partly, VPN none found)
+Certificates and SSH keys:  Classical
+Overall:                    Key exchange not ready
 
 SSH
 ---
@@ -28,7 +28,7 @@ SSH
 
     Programs (2 of 5 ready)
       NAME                 FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
-      OpenSSH server 10.2  SSH  ready         compliant
+      OpenSSH server 10.6  SSH  ready         compliant
       OpenSSH client 10.0  SSH  ready         compliant
       OpenSSH client       SSH  unknown       not assessed
           Reason:      ssh's default key exchanges apply, and its version is not known; 1 other setting
@@ -37,7 +37,7 @@ SSH
       OpenSSH server       SSH  not ready     non-compliant
           Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /etc/ssh/sshd_config)
           Path:        /etc/ssh/sshd_config
-      OpenSSH client       SSH  not ready     non-compliant
+      OpenSSH client 10.6  SSH  not ready     non-compliant
           Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /opt/ssh/ssh_config)
           Path:        /opt/ssh/ssh_config
 
@@ -46,20 +46,27 @@ SSH
     keys that prove its identity.
 
     /etc/ssh/sshd_config
-      Program:            /usr/sbin/sshd (version not known)
-      KexAlgorithms:      curve25519-sha256
-      Set in:             /etc/ssh/sshd_config
-      HostKeyAlgorithms:  not known: could not read /etc/ssh/keys.conf
-      Ciphers:            aes128-cbc
-      Set in:             /etc/ssh/sshd_config
-      MACs:               -hmac-sha1
-      Set in:             /etc/ssh/sshd_config
+      Program:                   /usr/sbin/sshd (version not known)
+      KexAlgorithms:             curve25519-sha256
+      Set in:                    /etc/ssh/sshd_config
+      HostKeyAlgorithms:         not known: could not read /etc/ssh/keys.conf
+      PubkeyAcceptedAlgorithms:  rsa-sha2-512
+      Set in:                    /etc/ssh/sshd_config
+      CASignatureAlgorithms:     -*ed25519*
+      Set in:                    /etc/ssh/sshd_config
+      Ciphers:                   aes128-cbc
+      Set in:                    /etc/ssh/sshd_config
+      MACs:                      -hmac-sha1
+      Set in:                    /etc/ssh/sshd_config
       Algorithms the settings above allow:
-        NAME                 COMPLIANCE
-        curve25519-sha256    non-compliant (X25519: quantum-vulnerable)
-        aes128-cbc (cipher)  compliant (AES-128: Grover's algorithm halves its strength, so AES-256 is
-                             preferred; CBC: the mode does not check integrity itself; AEAD modes are
-                             preferred)
+        NAME                                COMPLIANCE
+        curve25519-sha256                   non-compliant (X25519: quantum-vulnerable)
+        rsa-sha2-512 (login key algorithm)  compliant (RSA: post-quantum certificates and keys are not
+                                            yet widely available; PKCS1-v1.5: older RSA signature
+                                            padding; RSA-PSS is preferred)
+        aes128-cbc (cipher)                 compliant (AES-128: Grover's algorithm halves its strength,
+                                            so AES-256 is preferred; CBC: the mode does not check
+                                            integrity itself; AEAD modes are preferred)
 
     Host keys (/etc/ssh/sshd_config)
       These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
@@ -91,6 +98,8 @@ SSH
       /etc/ssh/lost-ca.pub  not found
       (any user)            Ed25519, SHA256:users  compliant (Ed25519: post-quantum certificates and keys
                                                    are not yet widely available)
+      Certificates signed by these keys are not accepted, because `CASignatureAlgorithms` leaves out
+      their kind: SHA256:users.
 
     Keys that can log in (authorized keys) (/etc/ssh/sshd_config)
       4 keys for 2 users. Files: .ssh/authorized_keys.
@@ -101,42 +110,57 @@ SSH
       KEY            KEYS  USERS  COMPLIANCE
       RSA 1024 bits  2     1      non-compliant (RSA-1024: RSA key too small)
       Ed25519        1     1      compliant (Ed25519: post-quantum certificates and keys are not yet
-                                  widely available)
+                                  widely available; not accepted, because `PubkeyAcceptedAlgorithms`
+                                  leaves it out)
       Keys the policy rejects for another reason, by user:
         USER  POOR KEYS          COMPLIANCE
         ann   2 × RSA 1024 bits  non-compliant (RSA key too small)
             Where:       /home/ann/.ssh/authorized_keys (line 1, 4)
       Certificate authorities trusted for logging in (cert-authority lines):
         USER  AUTHORITY KEY  WHERE                                    COMPLIANCE
-        bob   Ed25519        /home/bob/.ssh/authorized_keys (line 3)  compliant (not preferred)
+        bob   Ed25519        /home/bob/.ssh/authorized_keys (line 3)  compliant (not preferred; not
+                                                                      accepted, because
+                                                                      `CASignatureAlgorithms` leaves it
+                                                                      out)
 
     /usr/local/etc/ssh/sshd_config
-      Program:            /usr/local/sbin/sshd (OpenSSH 10.2)
-      KexAlgorithms:      not set: sshd's default list applies
-      HostKeyAlgorithms:  not set: sshd's default applies
-      Ciphers:            not set: sshd's default list applies
-      MACs:               not set: sshd's default list applies
+      Program:                   /usr/local/sbin/sshd (OpenSSH 10.6)
+      KexAlgorithms:             not set: sshd's default list applies
+      HostKeyAlgorithms:         not set: sshd's default applies
+      PubkeyAcceptedAlgorithms:  not set for every connection (a `Match` block sets it for some
+                                 connections)
+      Post-quantum keys:         accepted (`ssh-mldsa44-ed25519`)
+      Ciphers:                   not set: sshd's default list applies
+      MACs:                      not set: sshd's default list applies
 
   CLIENT SETTINGS
     This section shows how this machine's SSH client is set up: the key exchanges it offers when it
     connects to a server.
 
     /etc/ssh/ssh_config
-      Program:        /usr/bin/ssh (OpenSSH 10.0)
-      KexAlgorithms:  not set: ssh's default list applies
-      Ciphers:        aes256-ctr
-      Set in:         /etc/ssh/ssh_config
-      MACs:           hmac-sha2-256
-      Set in:         /etc/ssh/ssh_config
-      Symmetric algorithms (ciphers and MACs) the settings above allow:
-        NAME                 COMPLIANCE
-        aes256-ctr (cipher)  compliant
-        hmac-sha2-256 (MAC)  compliant
+      Program:                /usr/bin/ssh (OpenSSH 10.0)
+      KexAlgorithms:          not set: ssh's default list applies
+      HostKeyAlgorithms:      +ssh-rsa (a `Host` or `Match` block sets it for some connections)
+      Set in:                 /etc/ssh/ssh_config
+      CASignatureAlgorithms:  rsa-sha2-256
+      Set in:                 /etc/crypto-policies/back-ends/openssh.config
+      Post-quantum keys:      not possible: they need OpenSSH 10.6 or later
+      Ciphers:                aes256-ctr
+      Set in:                 /etc/ssh/ssh_config
+      MACs:                   hmac-sha2-256
+      Set in:                 /etc/ssh/ssh_config
+      Algorithms the settings above allow:
+        NAME                          COMPLIANCE
+        ssh-rsa (host key algorithm)  non-compliant (SHA-1: deprecated)
+        aes256-ctr (cipher)           compliant
+        hmac-sha2-256 (MAC)           compliant
       Trusted host certificate authorities (@cert-authority):
         FOR                        KEY                    COMPLIANCE
         *.example.com              Ed25519, SHA256:hosts  compliant (Ed25519: post-quantum certificates
                                                           and keys are not yet widely available)
         /etc/ssh/ssh_known_hosts2  damaged
+      Certificates signed by these keys are not accepted, because `CASignatureAlgorithms` leaves out
+      their kind: SHA256:hosts.
       Only for some hosts:
         FILE                 CONDITION   SETTING                 POST-QUANTUM
         /etc/ssh/ssh_config  Host old    -mlkem*,sntrup*         no post-quantum key exchange
@@ -144,14 +168,20 @@ SSH
         /etc/ssh/ssh_config  Host new    mlkem*                  post-quantum key exchange offered
 
     /opt/ssh/ssh_config
-      Program:        /opt/ssh/ssh (version not known)
-      KexAlgorithms:  curve25519-sha256
-      Set in:         /opt/ssh/ssh_config
-      Ciphers:        not set: ssh's default list applies
-      MACs:           not set: ssh's default list applies
+      Program:                   /opt/ssh/ssh (OpenSSH 10.6)
+      KexAlgorithms:             curve25519-sha256
+      Set in:                    /opt/ssh/ssh_config
+      PubkeyAcceptedAlgorithms:  ssh-ed25519
+      Set in:                    /opt/ssh/ssh_config
+      Post-quantum keys:         left out by `PubkeyAcceptedAlgorithms`: add `ssh-mldsa44-ed25519` to
+                                 allow them
+      Ciphers:                   not set: ssh's default list applies
+      MACs:                      not set: ssh's default list applies
       Algorithms the settings above allow:
-        NAME               COMPLIANCE
-        curve25519-sha256  non-compliant (X25519: quantum-vulnerable)
+        NAME                               COMPLIANCE
+        curve25519-sha256                  non-compliant (X25519: quantum-vulnerable)
+        ssh-ed25519 (login key algorithm)  compliant (Ed25519: post-quantum certificates and keys are not
+                                           yet widely available)
 
     /opt/unknown/ssh_config
       Program:        /opt/unknown/ssh (version not known)
@@ -213,6 +243,25 @@ PROBLEMS
             "X25519"
           ],
           "text": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "part": "ssh_signature_algorithm",
+      "item": "PubkeyAcceptedAlgorithms rsa-sha2-512",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        },
+        {
+          "primitives": [
+            "PKCS1-v1.5"
+          ],
+          "text": "older RSA signature padding; RSA-PSS is preferred"
         }
       ]
     },
@@ -374,6 +423,19 @@ PROBLEMS
       ]
     },
     {
+      "part": "ssh_signature_algorithm",
+      "item": "HostKeyAlgorithms ssh-rsa",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
       "part": "ssh_client_cipher",
       "item": "aes256-ctr",
       "classification": "compliant",
@@ -399,6 +461,19 @@ PROBLEMS
       ]
     },
     {
+      "part": "ssh_signature_algorithm",
+      "item": "PubkeyAcceptedAlgorithms ssh-ed25519",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "Ed25519"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
       "part": "ssh_host_ca",
       "item": "/etc/ssh/ssh_known_hosts: Ed25519",
       "classification": "compliant-not-preferred",
@@ -416,9 +491,10 @@ PROBLEMS
   "non_compliant": [
     "SSH server host key /etc/ssh/rsa: RSA 1024 bits (SHA-1: deprecated)",
     "SSH authorized keys of ann in /home/ann/.ssh/authorized_keys: key RSA 1024 bits (RSA-1024: RSA key too small)",
+    "/etc/ssh/ssh_config allows SSH client host key algorithm: ssh-rsa (SHA-1: deprecated)",
     "OpenSSH server (/etc/ssh/sshd_config) (SSH-server-no-post-quantum: no post-quantum key exchange)",
     "/etc/ssh/sshd_config allows SSH server key exchange: curve25519-sha256 (X25519: quantum-vulnerable)",
-    "OpenSSH client (/opt/ssh/ssh_config) (SSH-client-no-post-quantum: no post-quantum key exchange)",
+    "OpenSSH client 10.6 (/opt/ssh/ssh_config) (SSH-client-no-post-quantum: no post-quantum key exchange)",
     "/opt/ssh/ssh_config allows SSH client key exchange: curve25519-sha256 (X25519: quantum-vulnerable)"
   ],
   "not_covered": [],
@@ -473,19 +549,19 @@ PROBLEMS
         },
         {
           "name": "clavesight:ssh-server-config",
-          "value": "/etc/ssh/sshd_config: KexAlgorithms curve25519-sha256 (set in /etc/ssh/sshd_config); Ciphers aes128-cbc (set in /etc/ssh/sshd_config); MACs -hmac-sha1 (set in /etc/ssh/sshd_config)"
+          "value": "/etc/ssh/sshd_config: KexAlgorithms curve25519-sha256 (set in /etc/ssh/sshd_config); PubkeyAcceptedAlgorithms rsa-sha2-512 (set in /etc/ssh/sshd_config); CASignatureAlgorithms -*ed25519* (set in /etc/ssh/sshd_config); Ciphers aes128-cbc (set in /etc/ssh/sshd_config); MACs -hmac-sha1 (set in /etc/ssh/sshd_config)"
         },
         {
           "name": "clavesight:ssh-server-config",
-          "value": "/usr/local/etc/ssh/sshd_config: KexAlgorithms not set (sshd's default); OpenSSH 10.2"
+          "value": "/usr/local/etc/ssh/sshd_config: KexAlgorithms not set (sshd's default); OpenSSH 10.6"
         },
         {
           "name": "clavesight:ssh-client-config",
-          "value": "/etc/ssh/ssh_config: KexAlgorithms not set (ssh's default); OpenSSH 10.0; Ciphers aes256-ctr (set in /etc/ssh/ssh_config); MACs hmac-sha2-256 (set in /etc/ssh/ssh_config); 3 settings for some hosts"
+          "value": "/etc/ssh/ssh_config: KexAlgorithms not set (ssh's default); OpenSSH 10.0; HostKeyAlgorithms +ssh-rsa (set in /etc/ssh/ssh_config); CASignatureAlgorithms rsa-sha2-256 (set in /etc/crypto-policies/back-ends/openssh.config); Ciphers aes256-ctr (set in /etc/ssh/ssh_config); MACs hmac-sha2-256 (set in /etc/ssh/ssh_config); 3 settings for some hosts"
         },
         {
           "name": "clavesight:ssh-client-config",
-          "value": "/opt/ssh/ssh_config: KexAlgorithms curve25519-sha256 (set in /opt/ssh/ssh_config)"
+          "value": "/opt/ssh/ssh_config: KexAlgorithms curve25519-sha256 (set in /opt/ssh/ssh_config); OpenSSH 10.6; PubkeyAcceptedAlgorithms ssh-ed25519 (set in /opt/ssh/ssh_config)"
         },
         {
           "name": "clavesight:ssh-client-config",
@@ -517,6 +593,31 @@ PROBLEMS
         {
           "name": "clavesight:primitives",
           "value": "X25519, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa-sha2-512",
+      "name": "rsa-sha2-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.13",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-512"
         }
       ]
     },
@@ -639,6 +740,10 @@ PROBLEMS
             },
             {
               "type": "algorithm",
+              "ref": "algorithm:rsa-sha2-512"
+            },
+            {
+              "type": "algorithm",
               "ref": "algorithm:ssh-encryption:aes128-cbc"
             },
             {
@@ -672,6 +777,56 @@ PROBLEMS
         {
           "name": "clavesight:ssh-authorized-authority",
           "value": "bob: Ed25519 in /home/bob/.ssh/authorized_keys line 3"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-rsa",
+      "name": "ssh-rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa-sha2-256",
+      "name": "rsa-sha2-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256"
         }
       ]
     },
@@ -734,6 +889,14 @@ PROBLEMS
           "relatedCryptographicAssets": [
             {
               "type": "algorithm",
+              "ref": "algorithm:ssh-rsa"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa-sha2-256"
+            },
+            {
+              "type": "algorithm",
               "ref": "algorithm:ssh-encryption:aes256-ctr"
             },
             {
@@ -756,6 +919,32 @@ PROBLEMS
     },
     {
       "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-ed25519",
+      "name": "ssh-ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "ellipticCurve": "other/Ed25519",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Ed25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
       "bom-ref": "protocol:ssh-client:/opt/ssh/ssh_config",
       "name": "SSH client (/opt/ssh/ssh_config)",
       "cryptoProperties": {
@@ -767,6 +956,10 @@ PROBLEMS
             {
               "type": "algorithm",
               "ref": "algorithm:curve25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-ed25519"
             }
           ]
         }

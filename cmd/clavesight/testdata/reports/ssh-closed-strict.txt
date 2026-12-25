@@ -13,9 +13,9 @@ Packages from:  (none)
 Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight strict policy, version (date) (built-in)
 
-Key exchange:  Unknown (no TLS, SSH or VPN software found)
-Certificates:  None found
-Overall:       Unknown
+Key exchange:               Unknown (no TLS, SSH or VPN software found)
+Certificates and SSH keys:  Classical
+Overall:                    Unknown
 
 SSH
 ---
@@ -31,6 +31,7 @@ SSH
       KexAlgorithms:      not known: could not read /etc/ssh/sshd_config
       HostKeyAlgorithms:  ssh-ed25519
       Set in:             /etc/ssh/sshd_config.d/1.conf
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
       Ciphers:            not set: sshd's default list applies
       MACs:               not set: sshd's default list applies
       Algorithms the settings above allow:
@@ -45,10 +46,11 @@ SSH
     connects to a server.
 
     /etc/ssh/ssh_config
-      Program:        /usr/bin/ssh (OpenSSH 10.2)
-      KexAlgorithms:  not known: could not read /etc/ssh/ssh_config
-      Ciphers:        not set: ssh's default list applies
-      MACs:           not set: ssh's default list applies
+      Program:            /usr/bin/ssh (OpenSSH 10.2)
+      KexAlgorithms:      not known: could not read /etc/ssh/ssh_config
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
+      Ciphers:            not set: ssh's default list applies
+      MACs:               not set: ssh's default list applies
 
 PLATFORMS
 ---------

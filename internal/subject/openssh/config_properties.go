@@ -36,6 +36,7 @@ func (Server) MachineProperties(report *hostreport.Report) []subject.Property {
 		if server.HostKeyAlgorithmsSetting != "" {
 			text += "; HostKeyAlgorithms " + server.HostKeyAlgorithmsSetting + " (set in " + server.HostKeyAlgorithmsSetIn + ")"
 		}
+		text += signatureText(server.SignatureSettings)
 		if server.CiphersSetting != "" {
 			text += "; Ciphers " + server.CiphersSetting + " (set in " + server.CiphersSetIn + ")"
 		}
@@ -64,6 +65,7 @@ func (Client) MachineProperties(report *hostreport.Report) []subject.Property {
 		if client.Version != "" {
 			text += "; OpenSSH " + client.Version
 		}
+		text += signatureText(client.SignatureSettings)
 		if client.CiphersSetting != "" {
 			text += "; Ciphers " + client.CiphersSetting + " (set in " + client.CiphersSetIn + ")"
 		}
