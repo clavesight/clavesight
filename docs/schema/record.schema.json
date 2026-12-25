@@ -5053,6 +5053,18 @@
           "description": "The sshd program, if found.",
           "type": "string"
         },
+        "pubkey_authentication": {
+          "description": "Whether people may log in with keys (PubkeyAuthentication) as written; absent if it is not set, which means yes, or if a file could not be read.",
+          "type": "string"
+        },
+        "pubkey_authentication_for_some": {
+          "description": "Whether a Match block allows it for some connections, or may.",
+          "type": "boolean"
+        },
+        "pubkey_authentication_set_in": {
+          "description": "The file that says so.",
+          "type": "string"
+        },
         "set_in": {
           "description": "The file KexAlgorithms is set in.",
           "type": "string"
@@ -5110,6 +5122,7 @@
         "macs",
         "path",
         "ports",
+        "pubkey_authentication_for_some",
         "signature_settings",
         "user_ca_keys",
         "windows_build"

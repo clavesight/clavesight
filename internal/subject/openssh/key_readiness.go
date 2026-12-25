@@ -8,6 +8,9 @@ package openssh
 //     It is ready if it has a post-quantum one and offers it, whatever else it has.
 //   - Login keys: the client provides them, so the server is ready if it accepts
 //     post-quantum ones. What people have in authorized_keys does not count.
+//     A server that refuses every login key has no such part: people log in some
+//     other way, with no key to judge, as a machine with no certificate has no
+//     answer about certificates.
 //
 // Every installed server that has a host key counts, running or not.
 //
@@ -55,7 +58,10 @@ func (Server) Conclude(report *hostreport.Report, before []hostreport.PQPart) []
 		host.PostQuantum, host.Why = hostKeysAnswer(report.Trust, server)
 		login.Item, login.What = loginKeysItem, "SSH server "+loginKeysItem+" ("+server.Path+")"
 		login.PostQuantum, login.Why = loginKeysAnswer(report.Trust, server, installed.version)
-		parts = append(parts, host, login)
+		parts = append(parts, host)
+		if !server.RefusesLoginKeys() {
+			parts = append(parts, login)
+		}
 	}
 	return parts
 }

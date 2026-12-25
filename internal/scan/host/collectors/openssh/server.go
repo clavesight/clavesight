@@ -155,6 +155,10 @@ func collectServers(report *hostreport.Report, root string) {
 		}
 		server.Ciphers = listedNames(server.CiphersSetting, sshreport.CipherPrimitives)
 		server.MACs = listedNames(server.MACsSetting, sshreport.MACPrimitives)
+		if config.HostKeysUnreadable == "" { // a file not read could say something else
+			server.PubkeyAuthentication, server.PubkeyAuthenticationSetIn = config.PubkeyAuthentication, config.PubkeyAuthenticationFile
+			server.PubkeyAuthenticationForSome = config.PubkeyAuthenticationForSome
+		}
 		server.SignatureSettings = signatureSettings(config.Signatures)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())

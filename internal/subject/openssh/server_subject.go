@@ -356,8 +356,13 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *ho
 		if server.HostKeyAlgorithmsSetIn != "" {
 			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
 		}
+		rows = append(rows, loginKeyRows(server)...)
+		lists := signatureLists
+		if server.RefusesLoginKeys() {
+			lists = []string{hostKeyList} // the others are about login keys
+		}
 		rows = append(rows, signatureRows(server.SignatureSettings, "`Match`")...)
-		if text := postQuantumKeys(server.Version, server.WindowsBuild, server.HostKeysUnreadable, serverSignatureSettings(server)); text != "" {
+		if text := postQuantumKeys(server.Version, server.WindowsBuild, server.HostKeysUnreadable, serverSignatureSettings(server), lists); text != "" {
 			rows = append(rows, []string{"Post-quantum keys:", text})
 		}
 		rows = append(rows, layout.SymmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
@@ -408,6 +413,9 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *ho
 		if len(server.UserCAKeys) > 0 {
 			d.Subheading(partTitle(report, server, "Trusted user certificate authorities (TrustedUserCAKeys)"))
 			layout.AuthorityKeys(d, "", server.UserCAKeys, v, opensshreport.PartUserCA)
+			if server.RefusesLoginKeys() {
+				d.NoteAt(4, "Certificates signed by these keys are not accepted, because `PubkeyAuthentication` is \"no\".")
+			}
 			drawRefusedAuthorities(d, server.SignatureSettings, server.Version, server.UserCAKeys)
 		}
 		drawAuthorizedKeys(d, report, server, v)
@@ -466,7 +474,14 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server ope
 	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
 		return
 	}
-	d.Subheading(partTitle(report, server, "Keys that can log in (authorized keys)"))
+	title := "Keys that can log in (authorized keys)"
+	if server.RefusesLoginKeys() {
+		title = "Authorized keys, not accepted"
+	}
+	d.Subheading(partTitle(report, server, title))
+	if server.RefusesLoginKeys() {
+		d.NoteAt(4, "The server does not let anybody log in with a key, because `PubkeyAuthentication` is \"no\". These keys would work again if that were changed.")
+	}
 	d.Line(4, wording.Count(a.Keys, "key")+" for "+wording.Count(a.Users, "user")+". Files: "+a.Files+".")
 	// What the tables below leave out, said before them.
 	notes := []string{"Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every key. Only keys the policy rejects for another reason are listed by user"}

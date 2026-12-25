@@ -48,7 +48,7 @@ Keys never change the key exchange answer. They have their own, in the summary's
 | Keys | Post-quantum when |
 | --- | --- |
 | Host keys | the server has a post-quantum one and offers it. Classical ones may be there too |
-| Login keys | the server accepts post-quantum ones. The keys that people have in `authorized_keys` do not count, as each person chooses their own |
+| Login keys | the server accepts post-quantum ones. The keys that people have in `authorized_keys` do not count, as each person chooses their own. A server that [refuses every login key](#servers-that-refuse-every-login-key) has no such line |
 
 The `standard` [policy](POLICIES.md) allows classical keys, so they do not stop a
 machine being *Ready*. With `--policy strict` it is *Certificate not ready* until both
@@ -112,6 +112,18 @@ Post-quantum keys:         left out by `PubkeyAcceptedAlgorithms`: add `ssh-mlds
 Login keys and authorities that a list leaves out are marked "not accepted". If a
 `Match` block sets a list for some connections, the report says so and marks
 none. The client's lists, in `ssh_config`, are read in the same way.
+
+#### Servers that refuse every login key
+
+With `PubkeyAuthentication no`, nobody can log in with a key. The report says so, and
+login keys then have no part in the machine's answer, as there is no key to judge. The
+server's key exchange and host keys still count, because every connection uses them.
+
+Keys in `authorized_keys` are still listed and judged, marked "not accepted", because
+they would work again if the setting were changed.
+
+Login keys count as usual if a `Match` block may allow them for some connections, or if
+some of the settings could not be read.
 
 ### Host keys and authorities
 

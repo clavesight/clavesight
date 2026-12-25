@@ -129,11 +129,23 @@ SSH
       Starts:                    not by itself
       KexAlgorithms:             not set: sshd's default list applies
       HostKeyAlgorithms:         not set: sshd's default applies
+      PubkeyAuthentication:      no (nobody can log in with a key)
+      Set in:                    /usr/local/etc/ssh/sshd_config
       PubkeyAcceptedAlgorithms:  not set for every connection (a `Match` block sets it for some
                                  connections)
       Post-quantum keys:         accepted (`ssh-mldsa44-ed25519`)
       Ciphers:                   not set: sshd's default list applies
       MACs:                      not set: sshd's default list applies
+
+    Authorized keys, not accepted (/usr/local/etc/ssh/sshd_config)
+      The server does not let anybody log in with a key, because `PubkeyAuthentication` is "no". These
+      keys would work again if that were changed.
+      1 key for 1 user. Files: .ssh/authorized_keys.
+      Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every
+      key. Only keys the policy rejects for another reason are listed by user.
+      KEY      KEYS  USERS  COMPLIANCE
+      Ed25519  1     1      compliant (Ed25519: post-quantum certificates and keys are not yet widely
+                            available)
 
   CLIENT SETTINGS
     This section shows how this machine's SSH client is set up: the key exchanges it offers when it
@@ -555,7 +567,7 @@ PROBLEMS
         },
         {
           "name": "clavesight:ssh-server-config",
-          "value": "/usr/local/etc/ssh/sshd_config: KexAlgorithms not set (sshd's default); OpenSSH 10.6"
+          "value": "/usr/local/etc/ssh/sshd_config: KexAlgorithms not set (sshd's default); OpenSSH 10.6; PubkeyAuthentication no (set in /usr/local/etc/ssh/sshd_config)"
         },
         {
           "name": "clavesight:ssh-client-config",

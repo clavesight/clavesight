@@ -58,6 +58,14 @@ type SSHDConfig struct {
 	// Signatures are the other lists of signature algorithms.
 	Signatures SSHSignatures
 
+	// PubkeyAuthentication is whether people may log in with keys, as written
+	// ("" if not set: yes), and PubkeyAuthenticationFile the file it is in.
+	// PubkeyAuthenticationForSome is true if a Match block says yes, or includes
+	// a file that may, so that some can although the value is "no".
+	PubkeyAuthentication        string
+	PubkeyAuthenticationFile    string
+	PubkeyAuthenticationForSome bool
+
 	// Ports are those that Port and ListenAddress lines name, in order.
 	Ports []int
 
@@ -136,6 +144,12 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		keyword, value := sshdLine(line)
 		if matched {
 			c.Signatures.afterMatch(keyword, value)
+			switch strings.ToLower(keyword) {
+			case "pubkeyauthentication":
+				c.PubkeyAuthenticationForSome = c.PubkeyAuthenticationForSome || !strings.EqualFold(value, "no")
+			case "include":
+				c.PubkeyAuthenticationForSome = true
+			}
 			continue
 		}
 		switch strings.ToLower(keyword) {
@@ -144,6 +158,12 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes", "casignaturealgorithms":
 			if c.Unreadable == "" {
 				c.Signatures.set(signatureSetting(strings.ToLower(keyword)), SSHList{Value: value, File: path})
+			}
+		// The second is a name from before OpenSSH had more kinds of key than DSA.
+		// Releases still take it (tried with 10.2, 2026-12-25).
+		case "pubkeyauthentication", "dsaauthentication":
+			if value != "" && c.PubkeyAuthentication == "" && c.Unreadable == "" {
+				c.PubkeyAuthentication, c.PubkeyAuthenticationFile = value, path
 			}
 		case "kexalgorithms":
 			if value != "" && c.KexAlgorithms == "" && c.Unreadable == "" {

@@ -163,7 +163,7 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			rows = append(rows, []string{"Set in:", client.KexSetIn})
 		}
 		rows = append(rows, signatureRows(client.SignatureSettings, "`Host` or `Match`")...)
-		if text := postQuantumKeys(client.Version, client.WindowsBuild, client.Unreadable, client.SignatureSettings); text != "" {
+		if text := postQuantumKeys(client.Version, client.WindowsBuild, client.Unreadable, client.SignatureSettings, signatureLists); text != "" {
 			rows = append(rows, []string{"Post-quantum keys:", text})
 		}
 		rows = append(rows, layout.SymmetricSettingRows(client.CiphersSetting, client.CiphersSetIn, client.MACsSetting, client.MACsSetIn, "ssh")...)

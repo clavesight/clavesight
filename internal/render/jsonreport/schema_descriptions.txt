@@ -735,6 +735,9 @@ ciphers: The ciphers the setting allows or adds.
 macs_setting: MACs as written; empty if not set.
 macs_set_in: The file MACs is set in.
 macs: The message authentication codes the setting allows or adds.
+pubkey_authentication: Whether people may log in with keys (PubkeyAuthentication) as written; absent if it is not set, which means yes, or if a file could not be read.
+pubkey_authentication_set_in: The file that says so.
+pubkey_authentication_for_some: Whether a Match block allows it for some connections, or may.
 signature_settings: The other settings that list signature algorithms.
 host_keys: The server's own host keys.
 user_ca_keys: Certificate authority keys whose user certificates let people log in.

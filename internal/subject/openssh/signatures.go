@@ -117,10 +117,13 @@ func leavesOut(settings []opensshreport.SignatureSetting, name, version, kind, c
 // notAccepted is the reason added to a key's verdict where leavesOut is true.
 func notAccepted(name string) string { return "not accepted, because `" + name + "` leaves it out" }
 
-// postQuantumKeys is the report's row on post-quantum keys in all the settings, or ""
-// if there is nothing sure to say.
-func postQuantumKeys(version string, windowsBuild bool, unreadable string, settings []opensshreport.SignatureSetting) string {
-	answer, _, blocking := acceptsPostQuantum(version, windowsBuild, unreadable, settings, hostKeyList, pubkeyList, authorityList)
+// signatureLists are the settings that OpenSSH's clients and servers have.
+var signatureLists = []string{hostKeyList, pubkeyList, authorityList}
+
+// postQuantumKeys is the report's row on post-quantum keys in the settings named, or
+// "" if there is nothing sure to say.
+func postQuantumKeys(version string, windowsBuild bool, unreadable string, settings []opensshreport.SignatureSetting, names []string) string {
+	answer, _, blocking := acceptsPostQuantum(version, windowsBuild, unreadable, settings, names...)
 	switch {
 	case len(blocking) > 0:
 		return "left out by " + strings.Join(blocking, " and ") + ": add `" + sshkey.MLDSA44Ed25519 + "` to allow them"
@@ -138,6 +141,21 @@ func serverSignatureSettings(server opensshreport.Server) []opensshreport.Signat
 		return nil // saved before they were read
 	}
 	return append([]opensshreport.SignatureSetting{{Name: hostKeyList, Setting: server.HostKeyAlgorithmsSetting}}, server.SignatureSettings...)
+}
+
+// loginKeyRows are the rows that say whether people may log in with keys, if the
+// settings do.
+func loginKeyRows(server opensshreport.Server) [][]string {
+	text := server.PubkeyAuthentication
+	switch {
+	case text == "":
+		return nil
+	case server.RefusesLoginKeys():
+		text += " (nobody can log in with a key)"
+	case strings.EqualFold(text, "no"):
+		text += " (a `Match` block may allow it for some connections)"
+	}
+	return [][]string{{"PubkeyAuthentication:", text}, {"Set in:", server.PubkeyAuthenticationSetIn}}
 }
 
 // signatureRows are the settings' rows in the report. blocks are what OpenSSH
