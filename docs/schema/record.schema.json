@@ -1772,7 +1772,7 @@
           "type": "boolean"
         },
         "hidden": {
-          "description": "Files in these layers that a container cannot see.",
+          "description": "Files in these layers that a container cannot see, or that nothing there reads.",
           "items": {
             "type": "string"
           },

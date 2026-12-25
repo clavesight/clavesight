@@ -486,6 +486,14 @@ type Pathed interface {
 	Paths(report *hostreport.Report) []string
 }
 
+// Unused is a Pathed subject whose files can be in an image without counting there:
+// nothing in that image leads to the file any more.
+type Unused interface {
+	Pathed
+	// UnusedIn gives those files, for the image with these layers.
+	UnusedIn(report *hostreport.Report, layers []string) []string
+}
+
 // Showing is implemented by a host subject, or a finder, that shows each of
 // its findings with the verdict in its own section (a row's COMPLIANCE
 // column, a key, a root). The report's list of other non-compliant findings

@@ -294,3 +294,54 @@ func TestImageIncludedConfigs(t *testing.T) {
 		t.Errorf("problems: %q", report.Problems)
 	}
 }
+
+// An image can hold a file in a layer below that its OpenSSL does not read, as the link
+// or the openssl.cnf that led to it was replaced or deleted. The six images are as tried
+// with Debian's OpenSSL 3.6 on 2026-12-25. Where something could not be read, nobody
+// knows what is unused, and the file goes on counting.
+func TestUnusedInImages(t *testing.T) {
+	const storage = "/var/lib/containers/storage/overlay"
+	const link, file = "/usr/lib/ssl/openssl.cnf", "/etc/ssl/openssl.cnf"
+	const bad = chain + "Groups = P-256\n"
+	for name, test := range map[string]struct {
+		child map[string]string // what the image made from the first one adds
+		want  bool              // whether the first one's file is unused there
+	}{
+		"nothing changed":       {map[string]string{"/etc/motd": "hello"}, false},
+		"link to a good file":   {map[string]string{link: chain + "Groups = X25519MLKEM768\n"}, true},
+		"link to an empty file": {map[string]string{link: "[none]\n"}, true},
+		"link deleted":          {map[string]string{"/usr/lib/ssl/.wh.openssl.cnf": ""}, true},
+		"another way there":     {map[string]string{link: ".include " + file + "\n"}, false},
+		"not all read":          {map[string]string{link: ".include named.cnf\n"}, false},
+	} {
+		for _, unknown := range []bool{false, true} { // another OpenSSL, that does not say where its file is
+			root := t.TempDir()
+			files(t, root, map[string]string{
+				storage + "-layers/layers.json": `[{"id":"base"},{"id":"child","parent":"base"}]`,
+				storage + "-images/images.json": `[{"id":"1","names":["base:1"],"layer":"base"},{"id":"2","names":["child:1"],"layer":"child"}]`,
+				storage + "/base/diff" + link:   "-> " + file,
+				storage + "/base/diff" + file:   bad,
+			})
+			for path, text := range test.child {
+				files(t, root, map[string]string{storage + "/child/diff" + path: text})
+			}
+			report := &hostreport.Report{Libraries: []softwarereport.Library{
+				{Name: "OpenSSL", Path: storage + "/base/diff/usr/lib/libcrypto.so.3", ConfigFolder: "/usr/lib/ssl"}}}
+			if unknown {
+				report.Libraries = append(report.Libraries, softwarereport.Library{Name: "OpenSSL", Path: storage + "/child/diff/opt/libcrypto.so.3"})
+			}
+			Collector{}.Collect(report, root, nil)
+			layers := map[string][]string{"base": {storage + "/base/diff"}, "child": {storage + "/base/diff", storage + "/child/diff"}}
+			if got := (opensslsettings.Subject{}).UnusedIn(report, layers["base"]); len(got) > 0 {
+				t.Errorf("%s: the first image reads its own file: %q", name, got)
+			}
+			want := []string{}
+			if test.want && !unknown {
+				want = append(want, storage+"/base/diff"+file)
+			}
+			if got := (opensslsettings.Subject{}).UnusedIn(report, layers["child"]); !slices.Equal(got, want) {
+				t.Errorf("%s, unknown %v: got %q, want %q", name, unknown, got, want)
+			}
+		}
+	}
+}

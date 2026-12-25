@@ -181,6 +181,15 @@ func recordImages(report *hostreport.Report, names *containers.Names, root strin
 				}
 			}
 		}
+		for _, s := range subjects.Hosts { // the files that are there and not read
+			if unused, ok := s.(subject.Unused); ok {
+				for _, path := range unused.UnusedIn(report, image.Layers) {
+					if !slices.Contains(recorded.Hidden, path) {
+						recorded.Hidden = append(recorded.Hidden, path)
+					}
+				}
+			}
+		}
 		report.ReadinessFacts.Images = append(report.ReadinessFacts.Images, recorded)
 	}
 }

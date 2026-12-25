@@ -46,7 +46,8 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 	if len(libraries) == 0 {
 		return
 	}
-	reader := &imageReader{report: report, root: root, seen: map[string]bool{}, read: map[string]bool{}}
+	reader := &imageReader{report: report, root: root, seen: map[string]bool{}, read: map[string]bool{},
+		used: map[string][]string{}, unsure: map[string]bool{}}
 	paths := []string{}
 	for _, library := range libraries {
 		paths = append(paths, library.Path)
@@ -59,6 +60,7 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 			}
 		}
 	}
+	reader.markUnused(images)
 	// The files that a container has written itself hold its openssl.cnf only if it
 	// was changed there, and its OpenSSL is in its image, so all the places are
 	// tried: the names, and where links in the images led.
@@ -91,6 +93,45 @@ type imageReader struct {
 	read   map[string]bool // what has been read, by its layers and its name there
 	seen   map[string]bool // the files that are in the report
 	places []string        // the names looked for, and those that links in folders led to
+
+	// used are the files with settings that each image's OpenSSL reads, by imageKey.
+	// It has an entry for every image looked into. unsure are the images where that
+	// may not be all of them, as something could not be read.
+	used   map[string][]string
+	unsure map[string]bool
+}
+
+// imageKey tells images apart. Several can have one name, or none.
+func imageKey(image containers.Image) string { return strings.Join(image.Layers, "\n") }
+
+// markUnused notes which images have a file and do not read it. An image can replace
+// the link that led to it (Debian's /usr/lib/ssl/openssl.cnf is one to
+// /etc/ssl/openssl.cnf), or the openssl.cnf that included it, and still hold the file
+// in a layer below. It says nothing then of a container made from that image.
+//
+// An image that names a file in OPENSSL_CONF reads that one instead. This is known only
+// of running containers (see MarkStarted).
+func (r *imageReader) markUnused(images []containers.Image) {
+	for _, library := range r.report.Libraries {
+		if library.Name != "OpenSSL" || library.ConfigFolder != "" {
+			continue
+		}
+		for _, image := range images { // nobody knows what this one reads
+			if slices.Contains(image.Layers, containerpaths.Top(library.Path)) {
+				r.unsure[imageKey(image)] = true
+			}
+		}
+	}
+	for i := range r.report.ContainerOpenSSLConfigs {
+		config := &r.report.ContainerOpenSSLConfigs[i]
+		for _, image := range images {
+			used, looked := r.used[imageKey(image)]
+			if config.Container == "" && !image.Container && looked && !r.unsure[imageKey(image)] &&
+				slices.Contains(image.Layers, containerpaths.Top(config.Path)) && !slices.Contains(used, config.Path) {
+				config.UnusedIn = append(config.UnusedIn, image.Layers)
+			}
+		}
+	}
 }
 
 // readConfig reads the file that a container made from the image would find under a
@@ -103,6 +144,9 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 		return // two OpenSSLs of one image have the same
 	}
 	r.read[key] = true
+	if _, looked := r.used[imageKey(image)]; !looked {
+		r.used[imageKey(image)] = []string{} // looked into: it may read none
+	}
 	at, container := r.whereIs(image, view, name)
 	if at == "" {
 		return
@@ -110,6 +154,7 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	config, err := sysconfig.ReadOpenSSLConfigIn(view, name)
 	if err != nil && !os.IsNotExist(err) {
 		r.addProblem("could not read `" + configName + "`: " + err.Error())
+		r.unsure[imageKey(image)] = true
 	}
 	if config == nil {
 		return
@@ -118,8 +163,12 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 		r.place(strings.TrimPrefix(at, containerpaths.Top(at)))
 	}
 	addProblems(r.report, image.Name, config.Unread)
+	if len(config.Unread) > 0 {
+		r.unsure[imageKey(image)] = true
+	}
 	for _, file := range byFile(config) {
 		at, container := r.whereIs(image, view, file.path)
+		r.used[imageKey(image)] = append(r.used[imageKey(image)], at)
 		if at == "" || r.seen[container+"\n"+at] {
 			continue
 		}
@@ -132,8 +181,8 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 // whereIs gives a file's place as the report has it, "" if it is not there. The
 // place is that of the file the name leads to, and not of a link: the settings are the
 // file's, and it can be in another layer, or mounted, where the image has only the link
-// (Debian's /usr/lib/ssl/openssl.cnf is one to /etc/ssl/openssl.cnf). What is not told is
-// that an image made from this one replaces the link itself, and leaves the file unused.
+// (Debian's /usr/lib/ssl/openssl.cnf is one to /etc/ssl/openssl.cnf). An image that
+// replaces the link itself leaves the file unused: see markUnused.
 //
 // A file mounted into a container is outside its folders. Its place on this machine
 // says nothing of who uses it, so its name in the container is given, with the
