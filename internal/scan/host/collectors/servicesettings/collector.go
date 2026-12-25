@@ -72,6 +72,9 @@ func read(root string) []servicereport.Setting {
 		found = append(found, list(root)...)
 	}
 	for i := range found {
+		if found[i].CipherLists == nil {
+			found[i].CipherLists = []string{}
+		}
 		if found[i].Ports == nil {
 			found[i].Ports = []int{} // an empty list in the JSON
 		}

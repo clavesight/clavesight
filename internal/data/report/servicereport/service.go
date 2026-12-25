@@ -80,6 +80,11 @@ type Setting struct {
 	// LocalOnly says the setting is for connections within this machine only: those
 	// the service takes, or, for a setting of HAProxy's servers, those it makes.
 	LocalOnly bool `json:"local_only"`
+	// CipherLists are the lists of cipher suites for TLS 1.2 and older that this setting
+	// makes with others, in OpenSSL's form, for a program that has them in pieces
+	// (Postfix): one for each way the pieces go together, "" if it could not be worked
+	// out. None: see Value.
+	CipherLists []string `json:"cipher_lists"`
 	// Ports are those the setting is used on, where that was worked out (nginx,
 	// Apache, HAProxy, Caddy and lighttpd). Empty: not known, or see Unused.
 	Ports []int `json:"ports"`

@@ -1062,6 +1062,7 @@ value: Its value.
 version: The service's version, where the meaning depends on it.
 default: Whether the setting is not in the file, so value is the service's default.
 local_only: Whether the setting is for connections within this machine only.
+cipher_lists: For Postfix, the lists of cipher suites for TLS 1.2 and older that this setting makes with others, in OpenSSL's form, with an empty one if it could not be worked out; none for other settings.
 ports: The ports the setting is used on, worked out for nginx, Apache, HAProxy, Caddy and lighttpd; empty if not known, or if unused is there.
 unused: Why the setting has no effect; absent if it has or may have one. {no TLS|another site decides|replaced|not imported|ignored there}
 container: The running container the service is in, whose own file this is; absent for a service of the machine itself.

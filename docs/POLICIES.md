@@ -106,6 +106,11 @@ or GnuTLS, and judges each. The built-in policies fail two groups that common li
 
 This list has neither: `ECDHE+AESGCM:ECDHE+CHACHA20`.
 
+Postfix makes its list from several settings, which are judged together. By default it
+also allows anonymous suites, which use no certificate. To leave out all three groups, set
+`smtpd_tls_exclude_ciphers = aNULL, kRSA, SHA1`. Older mail servers may then fail to
+connect, or send without encryption.
+
 GnuTLS writes its lists in another way, as in Samba's `tls priority`. There,
 `NORMAL:-RSA:-SHA1` has neither.
 

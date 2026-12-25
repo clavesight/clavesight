@@ -2,6 +2,7 @@ package servicesettings
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -59,9 +60,9 @@ func TestPostfix(t *testing.T) {
 		// What else decides whether anything classical is left is listed too.
 		{"3.10, ML-KEM alone", "3.10.6", tlsOn + "smtp_tls_security_level = encrypt\ntls_eecdh_auto_curves = X25519MLKEM768\nsmtpd_tls_protocols = >=TLSv1.3\n",
 			[]string{"tls_eecdh_auto_curves X25519MLKEM768", "tls_ffdhe_auto_groups ffdhe2048 ffdhe3072 default", "smtpd_tls_protocols >=TLSv1.3",
-				"smtp_tls_mandatory_protocols >=TLSv1 default"}},
+				"smtp_tls_mandatory_protocols >=TLSv1 default", "smtp_tls_mandatory_ciphers medium default"}},
 		{"new, ML-KEM alone", "3.11.7", tlsOn + "tls_eecdh_auto_curves = X25519MLKEM768\n",
-			[]string{"tls_eecdh_auto_curves X25519MLKEM768", "tls_ffdhe_auto_groups  default", "smtpd_tls_protocols >=TLSv1 default"}},
+			[]string{"tls_eecdh_auto_curves X25519MLKEM768", "tls_ffdhe_auto_groups  default", "smtpd_tls_protocols >=TLSv1 default", "smtpd_tls_ciphers medium default"}},
 		{"old, ML-KEM alone", "3.8.5", tlsOn + "tls_eecdh_auto_curves = X25519MLKEM768\n", []string{"tls_eecdh_auto_curves X25519MLKEM768" + bad}},
 		{"new, classical", "3.11.7", tlsOn + "tls_eecdh_auto_curves = prime256v1\n",
 			[]string{"tls_eecdh_auto_curves prime256v1" + bad}},
@@ -119,6 +120,63 @@ func TestPostfixMaster(t *testing.T) {
 		if got := found(root); !reflect.DeepEqual(got, test.want) {
 			t.Errorf("%s:\ngot  %q\nwant %q", name, got, test.want)
 		}
+	}
+}
+
+// Which lists of cipher suites Postfix makes from its settings, as 3.10.6 answered.
+func TestPostfixCiphers(t *testing.T) {
+	const high, medium = "aNULL:-aNULL:HIGH:!3DES:@STRENGTH", "aNULL:-aNULL:HIGH:MEDIUM:!3DES:+RC4:@STRENGTH"
+	const may, encrypt = "smtpd_tls_security_level = may\n", "smtpd_tls_security_level = encrypt\n"
+	for name, test := range map[string]struct {
+		config string
+		want   []string // the settings, with their lists
+	}{
+		"nothing set":        {may, []string{}},
+		"left out":           {may + "smtpd_tls_exclude_ciphers = kRSA, DHE:MD5\n", []string{"smtpd_tls_exclude_ciphers [" + medium + ":!kRSA:!DHE:!MD5:@SECLEVEL=0]"}},
+		"a grade":            {may + "smtpd_tls_ciphers = high\n", []string{"smtpd_tls_ciphers [" + high + ":@SECLEVEL=0]"}},
+		"a weak grade":       {may + "smtpd_tls_ciphers = low\n", []string{"smtpd_tls_ciphers [" + medium + ":@SECLEVEL=0]"}},
+		"no such grade":      {may + "smtpd_tls_ciphers = best\n", []string{"smtpd_tls_ciphers []"}},
+		"both":               {may + "smtpd_tls_ciphers = high\nsmtpd_tls_exclude_ciphers = kRSA\n", []string{"smtpd_tls_exclude_ciphers [" + high + ":!kRSA:@SECLEVEL=0]", "smtpd_tls_ciphers"}},
+		"its own list":       {may + "tls_medium_cipherlist = ECDHE+AESGCM\n", []string{"tls_medium_cipherlist [ECDHE+AESGCM:@SECLEVEL=0]"}},
+		"a level of its own": {may + "tls_medium_cipherlist = ALL:@SECLEVEL=2\n", []string{"tls_medium_cipherlist [ALL:@SECLEVEL=2]"}},
+		"a list not used":    {may + "tls_high_cipherlist = ECDHE+AESGCM\n", []string{}},
+		"for must alone":     {may + "smtpd_tls_mandatory_ciphers = high\nsmtpd_tls_mandatory_exclude_ciphers = kRSA\n", []string{}},
+		"must": {encrypt + "smtpd_tls_ciphers = medium\nsmtpd_tls_mandatory_ciphers = high\nsmtpd_tls_mandatory_exclude_ciphers = kRSA\nsmtpd_tls_exclude_ciphers = DHE\n",
+			[]string{"smtpd_tls_mandatory_exclude_ciphers [" + high + ":!kRSA:!DHE:@SECLEVEL=0]", "smtpd_tls_exclude_ciphers", "smtpd_tls_mandatory_ciphers"}},
+		"a sign":           {may + "smtpd_tls_exclude_ciphers = !kRSA\n", []string{"smtpd_tls_exclude_ciphers"}}, // it then takes no TLS
+		"a variable":       {may + "smtpd_tls_exclude_ciphers = $x\n", []string{"smtpd_tls_exclude_ciphers [" + medium + ":!$x:@SECLEVEL=0]"}},
+		"client proves it": {may + "smtpd_tls_ask_ccert = yes\nsmtpd_tls_ciphers = high\n", []string{"smtpd_tls_ciphers [" + high + ":!aNULL]"}},
+		"server proves it": {"smtp_tls_security_level = verify\nsmtp_tls_mandatory_ciphers = high\n", []string{"smtp_tls_mandatory_ciphers [" + high + ":!aNULL]"}},
+		"TLS 1.3 alone":    {may + "smtpd_tls_protocols = >=TLSv1.3\nsmtpd_tls_ciphers = high\n", []string{"smtpd_tls_protocols"}},
+		"sends and takes": {may + "smtp_tls_security_level = may\ntls_medium_cipherlist = ECDHE+AESGCM\nsmtp_tls_ciphers = medium\n",
+			[]string{"tls_medium_cipherlist [ECDHE+AESGCM:@SECLEVEL=0]", "smtp_tls_ciphers [ECDHE+AESGCM:@SECLEVEL=0]"}},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/libexec/postfix/master", "")
+		write(t, root, "/usr/lib64/postfix/libpostfix-global.so", "\x003.11.7\x00")
+		write(t, root, "/usr/lib64/postfix/libpostfix-tls.so", "\x00"+high+"\x00"+medium+"\x00?X25519MLKEM768:DEFAULT\x00")
+		write(t, root, "/etc/postfix/main.cf", test.config)
+		got := []string{}
+		for _, s := range read(root) {
+			line := s.Name
+			if len(s.CipherLists) > 0 {
+				line += " [" + strings.Join(s.CipherLists, " | ") + "]"
+			}
+			got = append(got, line)
+		}
+		if !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", name, got, test.want)
+		}
+	}
+	// Two ports with one exclusion and two grades: the setting has both lists.
+	root := t.TempDir()
+	write(t, root, "/usr/libexec/postfix/master", "")
+	write(t, root, "/usr/lib64/postfix/libpostfix-global.so", "\x003.11.7\x00")
+	write(t, root, "/usr/lib64/postfix/libpostfix-tls.so", "\x00"+high+"\x00"+medium+"\x00")
+	write(t, root, "/etc/postfix/main.cf", may+"smtpd_tls_exclude_ciphers = kRSA\n")
+	write(t, root, "/etc/postfix/master.cf", "smtp inet n - n - - smtpd\nsubmission inet n - n - - smtpd\n  -o smtpd_tls_ciphers=high\n")
+	if got := read(root); len(got) != 2 || !reflect.DeepEqual(got[0].CipherLists, []string{medium + ":!kRSA:@SECLEVEL=0", high + ":!kRSA:@SECLEVEL=0"}) {
+		t.Errorf("two ports: %+v", got)
 	}
 }
 

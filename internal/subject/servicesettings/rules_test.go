@@ -96,7 +96,7 @@ func TestPostfixOnlyTLS13(t *testing.T) {
 		"": false, ">=TLSv1": false, ">=TLSv1.2": false, "TLSv1.3 TLSv1.2": false, "!TLSv1, !TLSv1.1, !TLSv1.2": false, // SSL 3.0 is left
 		">=TLSv1.3, !TLSv1.3": false, "<=TLSv1.3": false,
 	} {
-		if got := postfixOnlyTLS13(value); got != want {
+		if got := PostfixOnlyTLS13(value); got != want {
 			t.Errorf("%q: %v", value, got)
 		}
 	}
@@ -136,9 +136,40 @@ func TestPostfixOnlyMLKEM(t *testing.T) {
 			t.Errorf("%s: %q, %v", name, text, only)
 		}
 	}
+	// With TLS 1.2 on, every program's suites must take their key exchange from the groups.
+	const good = "aNULL:-aNULL:HIGH:MEDIUM:!3DES:!RC4:!kDH:!kECDH:!aDSS:!MD5:+RC4:@STRENGTH:!kRSA:!kDHE:@SECLEVEL=0"
+	for _, test := range []struct {
+		lists []string
+		only  bool
+	}{{[]string{good}, true}, {[]string{good, strings.Replace(good, "kDHE", "DHE", 1)}, false}, {[]string{good, ""}, false}, {[]string{"HIGH:!$x"}, false}, {nil, false}} {
+		all := []servicereport.Setting{{Service: "Postfix", Version: "3.10.6", Name: servicereport.PostfixCurves, Value: kem}, {Service: "Postfix", Name: ffdhe}, {Service: "Postfix", Name: versions, Value: ">=TLSv1", Default: true},
+			{Service: "Postfix", Name: "smtpd_tls_exclude_ciphers", Value: "x", CipherLists: test.lists}}
+		if text, only := postfixRemark(all[0], all); only != test.only || text == "" {
+			t.Errorf("%q: %q, %v", test.lists, text, only)
+		}
+	}
 	// Its own versions are listed, and judged for nobody.
 	if got := VersionsNamed(servicereport.Setting{Service: "Postfix", Name: versions, Value: ">=TLSv1", Default: true}); len(got) != 0 {
 		t.Errorf("default versions: %q", got)
+	}
+}
+
+// The lists that several settings make are judged, but not one that is there for another
+// purpose, or is not known.
+func TestCipherListsOf(t *testing.T) {
+	for name, test := range map[string]struct {
+		setting servicereport.Setting
+		want    []string
+	}{
+		"made":      {servicereport.Setting{Service: "Postfix", CipherLists: []string{"HIGH", "", "HIGH:!$x", "AES"}}, []string{"HIGH", "AES"}},
+		"default":   {servicereport.Setting{Service: "Postfix", Default: true, CipherLists: []string{"HIGH"}}, nil},
+		"none":      {servicereport.Setting{Service: "Postfix", Name: "smtpd_tls_ciphers", Value: "high"}, nil},
+		"its value": {servicereport.Setting{Service: "nginx", Name: "ssl_ciphers", Value: "HIGH"}, []string{"HIGH"}},
+		"unknown":   {servicereport.Setting{Service: "Newer", Name: "ssl_ciphers", Value: "HIGH"}, nil},
+	} {
+		if got := cipherListsOf(test.setting); !slices.Equal(got, test.want) {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
 	}
 }
 

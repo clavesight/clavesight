@@ -32,18 +32,42 @@ func commandCiphers(text string) string {
 	return ""
 }
 
+// cipherListsOf gives the lists of cipher suites to judge with a setting: its value, or
+// those it makes with others. A list that a program has by itself, given for another
+// purpose (see postfixRemark), is not judged, nor one that is not known, or has a variable in it.
+func cipherListsOf(s servicereport.Setting) []string {
+	if len(s.CipherLists) > 0 {
+		if s.Default {
+			return nil
+		}
+		return slices.DeleteFunc(slices.Clone(s.CipherLists), func(list string) bool { return list == "" || strings.Contains(list, "$") })
+	}
+	if of := serviceOf(s); of != nil && of.ciphers != nil && of.ciphers(s) != "" {
+		return []string{of.ciphers(s)}
+	}
+	return nil
+}
+
 // judgeCiphers judges a setting that is a list of cipher suites. all is every setting of
 // the report.
 func judgeCiphers(s servicereport.Setting, all []servicereport.Setting, c subject.Classifier, f subject.HostFindings) {
-	of := serviceOf(s)
-	if of == nil || of.ciphers == nil || of.ciphers(s) == "" || onlyTLS13(s, all) {
+	lists := cipherListsOf(s)
+	if len(lists) == 0 || onlyTLS13(s, all) {
 		return
+	}
+	suites := []cipherlists.Suite{}
+	for _, list := range lists {
+		for _, suite := range cipherlists.Suites(list) {
+			if !slices.Contains(suites, suite) { // two lists can share most of them
+				suites = append(suites, suite)
+			}
+		}
 	}
 	title := ""
 	if counts(s) {
 		title = findingTitle(s)
 	}
-	cipherlists.Judge(cipherlists.Suites(of.ciphers(s)), "service_setting_cipher", title, c, f)
+	cipherlists.Judge(suites, "service_setting_cipher", title, c, f)
 }
 
 // beside says whether another setting surely applies to the same connections: to all that
