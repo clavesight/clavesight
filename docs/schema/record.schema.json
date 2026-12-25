@@ -2178,7 +2178,9 @@
             "listening",
             "running",
             "linked",
-            "not seen"
+            "not seen",
+            "set to start",
+            "switched off"
           ],
           "type": "string"
         },
@@ -5040,6 +5042,13 @@
           "description": "Its sshd_config.",
           "type": "string"
         },
+        "ports": {
+          "description": "The ports its settings name; empty if they leave it at 22.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "program": {
           "description": "The sshd program, if found.",
           "type": "string"
@@ -5059,6 +5068,14 @@
           "description": "The SSH software they belong to; absent in results from older releases, which read OpenSSH only.",
           "examples": [
             "OpenSSH"
+          ],
+          "type": "string"
+        },
+        "starts": {
+          "description": "Whether the machine starts it by itself, or when somebody connects; absent if that is not known.",
+          "examples": [
+            "yes",
+            "no"
           ],
           "type": "string"
         },
@@ -5092,6 +5109,7 @@
         "key_exchange",
         "macs",
         "path",
+        "ports",
         "signature_settings",
         "user_ca_keys",
         "windows_build"

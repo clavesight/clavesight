@@ -554,7 +554,15 @@ type StackPart struct {
 	// used; Folder says any file in it counts (a Java installation).
 	File   string
 	Folder bool
+
+	// Idle is the part's use if no program was seen using the file, "" for
+	// hostreport.UseNotSeen. IdleNotKnown leaves the use not known, so that the
+	// part counts.
+	Idle string
 }
+
+// IdleNotKnown is for StackPart.Idle.
+const IdleNotKnown = "not known"
 
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {

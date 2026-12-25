@@ -176,12 +176,22 @@ func TestImageReasons(t *testing.T) {
 // TestCertificateLine: who uses a certificate is said only if that is known.
 func TestCertificateLine(t *testing.T) {
 	part := hostreport.PQPart{What: "web.example", PostQuantum: No, Why: "RSA"}
-	if got := certificateLine(part); got != "web.example: no (RSA)" {
+	if got := certificateLine(nil, part); got != "web.example: no (RSA)" {
 		t.Errorf("nobody: %q", got)
 	}
 	part.Programs = []string{"nginx"}
-	if got := certificateLine(part); got != "web.example: no (RSA) [named by nginx]" {
+	if got := certificateLine(nil, part); got != "web.example: no (RSA) [named by nginx]" {
 		t.Errorf("not known to run: %q", got)
+	}
+	running := &hostreport.RunningPrograms{Complete: true}
+	for use, want := range map[string]string{hostreport.UseSetToStart: "[not running, but set to start]", hostreport.UseSwitchedOff: "[not running, and not set to start]"} {
+		part.Use = use
+		if got := certificateLine(running, part); got != "web.example: no (RSA) "+want {
+			t.Errorf("%s: %q", use, got)
+		}
+	}
+	if got := (&hostreport.RunningPrograms{}).IdleServer(hostreport.UseSetToStart); got != "not seen running, but set to start" {
+		t.Errorf("not every program was seen: %q", got)
 	}
 }
 

@@ -22,9 +22,12 @@ package sysconfig
 import (
 	"errors"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
@@ -54,6 +57,9 @@ type SSHDConfig struct {
 
 	// Signatures are the other lists of signature algorithms.
 	Signatures SSHSignatures
+
+	// Ports are those that Port and ListenAddress lines name, in order.
+	Ports []int
 
 	// TrustedUserCAKeys is the file of certificate authority keys whose
 	// user certificates sshd accepts ("" if not set).
@@ -103,6 +109,13 @@ func readSSHDConfig(files sshFiles, path string) *SSHDConfig {
 		config.Unreadable = ""
 	}
 	return config
+}
+
+// addPort adds a port, unless it is there or is not a number.
+func (c *SSHDConfig) addPort(text string) {
+	if port, err := strconv.ParseUint(text, 10, 16); err == nil && port > 0 && !slices.Contains(c.Ports, int(port)) {
+		c.Ports = append(c.Ports, int(port))
+	}
 }
 
 // read reads one file. After its first Match line, only what Signatures says of
@@ -159,6 +172,14 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		case "authorizedkeyscommand":
 			if value != "" && c.AuthorizedKeysCommand == "" && c.Unreadable == "" {
 				c.AuthorizedKeysCommand = value
+			}
+		case "port":
+			c.addPort(value)
+		case "listenaddress":
+			// "host", "host:port" or "[address]:port", and "rdomain" may follow.
+			address, _, _ := strings.Cut(value, " ")
+			if _, port, err := net.SplitHostPort(address); err == nil {
+				c.addPort(port)
 			}
 		// "none" names no file (sshd leaves such a line out).
 		case "hostkey":

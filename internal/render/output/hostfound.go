@@ -477,6 +477,8 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 	switch part.Use {
 	case hostreport.UseLinked:
 		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, part))
+	case hostreport.UseSetToStart, hostreport.UseSwitchedOff:
+		return capitalise(running.IdleServer(part.Use))
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
 			return capitalise(running.Idle()) // a program, a folder or settings

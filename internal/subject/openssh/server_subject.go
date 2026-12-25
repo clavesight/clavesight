@@ -78,9 +78,61 @@ func (Server) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // package's answer.
 func (Server) Stacks(report *hostreport.Report) []subject.StackPart {
 	if parts, ok := serverParts(report); ok {
-		return subject.Settings(parts)
+		return serverStacks(report, parts)
 	}
 	return subject.Settings(fallbackServerParts(report))
+}
+
+// serverStacks adds each server's program, whose use is the server's. An installed
+// server counts whether it runs or not (the use only says which), as one command
+// starts it.
+func serverStacks(report *hostreport.Report, parts []hostreport.PQPart) []subject.StackPart {
+	stacks := subject.Settings(parts)
+	for i := range stacks {
+		for _, server := range report.SSHServers {
+			if server.Path != stacks[i].Path {
+				continue
+			}
+			stacks[i].File = server.Program
+			switch server.Starts {
+			case opensshreport.StartsYes:
+				stacks[i].Idle = hostreport.UseSetToStart
+			case opensshreport.StartsNo:
+				stacks[i].Idle = hostreport.UseSwitchedOff
+			default:
+				stacks[i].Idle = subject.IdleNotKnown
+			}
+		}
+	}
+	return stacks
+}
+
+// runningText says whether a server was running during the scan, "" if not known.
+func runningText(report *hostreport.Report, readiness *hostreport.PQReadiness, server opensshreport.Server) string {
+	if readiness == nil {
+		return ""
+	}
+	i := slices.IndexFunc(readiness.Parts, func(p hostreport.PQPart) bool {
+		return p.Protocol == hostreport.AnswerSSH && p.Path == server.Path && p.Item == ""
+	})
+	if i < 0 {
+		return ""
+	}
+	switch part := readiness.Parts[i]; part.Use {
+	case hostreport.UseSetToStart, hostreport.UseSwitchedOff:
+		if report.Running != nil && !report.Running.Complete {
+			return "not seen (not every program could be looked at)"
+		}
+		return "no"
+	case hostreport.UseRunning:
+		return "yes"
+	case hostreport.UseListening:
+		if !slices.ContainsFunc(part.Programs, func(name string) bool { return strings.HasPrefix(strings.ToLower(name), "sshd") }) {
+			return "when somebody connects: " + part.UsedByPrograms() + " listens on " + part.ListeningOn() + " and starts it"
+		}
+		return "yes, listening on " + part.ListeningOn()
+	}
+	return ""
 }
 
 // Judge classifies what sshd_config allows, the host keys and
@@ -264,7 +316,7 @@ func isPoorKey(verdict judgement.Verdict) bool {
 
 // Draw shows each server's key exchange setting, host keys, trusted
 // authorities, the keys that can log in and the host certificates.
-func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *hostreport.PQReadiness, d subject.Drawing) {
 	d.Heading("SERVER SETTINGS")
 	d.Explain("This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
 	for _, server := range report.SSHServers {
@@ -279,6 +331,15 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		rows := [][]string{}
 		if server.Program != "" {
 			rows = append(rows, []string{"Program:", versionedProgram(server)})
+		}
+		if text := runningText(report, readiness, server); text != "" {
+			rows = append(rows, []string{"Running:", text})
+		}
+		switch server.Starts {
+		case opensshreport.StartsYes:
+			rows = append(rows, []string{"Starts:", "with the machine, or when somebody connects"})
+		case opensshreport.StartsNo:
+			rows = append(rows, []string{"Starts:", "not by itself"})
 		}
 		rows = append(rows, []string{"KexAlgorithms:", setting})
 		if setIn != "" {

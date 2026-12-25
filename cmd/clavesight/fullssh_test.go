@@ -37,7 +37,7 @@ func sshMachine() *hostreport.Report {
 	ecdsa := settingreport.Algorithm{Name: "ecdsa-sha2-nistp256", Primitives: sshreport.HostKeyAlgorithmPrimitives("ecdsa-sha2-nistp256")}
 	ed25519 := settingreport.Algorithm{Name: "ssh-ed25519", Primitives: sshreport.HostKeyAlgorithmPrimitives("ssh-ed25519")}
 	r.SSHServers = []opensshreport.Server{
-		{Software: "OpenSSH", Path: "/etc/ssh/sshd_config", Files: []string{"/etc/ssh/sshd_config"}, Program: "/usr/sbin/sshd",
+		{Software: "OpenSSH", Path: "/etc/ssh/sshd_config", Files: []string{"/etc/ssh/sshd_config"}, Program: "/usr/sbin/sshd", Starts: opensshreport.StartsYes,
 			KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config", KeyExchange: sshNames(sshreport.KeyExchangePrimitives, "curve25519-sha256"),
 			CiphersSetting: "aes128-cbc", CiphersSetIn: "/etc/ssh/sshd_config", Ciphers: sshNames(sshreport.CipherPrimitives, "aes128-cbc"),
 			MACsSetting: "-hmac-sha1", MACsSetIn: "/etc/ssh/sshd_config",
@@ -61,7 +61,7 @@ func sshMachine() *hostreport.Report {
 				UserKeys: []opensshreport.UserKey{{User: "ann", File: "/home/ann/.ssh/authorized_keys", Lines: []int{1, 4}, Key: "RSA 1024 bits", Algorithm: "RSA", Bits: 1024},
 					{User: "bob", File: "/home/bob/.ssh/authorized_keys", Lines: []int{2}, Key: "Ed25519", Algorithm: "Ed25519"}},
 				Authorities: []opensshreport.AuthorizedAuthority{{User: "bob", File: "/home/bob/.ssh/authorized_keys", Line: 3, Key: "Ed25519", Algorithm: "Ed25519"}}}},
-		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.6",
+		{Path: "/usr/local/etc/ssh/sshd_config", Files: []string{"/usr/local/etc/ssh/sshd_config"}, Program: "/usr/local/sbin/sshd", Version: "10.6", Starts: opensshreport.StartsNo,
 			SignatureSettings: []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", ForSome: true}},
 			// Nobody can log in with a key, which leaves nothing to show; and
 			// nothing it allows goes in the CBOM.
@@ -91,7 +91,7 @@ func sshMachine() *hostreport.Report {
 // closedSSHMachine is a machine whose SSH settings could not be read.
 func closedSSHMachine() *hostreport.Report {
 	r := emptyHost()
-	r.SSHServers = []opensshreport.Server{{Path: "/etc/ssh/sshd_config", Program: "/usr/sbin/sshd", Version: "10.2", Unreadable: "/etc/ssh/sshd_config", HostKeysUnreadable: "/etc/ssh/sshd_config",
+	r.SSHServers = []opensshreport.Server{{Path: "/etc/ssh/sshd_config", Starts: opensshreport.StartsYes, Program: "/usr/sbin/sshd", Version: "10.2", Unreadable: "/etc/ssh/sshd_config", HostKeysUnreadable: "/etc/ssh/sshd_config",
 		HostKeyAlgorithmsSetting: "ssh-ed25519", HostKeyAlgorithmsSetIn: "/etc/ssh/sshd_config.d/1.conf", HostKeyAlgorithms: sshNames(sshreport.HostKeyAlgorithmPrimitives, "ssh-ed25519")}}
 	r.SSHClients = []opensshreport.Client{{Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "10.2", Unreadable: "/etc/ssh/ssh_config"}}
 	return r

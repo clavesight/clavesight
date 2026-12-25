@@ -463,7 +463,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	item.Answer = combine(counted...)
 
 	// What is in use first, listening before the rest; unused finds last.
-	rank := map[string]int{hostreport.UseListening: 0, hostreport.UseRunning: 1, hostreport.UseLinked: 2, "": 3, hostreport.UseNotSeen: 4}
+	rank := map[string]int{hostreport.UseListening: 0, hostreport.UseRunning: 1, hostreport.UseLinked: 2, hostreport.UseSetToStart: 2, "": 3, hostreport.UseNotSeen: 4, hostreport.UseSwitchedOff: 5}
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
@@ -473,7 +473,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	}
 	for _, part := range parts {
 		if proof[part.Protocol] {
-			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
+			item.CertificateLines = append(item.CertificateLines, certificateLine(record.Host.Running, part))
 		}
 	}
 	for _, part := range hostreport.GroupParts(parts) {
@@ -493,6 +493,8 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 				reason += " [in use: " + part.UsedBy() + "]"
 			case hostreport.UseLinked:
 				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy() + "]"
+			case hostreport.UseSetToStart, hostreport.UseSwitchedOff:
+				reason += " [" + record.Host.Running.IdleServer(part.Use) + "]"
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}
@@ -504,11 +506,13 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 
 // certificateLine is one machine certificate, or an SSH server's keys, as a line: what it is, the
 // answer for its key and chain, and the service using it.
-func certificateLine(part hostreport.PQPart) string {
+func certificateLine(running *hostreport.RunningPrograms, part hostreport.PQPart) string {
 	line := part.Title() + ": " + part.PostQuantum + " (" + part.Why + ")"
 	switch part.Use {
 	case hostreport.UseListening, hostreport.UseRunning:
 		line += " [used by " + part.UsedBy() + ", running]"
+	case hostreport.UseSetToStart, hostreport.UseSwitchedOff:
+		line += " [" + running.IdleServer(part.Use) + "]"
 	case hostreport.UseNotSeen:
 		line += " [named by " + part.UsedBy() + ", not running]"
 	default:

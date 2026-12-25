@@ -98,7 +98,7 @@ type PQPart struct {
 	InImages []AnswerInImage `json:"-"`
 
 	// Use says whether it was in use during the scan (UseListening,
-	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told).
+	// UseRunning, UseLinked, UseNotSeen, UseSetToStart, UseSwitchedOff, or "" if that cannot be told).
 	Use string `json:"use,omitempty"`
 
 	// Programs are all the programs that use it, and Ports and UDPPorts what

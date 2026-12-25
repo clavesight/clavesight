@@ -28,6 +28,7 @@ SSH
 
     /etc/ssh/sshd_config
       Program:            /usr/sbin/sshd (OpenSSH 10.2)
+      Starts:             with the machine, or when somebody connects
       KexAlgorithms:      not known: could not read /etc/ssh/sshd_config
       HostKeyAlgorithms:  ssh-ed25519
       Set in:             /etc/ssh/sshd_config.d/1.conf
