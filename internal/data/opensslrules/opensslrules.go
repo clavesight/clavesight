@@ -18,23 +18,37 @@ import (
 // take out a group listed before it, so that "DEFAULT:-X25519MLKEM768" has
 // none left.
 func AllowsMLKEM(list string) bool {
+	postQuantum, _ := groups(list)
+	return postQuantum
+}
+
+// OnlyMLKEM says whether a group list has ML-KEM groups, and no other.
+func OnlyMLKEM(list string) bool {
+	postQuantum, others := groups(list)
+	return postQuantum && !others
+}
+
+// groups says whether a group list leaves ML-KEM groups on, and whether it names others. A
+// name that is not known is one of the others, and so is one taken out again.
+func groups(list string) (postQuantum, others bool) {
 	on := map[string]bool{}
 	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return r == ':' || r == '/' || r == ' ' }) {
 		bare := strings.TrimLeft(name, "?*-")
 		remove := strings.Contains(name[:len(name)-len(bare)], "-")
 		bare = strings.ToLower(bare)
 		if bare == "auto" || bare == "default" {
-			bare = strings.ToLower(catalogue.HybridGroup)
+			bare, others = strings.ToLower(catalogue.HybridGroup), true // the library's list has both
 		}
 		switch {
 		case !catalogue.NamesKEM(bare):
+			others = true
 		case remove:
 			delete(on, bare)
 		default:
 			on[bare] = true
 		}
 	}
-	return len(on) > 0
+	return len(on) > 0, others
 }
 
 // SettingName gives the plain name of a TLS setting. OpenSSL takes capitals

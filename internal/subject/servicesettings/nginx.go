@@ -19,6 +19,16 @@ import (
 
 var nginx = service{
 	names: []string{servicereport.Nginx},
+	groups: func(s servicereport.Setting) string {
+		switch nginxWord(s.Name) {
+		case "ssl_conf_command":
+			return commandGroups(s.Value)
+		case "ssl_ecdh_curve":
+			return s.Value
+		}
+		return ""
+	},
+	onward: func(name string) string { return strings.TrimSuffix(name, nginxWord(name)) },
 	ciphers: func(s servicereport.Setting) string {
 		if nginxWord(s.Name) == "ssl_conf_command" {
 			return commandCiphers(s.Value)

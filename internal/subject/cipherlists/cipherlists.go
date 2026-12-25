@@ -57,6 +57,23 @@ func Suites(list string) []Suite {
 	return found
 }
 
+// NeedGroup says whether every suite that a list allows takes its key exchange from the
+// list of groups (ECDHE). It is false for a list that is not understood, or allows none.
+func NeedGroup(list string) bool {
+	allowed, known := opensslrules.CiphersAllowed(list, suiteNumber)
+	some := false
+	for _, suite := range allowed {
+		if suite.NeedsSharedSecret() {
+			continue
+		}
+		if !suite.NeedsGroup() {
+			return false
+		}
+		some = true
+	}
+	return known && some && !gnutlsrules.IsPriority(list)
+}
+
 // OfGnuTLS gives GnuTLS's suites, which have its old ones in every build. They have their
 // standard names, as GnuTLS's own are hardly seen elsewhere.
 func OfGnuTLS(allowed []gnutlsrules.Suite) []Suite {

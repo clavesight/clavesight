@@ -226,10 +226,10 @@ as root, Clavesight also reads them for the services that run in containers.
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
 the machine. The report names the file and line, and what to change.
 
-Every setting that is read has a row in the **Settings** table under **TLS**.
-The ones that count against the machine come first, with the reason and the
-fix. One that allows nothing
-else says "PQ only", and the rest "no effect seen". A
+Every setting read has a row in the **Settings** table under **TLS**.
+Those that count against the machine come first, with the reason and
+fix. One that leaves nothing classical, even in TLS 1.2,
+says "PQ only", and the rest "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not

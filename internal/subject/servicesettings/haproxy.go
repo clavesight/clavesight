@@ -15,6 +15,18 @@ import (
 
 var haproxy = service{
 	names: []string{servicereport.HAProxy},
+	groups: func(s servicereport.Setting) string {
+		if haproxyWord(s.Name) == "curves" {
+			return s.Value
+		}
+		return ""
+	},
+	onward: func(name string) string {
+		if strings.Contains(name, "server") {
+			return "server"
+		}
+		return ""
+	},
 	ciphers: func(s servicereport.Setting) string {
 		if haproxyWord(s.Name) == "ciphers" {
 			return s.Value

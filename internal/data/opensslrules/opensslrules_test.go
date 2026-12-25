@@ -51,3 +51,16 @@ func TestRestricts(t *testing.T) {
 		}
 	}
 }
+
+// Which lists have ML-KEM groups and no other.
+func TestOnlyMLKEM(t *testing.T) {
+	for list, want := range map[string]bool{
+		"X25519MLKEM768": true, "x25519mlkem768 SecP256r1MLKEM768": true, "*X25519MLKEM768/?SecP384r1MLKEM1024:MLKEM768": true,
+		"X25519MLKEM768:X25519": false, "X25519": false, "": false, "auto": false, "DEFAULT": false,
+		"X25519MLKEM768:-X25519MLKEM768": false, "X25519MLKEM768:$more": false,
+	} {
+		if OnlyMLKEM(list) != want {
+			t.Errorf("OnlyMLKEM(%q) is not %v", list, want)
+		}
+	}
+}

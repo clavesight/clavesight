@@ -23,6 +23,8 @@ func redisLike(name string) service {
 	return service{
 		ciphers: listIn("tls-ciphers"),
 		names:   []string{name},
+		groups:  groupsIn("tls-groups"),
+		oneSet:  true,
 		restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 			switch s.Name {
 			case "tls-groups":

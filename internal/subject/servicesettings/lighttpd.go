@@ -18,6 +18,12 @@ import (
 
 var lighttpd = service{
 	names: []string{servicereport.Lighttpd},
+	groups: func(s servicereport.Setting) string {
+		if s.Name == servicereport.LighttpdCommand {
+			return commandGroups(s.Value)
+		}
+		return ""
+	},
 	ciphers: func(s servicereport.Setting) string {
 		if s.Name == servicereport.LighttpdCommand {
 			return commandCiphers(s.Value)
