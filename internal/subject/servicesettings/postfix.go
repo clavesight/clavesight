@@ -8,7 +8,8 @@ package servicesettings
 //   - earlier releases take elliptic curves only, so naming ML-KEM does
 //     nothing;
 //   - from 3.6.17, 3.7.13, 3.8.8 and 3.9.2 both lists can be set empty, which
-//     leaves the choice to OpenSSL;
+//     leaves the choice to OpenSSL (tried 2026-12-25 with 3.8.22 and OpenSSL 3.5: ML-KEM
+//     then works, and with the first alone empty no elliptic curve does);
 //   - its own lists, for a setting that is not there, have ML-KEM in 3.11 and not
 //     in 3.10 (tried with 3.10.6 on Ubuntu and 3.11.7 on FreeBSD).
 //

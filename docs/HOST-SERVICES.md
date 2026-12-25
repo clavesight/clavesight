@@ -269,7 +269,7 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
 | stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
-In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty should also work.
+In Postfix from 3.6.17, 3.7.13, 3.8.8 and 3.9.2, both lists empty also work.
 
 ### Which settings count
 
