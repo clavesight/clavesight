@@ -99,7 +99,7 @@ func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsrepor
 	if groups.Any() {
 		line := subject.KeyExchangeLine(groups, order)
 		// "Only" needs a refusal of TLS 1.2, not silence.
-		if line.State == judgement.PQOnly && hasProblem(report, tlsreport.UnansweredTLS12) {
+		if line.State == judgement.PQOnly && (hasProblem(report, tlsreport.UnansweredTLS12) || hasProblem(report, tlsreport.UnansweredDTLS12)) {
 			return judgement.Line{State: judgement.Unknown, Reason: "accepts " + groups.List() + ", but did not say whether it accepts TLS 1.2"}
 		}
 		if line.State == judgement.PQOnly && hasProblem(report, tlsreport.UnansweredClassical) {

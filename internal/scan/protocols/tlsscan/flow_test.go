@@ -571,3 +571,56 @@ func TestSlowestTimeout(t *testing.T) {
 		t.Errorf("%d calls, timeout %v", calls, s.Timeout)
 	}
 }
+
+// TestLostOverDatagrams: over UDP, a server that refuses with alerts does not refuse
+// in silence, so an offer that gets no answer was probably lost, and is made four times.
+// If a version is still unanswered, the report says that it is not known.
+func TestLostOverDatagrams(t *testing.T) {
+	t.Parallel()
+	noCurve := func(o *clientOffer) bool { return offers12(o) && !slices.Contains(o.groups, 0x0018) }
+	var lostCurves atomic.Int32
+	curveTwice := func(o *clientOffer) bool { return noCurve(o) && lostCurves.Add(1) <= 2 }
+	var lost atomic.Int32
+	twice := func(o *clientOffer) bool { return offers13(o) && lost.Add(1) <= 2 }
+	for _, c := range []struct {
+		name   string
+		quiet  func(*clientOffer) bool // what is lost
+		silent bool                    // this server refuses in silence
+		want   string
+	}{
+		{"part of a list, once", curveTwice, false, ""}, // (an offer is made twice)
+		{"the end of a list", noCurve, false, ""},
+		{"the end of a list, but silence is a refusal", noCurve, true, ""},
+		{"a version", func(o *clientOffer) bool { return o.version == tlsreport.VersionTLS11 }, false, "no answer to the DTLS 1.0 offer"},
+		{"the newest version, once", twice, false, ""}, // (an offer is made twice)
+		{"the newest version", offers13, false, tlsreport.UnansweredPostQuantum + " (the DTLS 1.3 offer"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			server := oldServer(t)
+			server.versions = []uint16{tlsreport.VersionTLS12}
+			server.quiet = func(o *clientOffer) bool { return c.quiet(o) || c.silent && server.answer(o) == nil }
+			if c.name == "the newest version, once" {
+				server.versions = append(server.versions, tlsreport.VersionTLS13)
+				server.suites13, server.groups = []uint16{0x1301}, []uint16{tlsreport.GroupX25519}
+			}
+			server.change = func(s *Scanner) {
+				address := s.Address
+				s.Datagram, s.Timeout = true, 100*time.Millisecond
+				s.Dial = func() (net.Conn, error) { return net.Dial("tcp", address) }
+			}
+			report := server.scan(t)
+			ConvertToDTLS(report)
+			if curves := len(report.KeyExchange.LegacyECDHECurves); c.name == "part of a list, once" && curves != 2 {
+				t.Errorf("%d curves", curves)
+			}
+			if c.want == "" {
+				if len(report.Problems) != 0 || c.name == "the newest version, once" != (len(report.KeyExchange.TLS13Groups) == 1) {
+					t.Errorf("problems %q, groups %v", report.Problems, report.KeyExchange.TLS13Groups)
+				}
+			} else if !hasProblem(report, c.want) || !slices.Contains(report.Incomplete, coverage.NoAnswer) {
+				t.Errorf("problems %q, incomplete %v", report.Problems, report.Incomplete)
+			}
+		})
+	}
+}
