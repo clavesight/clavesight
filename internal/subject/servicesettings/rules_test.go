@@ -102,3 +102,65 @@ func TestUnknownService(t *testing.T) {
 		t.Error("a setting with no name is not something built in")
 	}
 }
+
+// What force_pqc and the lists of groups do to each other, each case as tried with 26.7.
+func TestMySQLForced(t *testing.T) {
+	const none, only = "no TLS at all", "refuses every TLS connection that is not post-quantum"
+	for name, test := range map[string]struct {
+		version, settings string            // "name value;name value"
+		want              map[string]string // the setting that rules it out, or whose row says something, and a part of what is said
+	}{
+		"on alone":                        {"26.7.0", "force_pqc ON", map[string]string{"force_pqc": only}},
+		"named alone":                     {"26.7.0", "force_pqc ", map[string]string{"force_pqc": only}},
+		"off":                             {"26.7.0", "force_pqc OFF;tls_kex X25519MLKEM768:X25519", nil},
+		"with post-quantum groups":        {"26.7.0", "force_pqc ON;tls_kex X25519MLKEM768:MLKEM768", map[string]string{"force_pqc": only}},
+		"with a classical one":            {"26.7.0", "force_pqc ON;tls_kex X25519MLKEM768:X25519", map[string]string{"force_pqc": "see `tls_kex`", "tls_kex": "(`X25519`) and `force_pqc` allows none"}},
+		"with classical ones alone":       {"26.7.0", "force_pqc ON;tls_kex secp256r1", map[string]string{"force_pqc": "see `tls_kex`", "tls_kex": none}},
+		"with no TLS 1.3":                 {"26.7.0", "force_pqc ON;tls_kex X25519MLKEM768:X25519;tls_version TLSv1.2", map[string]string{"force_pqc": "no effect, as `tls_version`", "tls_version": noTLS13}},
+		"the X Protocol's list":           {"26.7.0", "mysqlx_force_pqc ON;mysqlx_tls_kex X25519MLKEM768:X25519", map[string]string{"mysqlx_force_pqc": "see `mysqlx_tls_kex`", "mysqlx_tls_kex": "33060"}},
+		"the X Protocol, main port's":     {"26.7.0", "mysqlx_force_pqc ON;tls_kex X25519MLKEM768:X25519", map[string]string{"mysqlx_force_pqc": "`tls_kex` names a classical group"}},
+		"the X Protocol, both lists":      {"26.7.0", "mysqlx_force_pqc ON;tls_kex X25519MLKEM768:X25519;mysqlx_tls_kex X25519MLKEM768", map[string]string{"mysqlx_force_pqc": only}},
+		"the X Protocol does the same":    {"26.7.0", "force_pqc ON;mysqlx_tls_kex X25519MLKEM768:X25519", map[string]string{"force_pqc": only, "mysqlx_tls_kex": "`force_pqc` allows none"}},
+		"unless told not to":              {"26.7.0", "force_pqc ON;mysqlx_force_pqc OFF;mysqlx_tls_kex X25519MLKEM768:X25519", map[string]string{"force_pqc": "to the main port", "mysqlx_force_pqc": "whatever `force_pqc` says"}},
+		"administration":                  {"26.7.0", "admin_force_pqc ON;admin_tls_kex X25519MLKEM768:X25519", map[string]string{"admin_force_pqc": "see `admin_tls_kex`", "admin_tls_kex": "administration with no TLS"}},
+		"administration, no TLS 1.3":      {"26.7.0", "admin_force_pqc ON;admin_tls_version TLSv1.2", map[string]string{"admin_force_pqc": "no effect, as `admin_tls_version`", "admin_tls_version": noTLS13}},
+		"administration is on its own":    {"26.7.0", "force_pqc ON;admin_tls_kex X25519MLKEM768:X25519", map[string]string{"force_pqc": only}},
+		"a replica":                       {"26.7.0", "replication_force_pqc ON", map[string]string{"replication_force_pqc": "copies from"}},
+		"a replica's list":                {"26.7.0", "replication_force_pqc ON;replication_tls_kex X25519MLKEM768:X25519", map[string]string{"replication_force_pqc": "see `replication_tls_kex`", "replication_tls_kex": "keeps the replica from connecting"}},
+		"a name not known":                {"26.7.0", "tls_kex X25519MLKEM768:SecP256r1MLKEM768", map[string]string{"tls_kex": "does not know the name `SecP256r1MLKEM768`"}},
+		"in small letters":                {"26.10.0", "tls_kex X25519MLKEM768:x25519", map[string]string{"tls_kex": none}},
+		"perhaps known to a later one":    {"27.1.0", "tls_kex X25519MLKEM768:SecP256r1MLKEM768", nil},
+		"a release that could be a later": {"", "tls_kex X25519MLKEM768:SecP256r1MLKEM768", nil},
+	} {
+		report := &hostreport.Report{}
+		for i, words := range strings.Split(test.settings, ";") {
+			setting, value, _ := strings.Cut(words, " ")
+			report.ServiceSettings = append(report.ServiceSettings, servicereport.Setting{Service: servicereport.MySQL, Version: test.version,
+				File: "/etc/my.cnf", Line: i + 1, Name: setting, Value: value})
+		}
+		got := map[string]string{}
+		for _, r := range Restrictions(report) {
+			got[r.Setting.Name] = r.Why
+			if r.Fix == "" {
+				t.Errorf("%s: %s has no fix", name, r.Setting.Name)
+			}
+		}
+		for _, row := range (Subject{}).extraRows(report) {
+			if !strings.HasSuffix(row.Reason, "nothing seen that holds it back") {
+				for _, s := range report.ServiceSettings {
+					if Key(s) == row.Item {
+						got[s.Name] = row.Reason
+					}
+				}
+			}
+		}
+		if len(got) != len(test.want) {
+			t.Errorf("%s: got %q, want %q", name, got, test.want)
+		}
+		for setting, part := range test.want {
+			if !strings.Contains(got[setting], part) {
+				t.Errorf("%s: %s: got %q, want %q", name, setting, got[setting], part)
+			}
+		}
+	}
+}

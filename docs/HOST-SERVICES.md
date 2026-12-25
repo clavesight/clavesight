@@ -1,7 +1,7 @@
 # Host scan: services
 
 A machine's libraries show what its services **can** do. A service's own
-settings can still switch post-quantum key exchange off. This page explains how `clavesight host` finds that out, and helps you find the line in a settings file that holds a service back.
+settings can still switch post-quantum key exchange off. This page helps you find the line in a settings file that holds a service back.
 
 ## Contents
 
@@ -50,10 +50,6 @@ machine, from the machine itself. Run it as administrator: otherwise Linux does
 not name other users' programs, and those are tried only on well-known ports.
 
 ### Before you use it
-
-It is worth a moment's thought first:
-
-
 
 - **It makes many short connections** to each service. They appear in logs, and
   a tool such as fail2ban could block the machine for them.
@@ -203,7 +199,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command`; for the servers behind it, those after `proxy_`, `grpc_` or `uwsgi_` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
-| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex`; for a replication group `group_replication_tls_kex` and `group_replication_recovery_tls_version` |
+| MariaDB, MySQL | `tls_version`, `tls_kex`, `force_pqc`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex`; for a replication group `group_replication_tls_kex` and `group_replication_recovery_tls_version` |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
@@ -232,7 +228,8 @@ the machine. The report names the file and line, and what to change.
 
 Every setting that is read has a row in the **Settings** table under **TLS**.
 The ones that count against the machine come first, with the reason and the
-fix. The rest say "no effect seen". A
+fix. One that allows nothing
+else says "PQ only", and the rest "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
@@ -273,14 +270,14 @@ Without a setting, most servers use their library's own list. These differ:
 | stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
-`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. Postfix's
-manual says this; only 3.10.6 was tried.
+`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing (only 3.10.6
+tried).
 
 ### Which settings count
 
 - **nginx and Apache: several sites on one port share the key exchange groups of the
-  first (default) site.** A group list in any other site does nothing, whether it is
-  good or bad: set it in the default site or for all. nginx before 1.29.2 also takes
+  first (default) site.** A group list in any other site does nothing, good or
+  bad: set it in the default site or for all. nginx before 1.29.2 also takes
   `ssl_protocols` from the default site only.
 - **HAProxy ignores `no-tlsv13` beside `ssl-min-ver`, `ssl-max-ver` or `force-tlsv…`,**
   leaving TLS 1.3 on.
@@ -289,14 +286,16 @@ manual says this; only 3.10.6 was tried.
 - The report says "has no effect" for a setting that is not used.
 - A database open only to its own machine is listed but does not count: nobody can record
   that traffic.
-- PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
-  database's user.
+- PostgreSQL counts only with `ssl = on`. Reading its version needs root.
+- **A classical name in `tls_kex` beside MySQL's `force_pqc` leaves MySQL with no TLS at
+  all.** A name it does not know, such as `x25519` or `SecP256r1MLKEM768`, does the same.
+  `force_pqc` still lets unencrypted connections in: `require_secure_transport = ON`
+  stops them.
 - MySQL's second port, 33060 (the X Protocol), is open to every address unless
   `mysqlx_bind_address` limits it, **even if `bind_address` is `127.0.0.1`**. If you do not
   use that port, close it with `mysqlx = 0`.
-- MySQL keeps the settings made with the SQL command `SET PERSIST` in
-  `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
-  them too, with root. Use `RESET PERSIST tls_version`, then restart.
+- MySQL's settings made with the SQL command `SET PERSIST` win over `my.cnf`. Clavesight
+  reads them too, with root. Use `RESET PERSIST tls_version`, then restart.
 - Settings for the servers behind a proxy count unless all those servers are on this
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
@@ -326,7 +325,7 @@ FIPS mode. Versions and cipher suites are judged by your
   Elsewhere every setting counts, even an overridden one.
 - **Settings files are looked for in their usual places,** which include those of
   Docker's official images. A file elsewhere, named when a service starts, is missed,
-  except Traefik's. The connection check still shows what the service accepts.
+  except Traefik's.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON

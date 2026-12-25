@@ -37,16 +37,18 @@ import (
 	"unicode/utf8"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
-var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 4, sharesAnswer: 4}
+var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 5, sharesAnswer: 5, judgement.PQOnly: 4}
 
 // noEffect is the answer of a row that is not a part of the answer: a setting
-// read and found to hold nothing back (subject.ExtraRow). It sorts last, so
+// read and found to hold nothing back (subject.ExtraRow). One that allows post-quantum key
+// exchange only says "PQ only" instead. They sort last, so
 // the rows that do something come first.
 const noEffect = "no effect seen"
 
@@ -158,6 +160,9 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 			group := stackGroupOf(hostreport.PQPart{Protocol: hostreport.AnswerTLS, Kind: row.Kind})
 			key := subject.RowKey(row.Name, row.Path, row.Item)
 			answer, shown, verdict := noEffect, noEffect, classification(row.Path, key)
+			if row.Only {
+				answer, shown = judgement.PQOnly, judgement.PQOnly
+			}
 			if row.Ready != "" {
 				// The runtime's row has the verdict, and says it once.
 				answer, shown, verdict = sharesAnswer, answerText(row.Ready), ""
@@ -215,7 +220,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	mine := func(r softwareRow) bool { return (r.cells[1] == "SSH") == (section == subject.SectionSSH) }
 	written, any := 0, false
 	for group, title := range stackGroups {
-		table, readyCount, answered, shared := [][]string{}, 0, 0, 0
+		table, readyCount, answered, shared, only := [][]string{}, 0, 0, 0, 0
 		columns := names
 		for _, r := range sw.rows {
 			if r.group == group && mine(r) {
@@ -223,6 +228,8 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 				switch r.answer {
 				case sharesAnswer:
 					shared++
+				case judgement.PQOnly:
+					only++
 				case noEffect:
 				default:
 					answered++
@@ -258,7 +265,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
-		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered-shared, shared))
+		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered-shared-only, shared, only))
 		// What a table is about is said above it, before it is read.
 		switch group {
 		case runtimeGroup:
@@ -304,9 +311,12 @@ func addBeforeFix(reason, sentence string) string {
 // tableTitle is a table's heading with how many of its rows are ready, out
 // of those that have an answer, and how many more are only listed. A setting
 // is never ready: it holds post-quantum key exchange back or it does not, so
-// the Settings table counts those that do.
-func tableTitle(group int, title string, ready, answered, listed, shared int) string {
+// the Settings table counts those that do, and those that allow nothing else (only).
+func tableTitle(group int, title string, ready, answered, listed, shared, only int) string {
 	heading := tableTitleCounts(group, title, ready, answered, listed)
+	if only > 0 {
+		heading = strings.TrimSuffix(heading, ")") + fmt.Sprintf(", %d allowing post-quantum key exchange only)", only)
+	}
 	if shared == 0 {
 		return heading
 	}

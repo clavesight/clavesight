@@ -17,6 +17,9 @@ package servicesettings
 //
 // skip_networking closes all three.
 //
+// force_pqc and the three like it (26.7 on) allow nothing but post-quantum key exchange;
+// which is for which is in subject/servicesettings/mysql.go.
+//
 // replication_tls_kex (26.7 on) is for the connection that a replica makes to its source.
 //
 // Group replication, where several MySQLs hold the same data, has settings of its own: see
@@ -134,17 +137,23 @@ func readMySQL(root string) []servicereport.Setting {
 	shared := mainPort.away() || admin.away() && !adminOwn // the main port's settings, but for the X Protocol
 	addSet(shared || x.away(), "tls_version")
 	addSet(shared || x.away() && !xOwn, "tls_kex")
+	if !mariaDB {
+		addSet(shared || x.away(), "force_pqc") // for the X Protocol too
+	}
 	addSet(shared, "ssl_cipher", "tls_ciphersuites")
 	if xOwn {
 		addSet(x.away(), "mysqlx_tls_kex")
 	}
+	if x.open {
+		addSet(x.away(), "mysqlx_force_pqc")
+	}
 	if adminOwn {
-		addSet(admin.away(), "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites")
+		addSet(admin.away(), "admin_tls_version", "admin_tls_kex", "admin_force_pqc", "admin_ssl_cipher", "admin_tls_ciphersuites")
 	}
 	if !mariaDB {
 		// What it offers when it connects to another MySQL to copy its data, whatever
 		// tls_kex says (26.10). No port is opened for it, so none can be closed.
-		addSet(true, "replication_tls_kex")
+		addSet(true, "replication_tls_kex", "replication_force_pqc")
 	}
 	group := mysqlGroupOf(values, mariaDB, version)
 	if group.offers {
@@ -219,6 +228,7 @@ func mysqlVersion(root, folder string) string {
 // such as bind_address (tried with 8.4.13 and 26.7).
 var mysqlSavable = []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites", "mysqlx_bind_address", "mysqlx_tls_kex", "replication_tls_kex",
 	"admin_ssl_cert", "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites",
+	"force_pqc", "mysqlx_force_pqc", "admin_force_pqc", "replication_force_pqc",
 	// MySQL Shell sets up a group (an InnoDB Cluster) by saving these.
 	"group_replication_group_name", "group_replication_communication_stack", "group_replication_ssl_mode", "group_replication_recovery_use_ssl",
 	"group_replication_local_address", "group_replication_tls_kex", "group_replication_recovery_tls_version"}

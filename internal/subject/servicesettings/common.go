@@ -88,8 +88,7 @@ func versionsOn(value string, replaces bool) []string {
 	return on
 }
 
-// RabbitMQ's own image
-
+// IsOn says whether a switch is on, in the words that most programs take.
 func IsOn(value string) bool {
 	return slices.Contains([]string{"on", "true", "yes", "1"}, strings.ToLower(value))
 }

@@ -23,20 +23,22 @@ func hostText(t *testing.T, report *hostreport.Report) string {
 func TestTableTitles(t *testing.T) {
 	const libraries = 0
 	for _, c := range []struct {
-		group, ready, answered, listed, shared int
-		want                                   string
+		group, ready, answered, listed, shared, only int
+		want                                         string
 	}{
-		{libraries, 1, 2, 0, 0, "T (1 of 2 ready)"},
-		{libraries, 0, 0, 3, 0, "T (3 with no post-quantum effect seen)"},
-		{libraries, 1, 2, 3, 0, "T (1 of 2 ready, 3 more with no post-quantum effect seen)"},
-		{libraries, 0, 0, 0, 4, "T (4, answered by the Java they run on)"},
-		{libraries, 1, 2, 0, 4, "T (1 of 2 ready, 4 more, answered by the Java they run on)"},
-		{libraries, 0, 0, 3, 4, "T (3 with no post-quantum effect seen, 4 more, answered by the Java they run on)"},
-		{settingGroup, 0, 2, 0, 0, "T (2 holding back post-quantum key exchange)"},
-		{settingGroup, 0, 0, 3, 0, "T (3 with no effect seen)"},
-		{settingGroup, 0, 2, 3, 0, "T (2 holding back post-quantum key exchange, 3 with no effect seen)"},
+		{libraries, 1, 2, 0, 0, 0, "T (1 of 2 ready)"},
+		{libraries, 0, 0, 3, 0, 0, "T (3 with no post-quantum effect seen)"},
+		{libraries, 1, 2, 3, 0, 0, "T (1 of 2 ready, 3 more with no post-quantum effect seen)"},
+		{libraries, 0, 0, 0, 4, 0, "T (4, answered by the Java they run on)"},
+		{libraries, 1, 2, 0, 4, 0, "T (1 of 2 ready, 4 more, answered by the Java they run on)"},
+		{libraries, 0, 0, 3, 4, 0, "T (3 with no post-quantum effect seen, 4 more, answered by the Java they run on)"},
+		{settingGroup, 0, 2, 0, 0, 0, "T (2 holding back post-quantum key exchange)"},
+		{settingGroup, 0, 0, 3, 0, 0, "T (3 with no effect seen)"},
+		{settingGroup, 0, 2, 3, 0, 0, "T (2 holding back post-quantum key exchange, 3 with no effect seen)"},
+		{settingGroup, 0, 2, 3, 0, 1, "T (2 holding back post-quantum key exchange, 3 with no effect seen, 1 allowing post-quantum key exchange only)"},
+		{settingGroup, 0, 0, 0, 0, 1, "T (0 holding back post-quantum key exchange, 1 allowing post-quantum key exchange only)"},
 	} {
-		if got := tableTitle(c.group, "T", c.ready, c.answered, c.listed, c.shared); got != c.want {
+		if got := tableTitle(c.group, "T", c.ready, c.answered, c.listed, c.shared, c.only); got != c.want {
 			t.Errorf("got  %q\nwant %q", got, c.want)
 		}
 	}
