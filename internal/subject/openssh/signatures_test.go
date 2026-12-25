@@ -78,3 +78,33 @@ func TestPostQuantumKeys(t *testing.T) {
 		}
 	}
 }
+
+// As OpenSSH 10.2 did with each size: whether the key was offered, or let somebody in.
+func TestTooShort(t *testing.T) {
+	for _, test := range []struct {
+		setting, kind  string
+		bits           int
+		forSome        bool
+		login, hostKey bool
+	}{
+		{"3072", "RSA", 2048, false, true, true},
+		{"3072", "RSA", 3072, false, false, false},
+		{"3072", "Ed25519", 256, false, false, false},
+		{"3072", "ECDSA", 256, false, false, false},
+		{"0", "RSA", 1024, false, false, false},
+		{"512", "RSA", 1024, false, false, false},
+		{"512", "RSA", 768, false, true, true},
+		{"4096", "RSA", 2048, true, false, true}, // a block may allow it, but not for a host key
+		{"2k", "RSA", 1024, false, false, false}, // sshd does not start
+		{"", "RSA", 1024, true, false, false},
+		{"3072", "RSA", 0, false, false, false}, // the size is not known
+	} {
+		settings := []opensshreport.SignatureSetting{{Name: rsaSize, Setting: test.setting, ForSome: test.forSome}}
+		if login, hostKey := tooShort(settings, test.kind, test.bits, false), tooShort(settings, test.kind, test.bits, true); login != test.login || hostKey != test.hostKey {
+			t.Errorf("%+v: login %v, host key %v", test, login, hostKey)
+		}
+	}
+	if tooShort(nil, "RSA", 1024, true) {
+		t.Error("too short with no setting")
+	}
+}

@@ -62,7 +62,7 @@ says whether yours accepts them.
 | Setting | Changes the key exchange answer? |
 | --- | --- |
 | `KexAlgorithms` | yes |
-| `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `CASignatureAlgorithms` | no |
+| `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `CASignatureAlgorithms`, `HostbasedAcceptedAlgorithms`, `RequiredRSASize` | no |
 | `Ciphers`, `MACs` | no |
 
 They are read as `sshd` reads them: included files, the first value wins, and
@@ -93,15 +93,16 @@ Windows' services. It is left out where that is not known.
 
 ### Which kinds of key are accepted
 
-Three settings list the signature algorithms that OpenSSH accepts, and so the kinds of key:
+Four settings list the signature algorithms that OpenSSH accepts, and so the kinds of key:
 
 | Setting | Decides |
 | --- | --- |
 | `HostKeyAlgorithms` | which keys prove who a server is |
 | `PubkeyAcceptedAlgorithms` (`PubkeyAcceptedKeyTypes` before OpenSSH 8.5) | which keys people can log in with |
 | `CASignatureAlgorithms` | which certificate authorities' signatures count |
+| `HostbasedAcceptedAlgorithms` | which keys a whole machine can log in with, using its own host key |
 
-OpenSSH 10.6 accepts post-quantum keys in all three by default. A list written
+OpenSSH 10.6 accepts post-quantum keys in the first three by default. A list written
 for an older release leaves them out, and a person with such a key then cannot log in:
 
 ```text
@@ -112,6 +113,19 @@ Post-quantum keys:         left out by `PubkeyAcceptedAlgorithms`: add `ssh-mlds
 Login keys and authorities that a list leaves out are marked "not accepted". If a
 `Match` block sets a list for some connections, the report says so and marks
 none. The client's lists, in `ssh_config`, are read in the same way.
+
+The report shows the last one only if `HostbasedAuthentication` is on. It is off by default, and
+the list then has no effect.
+
+#### RSA keys that are too short
+
+`RequiredRSASize` sets the fewest bits an RSA key may have (OpenSSH 9.1 or later). Red
+Hat's crypto policy sets it to 2048, or 3072 in `FUTURE`. With `RequiredRSASize 3072`:
+
+- a server does not offer its own 2048-bit RSA host key, which the report marks "not offered"
+- nobody can log in with a 2048-bit RSA key, which the report marks "not accepted"
+
+The setting does not apply to the keys of certificate authorities. OpenSSH refuses keys under 1024 bits whatever it says.
 
 #### Servers that refuse every login key
 

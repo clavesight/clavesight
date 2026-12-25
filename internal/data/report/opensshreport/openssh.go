@@ -158,7 +158,7 @@ type Server struct {
 	AuthenticationMethodsSetIn   string `json:"authentication_methods_set_in,omitempty"`
 	AuthenticationMethodsForSome bool   `json:"authentication_methods_for_some"`
 
-	// SignatureSettings are the other lists of signature algorithms.
+	// SignatureSettings are the other lists of signature algorithms, and what goes with them.
 	SignatureSettings []SignatureSetting `json:"signature_settings"`
 
 	// HostKeys are the server's own keys, from the HostKey lines or, if
@@ -219,7 +219,10 @@ func MethodsTakeKeys(value string) bool {
 // SignatureSetting is a list of the signature algorithms that OpenSSH accepts, so
 // of the kinds of key: PubkeyAcceptedAlgorithms for logging in, or
 // CASignatureAlgorithms for a certificate authority's, or a client's
-// HostKeyAlgorithms for a server's. Those not set are left out.
+// HostKeyAlgorithms for a server's, or HostbasedAcceptedAlgorithms for a machine that
+// logs in with its own key. Two more have no algorithms: HostbasedAuthentication, which
+// is there with that list only if it is on, and RequiredRSASize, the fewest bits of an
+// RSA key. Those not set are left out.
 type SignatureSetting struct {
 	Name string `json:"name"`
 
@@ -274,7 +277,7 @@ type Client struct {
 	MACsSetIn      string                    `json:"macs_set_in,omitempty"`
 	MACs           []settingreport.Algorithm `json:"macs"`
 
-	// SignatureSettings are the lists of signature algorithms.
+	// SignatureSettings are the lists of signature algorithms, and what goes with them.
 	SignatureSettings []SignatureSetting `json:"signature_settings"`
 
 	// HostAuthorities are the "@cert-authority" lines of the machine's

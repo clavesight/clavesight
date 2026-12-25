@@ -1,9 +1,11 @@
 package openssh
 
-// Which signature algorithms OpenSSH accepts, so which kinds of key. Three
+// Which signature algorithms OpenSSH accepts, so which kinds of key. Four
 // settings say so: HostKeyAlgorithms for a server's own keys,
-// PubkeyAcceptedAlgorithms for the keys people log in with, and
-// CASignatureAlgorithms for a certificate authority's. key_readiness.go says what
+// PubkeyAcceptedAlgorithms for the keys people log in with,
+// CASignatureAlgorithms for a certificate authority's, and
+// HostbasedAcceptedAlgorithms for a machine that logs in with its own host key. A
+// fifth, RequiredRSASize, refuses RSA keys that are too short. key_readiness.go says what
 // they mean for a machine's answers.
 //
 // Tried 2026-12-25 with OpenSSH 10.4, 10.5 and 10.6 ("sshd -T", "ssh -G" and
@@ -11,6 +13,7 @@ package openssh
 // them out. A key is then refused, whatever authorized_keys says.
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -26,6 +29,8 @@ const (
 	hostKeyList   = "HostKeyAlgorithms"
 	pubkeyList    = "PubkeyAcceptedAlgorithms"
 	authorityList = "CASignatureAlgorithms"
+	hostbasedList = "HostbasedAcceptedAlgorithms" // there only if such logins are on
+	rsaSize       = "RequiredRSASize"
 )
 
 // ListAllows says whether a list of algorithms, as written in a setting, allows
@@ -117,6 +122,27 @@ func leavesOut(settings []opensshreport.SignatureSetting, name, version, kind, c
 // notAccepted is the reason added to a key's verdict where leavesOut is true.
 func notAccepted(name string) string { return "not accepted, because `" + name + "` leaves it out" }
 
+// smallestRSA is the fewest bits that OpenSSH takes, whatever the setting says.
+const smallestRSA = 1024
+
+// tooShort says whether RequiredRSASize refuses a key. It counts for host keys and login
+// keys, but not for a certificate authority's, and no block changes it for host keys, as
+// sshd loads those when it starts. (Tried 2026-12-25 with 10.2: sshd does not offer the
+// host key, and "refusing RSA key: Invalid key length" to somebody who logs in.)
+func tooShort(settings []opensshreport.SignatureSetting, kind string, bits int, hostKey bool) bool {
+	s, set := settingNamed(settings, rsaSize)
+	if !set || kind != "RSA" || bits <= 0 || s.ForSome && !hostKey {
+		return false
+	}
+	least, err := strconv.Atoi(s.Setting)
+	return err == nil && least >= 0 && bits < max(least, smallestRSA)
+}
+
+// tooShortReason is the reason added to such a key's verdict: "not offered" or "not accepted".
+func tooShortReason(what string) string {
+	return what + ", because it is shorter than `" + rsaSize + "` allows"
+}
+
 // signatureLists are the settings that OpenSSH's clients and servers have.
 var signatureLists = []string{hostKeyList, pubkeyList, authorityList}
 
@@ -199,7 +225,7 @@ func ownSignatures(settings []opensshreport.SignatureSetting) []opensshreport.Si
 }
 
 // signatureKinds says what the algorithms of each setting are for.
-var signatureKinds = map[string]string{hostKeyList: "host key", pubkeyList: "login key", authorityList: "certificate authority"}
+var signatureKinds = map[string]string{hostKeyList: "host key", pubkeyList: "login key", authorityList: "certificate authority", hostbasedList: "host-based login"}
 
 // judgeSignatures classifies the algorithms the settings allow. who is "SSH
 // server" or "SSH client".

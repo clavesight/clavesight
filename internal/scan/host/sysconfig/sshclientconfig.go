@@ -199,8 +199,6 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 			}
 		case "hostkeyalgorithms":
 			c.setSignature(hostKeyList, SSHList{Value: value, File: path}, block)
-		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes", "casignaturealgorithms":
-			c.setSignature(signatureSetting(keyword), SSHList{Value: value, File: path}, block)
 		case "include":
 			if depth < maxIncludes {
 				for _, pattern := range SSHWords(value) {
@@ -211,6 +209,10 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 					}
 					c.include(files, pattern, block, depth)
 				}
+			}
+		default:
+			if name := signatureSetting(keyword); name != "" {
+				c.setSignature(name, SSHList{Value: value, File: path}, block)
 			}
 		}
 	}
@@ -228,7 +230,7 @@ func (c *SSHClientConfig) setSignature(name string, list SSHList, block sshBlock
 	case list.Value == "":
 	case !block.everyone:
 		if (*in)[name].Value == "" {
-			in.setForSome(name)
+			in.setInBlock(name, list.Value)
 		}
 	case c.Unreadable == "": // or else a file before it may have set this first
 		in.set(name, list)

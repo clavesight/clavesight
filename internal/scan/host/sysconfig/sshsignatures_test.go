@@ -26,6 +26,11 @@ func TestServerSignatures(t *testing.T) {
 			SSHSignatures{CASignature: {ForSome: true}}},
 		"a block ends with its file": {"Include more.conf\nCASignatureAlgorithms ssh-ed25519\n",
 			SSHSignatures{PubkeyAccepted: {ForSome: true}, CASignature: {Value: "ssh-ed25519", File: main}}},
+		"the size of RSA keys": {"RequiredRSASize 3072\nRSAMinSize 4096\nMatch User al\n RequiredRSASize 2048\n",
+			SSHSignatures{RequiredRSASize: {Value: "3072", File: main, ForSome: true}}},
+		"a machine's key": {"HostbasedAuthentication yes\nHostbasedAcceptedKeyTypes a\nHostbasedAcceptedAlgorithms b\n",
+			SSHSignatures{HostbasedAuthentication: {Value: "yes", File: main}, HostbasedAccepted: {Value: "a", File: main}}},
+		"a machine's key, off for some": {"Match User al\n HostbasedAuthentication no\n", nil},
 		"after a part not read": {"PubkeyAcceptedAlgorithms ssh-ed25519\nInclude folder\nCASignatureAlgorithms ssh-ed25519\n",
 			SSHSignatures{PubkeyAccepted: {Value: "ssh-ed25519", File: main}}},
 	} {
@@ -61,7 +66,9 @@ func TestClientSignatures(t *testing.T) {
 			SSHSignatures{hostKeyList: {Value: "b", File: main, ForSome: true}}},
 		"final for some gives way": {"Match final host old\n HostKeyAlgorithms a\nHost *\n HostKeyAlgorithms b\n",
 			SSHSignatures{hostKeyList: {Value: "b", File: main}}},
-		"empty":                 {"HostKeyAlgorithms\n", nil},
+		"empty": {"HostKeyAlgorithms\n", nil},
+		"the others": {"HostbasedKeyTypes a\nRequiredRSASize 3072\nHost old\n HostbasedAuthentication yes\n RequiredRSASize 1024\nHost new\n HostbasedAuthentication no\n",
+			SSHSignatures{HostbasedAccepted: {Value: "a", File: main}, RequiredRSASize: {Value: "3072", File: main}, HostbasedAuthentication: {ForSome: true}}},
 		"after a part not read": {"Include folder\nHostKeyAlgorithms a\n", nil},
 	} {
 		root := t.TempDir()
@@ -69,6 +76,17 @@ func TestClientSignatures(t *testing.T) {
 		write(t, root, "/etc/ssh/folder/file", "")
 		if got := ReadSSHClientConfig(root, main).Signatures; !reflect.DeepEqual(got, test.want) {
 			t.Errorf("%s: got %+v, want %+v", name, got, test.want)
+		}
+	}
+}
+
+func TestHostbasedOn(t *testing.T) {
+	for _, test := range []struct {
+		set  SSHList
+		want bool
+	}{{SSHList{}, false}, {SSHList{Value: "no"}, false}, {SSHList{Value: "Yes"}, true}, {SSHList{ForSome: true}, true}, {SSHList{Value: "no", ForSome: true}, true}} {
+		if got := (SSHSignatures{HostbasedAuthentication: test.set}).HostbasedOn(); got != test.want {
+			t.Errorf("%+v: %v", test.set, got)
 		}
 	}
 }

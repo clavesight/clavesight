@@ -389,8 +389,11 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, readiness *ho
 				continue
 			}
 			verdict := d.VerdictCell(v.Of(opensshreport.PartSSHDHostKey, key.Path))
-			if key.NotOffered {
+			switch {
+			case key.NotOffered:
 				verdict = addToVerdict(verdict, "not offered, because `HostKeyAlgorithms` leaves it out")
+			case tooShort(server.SignatureSettings, key.Kind, int(key.Bits), true):
+				verdict = addToVerdict(verdict, tooShortReason("not offered"))
 			}
 			rows = append(rows, []string{key.Path, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve), verdict, key.SHA256Fingerprint})
 		}
@@ -539,8 +542,11 @@ func authorizedKindRows(d subject.Drawing, server opensshreport.Server, v *judge
 			count = strconv.Itoa(users[kind.Key])
 		}
 		verdict := d.VerdictCell(v.Of(opensshreport.PartAuthorizedKind, kind.Key))
-		if leavesOut(server.SignatureSettings, pubkeyList, server.Version, kind.Algorithm, kind.Curve) {
+		switch {
+		case leavesOut(server.SignatureSettings, pubkeyList, server.Version, kind.Algorithm, kind.Curve):
 			verdict = addToVerdict(verdict, notAccepted(pubkeyList))
+		case tooShort(server.SignatureSettings, kind.Algorithm, int(kind.Bits), false):
+			verdict = addToVerdict(verdict, tooShortReason("not accepted"))
 		}
 		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, verdict})
 	}

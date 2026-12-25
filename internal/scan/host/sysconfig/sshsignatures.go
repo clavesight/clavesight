@@ -3,11 +3,13 @@ package sysconfig
 // The OpenSSH settings that say which signature algorithms are accepted, so
 // which kinds of key: for logging in, for a server to prove itself, and for a
 // certificate authority. sshd_config and ssh_config are read for them in the
-// same way.
+// same way, and for two more settings that decide about keys: RequiredRSASize and
+// HostbasedAuthentication.
 
 import "strings"
 
-// SSHList is a setting that holds a list of algorithms.
+// SSHList is a setting that holds a list of algorithms (or a number or "yes", for the
+// two others).
 type SSHList struct {
 	// Value is as written for every connection, and File where it is; both
 	// are "" if there is none.
@@ -26,6 +28,14 @@ const (
 	PubkeyAccepted = "PubkeyAcceptedAlgorithms"
 	CASignature    = "CASignatureAlgorithms"
 	hostKeyList    = "HostKeyAlgorithms"
+
+	// HostbasedAccepted is the list for logging in with a machine's host key, which
+	// has an effect only with HostbasedAuthentication on. It is off by default.
+	HostbasedAccepted       = "HostbasedAcceptedAlgorithms"
+	HostbasedAuthentication = "HostbasedAuthentication"
+
+	// RequiredRSASize is the fewest bits an RSA key may have, from OpenSSH 9.1.
+	RequiredRSASize = "RequiredRSASize"
 )
 
 // signatureSetting gives the name of the setting that a keyword in small
@@ -37,6 +47,12 @@ func signatureSetting(keyword string) string {
 		return PubkeyAccepted
 	case "casignaturealgorithms":
 		return CASignature
+	case "hostbasedacceptedalgorithms", "hostbasedacceptedkeytypes", "hostbasedkeytypes": // the last is a client's
+		return HostbasedAccepted
+	case "hostbasedauthentication":
+		return HostbasedAuthentication
+	case "requiredrsasize", "rsaminsize": // the second is Red Hat's, from before OpenSSH had it
+		return RequiredRSASize
 	}
 	return ""
 }
@@ -58,7 +74,20 @@ func (s *SSHSignatures) Replace(name, value, file string) {
 	s.put(name, list)
 }
 
-// setForSome records that a block sets it for some connections.
+// HostbasedOn says whether HostbasedAuthentication is on, for some connections at least.
+func (s SSHSignatures) HostbasedOn() bool {
+	set := s[HostbasedAuthentication]
+	return set.ForSome || strings.EqualFold(set.Value, "yes")
+}
+
+// setInBlock records that a block sets it to this value for some connections. Switching
+// off what is off by default changes nothing.
+func (s *SSHSignatures) setInBlock(name, value string) {
+	if value != "" && !(name == HostbasedAuthentication && strings.EqualFold(value, "no")) {
+		s.setForSome(name)
+	}
+}
+
 func (s *SSHSignatures) setForSome(name string) {
 	list := (*s)[name]
 	list.ForSome = true
@@ -76,7 +105,7 @@ func (s *SSHSignatures) put(name string, list SSHList) {
 // there wins over the value for every connection (tried with OpenSSH 10.6's
 // "sshd -T -C").
 func (s *SSHSignatures) afterMatch(keyword, value string) {
-	if name := signatureSetting(strings.ToLower(keyword)); name != "" && value != "" {
-		s.setForSome(name)
+	if name := signatureSetting(strings.ToLower(keyword)); name != "" {
+		s.setInBlock(name, value)
 	}
 }

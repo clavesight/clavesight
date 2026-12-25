@@ -5143,10 +5143,10 @@
       "type": "object"
     },
     "opensshreport.SignatureSetting": {
-      "description": "A list of the signature algorithms, so of the kinds of key, that OpenSSH accepts.",
+      "description": "A setting that says which keys OpenSSH accepts, most often a list of signature algorithms.",
       "properties": {
         "algorithms": {
-          "description": "The algorithms the setting allows or adds.",
+          "description": "The algorithms the setting allows or adds; empty for one that is not a list.",
           "items": {
             "$ref": "#/$defs/settingreport.Algorithm"
           },
@@ -5157,7 +5157,7 @@
           "type": "boolean"
         },
         "name": {
-          "description": "The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in) or CASignatureAlgorithms (for certificate authorities).",
+          "description": "The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in), CASignatureAlgorithms (for certificate authorities), HostbasedAcceptedAlgorithms (for machines that log in with their host key), HostbasedAuthentication (there only if it is on) or RequiredRSASize (the fewest bits of an RSA key).",
           "type": "string"
         },
         "set_in": {

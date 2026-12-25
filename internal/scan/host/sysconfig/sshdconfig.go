@@ -56,7 +56,7 @@ type SSHDConfig struct {
 	MACs        string
 	MACsFile    string
 
-	// Signatures are the other lists of signature algorithms.
+	// Signatures are the other lists of signature algorithms, and what goes with them.
 	Signatures SSHSignatures
 
 	// PubkeyAuthentication is whether people may log in with keys, as written
@@ -165,10 +165,6 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		switch strings.ToLower(keyword) {
 		case "match":
 			matched = true
-		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes", "casignaturealgorithms":
-			if c.Unreadable == "" {
-				c.Signatures.set(signatureSetting(strings.ToLower(keyword)), SSHList{Value: value, File: path})
-			}
 		// The second is a name from before OpenSSH had more kinds of key than DSA.
 		// Releases still take it (tried with 10.2, 2026-12-25).
 		case "pubkeyauthentication", "dsaauthentication":
@@ -229,6 +225,10 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 				for _, pattern := range SSHWords(value) {
 					c.include(files, pattern, depth)
 				}
+			}
+		default:
+			if name := signatureSetting(strings.ToLower(keyword)); name != "" && c.Unreadable == "" {
+				c.Signatures.set(name, SSHList{Value: value, File: path})
 			}
 		}
 	}

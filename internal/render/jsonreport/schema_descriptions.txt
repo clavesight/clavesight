@@ -784,11 +784,11 @@ overrides: KexAlgorithms settings for particular hosts or conditions.
 user_includes: Include lines naming users' own files, which are not read.
 unreadable: A file that could not be read, so the setting is not known.
 
-== opensshreport.SignatureSetting: A list of the signature algorithms, so of the kinds of key, that OpenSSH accepts.
-name: The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in) or CASignatureAlgorithms (for certificate authorities).
+== opensshreport.SignatureSetting: A setting that says which keys OpenSSH accepts, most often a list of signature algorithms.
+name: The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in), CASignatureAlgorithms (for certificate authorities), HostbasedAcceptedAlgorithms (for machines that log in with their host key), HostbasedAuthentication (there only if it is on) or RequiredRSASize (the fewest bits of an RSA key).
 setting: The setting as written, for every connection; absent if it is set only for some.
 set_in: The file it is set in.
-algorithms: The algorithms the setting allows or adds.
+algorithms: The algorithms the setting allows or adds; empty for one that is not a list.
 for_some_connections: Whether a Host or Match block sets it for some connections.
 
 == opensshreport.ClientOverride: An SSH client setting for particular hosts.
