@@ -158,6 +158,8 @@ func collectServers(report *hostreport.Report, root string) {
 		if config.HostKeysUnreadable == "" { // a file not read could say something else
 			server.PubkeyAuthentication, server.PubkeyAuthenticationSetIn = config.PubkeyAuthentication, config.PubkeyAuthenticationFile
 			server.PubkeyAuthenticationForSome = config.PubkeyAuthenticationForSome
+			server.AuthenticationMethods, server.AuthenticationMethodsSetIn = config.AuthenticationMethods, config.AuthenticationMethodsFile
+			server.AuthenticationMethodsForSome = config.AuthenticationMethodsForSome
 		}
 		server.SignatureSettings = signatureSettings(config.Signatures)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)

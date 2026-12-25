@@ -143,19 +143,26 @@ func serverSignatureSettings(server opensshreport.Server) []opensshreport.Signat
 	return append([]opensshreport.SignatureSetting{{Name: hostKeyList, Setting: server.HostKeyAlgorithmsSetting}}, server.SignatureSettings...)
 }
 
-// loginKeyRows are the rows that say whether people may log in with keys, if the
-// settings do.
+// loginKeyRows are the rows of the settings that say whether people may log in with
+// keys, those that are there.
 func loginKeyRows(server opensshreport.Server) [][]string {
-	text := server.PubkeyAuthentication
-	switch {
-	case text == "":
-		return nil
-	case server.RefusesLoginKeys():
-		text += " (nobody can log in with a key)"
-	case strings.EqualFold(text, "no"):
-		text += " (a `Match` block may allow it for some connections)"
+	rows := [][]string{}
+	add := func(name, value, setIn string, refuses, forSome bool) {
+		switch {
+		case value == "":
+			return
+		case refuses && forSome:
+			value += " (a `Match` block may allow keys for some connections)"
+		case refuses:
+			value += " (nobody can log in with a key)"
+		}
+		rows = append(rows, []string{name + ":", value}, []string{"Set in:", setIn})
 	}
-	return [][]string{{"PubkeyAuthentication:", text}, {"Set in:", server.PubkeyAuthenticationSetIn}}
+	add("PubkeyAuthentication", server.PubkeyAuthentication, server.PubkeyAuthenticationSetIn,
+		strings.EqualFold(server.PubkeyAuthentication, "no"), server.PubkeyAuthenticationForSome)
+	add("AuthenticationMethods", server.AuthenticationMethods, server.AuthenticationMethodsSetIn,
+		!opensshreport.MethodsTakeKeys(server.AuthenticationMethods), server.AuthenticationMethodsForSome)
+	return rows
 }
 
 // signatureRows are the settings' rows in the report. blocks are what OpenSSH

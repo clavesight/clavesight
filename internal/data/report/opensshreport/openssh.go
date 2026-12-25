@@ -151,6 +151,13 @@ type Server struct {
 	PubkeyAuthenticationSetIn   string `json:"pubkey_authentication_set_in,omitempty"`
 	PubkeyAuthenticationForSome bool   `json:"pubkey_authentication_for_some"`
 
+	// AuthenticationMethods is how people must prove who they are, as written, with
+	// the same three facts. ForSome says that a Match block has a list that a login
+	// key can be part of, or may.
+	AuthenticationMethods        string `json:"authentication_methods,omitempty"`
+	AuthenticationMethodsSetIn   string `json:"authentication_methods_set_in,omitempty"`
+	AuthenticationMethodsForSome bool   `json:"authentication_methods_for_some"`
+
 	// SignatureSettings are the other lists of signature algorithms.
 	SignatureSettings []SignatureSetting `json:"signature_settings"`
 
@@ -182,10 +189,31 @@ const (
 	StartsNo  = "no"
 )
 
-// RefusesLoginKeys says that nobody can log in to the server with a key. False if
-// that is not certain.
-func (s Server) RefusesLoginKeys() bool {
-	return strings.EqualFold(s.PubkeyAuthentication, "no") && !s.PubkeyAuthenticationForSome
+// LoginKeysRefusedBy names the settings that let nobody log in to the server with a
+// key ("`A` and `B`"), "" if there is none or that is not certain. Each is enough by
+// itself.
+func (s Server) LoginKeysRefusedBy() string {
+	settings := []string{}
+	if strings.EqualFold(s.PubkeyAuthentication, "no") && !s.PubkeyAuthenticationForSome {
+		settings = append(settings, "`PubkeyAuthentication`")
+	}
+	if s.AuthenticationMethods != "" && !MethodsTakeKeys(s.AuthenticationMethods) && !s.AuthenticationMethodsForSome {
+		settings = append(settings, "`AuthenticationMethods`")
+	}
+	return strings.Join(settings, " and ")
+}
+
+// MethodsTakeKeys says whether a value of AuthenticationMethods has a login key in it.
+// The value is one or more lists ("publickey,password password"): a person must do
+// everything in one of them. A method can have a part after a colon.
+func MethodsTakeKeys(value string) bool {
+	for _, method := range strings.FieldsFunc(value, func(r rune) bool { return strings.ContainsRune(" \t,\"", r) }) {
+		method, _, _ = strings.Cut(method, ":")
+		if strings.EqualFold(method, "publickey") || strings.EqualFold(method, "any") {
+			return true
+		}
+	}
+	return false
 }
 
 // SignatureSetting is a list of the signature algorithms that OpenSSH accepts, so
