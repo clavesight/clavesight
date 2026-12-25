@@ -109,7 +109,7 @@ func readBanner(reader *bufio.Reader) (string, error) {
 		}
 		line := strings.TrimRight(string(raw), "\r\n")
 		if sshreport.Refused(line) {
-			return "", fmt.Errorf("the server refused the connection (%q). %s", line, sshreport.RefusalAdvice)
+			return "", fmt.Errorf(sshreport.RefusedProblem+" (%q). %s", line, sshreport.RefusalAdvice)
 		}
 		if strings.HasPrefix(line, "SSH-") {
 			if len(raw) > maxBannerLine {

@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"io"
 	"net"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,9 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 )
 
 // limitingServer hangs up without a word on the connections "refuse" picks, by
@@ -107,5 +111,29 @@ func TestHangingUpOnEverything(t *testing.T) {
 	_, _, words := scanLocal(limitingServer(t, nil, func(int, time.Duration) bool { return true }))
 	if !strings.Contains(words, "scan it again in a few minutes") || strings.Contains(words, "slowed down") {
 		t.Error(words)
+	}
+}
+
+// A firewall that starts dropping connections: the scan stops after two timeouts,
+// and does not wait for one at every offer. The answer is not "no".
+func TestCutOffBySilence(t *testing.T) {
+	t.Parallel()
+	address := limitingServer(t, testServerConfig(t), func(int, time.Duration) bool { return false })
+	for _, after := range []int{1, 6, 12} {
+		made, silent := 0, 0
+		s := &Scanner{Host: "localhost", Timeout: 2 * time.Second, Dial: func() (net.Conn, error) {
+			if made++; made <= after {
+				return net.Dial("tcp", address)
+			}
+			silent++
+			return nil, &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}
+		}}
+		report := s.Scan()
+		if silent != 2 || !hasProblem(report, "SCAN STOPPED EARLY") || !slices.Contains(report.Incomplete, coverage.Blocked) {
+			t.Errorf("after %d: %d timeouts, problems %q, incomplete %v", after, silent, report.Problems, report.Incomplete)
+		}
+		if got := tlsanswer.Answer(judgement.Trust{}, report); got.Answer == hostreport.ReadyNo {
+			t.Errorf("after %d: %+v", after, got)
+		}
 	}
 }

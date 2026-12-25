@@ -103,6 +103,9 @@ func tlsNotRead(report *netreport.Server) string {
 // "No PQ".
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
+		if slices.ContainsFunc(report.VNC.Problems, func(problem string) bool { return strings.HasPrefix(problem, vncreport.RefusedProblem) }) {
+			return judgement.UnknownSummary("the server refused the connection")
+		}
 		return judgement.UnknownSummary("no security types were read")
 	}
 	if why := tlsNotRead(report); why != "" {

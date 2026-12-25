@@ -78,6 +78,11 @@ type Scanner struct {
 	// heard is set once anything came back.
 	heard bool
 
+	// answered is set once the server gave a proper answer to an offer, and cutOff
+	// once it had gone silent after that (see send).
+	answered bool
+	cutOff   bool
+
 	// lost is set by acceptsAsGiven when an offer got no answer.
 	lost bool
 
@@ -91,6 +96,10 @@ type Scanner struct {
 // made. Each costs the whole timeout, and there is one for every algorithm
 // refused, so a server that drops them would take minutes to scan.
 const addedLostLimit = 2
+
+// errCutOff means that the server answered at first and then nothing any more.
+var errCutOff = errors.New("the server stopped answering, even what it had answered before. " +
+	"It, or a firewall in front of it, may be ignoring this address for asking too often: scan it again in a few minutes")
 
 // errNoAnswer means the server did not answer at all.
 var errNoAnswer = errors.New("no answer")
@@ -128,7 +137,9 @@ func (s *Scanner) Scan() *ikereport.Report {
 	s.scanIKEv2(report)
 
 	// Step 7: IKEv1.
-	if description, enabled := s.checkIKEv1(); description != "" {
+	if s.cutOff {
+		report.IKEv1 = "not checked, as the server stopped answering"
+	} else if description, enabled := s.checkIKEv1(); description != "" {
 		report.IKEv1 = description
 		report.IKEv1Detected = enabled
 	}
@@ -164,13 +175,17 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 2: key exchange groups, one at a time.
 	supportedGroups := []uint16{}
 	unanswered := []string{} // the ML-KEM exchanges whose offer got no answer
+	lostGroups := 0          // the offers of any group that got none
 	for _, group := range ikereport.FirstExchanges() {
 		s.lost = false
 		if s.accepts(allProposals([]uint16{group.ID}, nil), []uint16{group.ID}) {
 			report.KeyExchange = append(report.KeyExchange, ikereport.Describe(group))
 			supportedGroups = append(supportedGroups, group.ID)
-		} else if s.lost && catalogue.HasKEM(group.Primitives) {
-			unanswered = append(unanswered, group.Name)
+		} else if s.lost {
+			lostGroups++
+			if catalogue.HasKEM(group.Primitives) {
+				unanswered = append(unanswered, group.Name)
+			}
 		}
 	}
 	if len(supportedGroups) == 0 {
@@ -183,7 +198,20 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 			return
 		}
 		s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
-		s.addProblem("the server accepted none of the key exchange groups tested, so its other algorithms could not be tested")
+		if lostGroups > 0 {
+			// ML-KEM is mostly used after a first exchange (step 4), which needs a
+			// group to start from. One of those lost may have been it, so nothing is
+			// known of any ML-KEM, whatever was said about it as a first exchange.
+			for _, pq := range ikereport.PostQuantumKeyExchanges {
+				if !slices.Contains(unanswered, pq.Name) {
+					unanswered = append(unanswered, pq.Name)
+				}
+			}
+			s.addUnanswered(unanswered)
+		}
+		if !s.cutOff { // which has been said, and explains it better
+			s.addProblem("the server accepted none of the key exchange groups tested, so its other algorithms could not be tested")
+		}
 		return
 	}
 
@@ -253,7 +281,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	}
 	if len(unanswered) > 0 {
 		// Without this, silence would look like "no" (see Readiness).
-		s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(unanswered, ", ") + "), so they may or may not be supported")
+		s.addUnanswered(unanswered)
 	}
 	if !report.AcceptsMLKEM() && len(unanswered) == 0 {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
@@ -272,6 +300,11 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 6: one real offer, to see the server's own choice and the
 	// features it announces.
 	s.realOffer(report, supportedGroups)
+}
+
+// addUnanswered notes the post-quantum exchanges whose offers got no answer.
+func (s *Scanner) addUnanswered(names []string) {
+	s.addProblem(ikereport.UnansweredPostQuantum + " (" + strings.Join(names, ", ") + "), so they may or may not be supported")
 }
 
 // classicalFirst splits the accepted first exchanges, keeping their order,
@@ -352,7 +385,9 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 		}
 		if err != nil {
 			s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
-			s.addProblem("the full offer got no answer: " + err.Error())
+			if !s.cutOff { // which has been said
+				s.addProblem("the full offer got no answer: " + err.Error())
+			}
 			return
 		}
 		if answer.Chosen != nil {
@@ -676,11 +711,44 @@ func (s *Scanner) acceptsAsGiven(proposals []proposal, offeredGroups []uint16) b
 	return false
 }
 
-// send sends one IKE_SA_INIT request and returns the parsed answer. If the
+// send makes an offer and returns the answer. When a server that has answered says
+// nothing, it can be refusing the offer in that way, or a packet can be lost, or it
+// may have stopped answering us at all, as strongSwan does for a while after several
+// scans. To tell, it is asked again what every scan starts with. If that gets no
+// answer either, the scan stops: each further offer would wait the whole timeout, and
+// there are dozens.
+func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeResponse, error) {
+	if s.cutOff {
+		return nil, errCutOff
+	}
+	response, err := s.ask(proposals, key)
+	if err == nil {
+		s.answered = true
+		return response, nil
+	}
+	if s.answered && unheard(err) {
+		if _, err := s.ask(allProposals(allGroupIDs(), nil), groupForKey(nil)); unheard(err) {
+			s.cutOff = true
+			s.incomplete = coverage.Add(s.incomplete, coverage.Blocked)
+			s.addProblem("SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: " + errCutOff.Error())
+			return nil, errCutOff
+		}
+	}
+	return nil, err
+}
+
+// unheard says whether an error is that nothing came back: silence, or word from the
+// network that nobody listens there now.
+func unheard(err error) bool {
+	var network net.Error
+	return errors.Is(err, errNoAnswer) || errors.As(err, &network)
+}
+
+// ask sends one IKE_SA_INIT request and returns the parsed answer. If the
 // server asks for a cookie, it sends the request again with the cookie and
 // everything else, the nonce included, unchanged (RFC 7296, section 2.6).
 // Libreswan makes its cookies from the nonce, and asks for ever if it changes.
-func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeResponse, error) {
+func (s *Scanner) ask(proposals []proposal, key keyExchangeChoice) (*ikeResponse, error) {
 	request := ikeRequest{
 		InitiatorSPI:     newSPI(),
 		Proposals:        proposals,

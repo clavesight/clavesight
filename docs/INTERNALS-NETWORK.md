@@ -71,6 +71,9 @@ thorough scan.
 - **Certificates** are checked against the system's trusted roots, with the
   name checked separately so the root is known even when the name does not
   match.
+- **Cut off:** when connections could be made and then no longer can, Clavesight tries
+  again: once after a timeout, twice after a refusal. Then it stops, as each
+  further offer would wait for nothing and could prolong a block.
 - **Site names:** a server that refuses every handshake is tried once more without
   the site name, and the report says if that was what it needed. Some servers, such as
   Caddy, choose the key exchange and only then refuse the name. Their key
@@ -108,6 +111,10 @@ offer of the groups without it shows whether it is required: only an
 explicit refusal counts, so a lost reply never makes a server look
 better than it is. In the same way, a server that never answers an offer of
 ML-KEM is "unknown", not without it.
+
+When an offer gets no answer, Clavesight repeats the one that every scan starts with,
+which this server has answered before. If that gets no answer either, the server has
+stopped answering altogether, and the scan ends there.
 
 If ML-KEM is accepted but not required, Clavesight also makes an offer with two
 proposals: one with ML-KEM, then one without it. The answer says which the server

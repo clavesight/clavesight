@@ -76,7 +76,7 @@ const maxList = 4096
 
 // refused is the error when the server turns us away with a reason.
 func refused(reason string) error {
-	return errors.New("the VNC server refused the connection: " + reason)
+	return errors.New(vncreport.RefusedProblem + ": " + reason)
 }
 
 // open connects and exchanges versions. It returns the security types the
