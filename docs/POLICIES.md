@@ -96,8 +96,8 @@ guidance. Check them against your own standard.
 ### Cipher lists in services' settings
 
 A setting such as nginx's `ssl_ciphers HIGH:!aNULL` chooses the cipher suites of TLS
-1.2 and older. A host scan works out which suites the list allows, by OpenSSL's rules,
-and judges each. The built-in policies fail two groups that common lists let in:
+1.2 and older. A host scan works out which suites the list allows, by the rules of OpenSSL
+or GnuTLS, and judges each. The built-in policies fail two groups that common lists let in:
 
 | Suites | Why | To leave them out, add |
 | --- | --- | --- |
@@ -105,6 +105,14 @@ and judges each. The built-in policies fail two groups that common lists let in:
 | those that end in `-SHA` | SHA-1 is deprecated | `:!SHA1` |
 
 This list has neither: `ECDHE+AESGCM:ECDHE+CHACHA20`.
+
+GnuTLS writes its lists in another way, as in Samba's `tls priority`. There,
+`NORMAL:-RSA:-SHA1` has neither.
+
+Two files hold a list for programs that do not set their own: `openssl.cnf`
+(`CipherString`) and GnuTLS's `/etc/gnutls/config`. They are judged too, in images and
+containers as well. A list that changes nothing about the suites, such as `NORMAL` or
+`DEFAULT@SECLEVEL=2` in these files, is not.
 
 - **"if its TLS library still has it"** is said of RC4, 3DES, IDEA and SEED, which most
   builds of OpenSSL now leave out. They are listed only if the setting names them, or

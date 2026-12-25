@@ -154,8 +154,10 @@ func inContainer(container string) string {
 // Shown says no findings are its own.
 func (Subject) Shown() subject.Shown { return subject.Shown{} }
 
-// Judge has nothing to classify.
-func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
+// Judge classifies the cipher suites that the files allow: see ciphers.go.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	judgeCiphers(report, c, f)
+}
 
 // Draw writes nothing: the files are rows of the Settings table.
 func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadiness, subject.Drawing) {

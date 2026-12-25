@@ -18,7 +18,8 @@ import (
 )
 
 var samba = service{
-	names: []string{servicereport.Samba},
+	names:   []string{servicereport.Samba},
+	ciphers: func(s servicereport.Setting) string { return s.Value },
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		mlKEM, tls13 := gnutlsrules.Priority(s.Value)
 		switch {

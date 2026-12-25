@@ -222,7 +222,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
 | RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
-| ejabberd | `c2s_protocol_options`, `s2s_protocol_options`, `c2s_ciphers`, `s2s_ciphers`, and `protocol_options` of its listeners |
+| ejabberd | `c2s_protocol_options`, `s2s_protocol_options`, `c2s_ciphers`, `s2s_ciphers`, `protocol_options` and `ciphers` of its listeners |
 | Samba, as a domain controller | `tls priority` |
 | CUPS | `SSLOptions` |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
@@ -300,8 +300,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   is not listed.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
-- Where Exim or OpenLDAP is built with GnuTLS (Debian's Exim is), these OpenSSL
-  settings are not reported, and the GnuTLS ones are not read.
+- The settings of an Exim built with GnuTLS (Debian's is) are not read. An OpenLDAP
+  built with it has no setting for groups.
 
 ## Reading the results
 

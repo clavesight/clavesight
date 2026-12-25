@@ -74,7 +74,13 @@ func TestCipherSettings(t *testing.T) {
 		{"ProFTPD", "tlsciphersuite", list, bad},
 		{"vsftpd", "ssl_ciphers", list, bad},
 		{"OpenLDAP (slapd)", "tlsciphersuite", list, bad},
-		{"OpenLDAP (slapd)", "tlsciphersuite", "SECURE256:-VERS-TLS1.1", ""}, // GnuTLS's form
+		{"OpenLDAP (slapd)", "tlsciphersuite", "SECURE256:-VERS-TLS1.1", // GnuTLS's form
+			"allows 2 cipher suites, such as TLS_RSA_WITH_AES_256_GCM_SHA384 (RSA-key-transport: bad)"},
+		{"OpenLDAP (slapd)", "olctlsciphersuite", "SECURE256:-RSA", ""},
+		{"Samba", "tls priority", "SECURE256", "allows 2 cipher suites, such as TLS_RSA_WITH_AES_256_GCM_SHA384 (RSA-key-transport: bad)"},
+		{"Samba", "tls priority", "NORMAL:-VERS-SSL3.0:+GROUP-X25519-MLKEM768", ""}, // GnuTLS's own suites, and the guide's advice
+		{"Samba", "tls priority", "NORMAL:-RSA:-SHA1", ""},
+		{"Samba", "tls priority", "NONE:+VERS-ALL:+ECDHE-RSA:+ARCFOUR-128:+SHA1", "allows cipher suite TLS_ECDHE_RSA_WITH_RC4_128_SHA (RC4: bad)"},
 		{"OpenVPN", "tls-cipher", "TLS-ECDHE-RSA-WITH-AES-128-GCM-SHA256:TLS-RSA-WITH-AES-128-GCM-SHA256", bad},
 		{"stunnel", "ciphers", list, bad},
 		{"lighttpd", "ssl.cipher-list", list, bad},
@@ -89,6 +95,8 @@ func TestCipherSettings(t *testing.T) {
 		{"MongoDB", "setparameter.opensslcipherconfig", list, bad},
 		{"Prosody", "ssl.ciphers", list, bad},
 		{"ejabberd", "c2s_ciphers", list, bad},
+		{"ejabberd", "listen.ciphers", list, bad},
+		{"ejabberd", "listen.protocol_options", list, ""},
 		{"nginx", "ssl_ciphers", "ECDHE+AES128+SHA1:!aECDSA:AES128-SHA",
 			"allows cipher suite AES128-SHA (RSA-key-transport: bad); allows 2 cipher suites, such as AES128-SHA (HMAC-SHA-1: bad)"},
 		{"nginx", "ssl_ciphers", "ECDHE-RSA-RC4-SHA:!SHA256",

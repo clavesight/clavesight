@@ -8,9 +8,9 @@ package servicesettings
 //
 // Tried 2026-12-24 with the official image of 26.12: X25519MLKEM768 is accepted on
 // every port with nothing set. "c2s_" is for clients and "s2s_" for other servers, for
-// all domains or for one in host_config; "protocol_options" is a listener's own. In
-// 26.12 a client listener's own does nothing unless tls_verify is on: by its code that
-// is a slip, which 25.10 and earlier do not have, so it is reported.
+// all domains or for one in host_config; "protocol_options" and "ciphers" are a listener's own. In
+// 26.12 those of a client listener do nothing unless tls_verify is on: by its code that
+// is a slip, which 25.10 and earlier do not have, so they are reported.
 
 import (
 	"slices"
@@ -20,8 +20,13 @@ import (
 )
 
 var ejabberd = service{
-	names:   []string{servicereport.Ejabberd},
-	ciphers: listIn("c2s_ciphers", "s2s_ciphers"),
+	names: []string{servicereport.Ejabberd},
+	ciphers: func(s servicereport.Setting) string {
+		if strings.HasSuffix(s.Name, "ciphers") {
+			return s.Value
+		}
+		return ""
+	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.HasSuffix(s.Name, "protocol_options") && slices.Contains(ejabberdOptions(s.Value), "no_tlsv1_3") {
 			return noTLS13, "take `no_tlsv1_3` out of it"

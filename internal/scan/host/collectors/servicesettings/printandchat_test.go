@@ -70,6 +70,8 @@ func TestEjabberd(t *testing.T) {
 		"host_config.a.example.c2s_protocol_options no_tlsv1_3 restricts")
 	expect(t, "a listener's", with("listen:\n  -\n    port: 443\n    module: ejabberd_http\n    protocol_options: [no_tlsv1_3]\n  -\n    port: 5222\n"),
 		"listen.protocol_options no_tlsv1_3 restricts")
+	expect(t, "a listener's ciphers", with("listen:\n  -\n    port: 443\n    module: ejabberd_http\n    ciphers: \"HIGH:!kRSA\"\n"), "listen.ciphers HIGH:!kRSA")
+	expect(t, "ciphers of something else", with("modules:\n  mod_x:\n    ciphers: HIGH\n"))
 	expect(t, "ciphers", with("c2s_ciphers: \"HIGH:!aNULL\"\n"), "c2s_ciphers HIGH:!aNULL")
 	expect(t, "not installed", map[string]string{main: "c2s_protocol_options: [no_tlsv1_3]\n"})
 	expect(t, "its own installer", map[string]string{"/opt/ejabberd-26.12/bin/ejabberdctl": "", "/opt/ejabberd/conf/ejabberd.yml": "c2s_protocol_options: [no_tlsv1_3]\n"},

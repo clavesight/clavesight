@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/cipherlists"
 )
 
 // Name is the subject's name.
@@ -22,6 +23,9 @@ const Name = "gnutls-settings"
 // ConfigVariable is the environment variable that names a settings file, and what its
 // value is kept under when a program's settings are read.
 const ConfigVariable = "GNUTLS_SYSTEM_PRIORITY_FILE"
+
+// partCipher names the verdicts on cipher suites in the report's verdicts.
+const partCipher = "gnutls_setting_cipher"
 
 // Subject holds nothing.
 type Subject struct{}
@@ -103,8 +107,26 @@ func inContainer(container string) string {
 // Shown says no findings are its own.
 func (Subject) Shown() subject.Shown { return subject.Shown{} }
 
-// Judge has nothing to classify.
-func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
+// Judge classifies the cipher suites that the files allow for programs that make no choice
+// of their own, where a file says something about them. The file of a crypto policy is left
+// out: the policy is judged by itself.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	judge := func(file, container string, settings []string, systemDefault bool) {
+		setting, allowed := gnutlsrules.FileCiphers(settings, systemDefault)
+		cipherlists.Judge(cipherlists.OfGnuTLS(allowed), partCipher, "GnuTLS setting `"+setting+"` in "+file+inContainer(container), c, f)
+	}
+	if own := report.GnuTLSConfig; own != nil && !own.SystemDefault {
+		judge(own.Path, "", own.Settings, false)
+	}
+	for _, one := range report.RunningGnuTLSConfigs {
+		judge(one.Path, one.Container, one.Settings, one.SystemDefault)
+	}
+	for _, one := range report.ContainerGnuTLSConfigs {
+		if !one.SystemDefault {
+			judge(one.Path, one.Container, one.Settings, false)
+		}
+	}
+}
 
 // Draw writes nothing: the files are rows of the Settings table.
 func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadiness, subject.Drawing) {

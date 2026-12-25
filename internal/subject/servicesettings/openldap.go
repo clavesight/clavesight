@@ -11,7 +11,7 @@ import (
 
 var openLDAP = service{
 	names:   []string{servicereport.OpenLDAP},
-	ciphers: listIn("tlsciphersuite"),
+	ciphers: listIn("tlsciphersuite", "olctlsciphersuite"), // in GnuTLS's form where it is built with that, as Debian 12's is
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		// "olc" starts the names in the configuration database.
 		if strings.TrimPrefix(s.Name, "olc") == "tlsecname" {

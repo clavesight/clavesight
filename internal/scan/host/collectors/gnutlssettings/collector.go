@@ -119,10 +119,11 @@ func read(root, file string) gnutlsreport.Config {
 	return config
 }
 
-// kept are the settings that decide the TLS versions and groups, by section.
+// kept are the settings that decide the TLS versions, groups and cipher suites, by section.
 var kept = map[string][]string{
-	"global":    {"override-mode"},
-	"overrides": {"default-priority-string", "disabled-version", "enabled-version", "tls-disabled-group", "tls-enabled-group"},
+	"global": {"override-mode"},
+	"overrides": {"default-priority-string", "disabled-version", "enabled-version", "tls-disabled-group", "tls-enabled-group",
+		"tls-disabled-kx", "tls-disabled-cipher", "tls-disabled-mac", "tls-enabled-kx", "tls-enabled-cipher", "tls-enabled-mac"},
 }
 
 // settingsIn gives those settings of a file:

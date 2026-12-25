@@ -1222,7 +1222,7 @@ path: The file.
 container: The running container the programs are in, where path is the file's place; absent if they are in none.
 programs: The programs that were started with the file; empty for the system's own.
 read: Whether the file could be read.
-settings: The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).
+settings: The lines that decide the TLS versions, groups and cipher suites. A named list is written as programs ask for it (@SYSTEM).
 system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.
 
 == gnutlsreport.InContainers: The settings file that GnuTLS reads for its system's own in images, or in one container.
@@ -1232,7 +1232,7 @@ container: The container that has the file in place of its image's; absent for a
 libraries: The copies of GnuTLS in that container, by their path on this machine.
 programs: The programs seen running in the container with GnuTLS loaded.
 read: Whether the file could be read.
-settings: The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).
+settings: The lines that decide the TLS versions, groups and cipher suites. A named list is written as programs ask for it (@SYSTEM).
 system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.
 
 == nodereport.Program: A Node.js that is running with an option that holds its TLS back.
