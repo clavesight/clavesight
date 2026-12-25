@@ -161,10 +161,28 @@ type Config struct {
 
 	root     string
 	layout   Layout
-	seen     map[string]bool
+	seen     map[inclusion]bool  // what has been read already
+	files    map[string]bool     // the files read, by path
+	reading  map[string]bool     // the files being read now, each included by the one before
+	expanded map[string][]string // what each include line's name stands for
+	repeated int                 // the size of the files read more than once
 	macros   map[string]string
 	blocksID int // the last Block.ID given
 	lines    int // how many lines have been read, for Line.place
+}
+
+// inclusion is a file read as part of a block. Sites often share a file ("include
+// tls.conf;" in each), and its settings then count for every one of them. A second time
+// in the same block changes nothing.
+type inclusion struct {
+	path  string
+	block int // the Block.ID, 0 for none
+}
+
+// newConfig is the configuration that starts at a file.
+func newConfig(root string, layout Layout, main, base string) *Config {
+	return &Config{Main: main, Base: base, root: root, layout: layout,
+		seen: map[inclusion]bool{}, files: map[string]bool{}, reading: map[string]bool{}, expanded: map[string][]string{}}
 }
 
 const (
@@ -174,6 +192,11 @@ const (
 	maxFiles = 500
 	// maxFile is the largest configuration file read.
 	maxFile = 1 << 20
+	// maxRepeated is how much is read again of files that several blocks include, each
+	// time counted as minRepeated at least. It is enough for 16,000 sites with a small
+	// file each, and stops files made to include each other without end.
+	maxRepeated = 8 << 20
+	minRepeated = 512
 	// maxBlockDepth is the deepest nesting of blocks followed: a file with
 	// more has its deeper blocks counted as the one at this depth.
 	maxBlockDepth = 32
@@ -189,7 +212,7 @@ func (l Layout) Open(root string) []*Config {
 			if base == "" {
 				base = filepath.ToSlash(filepath.Dir(path))
 			}
-			configs = append(configs, &Config{Main: path, Base: base, root: root, layout: l, seen: map[string]bool{}})
+			configs = append(configs, newConfig(root, l, path, base))
 		}
 	}
 	return configs
@@ -198,14 +221,21 @@ func (l Layout) Open(root string) []*Config {
 // File is the configuration that starts at one named file, for a file the
 // service reads without being told to (PostgreSQL's postgresql.auto.conf).
 func (l Layout) File(root, path string) *Config {
-	return &Config{Main: path, Base: filepath.ToSlash(filepath.Dir(path)), root: root, layout: l, seen: map[string]bool{}}
+	return newConfig(root, l, path, filepath.ToSlash(filepath.Dir(path)))
 }
 
 // Read reads the main file and the files it includes, and calls visit once
 // for each file read, with that file's lines. A file is visited after the
-// files it includes: where the last value of a setting wins, use InOrder.
+// files it includes: where the last value of a setting wins, use InOrder. Of a file
+// that several blocks include, only the first is told here; InOrder has them all.
 func (c *Config) Read(visit func(path string, lines []Line)) {
-	c.read(c.Main, 0, nil, visit)
+	visited := map[string]bool{}
+	c.read(c.Main, 0, nil, func(path string, lines []Line) {
+		if !visited[path] {
+			visited[path] = true
+			visit(path, lines)
+		}
+	})
 }
 
 // PlacedLine is a line and the file it is in.
@@ -218,10 +248,11 @@ type PlacedLine struct {
 // the order the service reads them, an included file where the line that
 // names it stands. A setting after that line wins over the included file's,
 // and one before it does not (tried with Dovecot 2.3.21 and MariaDB;
-// PostgreSQL's manual says the same).
+// PostgreSQL's manual says the same). The lines of a file that several blocks include
+// are there once for each.
 func (c *Config) InOrder() []PlacedLine {
 	all := []PlacedLine{}
-	c.Read(func(path string, lines []Line) {
+	c.read(c.Main, 0, nil, func(path string, lines []Line) {
 		for _, line := range lines {
 			all = append(all, PlacedLine{Path: path, Line: line})
 		}
@@ -233,11 +264,21 @@ func (c *Config) InOrder() []PlacedLine {
 // read reads one configuration file, and the files it includes. block is
 // the block the include line was in, for a file read because of one.
 func (c *Config) read(path string, depth int, block *Block, visit func(string, []Line)) {
-	if depth > maxIncludeDepth || c.seen[path] || len(c.seen) >= maxFiles {
+	as := inclusion{path: path}
+	if block != nil {
+		as.block = block.ID
+	}
+	again := c.files[path]
+	if depth > maxIncludeDepth || c.seen[as] || c.reading[path] ||
+		!again && len(c.files) >= maxFiles || again && c.repeated >= maxRepeated {
 		return
 	}
-	c.seen[path] = true
+	c.seen[as], c.files[path], c.reading[path] = true, true, true
+	defer delete(c.reading, path)
 	data, err := rootfs.ReadFile(c.root, path, maxFile)
+	if again {
+		c.repeated += max(len(data), minRepeated)
+	}
 	if err != nil || data == nil {
 		return
 	}
@@ -299,7 +340,12 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			within = entry.table
 		}
 		for _, value := range values {
-			for _, match := range c.Expand(value) {
+			matches, known := c.expanded[value]
+			if !known { // looked up once, however many sites include it
+				matches = c.Expand(value)
+				c.expanded[value] = matches
+			}
+			for _, match := range matches {
 				c.read(match, depth+1, within, visit)
 			}
 		}

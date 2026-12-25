@@ -271,5 +271,5 @@ func settingsOf(configs []*webConfig) []servicereport.Setting {
 			found = append(found, s.Setting)
 		}
 	}
-	return found
+	return joinCopies(found)
 }

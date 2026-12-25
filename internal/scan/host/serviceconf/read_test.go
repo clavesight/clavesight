@@ -261,3 +261,41 @@ func TestBlockDepthIsLimited(t *testing.T) {
 		t.Errorf("depth %d, want %d", depth, maxBlockDepth)
 	}
 }
+
+// TestSharedFiles: a file that several blocks include is read for each of them by InOrder,
+// and once by Read. One made to include itself over and over ends.
+func TestSharedFiles(t *testing.T) {
+	t.Parallel()
+	count := func(root string) (inOrder, read int) {
+		for _, line := range Nginx.Open(root)[0].InOrder() {
+			if line.Word == "x" {
+				inOrder++
+			}
+		}
+		Nginx.Open(root)[0].Read(func(_ string, lines []Line) {
+			for _, line := range lines {
+				if line.Word == "x" {
+					read++
+				}
+			}
+		})
+		return inOrder, read
+	}
+	shared := func(main, file string) string {
+		root := t.TempDir()
+		write(t, root, "/etc/nginx/nginx.conf", main)
+		write(t, root, "/etc/nginx/shared", file)
+		return root
+	}
+	const block = "server { include shared; include shared; }\n"
+	if inOrder, read := count(shared(strings.Repeat(block, 3), "x 1;")); inOrder != 3 || read != 1 {
+		t.Errorf("three blocks: %d in order and %d read, want 3 and 1", inOrder, read)
+	}
+	if inOrder, _ := count(shared(block, "x 1; "+strings.Repeat(block, 50))); inOrder != 1 {
+		t.Errorf("a file that includes itself was read %d times", inOrder)
+	}
+	// Far more blocks than is allowed: it stops at the limit.
+	if inOrder, _ := count(shared(strings.Repeat(block, 20000), "x 1;")); inOrder != maxRepeated/minRepeated+1 {
+		t.Errorf("many blocks: read %d times, want %d", inOrder, maxRepeated/minRepeated+1)
+	}
+}

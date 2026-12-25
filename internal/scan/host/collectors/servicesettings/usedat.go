@@ -64,3 +64,38 @@ func listeningOn(addresses string) listening {
 	}
 	return at
 }
+
+// joinCopies makes one setting of those that are the same line, read for each of the sites
+// that share it: "include tls.conf;" in several, or a piece of a Caddyfile. It is used
+// where any of them is.
+func joinCopies(settings []servicereport.Setting) []servicereport.Setting {
+	type line struct {
+		file, name, value string
+		number            int
+	}
+	joined, at := []servicereport.Setting{}, map[line]int{}
+	for _, s := range settings {
+		key := line{s.File, s.Name, s.Value, s.Line}
+		i, again := at[key]
+		switch {
+		case !again:
+			at[key] = len(joined)
+			joined = append(joined, s)
+		case s.Unused != "":
+			// It adds nothing to the ones before.
+		case joined[i].Unused != "":
+			joined[i] = s
+		default:
+			one := &joined[i]
+			one.LocalOnly = one.LocalOnly && s.LocalOnly
+			if len(one.Ports) == 0 || len(s.Ports) == 0 {
+				one.Ports = nil // some are not known: better none than too few
+				continue
+			}
+			ports := slices.Concat(one.Ports, s.Ports)
+			slices.Sort(ports)
+			one.Ports = slices.Compact(ports)
+		}
+	}
+	return joined
+}
