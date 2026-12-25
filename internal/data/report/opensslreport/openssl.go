@@ -56,6 +56,11 @@ type ContainerConfig struct {
 	Programs  []string `json:"programs"`
 
 	DefaultSettings []string `json:"default_settings"` // as Config.DefaultSettings
+
+	// UnusedIn are the layers of each image that has the file and whose OpenSSL does
+	// not read it. The scan adds the file to those it says the image hides, which is
+	// what is saved (hostreport.ContainerImage).
+	UnusedIn [][]string `json:"-"`
 }
 
 // Config is what matters in one openssl.cnf file.

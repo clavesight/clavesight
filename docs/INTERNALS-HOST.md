@@ -239,6 +239,11 @@ report names the file that has the setting, as an image can add one to a folder 
 a link, the report gives the file it leads to: the image can hold the link, while the
 file is mounted into one container.
 
+An image can also hold a settings file that its OpenSSL no longer reads, because the image
+replaced or deleted the link that led to it. Such a file does not count in that image's
+answer. It still counts for the image it came from, and wherever Clavesight could not
+read everything needed to be sure.
+
 A **crypto policy** in an image or a container is found the same way, and applies to the
 distribution's own OpenSSL, GnuTLS, NSS and libssh there: to OpenSSL only if its
 `openssl.cnf` includes the policy. One library file can be in several images. If their
