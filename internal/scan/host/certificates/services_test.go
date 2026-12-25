@@ -385,6 +385,7 @@ func TestProxyServices(t *testing.T) {
 		"/etc/rabbitmq/conf.d/10-tls.conf": "ssl_options.certfile = /srv/r.pem\nssl_options.keyfile = /srv/r.key\n",
 		"/etc/envoy/envoy.yaml": "a:\n  " + context + "DownstreamTlsContext\n  common_tls_context:\n    tls_certificates:\n    - certificate_chain: { filename: /srv/e1.pem }\n      private_key: { filename: /srv/e1.key }\n" +
 			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n" +
+			"b2: { " + context + "QuicUpstreamTransport, upstream_tls_context: { common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client3.pem } } ] } } }\n" +
 			"c: { \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport, downstream_tls_context: { common_tls_context: { " +
 			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n",
 	} {

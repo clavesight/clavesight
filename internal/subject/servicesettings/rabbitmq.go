@@ -27,7 +27,7 @@ import (
 
 var rabbitMQ = service{
 	names:   []string{servicereport.RabbitMQ},
-	builtIn: servicereport.ErlangLibrary,
+	builtIn: map[string]string{servicereport.ErlangLibrary: ""},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case servicereport.ErlangLibrary:

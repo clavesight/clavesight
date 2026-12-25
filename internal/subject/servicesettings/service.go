@@ -19,11 +19,10 @@ import (
 type service struct {
 	// names are the Service values its settings have in a report.
 	names []string
-	// builtIn is the name under which something the program has built in,
-	// with no setting for it, is listed as one; "" if there is none.
-	builtIn string
-	// builtInFor is what that is for, where it is not for all the program does: "HTTP/3".
-	builtInFor string
+	// builtIn has the names under which something the program has built in, with no
+	// setting for it, is listed as one. The value is what that is for ("HTTP/3"), or ""
+	// if it is for all the program does.
+	builtIn map[string]string
 	// restriction says what one of its settings rules out, and how to
 	// change it; "" for a setting that does not. all is every setting in
 	// the report from the same machine or container, for a program whose
@@ -54,7 +53,11 @@ func serviceOf(s servicereport.Setting) *service {
 // isBuiltIn says whether a listed setting is something built in.
 func isBuiltIn(s servicereport.Setting) bool {
 	of := serviceOf(s)
-	return of != nil && of.builtIn != "" && s.Name == of.builtIn
+	if of == nil {
+		return false
+	}
+	_, is := of.builtIn[s.Name]
+	return is
 }
 
 // Restriction is a setting that rules post-quantum key exchange out.

@@ -25,7 +25,7 @@ import (
 var mySQL = service{
 	names:   []string{servicereport.MariaDB, servicereport.MySQL},
 	ciphers: listIn("ssl_cipher", "admin_ssl_cipher"),
-	builtIn: servicereport.MySQLGroups,
+	builtIn: map[string]string{servicereport.MySQLGroups: ""},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		defer func() {
 			if why != "" && path.Base(s.File) == servicereport.MySQLSavedFile {

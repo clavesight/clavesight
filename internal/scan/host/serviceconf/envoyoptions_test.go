@@ -29,6 +29,17 @@ func quic(context string) string {
 		"    downstream_tls_context:\n      " + context + "\n"
 }
 
+// upstreamQUIC is a cluster with HTTP/3, or with a choice (auto), and with this in its TLS context.
+func upstreamQUIC(auto bool, context string) string {
+	choice := "explicit_http_config: { http3_protocol_options: {} }"
+	if auto {
+		choice = "auto_config: { http3_protocol_options: {}, alternate_protocols_cache_options: { name: c } }"
+	}
+	return "- name: q\n  typed_extension_protocol_options: { x: { " + choice + " } }\n  transport_socket:\n    typed_config:\n" +
+		"      \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicUpstreamTransport\n" +
+		"      upstream_tls_context: { " + context + " }\n"
+}
+
 // Tried with Envoy 1.40.2 and 1.31 to 1.39: see servicesettings/envoy.go.
 func TestEnvoyConfig(t *testing.T) {
 	const upstream = "  clusters:\n  - transport_socket:\n      typed_config:\n        \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext\n" +
@@ -51,11 +62,20 @@ func TestEnvoyConfig(t *testing.T) {
 		"servers behind it":  {upstream, "upstream 5 ecdh_curves=P-256, upstream any version"},
 		"one is elsewhere":   {"clusters:\n- type: EDS\n- load_assignment: { address: { socket_address: { address: 127.0.0.1 } } }\n" + strings.TrimPrefix(upstream, "  clusters:\n"), "upstream 7 ecdh_curves=P-256, upstream any version"},
 		"all are here":       {"clusters:\n- load_assignment: { address: { socket_address: { address: 127.0.0.1 } } }\n" + strings.TrimPrefix(upstream, "  clusters:\n"), "upstream 6 ecdh_curves=P-256, upstream any version, upstream local"},
-		"no TLS":             {"listeners: []\n", "no TLS"},
-		"HTTP/3":             {quic("common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"), "HTTP/3 5 ecdh_curves=X25519"},
-		"HTTP/3, no curves":  {quic("common_tls_context: {}"), "HTTP/3 default"},
-		"HTTP/3, an alias":   {quic("<<: *shared"), ""},
-		"both kinds":         {envoyText(all, quic("common_tls_context: {}"), "tls_params: { ecdh_curves: [X25519] }"), "9 ecdh_curves=X25519, HTTP/3 default"},
+		"HTTP/3 behind it": {"clusters:\n" + upstreamQUIC(false, "common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"),
+			"upstream HTTP/3 7 ecdh_curves=X25519"},
+		"HTTP/3 or not": {"clusters:\n" + upstreamQUIC(true, "common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"),
+			"upstream 7 ecdh_curves=X25519, upstream HTTP/3 7 ecdh_curves=X25519, upstream any version"},
+		"a choice in another cluster": {"clusters:\n" + upstreamQUIC(false, "common_tls_context: {}") + "- name: b\n  auto_config: { x: { name: c } }\n",
+			"upstream HTTP/3 default"},
+		"HTTP/3 behind it, an alias": {"clusters:\n" + upstreamQUIC(true, "<<: *shared"), ""},
+		"TLS 1.2 for the servers": {"a: { envoy.reloadable_features.default_client_tls_max_version_is_1_3: false }\n" + "clusters:\n" + upstreamQUIC(false, "common_tls_context: {}"),
+			"upstream HTTP/3 default, upstream TLS 1.2"},
+		"no TLS":            {"listeners: []\n", "no TLS"},
+		"HTTP/3":            {quic("common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"), "HTTP/3 5 ecdh_curves=X25519"},
+		"HTTP/3, no curves": {quic("common_tls_context: {}"), "HTTP/3 default"},
+		"HTTP/3, an alias":  {quic("<<: *shared"), ""},
+		"both kinds":        {envoyText(all, quic("common_tls_context: {}"), "tls_params: { ecdh_curves: [X25519] }"), "9 ecdh_curves=X25519, HTTP/3 default"},
 		"HTTP/3 as before": {quic("common_tls_context: {}") + "r: { envoy.reloadable_features.quic_apply_tls_params: false }\n",
 			"HTTP/3 default, HTTP/3 ignores them"},
 		"HTTP/3 as it is": {quic("common_tls_context: {}") + "r: { envoy.reloadable_features.quic_apply_tls_params: true }\n", "HTTP/3 default"},
@@ -69,7 +89,7 @@ func TestEnvoyConfig(t *testing.T) {
 		for _, kind := range []struct {
 			name string
 			EnvoyTLS
-		}{{"", config.TCP}, {"HTTP/3 ", config.HTTP3}, {"upstream ", config.Upstream}} {
+		}{{"", config.TCP}, {"HTTP/3 ", config.HTTP3}, {"upstream ", config.Upstream}, {"upstream HTTP/3 ", config.UpstreamHTTP3}} {
 			for _, o := range kind.Options {
 				got = append(got, fmt.Sprintf("%s%d %s=%s", kind.name, o.Line, o.Name, strings.Join(o.Values, "|")))
 			}
@@ -82,6 +102,9 @@ func TestEnvoyConfig(t *testing.T) {
 		}
 		if config.Upstream.DefaultMaximum {
 			got = append(got, "upstream any version")
+		}
+		if config.UpstreamOldMaximum {
+			got = append(got, "upstream TLS 1.2")
 		}
 		if config.UpstreamLocal {
 			got = append(got, "upstream local")

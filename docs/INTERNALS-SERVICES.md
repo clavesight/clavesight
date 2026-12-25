@@ -185,7 +185,7 @@ lists are strings in its libraries, and are read from there. Its `master.cf` can
 setting for one port, so each program listed there is judged with the settings it gets. stunnel's
 default list is a string in its program, and is read from there. Envoy's list has
 ML-KEM from version 1.40, which its program shows by the name of the switch that came
-with it. Its HTTP/3 follows no settings before 1.41, and has ML-KEM from 1.39: other names
+with it. Its HTTP/3 has ML-KEM from 1.39 and follows no settings, except that from clients from 1.41 on: other names
 in the program show both. RabbitMQ uses the TLS library of Erlang, whose folder has its version in its name.
 Whether that Erlang was built with ML-KEM is read from its `crypto` library.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no

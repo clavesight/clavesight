@@ -111,11 +111,22 @@ func TestEnvoyUpstream(t *testing.T) {
 		noMaximum = "UpstreamTlsContext tls_maximum_protocol_version TLSv1_2 default restricts"
 		maximum   = "UpstreamTlsContext tls_maximum_protocol_version TLSv1_3"
 		switched  = "envoy.reloadable_features.pqc_default_ecdh_curves false"
+		before139 = old + " X25519Kyber768KeyShare"
+		v141      = v140 + " quic_apply_tls_params default_client_tls_max_version_is_1_3"
+		tls12     = "a: { envoy.reloadable_features.default_client_tls_max_version_is_1_3: false }\n"
+		own       = "Envoy's own HTTP/3 groups for the servers behind it X25519 P-256 P-384 default restricts"
+		oldCurves = "UpstreamTlsContext ecdh_curves X25519 P-256 default restricts"
 	)
+	const only, auto = "explicit_http_config", "auto_config"
 	cluster := func(address, params string) string {
 		return "static_resources: { clusters: [ { load_assignment: { endpoints: [ { lb_endpoints: [ { endpoint: { address: { socket_address: { address: " + address +
 			" } } } } ] } ] }, transport_socket: { typed_config: {\n\"@type\": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext, " +
 			"common_tls_context: { tls_params: { " + params + " } } } } } ] }\n"
+	}
+	http3 := func(address, choice, params string) string {
+		text := cluster(address, params)
+		text = strings.Replace(text, "tls.v3.UpstreamTlsContext, ", "quic.v3.QuicUpstreamTransport, upstream_tls_context: { ", 1)
+		return strings.Replace(text, "} } } } } ] }\n", "} } } } }, name: a, x: { "+choice+": { y: { name: c } } } } ] }\n", 1)
 	}
 	const away, here, tls13 = "192.0.2.1", "127.0.0.1", "tls_maximum_protocol_version: TLSv1_3"
 	for name, test := range map[string]struct {
@@ -131,7 +142,22 @@ func TestEnvoyUpstream(t *testing.T) {
 		"TLS 1.3, ML-KEM":    {v140, cluster(away, tls13+", ecdh_curves: [X25519MLKEM768]"), []string{maximum, "UpstreamTlsContext ecdh_curves X25519MLKEM768"}},
 		"TLS 1.3, FIPS":      {v140, cluster(away, tls13+", compliance_policies: [FIPS_202205]"), []string{maximum, "UpstreamTlsContext compliance_policies FIPS_202205 restricts"}},
 		"switched off":       {v140, cluster(away, tls13) + off, []string{maximum, switched + " restricts"}},
-		"switched off, here": {v140, cluster(here, tls13) + off, []string{maximum + " local", switched + " local restricts"}},
+		"1.41":               {v141, cluster(away, ""), nil},
+		"1.41, as before":    {v141, cluster(away, "") + tls12, []string{noMaximum}},
+		"1.41, TLS 1.2":      {v141, cluster(away, "tls_maximum_protocol_version: TLSv1_2"), []string{"UpstreamTlsContext tls_maximum_protocol_version TLSv1_2 restricts"}},
+		"1.40, as before":    {v140, cluster(away, "") + tls12, []string{noMaximum}},
+
+		"HTTP/3, old":              {before139, http3(away, only, ""), []string{own}},
+		"HTTP/3, old, ML-KEM":      {before139, http3(away, only, "ecdh_curves: [X25519MLKEM768]"), []string{own}},
+		"HTTP/3, old, here":        {before139, http3(here, only, ""), []string{strings.Replace(own, "default", "default local", 1)}},
+		"HTTP/3":                   {v140, http3(away, only, "ecdh_curves: [X25519]") + off, nil},
+		"HTTP/3, 1.41":             {v141, http3(away, only, "ecdh_curves: [X25519]") + off, nil},
+		"HTTP/3, a script":         {"#!/bin/sh", http3(away, only, ""), nil},
+		"HTTP/3 or not":            {v140, http3(away, auto, ""), []string{noMaximum}},
+		"HTTP/3 or not, old":       {before139, http3(away, auto, tls13), []string{maximum, own, oldCurves}},
+		"HTTP/3 or not, 1.41":      {v141, http3(away, auto, ""), nil},
+		"HTTP/3 or not, classical": {v141, http3(away, auto, "ecdh_curves: [X25519]"), []string{"UpstreamTlsContext ecdh_curves X25519 restricts"}},
+		"switched off, here":       {v140, cluster(here, tls13) + off, []string{maximum + " local", switched + " local restricts"}},
 	} {
 		got := map[string]string{"/usr/local/bin/envoy": test.program, "/etc/envoy/envoy.yaml": test.text}
 		expect(t, name, got, test.want...)

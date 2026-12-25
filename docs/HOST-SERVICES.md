@@ -258,8 +258,8 @@ Without a setting, most servers use their library's own list. These differ:
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
 | RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
-| Envoy, for the servers behind it | set `tls_maximum_protocol_version: TLSv1_3` in the cluster: its own highest is TLS 1.2 |
-| Envoy's HTTP/3 before 1.39 | upgrade: it has no ML-KEM, whatever `ecdh_curves` says. In 1.39 and 1.40 it always has ML-KEM; from 1.41 it follows the settings |
+| Envoy, for the servers behind it | set `tls_maximum_protocol_version: TLSv1_3` in the cluster: before 1.41, its own highest is TLS 1.2 |
+| Envoy's HTTP/3 before 1.39 | upgrade: it has no ML-KEM, whatever `ecdh_curves` says. Later releases have it; from 1.41 the settings decide, for clients only |
 | Postfix 3.10 | its own list has no ML-KEM. Set `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1` |
 | Postfix before 3.10 | upgrade to 3.11 or later, whose own list has ML-KEM |
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
