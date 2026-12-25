@@ -264,39 +264,36 @@ func TestConnectionsFailing(t *testing.T) {
 	const failed = "connection failed during scan (results may be incomplete): no route"
 	noRoute := &net.OpError{Op: "dial", Err: errors.New("no route")}
 
-	// One failure among the TLS 1.3 group offers: made again, so the answer
-	// is not in doubt, though the failure is reported.
+	// Failures among the TLS 1.3 group offers. A connection that can be made after a
+	// wait leaves nothing to report. After three failures the scan stops, and no more
+	// connections are tried.
 	server := modernServer()
 	whole := groupNames(server.scan(t).KeyExchange.TLS13Groups)
-	for _, failures := range []int{1, 2} {
+	for _, failures := range []int{1, 2, 1000} {
 		var after atomic.Int64
 		server.alter = func(r *helloReply) {
 			if len(r.offer.shares) == 0 && len(r.offer.groups) > 5 { // a group offer
 				after.Add(1)
 			}
 		}
-		left := failures
+		failed := 0
 		server.change = func(s *Scanner) {
 			address := s.Address
 			s.Dial = func() (net.Conn, error) {
-				if after.Load() > 0 && left > 0 {
-					left--
+				if after.Load() > 0 && failed < failures {
+					failed++
 					return nil, noRoute
 				}
 				return net.Dial("tcp", address)
 			}
 		}
 		report := server.scan(t)
-		count := strings.Count(strings.Join(report.Problems, "\n"), "no route")
-		if count != 1 || !slices.Contains(report.Incomplete, coverage.ConnectionFailed) {
-			t.Errorf("%d failures: problems %q, incomplete %v", failures, report.Problems, report.Incomplete)
-		}
-		doubt := hasProblem(report, tlsreport.UnansweredPostQuantum)
-		if slices.Contains(report.Incomplete, coverage.NoAnswer) != doubt {
-			t.Errorf("%d failures: incomplete %v", failures, report.Incomplete)
-		}
-		if doubt != (failures == 2) || !doubt && !slices.Equal(groupNames(report.KeyExchange.TLS13Groups), whole) {
-			t.Errorf("%d failures: in doubt %v, groups %q", failures, doubt, groupNames(report.KeyExchange.TLS13Groups))
+		if stops := failures == 1000; !stops {
+			if hasProblem(report, "no route") || slices.Contains(report.Incomplete, coverage.ConnectionFailed) || slices.Contains(report.Incomplete, coverage.NoAnswer) || !slices.Equal(groupNames(report.KeyExchange.TLS13Groups), whole) {
+				t.Errorf("%d failures: problems %q, incomplete %v, groups %q", failures, report.Problems, report.Incomplete, groupNames(report.KeyExchange.TLS13Groups))
+			}
+		} else if failed != 1+len(redialWaits) || !strings.Contains(strings.Join(report.Problems, "\n"), "SCAN STOPPED EARLY") || !slices.Contains(report.Incomplete, coverage.Blocked) {
+			t.Errorf("stopped after %d failures: problems %q, incomplete %v", failed, report.Problems, report.Incomplete)
 		}
 	}
 

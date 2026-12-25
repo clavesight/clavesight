@@ -158,6 +158,9 @@ If a server stops answering the offers that decide the post-quantum answer,
 Clavesight asks once more. Still nothing, and the answer is "unknown", not
 "no".
 
+If the server no longer answers or accepts any connection, as when a firewall has blocked
+your address, Clavesight stops there, and the report says that it stopped early.
+
 Before you rely on something being absent:
 
 - read the report's **problems** list;

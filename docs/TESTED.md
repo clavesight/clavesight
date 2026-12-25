@@ -320,6 +320,7 @@ IPsec VPNs agree their keys with IKEv2, on UDP ports 500 and 4500.
 - ML-KEM as the first exchange: 768 and 1024 alone were reported as required, and 768 in one proposal with ECP-384 as optional.
 - ML-KEM-512 alone was reported as required, with the server's own choice checked.
 - strongSwan connecting to listening mode with the same ML-KEM-768 proposals was reported the same way.
+- strongSwan 6.2.0 (Debian sid, 2026-12-25) behind a firewall that dropped everything after 1 to 60 packets: always *Unknown*, in 2 to 3 seconds with a 1 second timeout. Before, it was wrongly *No PQ* when cut off within the first 5 packets, and took up to 3 minutes.
 - Which one the server chooses when a client offers ML-KEM first and classical second (2026-12-22): strongSwan 6.0.6 (AlmaLinux 10) goes by the order of its own proposals, and FortiOS 8.0.3 (FortiGate virtual machine) by the client's. With ML-KEM optional, both were reported correctly: *Classical preferred* for strongSwan with a classical proposal first, and *PQ with fallback* for the FortiGate.
 - Libreswan 5.4.2 (AlmaLinux 10, 2026-12-23), set to ask every client for a cookie: its groups (ECP-256, ECP-384 and MODP-2048), ciphers, PRFs and integrity algorithm matched its settings. It accepts the cookie only with the rest of the message unchanged, which earlier versions of Clavesight did not do, so they reported no answer.
 - Other vendors have not been tried.

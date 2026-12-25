@@ -80,3 +80,11 @@ func TestTypesNotListed(t *testing.T) {
 		t.Errorf("with another problem: %+v", got)
 	}
 }
+
+// TestRefusedSummary: a server that turned the scan away is said to have done so.
+func TestRefusedSummary(t *testing.T) {
+	report := &netreport.Server{VNC: &vncreport.Report{Problems: []string{vncreport.RefusedProblem + ": Too many security failures"}}}
+	if got := (Subject{}).Summary(report).KeyExchange; got.State != judgement.Unknown || got.Reason != "the server refused the connection" {
+		t.Errorf("%+v", got)
+	}
+}

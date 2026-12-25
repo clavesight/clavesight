@@ -134,7 +134,9 @@ func describeKexInit(kex *kexInit) (keyExchange, hostKeyAlgorithms, markers []ss
 func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport {
 	keys := []sshreport.HostKeyReport{}
 	usable := libraryHostKeyAlgorithms()
-	cutOff := []string{} // the algorithms whose connection was dropped
+	cutOff := []string{}   // the algorithms whose connection was dropped
+	silent := 0            // how many tries in a row ended with nothing coming back
+	notTried := []string{} // those left out once there were too many
 
 	for _, algorithm := range algorithms {
 		if !contains(usable, algorithm) {
@@ -143,7 +145,16 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 			continue
 		}
 
+		if silent >= silentLimit {
+			notTried = append(notTried, algorithm)
+			continue
+		}
 		key, err := fetchHostKey(s.Via, s.Address, algorithm, s.Timeout)
+		if timedOut(err) {
+			silent++
+		} else {
+			silent = 0
+		}
 		if dropped(err) {
 			cutOff = append(cutOff, algorithm)
 			continue
@@ -169,12 +180,28 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 			keys = append(keys, described)
 		}
 	}
+	if len(notTried) > 0 {
+		s.incomplete = coverage.Add(s.incomplete, coverage.Blocked, coverage.HostKeyNotFetched)
+		s.addProblem("the server stopped answering, so the host key for " + strings.Join(notTried, ", ") +
+			" was not asked for (the algorithm lists, from the first connection, are complete). " +
+			"It, or a firewall in front of it, may be blocking this address for connecting too often: wait a few minutes, then scan again.")
+	}
 	if len(cutOff) > 0 {
 		s.incomplete = coverage.Add(s.incomplete, coverage.HostKeyNotFetched)
 		s.addProblem("the server dropped the connections made to fetch the host key for " + strings.Join(cutOff, ", ") +
 			", so host keys may be missing from this report (the algorithm lists, from the first connection, are complete). " + sshreport.RefusalAdvice)
 	}
 	return keys
+}
+
+// silentLimit is how many host keys in a row may time out before no more are asked
+// for, as each costs the whole timeout.
+const silentLimit = 2
+
+// timedOut says whether an error is that nothing came back in time.
+func timedOut(err error) bool {
+	var network net.Error
+	return errors.As(err, &network) && network.Timeout()
 }
 
 // dropped says whether an error is the server ending a connection it had

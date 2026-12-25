@@ -12,6 +12,9 @@ func UsesScannedTLS(t TypeReport) bool {
 	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 
+// RefusedProblem starts the problem that says the server turned the scan away.
+const RefusedProblem = "the VNC server refused the connection"
+
 // SubtypesProblem starts the problem recorded when a server has VeNCrypt but
 // its subtypes could not be listed. The judging looks for it: what the server
 // offers is then not known.

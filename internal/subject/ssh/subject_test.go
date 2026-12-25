@@ -115,3 +115,11 @@ func TestOneDirectionOnly(t *testing.T) {
 		t.Errorf("properties %q", properties)
 	}
 }
+
+// TestRefusedSummary: a server that turned the scan away is said to have done so.
+func TestRefusedSummary(t *testing.T) {
+	report := &netreport.Server{SSH: &sshreport.Report{Problems: []string{sshreport.RefusedProblem + " (\"Not allowed at this time\"). Wait."}}}
+	if got := (Subject{}).Summary(report).KeyExchange; got.State != judgement.Unknown || !strings.HasPrefix(got.Reason, "the server refused the connection") {
+		t.Errorf("%+v", got)
+	}
+}

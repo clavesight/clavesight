@@ -155,6 +155,9 @@ type Scanner struct {
 	// certificate's (see scanLegacyCurves).
 	curvesHidden bool
 
+	// connected is set once a connection was made, whatever came of it (see redial).
+	connected bool
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -1426,8 +1429,12 @@ func (s *Scanner) connect() (net.Conn, error) {
 		}
 		conn, err := dial()
 		if err != nil {
+			conn, err = s.redial(dial, err)
+		}
+		if err != nil {
 			return nil, err
 		}
+		s.connected = true
 
 		// Give up on this connection if the server takes too long.
 		if err := conn.SetDeadline(time.Now().Add(s.Timeout)); err != nil {

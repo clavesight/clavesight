@@ -8,6 +8,7 @@ package ssh
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
@@ -142,7 +143,11 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	const label = "Host key"
 	// The client's order decides (RFC 4253, section 7.1), so whatever place
 	// the server gives post-quantum key exchange, who prefers it gets it.
-	return report.Trust.Summarise(keyExchangeLine(keys, keys.IfAny(), len(ssh.KeyExchange), "no post-quantum key exchange"), label, subject.Proof(hostKeys))
+	line := keyExchangeLine(keys, keys.IfAny(), len(ssh.KeyExchange), "no post-quantum key exchange")
+	if len(ssh.KeyExchange) == 0 && slices.ContainsFunc(ssh.Problems, func(problem string) bool { return strings.HasPrefix(problem, sshreport.RefusedProblem) }) {
+		line.Reason = "the server refused the connection: scan again in a few minutes"
+	}
+	return report.Trust.Summarise(line, label, subject.Proof(hostKeys))
 }
 
 // keyExchangeLine words the key exchange line for a server or a client that

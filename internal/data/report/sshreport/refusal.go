@@ -15,6 +15,9 @@ const (
 	oldRefusalGreeting = "Exceeded MaxStartups"
 )
 
+// RefusedProblem starts the problem that says the server turned the scan away.
+const RefusedProblem = "the server refused the connection"
+
 // RefusalAdvice explains a refused or dropped connection, for a message.
 const RefusalAdvice = "OpenSSH does this while too many connections are waiting to log in. " +
 	"Version 9.8 and later also does it for a while to an address that has connected often without logging in: " +

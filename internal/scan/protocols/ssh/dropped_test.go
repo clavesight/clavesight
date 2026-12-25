@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/util/connect/connecttest"
 )
 
 // TestDropped: only a server ending a connection it had accepted counts.
@@ -72,5 +73,32 @@ func TestServerThatDropsLater(t *testing.T) {
 	}
 	if !strings.Contains(notes, "group size") || !slices.Equal(report.Incomplete, []string{coverage.HostKeyNotFetched}) {
 		t.Errorf("notes %q, incomplete %v", notes, report.Incomplete)
+	}
+}
+
+// silentAfterFirst lets the first connection through and times out every later one.
+type silentAfterFirst struct {
+	connecttest.Server
+	tries int
+}
+
+func (s *silentAfterFirst) Dial(network, address string, timeout time.Duration) (net.Conn, error) {
+	if s.tries++; s.tries > 1 {
+		return nil, &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}
+	}
+	return s.Server.Dial(network, address, timeout)
+}
+
+// TestServerThatGoesSilent: no more host keys are asked for after two timeouts, and
+// those left out are named.
+func TestServerThatGoesSilent(t *testing.T) {
+	via := &silentAfterFirst{Server: connecttest.Server{Says: []string{
+		hello("mlkem768x25519-sha256", "rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256,ssh-ed25519")}}}
+	report := (&Scanner{Via: via}).Scan()
+	if via.tries != 1+silentLimit || len(report.KeyExchange) != 1 {
+		t.Errorf("%d connections, key exchange %v", via.tries, report.KeyExchange)
+	}
+	if !strings.Contains(strings.Join(report.Problems, "\n"), "the host key for ecdsa-sha2-nistp256, ssh-ed25519 was not asked for") || !slices.Contains(report.Incomplete, coverage.Blocked) {
+		t.Errorf("problems %q, incomplete %v", report.Problems, report.Incomplete)
 	}
 }
