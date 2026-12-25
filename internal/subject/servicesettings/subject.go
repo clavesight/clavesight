@@ -82,12 +82,27 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		switch {
 		case restricted && r.Counts():
 			continue // a part of the answer: Stacks has it
+		case s.Unused != "":
+			reason = settingWhere(s) + " has no effect: " + whyUnused(s)
 		case restricted:
 			reason = settingWhere(s) + " " + r.Why + " (local connections only, so not counted)"
 		}
 		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: Key(s)})
 	}
 	return rows
+}
+
+// whyUnused puts Setting.Unused in words.
+func whyUnused(s servicereport.Setting) string {
+	switch s.Unused {
+	case servicereport.UnusedNoTLS:
+		return "it is in a site that takes no TLS connections"
+	case servicereport.UnusedOtherSite:
+		return "several sites share the port, and " + s.Service + " takes this setting from the first (default) one only"
+	case servicereport.UnusedReplaced:
+		return "other settings take its place"
+	}
+	return s.Unused
 }
 
 // Key tells one setting from another: its place in a file.
@@ -159,7 +174,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for _, version := range VersionsNamed(s) {
 			verdict := fallback.Classify(c, subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
-			if !s.LocalOnly {
+			if counts(s) {
 				f.NoteAbout(findingTitle(s), "Protocol version "+version, verdict)
 			}
 		}
@@ -296,6 +311,9 @@ func settingFact(s servicereport.Setting, version string) string {
 	}
 	if s.LocalOnly {
 		text += ", local connections only"
+	}
+	if s.Unused != "" {
+		text += ", no effect"
 	}
 	return text + ")"
 }

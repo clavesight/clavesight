@@ -27,25 +27,63 @@ const maxProgram = 32 << 20
 // readNginx gives nginx's TLS settings, and its default where that rules
 // TLS 1.3 out.
 func readNginx(root string) []servicereport.Setting {
-	server := webServer{layout: serviceconf.Nginx, settings: []string{"ssl_protocols", "ssl_ecdh_curve", "ssl_ciphers"},
-		command: "ssl_conf_command"}
-	found := server.read(root)
-	written := slices.ContainsFunc(found, func(s servicereport.Setting) bool { return s.Name == "ssl_protocols" })
 	version := nginxVersion(root)
-	if written || !vercmp.Before(version, 1, 23, 4) || redHatFamily(root) || !installed(root, server.layout.Programs) {
+	server := webServer{layout: serviceconf.Nginx, settings: []string{"ssl_protocols", "ssl_ecdh_curve", "ssl_ciphers"},
+		command: "ssl_conf_command", servers: serviceconf.NginxServers, place: nginxPlace,
+		first: []string{"ssl_ecdh_curve", groupsKind, maxProtocolKind}, commandsReplace: true, groups: "ssl_ecdh_curve"}
+	if version != "" && vercmp.Before(version, 1, 29, 2) {
+		server.first = append(server.first, "ssl_protocols")
+	}
+	configs := server.read(root)
+	found := settingsOf(configs)
+	if !vercmp.Before(version, 1, 23, 4) || redHatFamily(root) {
 		return found
 	}
-	for _, config := range server.layout.Open(root) {
-		tls := false
-		config.Read(func(_ string, lines []serviceconf.Line) {
-			tls = tls || slices.ContainsFunc(lines, func(l serviceconf.Line) bool { return l.Word == "ssl_certificate" })
-		})
-		if tls {
-			found = append(found, servicereport.Setting{Service: server.layout.Name, Programs: server.layout.Programs,
-				File: config.Main, Name: "ssl_protocols", Value: nginxOldVersions, Version: version, Default: true})
+	for _, config := range configs {
+		if ports, local, without := config.withoutProtocols(root); without {
+			found = append(found, servicereport.Setting{Service: server.layout.Name, Programs: server.layout.Programs, File: config.main,
+				Name: "ssl_protocols", Value: nginxOldVersions, Version: version, Default: true, Ports: ports, LocalOnly: local})
 		}
 	}
 	return found
+}
+
+// nginxPlace is webServer.place for nginx.
+func nginxPlace(block *serviceconf.Block) (site *serviceconf.Block, conditional, known bool) {
+	switch {
+	case block == nil || block.Parent == nil:
+		return nil, false, block != nil && block.Name == "http"
+	case block.Name == "server" && block.Parent.Name == "http":
+		return block, false, true
+	}
+	return nil, false, false // the stream and mail sections, which were not tried
+}
+
+// withoutProtocols says whether there is TLS with no ssl_protocols line for it, and on
+// which ports.
+func (c *webConfig) withoutProtocols(root string) (ports []int, local, without bool) {
+	const kind = "ssl_protocols"
+	if c.hasTLS() {
+		at := []serviceconf.WebAddress{}
+		for _, server := range c.servers {
+			for _, address := range server.Addresses {
+				if c.decides(server, address, kind) && len(c.inUse(server.Block, kind)) == 0 {
+					at = append(at, address)
+				}
+			}
+		}
+		ports, local = portsOf(at)
+		return ports, local, len(at) > 0
+	}
+	// No site was understood: a certificate tells that there is TLS.
+	written := slices.ContainsFunc(c.found, func(s *webSetting) bool { return s.kind == kind })
+	tls := false
+	for _, config := range c.layout.Open(root) {
+		if config.Main == c.main {
+			tls = slices.ContainsFunc(config.InOrder(), func(l serviceconf.PlacedLine) bool { return l.Word == "ssl_certificate" })
+		}
+	}
+	return nil, false, tls && !written
 }
 
 // nginxVersion is the installed version, "" if it cannot be read.

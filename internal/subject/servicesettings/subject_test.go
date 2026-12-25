@@ -84,3 +84,21 @@ func TestRowName(t *testing.T) {
 		}
 	}
 }
+
+// A setting that is not used holds nothing back, and its row says why.
+func TestUnusedSetting(t *testing.T) {
+	for unused, want := range map[string]string{
+		servicereport.UnusedNoTLS:     "line 3 (`ssl_ecdh_curve P-256`) has no effect: it is in a site that takes no TLS connections",
+		servicereport.UnusedOtherSite: "line 3 (`ssl_ecdh_curve P-256`) has no effect: several sites share the port, and nginx takes this setting from the first (default) one only",
+		servicereport.UnusedReplaced:  "line 3 (`ssl_ecdh_curve P-256`) has no effect: other settings take its place",
+	} {
+		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{
+			{Service: servicereport.Nginx, File: "/f", Line: 3, Name: "ssl_ecdh_curve", Value: "P-256", Unused: unused}}}
+		if parts := (Subject{}).Stacks(report); len(parts) != 0 {
+			t.Errorf("%s: counted: %+v", unused, parts)
+		}
+		if rows := (Subject{}).extraRows(report); len(rows) != 1 || rows[0].Reason != want {
+			t.Errorf("%s: got %+v, want %q", unused, rows, want)
+		}
+	}
+}

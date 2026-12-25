@@ -275,6 +275,11 @@ from Postfix's manual, and has been tried with 3.10.6 only.
 
 ### Which settings count
 
+- **nginx and Apache: several sites on one port share the key exchange groups of the
+  first (default) site.** A group list in any other site does nothing, whether it is
+  good or bad, so set it in the default site or for all sites. nginx before 1.29.2 also takes
+  `ssl_protocols` from the default site only. The report says "has no effect" for a setting
+  that is not used.
 - A database that accepts connections only from its own machine is listed but
   does not count, as that traffic cannot be recorded on the way.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
@@ -315,8 +320,8 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **A site whose name is not found is not tried,** and may be set up
   differently.
 - **A service that turns away every known name** is listed as not checked.
-- **Settings are not matched to ports or names:** every `server` or
-  `<VirtualHost>` block counts, even one that is overridden.
+- **Settings are matched to ports for nginx and Apache only.** For other programs every
+  setting read counts, even one that another overrides.
 - **Settings files are looked for in their usual places,** which include those of
   Docker's official images. A file somewhere else that a service was told of when it
   started is missed, except Traefik's. The connection check still shows what such a

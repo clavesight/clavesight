@@ -1042,6 +1042,8 @@ value: Its value.
 version: The service's version, where the meaning depends on it.
 default: Whether the setting is not in the file, so value is the service's default.
 local_only: Whether the setting is for connections within this machine only.
+ports: The ports the setting is used on, worked out for nginx's and Apache's sites; empty if not known, or if unused is there.
+unused: Why the setting has no effect; absent if it has or may have one. {no TLS|another site decides|replaced}
 container: The running container the service is in, whose own file this is; absent for a service of the machine itself.
 
 == trustreport.Store: A list of trusted certificate authorities.

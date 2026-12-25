@@ -60,9 +60,9 @@ func WebHosts(root string) []WebPort {
 			case HAProxy.Name:
 				configured = haproxySites(root, config)
 			case Nginx.Name:
-				configured = nginxSites(config)
+				configured = webSites(NginxServers(config.InOrder()))
 			default:
-				configured = apacheSites(config)
+				configured = webSites(ApacheServers(config.InOrder()))
 			}
 			for _, site := range configured {
 				for _, port := range site.ports {
@@ -161,178 +161,21 @@ type site struct {
 	names []string
 }
 
-// nginxListener is one listen line of a server.
-type nginxListener struct {
-	address string // with its port: two servers on one address share it
-	port    int
-	tls     bool
-}
-
-// nginxSites gives the servers of nginx's http section that take TLS. A server
-// also takes it on an address where another server's listen line says "ssl"
-// (tried with nginx 1.30), or, before 1.25.1, with "ssl on;".
-func nginxSites(config *Config) []site {
-	type server struct {
-		listeners []nginxListener
-		names     []string
-		ssl       bool // "ssl on;"
-	}
-	servers, order := map[*Block]*server{}, []*server{}
-	tls := map[string]bool{} // the addresses that some server has TLS on
-	httpSSL := false         // "ssl on;" for every server
-	config.Read(func(_ string, lines []Line) {
-		for _, line := range lines {
-			on := line.Word == "ssl" && len(line.Values) > 0 && line.Values[0] == "on"
-			if line.Block != nil && line.Block.Name == "http" {
-				httpSSL = httpSSL || on
-			}
-			if !isNginxSite(line.Block) {
-				continue
-			}
-			s := servers[line.Block]
-			if s == nil {
-				s = &server{}
-				servers[line.Block] = s
-				order = append(order, s)
-			}
-			switch line.Word {
-			case "ssl":
-				s.ssl = on
-			case "server_name":
-				s.names = append(s.names, line.Values...)
-			case "listen":
-				if l, ok := nginxListen(line.Values); ok {
-					s.listeners = append(s.listeners, l)
-					tls[l.address] = tls[l.address] || l.tls
-				}
-			}
-		}
-	})
+// webSites gives the servers that take TLS, as sites.
+func webSites(servers []WebServer) []site {
 	result := []site{}
-	for _, s := range order {
+	for _, s := range servers {
 		ports := []int{}
-		for _, l := range s.listeners {
-			if tls[l.address] || s.ssl || httpSSL {
-				ports = append(ports, l.port)
-			}
+		for _, address := range s.Addresses {
+			ports = append(ports, address.Port)
 		}
-		if len(ports) > 0 {
+		// What Apache serves outside its virtual hosts has no block, and no name here.
+		if len(ports) > 0 && s.Block != nil {
 			slices.Sort(ports)
-			result = append(result, site{ports: slices.Compact(ports), names: s.names})
+			result = append(result, site{ports: slices.Compact(ports), names: s.Names})
 		}
 	}
 	return result
-}
-
-// isNginxSite says whether a block is a web site: a server in the http
-// section, not the stream or mail ones.
-func isNginxSite(block *Block) bool {
-	return block != nil && block.Name == "server" && block.Parent != nil && block.Parent.Name == "http"
-}
-
-// nginxListen reads a listen line's values ("443 ssl http2", "[::]:8443 ssl",
-// "192.0.2.1:443 ssl"). It is TLS if ssl or quic is among the flags. ok is
-// false for a socket file, and for what is not a port.
-func nginxListen(values []string) (l nginxListener, ok bool) {
-	if len(values) == 0 || strings.HasPrefix(values[0], "unix:") {
-		return nginxListener{}, false
-	}
-	address := values[0]
-	if _, err := strconv.Atoi(address); err == nil { // just a port
-		address = "*:" + address
-	} else if !strings.Contains(address, ":") || strings.HasSuffix(address, "]") {
-		address += ":80" // an address alone
-	}
-	port, err := strconv.Atoi(address[strings.LastIndex(address, ":")+1:])
-	if err != nil || port < 1 || port > 65535 {
-		return nginxListener{}, false
-	}
-	tls := slices.ContainsFunc(values[1:], func(flag string) bool { return flag == "ssl" || flag == "quic" })
-	return nginxListener{address: address, port: port, tls: tls}, true
-}
-
-// apacheSites gives Apache's virtual hosts that take TLS: "SSLEngine on" in
-// the host or for the whole server, or, if nothing is said, a port whose Listen
-// line ends in "https", as 443 does by itself (tried with Apache 2.4.72).
-func apacheSites(config *Config) []site {
-	type host struct {
-		ports  []int
-		names  []string
-		engine string
-	}
-	hosts, order := map[*Block]*host{}, []*host{}
-	https := map[int]bool{443: true}
-	engine := "" // the whole server's
-	config.Read(func(_ string, lines []Line) {
-		for _, line := range lines {
-			value := ""
-			if len(line.Values) > 0 {
-				value = line.Values[0]
-			}
-			// The host may hold others, such as <IfModule>.
-			block := line.Block.Enclosing("virtualhost")
-			if block == nil {
-				switch line.Word {
-				case "sslengine":
-					engine = value
-				case "listen":
-					for _, port := range apachePorts([]string{":" + value}) {
-						if len(line.Values) > 1 {
-							https[port] = strings.EqualFold(line.Values[1], "https")
-						}
-					}
-				}
-				continue
-			}
-			h := hosts[block]
-			if h == nil {
-				h = &host{ports: apachePorts(block.Args)}
-				hosts[block] = h
-				order = append(order, h)
-			}
-			switch line.Word {
-			case "servername", "serveralias":
-				for _, name := range line.Values {
-					if _, after, found := strings.Cut(name, "://"); found {
-						name = after // "https://www.example.com:443"
-					}
-					h.names = append(h.names, withoutPort(name))
-				}
-			case "sslengine":
-				h.engine = value
-			}
-		}
-	})
-	result := []site{}
-	for _, h := range order {
-		if h.engine == "" {
-			h.engine = engine
-		}
-		ports := []int{}
-		for _, port := range h.ports {
-			if strings.EqualFold(h.engine, "on") || h.engine == "" && https[port] {
-				ports = append(ports, port)
-			}
-		}
-		if len(ports) > 0 {
-			slices.Sort(ports)
-			result = append(result, site{ports: ports, names: h.names})
-		}
-	}
-	return result
-}
-
-// apachePorts gives the ports of a <VirtualHost *:443 [::]:443> line.
-func apachePorts(args []string) []int {
-	ports := []int{}
-	for _, arg := range args {
-		if colon := strings.LastIndex(arg, ":"); colon >= 0 {
-			if n, err := strconv.Atoi(arg[colon+1:]); err == nil && n > 0 && n < 65536 && !slices.Contains(ports, n) {
-				ports = append(ports, n)
-			}
-		}
-	}
-	return ports
 }
 
 // withoutPort takes a ":443" off an Apache ServerName ("example.com:443").

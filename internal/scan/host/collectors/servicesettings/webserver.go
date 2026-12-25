@@ -1,6 +1,19 @@
 package servicesettings
 
-// What nginx and Apache share: how a directive is read. Every block counts.
+// What nginx and Apache share: how a directive is read, and which ports it is for.
+//
+// Both have settings for all sites and for one site, and several sites can share a port.
+// The site's own setting then wins over the one for all. Some settings have to be known
+// before the client has said which site it wants: for those, the first site of the port
+// decides for all of them, whatever the others say. Which settings those are was tried
+// 2026-12-25 with nginx 1.22 to 1.31 and Apache 2.4.72:
+//
+//   - the key exchange groups, and OpenSSL's MaxProtocol: always the first site's;
+//   - nginx's ssl_protocols: the first site's before 1.29.2, and each site's own since;
+//   - Apache's SSLProtocol: each site's own, and the first site's where one has none.
+//
+// Anything not tried, or not understood, is taken to count, so that nothing that
+// holds a machine back is hidden.
 
 import (
 	"slices"
@@ -14,45 +27,224 @@ import (
 // ("SSLOpenSSLConfCmd Groups X25519").
 var commands = []string{"groups", "curves", "maxprotocol", "minprotocol", "ciphersuites", "cipherstring"}
 
-// webServer says which directives of one server are read.
+// commandKind starts the kind of a setting that is such a command.
+const commandKind = "command "
+
+// The commands that the first site of a port decides.
+const (
+	groupsKind      = commandKind + "groups"
+	maxProtocolKind = commandKind + "maxprotocol"
+)
+
+// webServer says how the settings of one program are read.
 type webServer struct {
 	layout   serviceconf.Layout
 	settings []string // the words (lower case) that are kept
 	command  string   // the word that hands a command to OpenSSL
+	// servers finds the sites.
+	servers func([]serviceconf.PlacedLine) []serviceconf.WebServer
+	// place says which site's block a line is in, nil for a setting for all sites.
+	// known is false for a line in some other block. conditional says that the line
+	// may not count, as it is in a block with a condition.
+	place func(*serviceconf.Block) (site *serviceconf.Block, conditional, known bool)
+	// first are the kinds of setting that the first site of a port decides.
+	first []string
+	// commandsReplace says that a site with any command takes none of those for all
+	// sites (nginx); otherwise each command is replaced by itself (Apache).
+	commandsReplace bool
+	// groups is the program's own setting for groups, which the command wins over.
+	groups string
 }
 
-// read lists the server's settings, if it is installed. Every block counts.
-func (s webServer) read(root string) []servicereport.Setting {
-	found := []servicereport.Setting{}
+// webSetting is a setting and what is known of its use.
+type webSetting struct {
+	servicereport.Setting
+	kind        string // what it sets: its word, or the command it hands over
+	site        *serviceconf.Block
+	conditional bool
+	known       bool
+	usedAt      []serviceconf.WebAddress
+}
+
+// webConfig is one configuration with its settings and sites.
+type webConfig struct {
+	webServer
+	main    string // the main file
+	found   []*webSetting
+	servers []serviceconf.WebServer
+}
+
+// read lists the server's settings, if it is installed, with the ports they are for.
+func (s webServer) read(root string) []*webConfig {
+	configs := []*webConfig{}
 	if !installed(root, s.layout.Programs) {
-		return found
+		return configs
 	}
 	for _, config := range s.layout.Open(root) {
-		config.Read(func(path string, lines []serviceconf.Line) {
-			for _, line := range lines {
-				if setting, ok := s.setting(line); ok {
-					setting.File = path
-					found = append(found, setting)
-				}
+		lines := config.InOrder()
+		c := &webConfig{webServer: s, main: config.Main, servers: s.servers(lines)}
+		for _, line := range lines {
+			if setting, ok := s.setting(line); ok {
+				c.found = append(c.found, setting)
 			}
-		})
+		}
+		c.follow()
+		configs = append(configs, c)
 	}
-	return found
+	return configs
 }
 
 // setting makes a report's setting of a line, if it is one that is kept.
-func (s webServer) setting(line serviceconf.Line) (servicereport.Setting, bool) {
+func (s webServer) setting(line serviceconf.PlacedLine) (*webSetting, bool) {
 	values := []string{}
 	for _, value := range line.Values {
 		if value = strings.Trim(value, `"'`); value != "" {
 			values = append(values, value)
 		}
 	}
-	kept := slices.Contains(s.settings, line.Word) ||
-		line.Word == s.command && len(values) > 1 && slices.Contains(commands, strings.ToLower(values[0]))
-	if !kept || len(values) == 0 {
-		return servicereport.Setting{}, false
+	kept, kind := slices.Contains(s.settings, line.Word), line.Word
+	if line.Word == s.command && len(values) > 1 {
+		command := strings.ToLower(values[0])
+		kept = slices.Contains(commands, command)
+		if command == "curves" { // the same by its older name
+			command = "groups"
+		}
+		kind = commandKind + command
 	}
-	return servicereport.Setting{Service: s.layout.Name, Programs: s.layout.Programs,
-		Line: line.Number, Name: line.Word, Value: strings.Join(values, " ")}, true
+	if !kept || len(values) == 0 {
+		return nil, false
+	}
+	found := &webSetting{kind: kind, Setting: servicereport.Setting{Service: s.layout.Name, Programs: s.layout.Programs,
+		File: line.Path, Line: line.Number, Name: line.Word, Value: strings.Join(values, " ")}}
+	found.site, found.conditional, found.known = s.place(line.Block)
+	return found, true
+}
+
+// follow finds the ports each setting is for, and says why where there are none.
+func (c *webConfig) follow() {
+	kinds := []string{}
+	for _, s := range c.found {
+		if !slices.Contains(kinds, s.kind) {
+			kinds = append(kinds, s.kind)
+		}
+	}
+	for _, server := range c.servers {
+		for _, address := range server.Addresses {
+			for _, kind := range kinds {
+				if !c.decides(server, address, kind) {
+					continue
+				}
+				for _, s := range c.inUse(server.Block, kind) {
+					s.usedAt = append(s.usedAt, address)
+				}
+			}
+		}
+	}
+	for _, s := range c.found {
+		if len(s.usedAt) > 0 {
+			s.Ports, s.LocalOnly = portsOf(s.usedAt)
+		} else {
+			s.Unused = c.unused(s)
+		}
+	}
+}
+
+// decides says whether a site's settings of a kind are used at one of its addresses.
+func (c *webConfig) decides(server serviceconf.WebServer, address serviceconf.WebAddress, kind string) bool {
+	if address.Default || !slices.Contains(c.first, kind) {
+		return true
+	}
+	// If the first site is there only on some condition, the others may come first.
+	for _, other := range c.servers {
+		for _, at := range other.Addresses {
+			if at.Default && at.SameGroup(address) && other.Block != nil {
+				_, conditional, _ := c.place(other.Block)
+				return conditional
+			}
+		}
+	}
+	return true // the first takes no TLS there
+}
+
+// inUse gives the settings of a kind that a site uses: its last, or else the last of
+// those for all sites. One with a condition does not hide the one before it.
+func (c *webConfig) inUse(site *serviceconf.Block, kind string) []*webSetting {
+	used := []*webSetting{}
+	if kind == c.groups && len(c.inUse(site, groupsKind)) > 0 {
+		return used
+	}
+	command := strings.HasPrefix(kind, commandKind)
+	hidden := false
+	for _, level := range []*serviceconf.Block{site, nil} {
+		for _, s := range slices.Backward(c.found) {
+			if !s.known || s.site != level || hidden {
+				continue
+			}
+			if s.kind == kind {
+				used = append(used, s)
+				hidden = !s.conditional
+			}
+		}
+		if c.commandsReplace && command && slices.ContainsFunc(c.found, func(s *webSetting) bool {
+			return s.known && s.site == level && strings.HasPrefix(s.kind, commandKind)
+		}) {
+			break
+		}
+		if site == nil {
+			break // both levels are the same
+		}
+	}
+	return used
+}
+
+// unused says why a setting is used nowhere, "" if that is not sure.
+func (c *webConfig) unused(s *webSetting) string {
+	if !s.known {
+		return ""
+	}
+	if s.site != nil {
+		i := slices.IndexFunc(c.servers, func(server serviceconf.WebServer) bool { return server.Block == s.site })
+		switch {
+		case i < 0 || c.servers[i].Unsure:
+			return ""
+		case len(c.servers[i].Addresses) == 0:
+			return servicereport.UnusedNoTLS
+		case !slices.ContainsFunc(c.servers[i].Addresses, func(a serviceconf.WebAddress) bool { return c.decides(c.servers[i], a, s.kind) }):
+			return servicereport.UnusedOtherSite
+		}
+		return servicereport.UnusedReplaced
+	}
+	// One for all sites: every site has to be understood, and some take TLS.
+	if slices.ContainsFunc(c.servers, func(server serviceconf.WebServer) bool { return server.Unsure }) || !c.hasTLS() {
+		return ""
+	}
+	return servicereport.UnusedReplaced
+}
+
+// hasTLS says whether a site that takes TLS was found.
+func (c *webConfig) hasTLS() bool {
+	return slices.ContainsFunc(c.servers, func(server serviceconf.WebServer) bool { return len(server.Addresses) > 0 })
+}
+
+// portsOf gives the ports of the addresses, in order, and whether only this machine can
+// reach them.
+func portsOf(addresses []serviceconf.WebAddress) (ports []int, local bool) {
+	local = true
+	for _, address := range addresses {
+		ports = append(ports, address.Port)
+		local = local && address.LocalOnly
+	}
+	slices.Sort(ports)
+	return slices.Compact(ports), local
+}
+
+// settingsOf gives the settings of several configurations as the report has them.
+func settingsOf(configs []*webConfig) []servicereport.Setting {
+	found := []servicereport.Setting{}
+	for _, c := range configs {
+		for _, s := range c.found {
+			found = append(found, s.Setting)
+		}
+	}
+	return found
 }
