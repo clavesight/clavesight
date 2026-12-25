@@ -97,7 +97,7 @@ var caddyStores = []string{"/var/lib/caddy/.local/share/caddy", "/var/db/caddy/d
 func CaddyCertificates(root string) []NamedCertificate {
 	found := []NamedCertificate{}
 	for _, config := range Caddy.Open(root) {
-		for _, line := range config.InOrder() {
+		for _, line := range ReadCaddy(config).Lines {
 			if line.Word == "tls" && len(line.Values) >= 2 && path.IsAbs(line.Values[0]) && path.IsAbs(line.Values[1]) &&
 				!strings.ContainsAny(line.Values[0]+line.Values[1], "{}") {
 				one := NamedCertificate{Config: line.Path, Certificate: line.Values[0], Key: line.Values[1]}

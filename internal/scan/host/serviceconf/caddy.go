@@ -37,8 +37,8 @@ const (
 // Caddy is where the Caddyfile is.
 var Caddy = Layout{
 	Name: servicereport.Caddy, Programs: []string{"caddy"},
-	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
-	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true, Backslash: true, KeepIncludes: true,
+	Files:  []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
+	Blocks: BlocksBraces, Commas: true, Backslash: true, // its imports are in caddyimport.go
 }
 
 // CaddySite is one site block of a Caddyfile.
@@ -67,7 +67,7 @@ func CaddySnippet(block *Block) bool {
 }
 
 // CaddySites gives the sites of a Caddyfile.
-func CaddySites(lines []PlacedLine) []CaddySite {
+func CaddySites(lines []CaddyLine) []CaddySite {
 	httpsPort, httpPort := defaultHTTPSPort, defaultHTTPPort
 	seen, order := map[*Block]bool{}, []*Block{}
 	for _, line := range lines {
@@ -93,7 +93,7 @@ func CaddySites(lines []PlacedLine) []CaddySite {
 	}
 	sites := []CaddySite{}
 	for _, block := range order {
-		if block.Name == "" || CaddySnippet(block) {
+		if block.Name == "" || CaddySnippet(block) || block.Name == "tls" { // the last is part of a site without its braces
 			continue
 		}
 		site := CaddySite{Block: block}
@@ -113,7 +113,7 @@ func CaddySites(lines []PlacedLine) []CaddySite {
 // caddySites gives the TLS sites of a Caddyfile, one for each address.
 func caddySites(config *Config) []site {
 	result := []site{}
-	for _, one := range CaddySites(config.InOrder()) {
+	for _, one := range CaddySites(ReadCaddy(config).Lines) {
 		for _, address := range one.Addresses {
 			entry := site{ports: []int{address.Port}}
 			if address.Host != "" {

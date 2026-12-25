@@ -46,6 +46,8 @@ func TestCaddyServers(t *testing.T) {
 		{"the last counts", proxy("b:443", "tls_curves x25519\ntls_curves x25519mlkem768"), []string{"tls_curves x25519mlkem768"}},
 		{"a piece", piece + proxy("https://b", "import part"), []string{"tls_curves x25519 restricts"}},
 		{"a piece with the block", whole + "a.example {\n  reverse_proxy https://b {\n    import whole\n  }\n}\n", []string{"tls_curves x25519 restricts"}},
+		{"a server handed over", "(p) {\n  reverse_proxy https://{args[0]} {\n    transport http {\n      tls_curves {args[1]}\n    }\n  }\n}\na.example {\n  import p 127.0.0.1 x25519\n}\nb.example {\n  import p b x25519\n}\n",
+			[]string{"tls_curves x25519 local restricts", "tls_curves x25519 restricts"}},
 		// Not tried.
 		{"a site without TLS", "http://" + proxy("https://b", "tls_curves x25519"), []string{"tls_curves x25519 restricts"}},
 		{"inside another block", "a.example {\n  handle /x {\n    reverse_proxy https://b {\n      transport http {\n        tls_curves x25519\n      }\n    }\n  }\n}\n", []string{"tls_curves x25519 restricts"}},

@@ -28,7 +28,7 @@ var caddyProxies = []string{"reverse_proxy", "forward_auth"}
 
 // caddyServers gives the settings for the servers behind Caddy. One for servers on this
 // machine only is marked so.
-func caddyServers(lines []serviceconf.PlacedLine, inside *caddyLines, users caddyUses) []servicereport.Setting {
+func caddyServers(lines []serviceconf.CaddyLine, inside caddyLines, sites caddyUses) []servicereport.Setting {
 	found := []servicereport.Setting{}
 	done := map[*serviceconf.Block]bool{}
 	for _, line := range lines {
@@ -40,7 +40,7 @@ func caddyServers(lines []serviceconf.PlacedLine, inside *caddyLines, users cadd
 		for _, s := range inside.settings(block, "tls_curves") {
 			s.Service, s.Programs = serviceconf.Caddy.Name, serviceconf.Caddy.Programs
 			s.LocalOnly = inside.localServers(block.Parent)
-			s.Unused = users.notImported(serviceconf.CaddyTop(block))
+			s.Unused = sites.notImported(serviceconf.CaddyTop(block))
 			found = append(found, s)
 		}
 	}
@@ -48,8 +48,8 @@ func caddyServers(lines []serviceconf.PlacedLine, inside *caddyLines, users cadd
 }
 
 // localServers says whether every server of a "reverse_proxy" block is on this machine.
-// Servers that are found when Caddy runs, or may be named in a piece, are taken not to be.
-func (c *caddyLines) localServers(proxy *serviceconf.Block) bool {
+// Servers that are found when Caddy runs, or by an import that is not known, are taken not to be.
+func (c caddyLines) localServers(proxy *serviceconf.Block) bool {
 	if proxy == nil || !slices.Contains(caddyProxies, proxy.Name) {
 		return false // a piece with the "transport" block alone
 	}
@@ -58,7 +58,7 @@ func (c *caddyLines) localServers(proxy *serviceconf.Block) bool {
 		servers = servers[1:] // which requests it is for
 	}
 	servers = slices.Clone(servers)
-	for _, line := range c.of[proxy] {
+	for _, line := range c[proxy] {
 		switch line.Word {
 		case "to":
 			servers = append(servers, line.Values...)
@@ -77,16 +77,4 @@ func caddyLocalServer(address string) bool {
 	}
 	return strings.HasPrefix(address, "unix/") || strings.HasPrefix(address, "unix+") ||
 		strings.HasPrefix(address, ":") || localServer(address)
-}
-
-// notImported is why a setting that any site can use has no effect: it is in a piece that
-// none imports. It is "" if one does, or if that is not sure.
-func (u caddyUses) notImported(block *serviceconf.Block) string {
-	all, circular := u.from(block)
-	if u.unsure || circular || slices.ContainsFunc(all, func(one *serviceconf.Block) bool {
-		return one == nil || !strings.HasPrefix(one.Name, "(")
-	}) {
-		return ""
-	}
-	return servicereport.UnusedNotImported
 }
