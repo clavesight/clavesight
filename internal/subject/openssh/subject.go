@@ -53,7 +53,8 @@ func (Client) Paths(report *hostreport.Report) []string {
 // subject.Showing).
 func (Client) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"SSH host certificate authority key in "},
-		Contains: []string{" allows SSH client key exchange: ", " allows SSH client cipher: ", " allows SSH client MAC: "}}
+		Contains: []string{" allows SSH client key exchange: ", " allows SSH client cipher: ", " allows SSH client MAC: ",
+			" allows SSH client host key algorithm: ", " allows SSH client login key algorithm: ", " allows SSH client certificate authority algorithm: "}}
 }
 
 // ReadinessAnswer is empty: the client's part counts towards the SSH
@@ -91,6 +92,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			f.Judge(opensshreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
 		}
+		judgeSignatures(c, f, "SSH client", client.SignatureSettings)
 		judgeSymmetric(c, f, "SSH client", cipherUse(c, client.MACsSetting, client.Unreadable, client.MACs), client.CiphersSetIn, opensshreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, opensshreport.PartSSHMAC, client.MACs)
 	}
 	for _, client := range report.SSHClients {
@@ -160,18 +162,24 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		if client.KexSetIn != "" {
 			rows = append(rows, []string{"Set in:", client.KexSetIn})
 		}
+		rows = append(rows, signatureRows(client.SignatureSettings, "`Host` or `Match`")...)
+		if text := postQuantumKeys(client.Version, client.WindowsBuild, client.Unreadable, client.SignatureSettings); text != "" {
+			rows = append(rows, []string{"Post-quantum keys:", text})
+		}
 		rows = append(rows, layout.SymmetricSettingRows(client.CiphersSetting, client.CiphersSetIn, client.MACsSetting, client.MACsSetIn, "ssh")...)
 		d.Table(4, rows)
 		rows = [][]string{}
 		for _, a := range client.KeyExchange {
 			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(opensshreport.PartSSHClientKex, a.Name))})
 		}
+		rows = append(rows, signatureAlgorithmRows(d, v, client.SignatureSettings)...)
 		rows = append(rows, layout.SymmetricRows(d, v, opensshreport.PartSSHCipher, client.Ciphers, opensshreport.PartSSHMAC, client.MACs)...)
 		if len(rows) > 0 {
-			d.Label(4, layout.AlgorithmsLabel(len(client.KeyExchange) > 0))
+			d.Label(4, layout.AlgorithmsLabel(len(client.KeyExchange)+len(ownSignatures(client.SignatureSettings)) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 		layout.AuthorityKeys(d, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, opensshreport.PartHostCA)
+		drawRefusedAuthorities(d, client.SignatureSettings, client.Version, client.HostAuthorities)
 		if len(client.UserIncludes) > 0 {
 			d.Line(4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
 		}
@@ -195,6 +203,7 @@ func (Client) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		for _, kex := range client.KeyExchange {
 			assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
 		}
+		assets = append(assets, signatureAssets(client.SignatureSettings)...)
 		assets = append(assets, symmetricAssets(client.Ciphers, client.MACs)...)
 		assets = append(assets, authorityAssets(client.HostAuthorities)...)
 		if len(assets) == 0 {

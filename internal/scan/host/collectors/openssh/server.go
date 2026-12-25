@@ -21,7 +21,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
-	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its
@@ -139,12 +138,18 @@ func collectServers(report *hostreport.Report, root string) {
 			if len(policy.SSHServerCiphers) > 0 {
 				server.CiphersSetting, server.CiphersSetIn = strings.Join(policy.SSHServerCiphers, ","), policy.SSHSettingsFile
 			}
+			for name, value := range map[string]string{sysconfig.PubkeyAccepted: policy.SSHServerPubkey, sysconfig.CASignature: policy.SSHServerCASignature} {
+				if value != "" {
+					config.Signatures.Replace(name, value, policy.SSHSettingsFile)
+				}
+			}
 			if len(policy.SSHServerMACs) > 0 {
 				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
 			}
 		}
-		server.Ciphers = symmetricNames(server.CiphersSetting, sshreport.CipherPrimitives)
-		server.MACs = symmetricNames(server.MACsSetting, sshreport.MACPrimitives)
+		server.Ciphers = listedNames(server.CiphersSetting, sshreport.CipherPrimitives)
+		server.MACs = listedNames(server.MACsSetting, sshreport.MACPrimitives)
+		server.SignatureSettings = signatureSettings(config.Signatures)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
 		if config.TrustedUserCAKeys != "" && !strings.EqualFold(config.TrustedUserCAKeys, "none") {
@@ -167,7 +172,7 @@ func collectServers(report *hostreport.Report, root string) {
 // a host key of this type. The setting is one of:
 //
 //   - none: sshd's default, which offers every key type but the old ones that
-//     it has dropped (inDefaultHostKeys);
+//     it has dropped, or did not have yet (openssh.InDefaultKeys);
 //   - a plain list: the key is offered if one of its algorithms matches a
 //     name or wildcard in the list (or, when the key has a certificate, one of
 //     the certificate's);
@@ -181,43 +186,18 @@ func collectServers(report *hostreport.Report, root string) {
 // uses. A key with no certificate cannot be offered in that form, so those
 // names count only when hasCertificate says it has one.
 func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool {
-	operator := byte(0)
-	if setting != "" && strings.IndexByte("+-^", setting[0]) >= 0 {
-		operator, setting = setting[0], setting[1:]
-	}
-	patterns := strings.Split(setting, ",")
-
 	for _, name := range hostKeyAlgorithmsFor(keyType) {
 		forms := []string{name}
 		if hasCertificate {
 			forms = append(forms, certificateForm(name))
 		}
 		for _, form := range forms {
-			offered, inDefault := openssh.MatchesAny(patterns, form), inDefaultHostKeys(name, version)
-			switch {
-			case operator == '-':
-				offered = inDefault && !offered
-			case operator != 0 || setting == "":
-				offered = inDefault || offered
-			}
-			if offered {
+			if openssh.ListAllows(setting, form, openssh.InDefaultKeys(name, version)) {
 				return true
 			}
 		}
 	}
 	return false
-}
-
-// inDefaultHostKeys says whether sshd's default list has a host key algorithm:
-// all of them but DSA from OpenSSH 7.0 and RSA with SHA-1 from 8.8.
-func inDefaultHostKeys(name, version string) bool {
-	switch name {
-	case "ssh-dss":
-		return !vercmp.AtLeast(version, 7, 0)
-	case "ssh-rsa":
-		return !vercmp.AtLeast(version, 8, 8)
-	}
-	return true
 }
 
 // hasCertificate says whether one of the HostCertificate files is for a key

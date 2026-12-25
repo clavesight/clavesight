@@ -40,7 +40,9 @@ their encryption keys. It decides whether SSH is ready.
 With OpenSSH 9.0 or later the default list is post-quantum. Microsoft's build
 for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 
-**Keys do not change the answer.** No OpenSSH release has post-quantum host or login keys yet, so every key in use today is classical, and there is nothing to replace them with yet.
+**Keys do not change the answer,** which is about key exchange. Post-quantum host
+and login keys need OpenSSH 10.6 or later, and few systems have it yet. The row
+**Post-quantum keys** says whether yours accepts them.
 
 ## The SSH server
 
@@ -49,7 +51,7 @@ for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 | Setting | Changes the answer? |
 | --- | --- |
 | `KexAlgorithms` | yes |
-| `HostKeyAlgorithms` | no |
+| `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `CASignatureAlgorithms` | no |
 | `Ciphers`, `MACs` | no |
 
 They are read as `sshd` reads them: included files, the first value wins, and
@@ -61,6 +63,28 @@ from the default does not say what is left, so nothing is listed for it.
 
 The server is judged by the policy rules `SSH-server-post-quantum` and
 `SSH-server-no-post-quantum`, even when no setting names anything.
+
+### Which kinds of key are accepted
+
+Three settings list the signature algorithms that OpenSSH accepts, and so the kinds of key:
+
+| Setting | Decides |
+| --- | --- |
+| `HostKeyAlgorithms` | which keys prove who a server is |
+| `PubkeyAcceptedAlgorithms` (`PubkeyAcceptedKeyTypes` before OpenSSH 8.5) | which keys people can log in with |
+| `CASignatureAlgorithms` | which certificate authorities' signatures count |
+
+OpenSSH 10.6 accepts post-quantum keys in all three by default. A list written
+for an older release leaves them out, and a person with such a key then cannot log in:
+
+```text
+PubkeyAcceptedAlgorithms:  ssh-ed25519,rsa-sha2-512
+Post-quantum keys:         left out by `PubkeyAcceptedAlgorithms`: add `ssh-mldsa44-ed25519` to allow them
+```
+
+Login keys and authorities that a list leaves out are marked "not accepted". If a
+`Match` block sets a list for some connections, the report says so and marks
+none. The client's lists, in `ssh_config`, are read in the same way.
 
 ### Host keys and authorities
 
@@ -77,8 +101,8 @@ configuration file.
 
 A key that `HostKeyAlgorithms` cannot use is marked "not offered".
 
-OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in all three
-places (host keys, `HostKeyAlgorithms` and `authorized_keys`). It pairs
+OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in host
+keys, `authorized_keys` and the three settings above. It pairs
 ML-DSA-44 with Ed25519, and the ML-DSA half decides the answer, so the policy
 calls it compliant, with a note that ML-DSA-44 is the smallest of the three
 ML-DSA sizes. Authority

@@ -225,6 +225,7 @@ SSH
       Set in:             /etc/ssh/sshd_config.d/50.conf
       HostKeyAlgorithms:  ssh-ed25519,ssh-rsa
       Set in:             /etc/ssh/sshd_config
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
       Ciphers:            aes256-ctr,3des-cbc
       Set in:             /etc/ssh/sshd_config
       MACs:               not set: sshd's default list applies
@@ -299,10 +300,11 @@ SSH
     connects to a server.
 
     /etc/ssh/ssh_config
-      Program:        /usr/bin/ssh (OpenSSH 9.2)
-      KexAlgorithms:  not set: ssh's default list applies
-      Ciphers:        not set: ssh's default list applies
-      MACs:           not set: ssh's default list applies
+      Program:            /usr/bin/ssh (OpenSSH 9.2)
+      KexAlgorithms:      not set: ssh's default list applies
+      Post-quantum keys:  not possible: they need OpenSSH 10.6 or later
+      Ciphers:            not set: ssh's default list applies
+      MACs:               not set: ssh's default list applies
       Algorithms the settings above allow:
         NAME               COMPLIANCE
         curve25519-sha256  non-compliant (X25519: quantum-vulnerable)

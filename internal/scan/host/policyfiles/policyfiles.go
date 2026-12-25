@@ -46,9 +46,14 @@ type Policy struct {
 	// exchange and host key algorithms, in OpenSSH's names.
 	SSHServerKeyExchange []string
 	SSHServerHostKeys    []string
-	SSHServerCiphers     []string
-	SSHServerMACs        []string
-	SSHSettingsFile      string
+
+	// SSHServerPubkey and SSHServerCASignature are PubkeyAcceptedAlgorithms and
+	// CASignatureAlgorithms as written, or "".
+	SSHServerPubkey, SSHServerCASignature string
+
+	SSHServerCiphers []string
+	SSHServerMACs    []string
+	SSHSettingsFile  string
 	// What the other libraries are given, each in its own names:
 	// GnuTLS's key exchange groups ("GROUP-X25519-MLKEM768", from
 	// gnutls.config); the groups NSS allows (from its allow= list, which
@@ -136,6 +141,10 @@ func ReadFrom(locate func(name string) string) (*Policy, error) {
 		settings := sshServerSettings(string(data))
 		policy.SSHServerKeyExchange = commaList(settings["KexAlgorithms"])
 		policy.SSHServerHostKeys = commaList(settings["HostKeyAlgorithms"])
+		policy.SSHServerPubkey, policy.SSHServerCASignature = settings["PubkeyAcceptedAlgorithms"], settings["CASignatureAlgorithms"]
+		if policy.SSHServerPubkey == "" {
+			policy.SSHServerPubkey = settings["PubkeyAcceptedKeyTypes"] // its name before OpenSSH 8.5
+		}
 		policy.SSHServerCiphers = commaList(settings["Ciphers"])
 		policy.SSHServerMACs = commaList(settings["MACs"])
 		break

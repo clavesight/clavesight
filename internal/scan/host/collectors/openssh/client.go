@@ -86,8 +86,9 @@ func collectClients(report *hostreport.Report, root string) {
 		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
 		client.CiphersSetting, client.CiphersSetIn = config.Ciphers, config.CiphersFile
 		client.MACsSetting, client.MACsSetIn = config.MACs, config.MACsFile
-		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
-		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
+		client.Ciphers = listedNames(client.CiphersSetting, sshreport.CipherPrimitives)
+		client.MACs = listedNames(client.MACsSetting, sshreport.MACPrimitives)
+		client.SignatureSettings = signatureSettings(config.Signatures)
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, opensshreport.ClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,

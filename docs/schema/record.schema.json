@@ -4657,6 +4657,13 @@
           "description": "The file KexAlgorithms is set in.",
           "type": "string"
         },
+        "signature_settings": {
+          "description": "The settings that list signature algorithms.",
+          "items": {
+            "$ref": "#/$defs/opensshreport.SignatureSetting"
+          },
+          "type": "array"
+        },
         "software": {
           "description": "The SSH software they belong to; absent in results from older releases, which read OpenSSH only.",
           "examples": [
@@ -4692,6 +4699,7 @@
         "macs",
         "overrides",
         "path",
+        "signature_settings",
         "user_includes",
         "windows_build"
       ],
@@ -5038,6 +5046,13 @@
           "description": "The file KexAlgorithms is set in.",
           "type": "string"
         },
+        "signature_settings": {
+          "description": "The other settings that list signature algorithms.",
+          "items": {
+            "$ref": "#/$defs/opensshreport.SignatureSetting"
+          },
+          "type": "array"
+        },
         "software": {
           "description": "The SSH software they belong to; absent in results from older releases, which read OpenSSH only.",
           "examples": [
@@ -5075,8 +5090,43 @@
         "key_exchange",
         "macs",
         "path",
+        "signature_settings",
         "user_ca_keys",
         "windows_build"
+      ],
+      "type": "object"
+    },
+    "opensshreport.SignatureSetting": {
+      "description": "A list of the signature algorithms, so of the kinds of key, that OpenSSH accepts.",
+      "properties": {
+        "algorithms": {
+          "description": "The algorithms the setting allows or adds.",
+          "items": {
+            "$ref": "#/$defs/settingreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "for_some_connections": {
+          "description": "Whether a Host or Match block sets it for some connections.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in) or CASignatureAlgorithms (for certificate authorities).",
+          "type": "string"
+        },
+        "set_in": {
+          "description": "The file it is set in.",
+          "type": "string"
+        },
+        "setting": {
+          "description": "The setting as written, for every connection; absent if it is set only for some.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithms",
+        "for_some_connections",
+        "name"
       ],
       "type": "object"
     },

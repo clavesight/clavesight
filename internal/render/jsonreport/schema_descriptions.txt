@@ -733,6 +733,7 @@ ciphers: The ciphers the setting allows or adds.
 macs_setting: MACs as written; empty if not set.
 macs_set_in: The file MACs is set in.
 macs: The message authentication codes the setting allows or adds.
+signature_settings: The other settings that list signature algorithms.
 host_keys: The server's own host keys.
 user_ca_keys: Certificate authority keys whose user certificates let people log in.
 host_certificates: The OpenSSH host certificates configured.
@@ -769,10 +770,18 @@ ciphers: The ciphers the setting allows or adds.
 macs_setting: MACs as written; empty if not set.
 macs_set_in: The file MACs is set in.
 macs: The message authentication codes the setting allows or adds.
+signature_settings: The settings that list signature algorithms.
 host_authorities: Certificate authorities whose host certificates the client accepts.
 overrides: KexAlgorithms settings for particular hosts or conditions.
 user_includes: Include lines naming users' own files, which are not read.
 unreadable: A file that could not be read, so the setting is not known.
+
+== opensshreport.SignatureSetting: A list of the signature algorithms, so of the kinds of key, that OpenSSH accepts.
+name: The setting: HostKeyAlgorithms (a client's, for servers' keys), PubkeyAcceptedAlgorithms (for logging in) or CASignatureAlgorithms (for certificate authorities).
+setting: The setting as written, for every connection; absent if it is set only for some.
+set_in: The file it is set in.
+algorithms: The algorithms the setting allows or adds.
+for_some_connections: Whether a Host or Match block sets it for some connections.
 
 == opensshreport.ClientOverride: An SSH client setting for particular hosts.
 file: The file it is in.

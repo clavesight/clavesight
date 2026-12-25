@@ -11,8 +11,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // orEmpty turns nil into an empty list, so the JSON shows [] rather than
@@ -41,12 +43,12 @@ func allowedNames(setting, setIn string, primitives func(string) []string) []set
 	return names
 }
 
-// symmetricNames lists the names in a Ciphers or MACs setting, leaving out
+// listedNames lists the names in a setting such as Ciphers, leaving out
 // a leading "+" or "^" (names added to the default, or put first). A "-"
 // setting removes names from the default, so it lists none. Unlike the
 // key exchange names, those from the crypto policy are listed here too, as
-// the crypto policy section does not show ciphers and MACs.
-func symmetricNames(setting string, primitives func(string) []string) []settingreport.Algorithm {
+// the crypto policy section does not show such settings.
+func listedNames(setting string, primitives func(string) []string) []settingreport.Algorithm {
 	names := []settingreport.Algorithm{}
 	if strings.HasPrefix(setting, "-") {
 		return names
@@ -57,6 +59,19 @@ func symmetricNames(setting string, primitives func(string) []string) []settingr
 		}
 	}
 	return names
+}
+
+// signatureSettings gives the lists of signature algorithms that are set, in a
+// fixed order.
+func signatureSettings(set sysconfig.SSHSignatures) []opensshreport.SignatureSetting {
+	settings := []opensshreport.SignatureSetting{}
+	for _, name := range []string{"HostKeyAlgorithms", sysconfig.PubkeyAccepted, sysconfig.CASignature} {
+		if list, found := set[name]; found {
+			settings = append(settings, opensshreport.SignatureSetting{Name: name, Setting: list.Value, SetIn: list.File, ForSome: list.ForSome,
+				Algorithms: listedNames(list.Value, sshreport.HostKeyAlgorithmPrimitives)})
+		}
+	}
+	return settings
 }
 
 // readAuthorityKeys reads a file of certificate authority keys: sshd's

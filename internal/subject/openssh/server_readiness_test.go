@@ -107,7 +107,8 @@ func TestMachineProperties(t *testing.T) {
 	report := &hostreport.Report{
 		SSHServers: []opensshreport.Server{
 			{Path: "a", Version: "9.9", KexSetting: "k", KexSetIn: "f1", HostKeyAlgorithmsSetting: "h", HostKeyAlgorithmsSetIn: "f2",
-				CiphersSetting: "c", CiphersSetIn: "f3", MACsSetting: "m", MACsSetIn: "f4"},
+				SignatureSettings: []opensshreport.SignatureSetting{{Name: "PubkeyAcceptedAlgorithms", Setting: "p", SetIn: "f6"}, {Name: "CASignatureAlgorithms", ForSome: true}},
+				CiphersSetting:    "c", CiphersSetIn: "f3", MACsSetting: "m", MACsSetIn: "f4"},
 			{Path: "b"}, {Path: "c", Unreadable: "f5"}},
 		SSHClients: []opensshreport.Client{
 			{Path: "a", Version: "9.9", KexSetting: "k", KexSetIn: "f1", CiphersSetting: "c", CiphersSetIn: "f3", MACsSetting: "m", MACsSetIn: "f4",
@@ -119,7 +120,7 @@ func TestMachineProperties(t *testing.T) {
 		got = append(got, strings.TrimPrefix(p.Name, "clavesight:ssh-")+" "+p.Value)
 	}
 	want := []string{
-		"server-config a: KexAlgorithms k (set in f1); OpenSSH 9.9; HostKeyAlgorithms h (set in f2); Ciphers c (set in f3); MACs m (set in f4)",
+		"server-config a: KexAlgorithms k (set in f1); OpenSSH 9.9; HostKeyAlgorithms h (set in f2); PubkeyAcceptedAlgorithms p (set in f6); Ciphers c (set in f3); MACs m (set in f4)",
 		"server-config b: KexAlgorithms not set (sshd's default)", "server-config c: not known, could not read f5",
 		"client-config a: KexAlgorithms k (set in f1); OpenSSH 9.9; Ciphers c (set in f3); MACs m (set in f4); 2 settings for some hosts",
 		"client-config b: KexAlgorithms not set (ssh's default)", "client-config c: not known, could not read f5",
