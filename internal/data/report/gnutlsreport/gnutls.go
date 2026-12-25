@@ -1,5 +1,6 @@
 // Package gnutlsreport is the part of a machine's report about GnuTLS's settings
-// file: the system's, and one that a running program was given in its place.
+// file: the system's, one that a running program was given in its place, and those of images
+// and containers.
 package gnutlsreport
 
 // Config is a settings file of GnuTLS.

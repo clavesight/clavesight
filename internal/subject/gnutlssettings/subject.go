@@ -2,8 +2,8 @@
 // running programs gave GnuTLS in place of the system's own (GNUTLS_SYSTEM_PRIORITY_FILE).
 // Reading them is package collectors/gnutlssettings. Here a file that leaves
 // post-quantum key exchange out is a part of the TLS answer, and each other file a row
-// of the Settings table. The system's own file decides the answer of the library
-// itself (package libraries).
+// of the Settings table. The system's own file, and that of an image or a
+// container, decides the answer of the library itself (package libraries).
 package gnutlssettings
 
 import (
@@ -38,7 +38,7 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool {
-	return report.GnuTLSConfig != nil || len(report.RunningGnuTLSConfigs) > 0
+	return report.GnuTLSConfig != nil || len(report.RunningGnuTLSConfigs) > 0 || len(report.ContainerGnuTLSConfigs) > 0
 }
 
 // Readiness gives no parts: see Stacks.
@@ -60,13 +60,10 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 // they do, or if the file could not be read.
 func leavesOut(c gnutlsreport.Config) string {
 	answer := gnutlsrules.File(c.Settings, c.SystemDefault)
-	switch {
-	case !c.Read || answer.Offers:
+	if !c.Read || answer.Offers {
 		return ""
-	case answer.Everyone:
-		return answer.Why
 	}
-	return answer.Why + ", for programs that do not set their own"
+	return answer.Reason()
 }
 
 // Rows gives a row for each other file.
@@ -92,15 +89,15 @@ func rowName(c gnutlsreport.Config) string {
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")
 	}
-	return "GnuTLS settings of " + strings.Join(names, ", ") + inContainer(c)
+	return "GnuTLS settings of " + strings.Join(names, ", ") + inContainer(c.Container)
 }
 
 // inContainer is " in Docker container web" for a file there.
-func inContainer(c gnutlsreport.Config) string {
-	if c.Container == "" {
+func inContainer(container string) string {
+	if container == "" {
 		return ""
 	}
-	return " in " + c.Container
+	return " in " + container
 }
 
 // Shown says no findings are its own.
@@ -123,8 +120,12 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	if c := report.GnuTLSConfig; c != nil {
 		properties = append(properties, subject.Property{Name: "clavesight:gnutls-config", Value: strings.Join(append([]string{c.Path}, c.Settings...), "; ")})
 	}
+	for _, c := range report.ContainerGnuTLSConfigs {
+		properties = append(properties, subject.Property{Name: "clavesight:gnutls-container-config",
+			Value: strings.Join(append([]string{c.Path + inContainer(c.Container)}, c.Settings...), "; ")})
+	}
 	for _, c := range report.RunningGnuTLSConfigs {
-		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c)
+		text := c.Path + ": used by " + strings.Join(c.Programs, ", ") + inContainer(c.Container)
 		if why := leavesOut(c); why != "" {
 			text += "; " + why
 		}

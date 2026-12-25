@@ -37,3 +37,14 @@ func TestPartOrRow(t *testing.T) {
 		}
 	}
 }
+
+// The files of images and containers are properties too, and no parts of this subject.
+func TestContainerFiles(t *testing.T) {
+	report := &hostreport.Report{ContainerGnuTLSConfigs: []gnutlsreport.InContainers{{Path: "/layer/etc/gnutls/config", Read: true, Settings: []string{"@SYSTEM = NORMAL"}},
+		{Path: "/etc/gnutls/config", Container: "Docker container web"}}}
+	got := (Subject{}).MachineProperties(report)
+	if !(Subject{}).Present(report) || len((Subject{}).Stacks(report)) != 0 || len(got) != 2 ||
+		got[0].Value != "/layer/etc/gnutls/config; @SYSTEM = NORMAL" || got[1].Value != "/etc/gnutls/config in Docker container web" {
+		t.Errorf("got %+v", got)
+	}
+}

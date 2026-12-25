@@ -506,6 +506,7 @@ container_ssh: The OpenSSH servers and clients in images and containers, with th
 openssl_configs: The configuration file of each OpenSSL found.
 gnutls_config: The system's own settings file of GnuTLS; null if there is none.
 running_gnutls_configs: The GnuTLS settings files that running programs were started with (GNUTLS_SYSTEM_PRIORITY_FILE).
+container_gnutls_configs: The settings files that GnuTLS reads for its system's own in images, and in containers that have another than their image; null if they were not looked for.
 container_openssl_configs: The openssl.cnf files of images and containers that change every TLS connection.
 schannel: Windows' own TLS settings; null on other systems.
 dotnet_framework: The .NET Framework and its TLS settings (Windows).
@@ -1220,6 +1221,16 @@ default_settings: The TLS settings that OpenSSL applies to every TLS connection.
 path: The file.
 container: The running container the programs are in, where path is the file's place; absent if they are in none.
 programs: The programs that were started with the file; empty for the system's own.
+read: Whether the file could be read.
+settings: The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).
+system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.
+
+== gnutlsreport.InContainers: The settings file that GnuTLS reads for its system's own in images, or in one container.
+path: The file: on this machine for an image's, and its place in the container for a container's.
+images: The images whose GnuTLS reads the file, each told by its layer folders; empty for a container's.
+container: The container that has the file in place of its image's; absent for a file of images.
+libraries: The copies of GnuTLS in that container, by their path on this machine.
+programs: The programs seen running in the container with GnuTLS loaded.
 read: Whether the file could be read.
 settings: The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).
 system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.
