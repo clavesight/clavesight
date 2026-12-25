@@ -39,6 +39,9 @@ func (c Cipher) NeedsSharedSecret() bool {
 	return strings.HasSuffix(c.exchange, "PSK") || c.exchange == "SRP"
 }
 
+// NeedsGroup says whether the suite takes its key exchange from the list of groups (ECDHE).
+func (c Cipher) NeedsGroup() bool { return strings.HasPrefix(c.exchange, "ECDH") }
+
 // NeedsDSA says whether it works only with a DSA certificate, which hardly any server has.
 func (c Cipher) NeedsDSA() bool { return c.authentication == "DSS" }
 

@@ -16,6 +16,8 @@ import (
 var postgreSQL = service{
 	names:   []string{servicereport.PostgreSQL},
 	ciphers: listIn("ssl_ciphers"),
+	groups:  groupsIn("ssl_groups"),
+	oneSet:  true,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const set18 = "set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`"
 		const only35 = " (OpenSSL before 3.5 does not know ML-KEM, and PostgreSQL will not start)"

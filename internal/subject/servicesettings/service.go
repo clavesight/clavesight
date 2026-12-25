@@ -30,7 +30,7 @@ type service struct {
 	restriction func(s servicereport.Setting, all []servicereport.Setting) (why, fix string)
 	// remark says what a setting that holds nothing back does, as the end of a sentence
 	// about it, where that is worth telling; "" for any other. only is true if the setting
-	// allows post-quantum key exchange and nothing else. nil for a program with none.
+	// allows post-quantum key exchange and nothing else. nil: see onlyMLKEM.
 	remark func(s servicereport.Setting, all []servicereport.Setting) (text string, only bool)
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
@@ -38,6 +38,17 @@ type service struct {
 	// ciphers is the setting's list of cipher suites for TLS 1.2 and older, in
 	// OpenSSL's form, "" if it is another setting; nil for a program with none.
 	ciphers func(s servicereport.Setting) string
+	// groups is the setting's list of key exchange groups, "" if it is another setting; nil
+	// for a program with none. (See groups.go.)
+	groups func(s servicereport.Setting) string
+	// suitesNeedGroup says that every cipher suite the program uses, unless it is told
+	// others, takes its key exchange from the list of groups.
+	suitesNeedGroup bool
+	// oneSet says that the settings of a file are all for the same connections.
+	oneSet bool
+	// onward gives what a setting's name starts with if it is for the servers behind the
+	// program, "" for one about its own clients; nil for a program with none.
+	onward func(name string) string
 }
 
 // services are the programs whose settings are read.
@@ -109,7 +120,7 @@ func remarkOn(s servicereport.Setting, all []servicereport.Setting) (text string
 	if of := serviceOf(s); of != nil && of.remark != nil {
 		return of.remark(s, all)
 	}
-	return "", false
+	return onlyMLKEM(s, all)
 }
 
 // policyNames are the TLS versions as the policy knows them.

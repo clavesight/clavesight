@@ -29,6 +29,12 @@ const prosodyFix = "set `curveslist = { \"X25519MLKEM768\", \"X25519\", \"P-256\
 
 var prosody = service{
 	names: []string{servicereport.Prosody},
+	groups: func(s servicereport.Setting) string {
+		if path.Ext(s.Name) == ".curveslist" {
+			return s.Value
+		}
+		return ""
+	},
 	ciphers: func(s servicereport.Setting) string {
 		if path.Ext(s.Name) == ".ciphers" {
 			return s.Value

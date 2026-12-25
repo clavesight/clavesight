@@ -25,6 +25,13 @@ var traefikVersions = map[string]string{"VersionTLS10": "TLSv1.0", "VersionTLS11
 
 var traefik = service{
 	names: []string{servicereport.Traefik},
+	groups: func(s servicereport.Setting) string {
+		if word, _ := traefikWord(s.Name); word == "curvePreferences" {
+			return s.Value
+		}
+		return ""
+	},
+	suitesNeedGroup: true,
 	ciphers: func(s servicereport.Setting) string {
 		if word, _ := traefikWord(s.Name); word == "cipherSuites" {
 			return s.Value

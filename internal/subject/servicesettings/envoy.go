@@ -44,8 +44,10 @@ import (
 var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1", "TLSv1_2": "TLSv1.2", "TLSv1_3": "TLSv1.3"}
 
 var envoy = service{
-	names:   []string{servicereport.Envoy},
-	ciphers: listIn("cipher_suites", servicereport.EnvoyUpstream+"cipher_suites"),
+	names:           []string{servicereport.Envoy},
+	ciphers:         listIn("cipher_suites", servicereport.EnvoyUpstream+"cipher_suites"),
+	groups:          groupsIn(servicereport.EnvoyCurves, servicereport.EnvoyUpstream+servicereport.EnvoyCurves),
+	suitesNeedGroup: true,
 	builtIn: map[string]string{servicereport.EnvoyHTTP3Groups: "HTTP/3",
 		servicereport.EnvoyUpstreamHTTP3Groups: "HTTP/3 to the servers behind it"},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {

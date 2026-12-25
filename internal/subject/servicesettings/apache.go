@@ -10,6 +10,12 @@ import (
 
 var apache = service{
 	names: []string{servicereport.Apache},
+	groups: func(s servicereport.Setting) string {
+		if s.Name == "sslopensslconfcmd" {
+			return commandGroups(s.Value)
+		}
+		return ""
+	},
 	ciphers: func(s servicereport.Setting) string {
 		switch s.Name {
 		case "sslopensslconfcmd":
