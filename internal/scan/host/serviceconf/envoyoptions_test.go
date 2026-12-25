@@ -35,7 +35,7 @@ func TestEnvoyConfig(t *testing.T) {
 		"        common_tls_context: { tls_params: { ecdh_curves: [P-256] } }\n"
 	const all = "0.0.0.0"
 	for name, test := range map[string]struct{ text, want string }{
-		"nothing set":        {envoyText(all, upstream, "tls_params: {}"), "default"},
+		"nothing set":        {envoyText(all, upstream, "tls_params: {}"), "default, upstream 15 ecdh_curves=P-256, upstream any version"},
 		"no parameters":      {envoyText(all, "", "alpn_protocols: h2"), "default"},
 		"a list":             {envoyText(all, "", "tls_params:\n  ecdh_curves:\n  - X25519\n  - P-256"), "10 ecdh_curves=X25519|P-256"},
 		"in braces":          {envoyText(all, "", "tls_params: { ecdh_curves: [X25519], tls_maximum_protocol_version: TLSv1_2 }"), "9 ecdh_curves=X25519, 9 tls_maximum_protocol_version=TLSv1_2"},
@@ -48,7 +48,10 @@ func TestEnvoyConfig(t *testing.T) {
 		"the switch":         {envoyText(all, "layered_runtime:\n  layers:\n  - static_layer:\n      "+servicereport.EnvoySwitch+": false\n", "tls_params: {}"), "default, switch 14=false"},
 		"the switch in maps": {envoyText(all, "x: { envoy: { reloadable_features: { pqc_default_ecdh_curves: false } } }\n", "tls_params: {}"), "default, switch 11=false"},
 		"this machine only":  {envoyText("127.0.0.1", "admin: { address: { socket_address: { address: 0.0.0.0 } } }\n", "tls_params: {}"), "default, local"},
-		"no TLS":             {upstream, "no TLS"},
+		"servers behind it":  {upstream, "upstream 5 ecdh_curves=P-256, upstream any version"},
+		"one is elsewhere":   {"clusters:\n- type: EDS\n- load_assignment: { address: { socket_address: { address: 127.0.0.1 } } }\n" + strings.TrimPrefix(upstream, "  clusters:\n"), "upstream 7 ecdh_curves=P-256, upstream any version"},
+		"all are here":       {"clusters:\n- load_assignment: { address: { socket_address: { address: 127.0.0.1 } } }\n" + strings.TrimPrefix(upstream, "  clusters:\n"), "upstream 6 ecdh_curves=P-256, upstream any version, upstream local"},
+		"no TLS":             {"listeners: []\n", "no TLS"},
 		"HTTP/3":             {quic("common_tls_context: { tls_params: { ecdh_curves: [X25519] } }"), "HTTP/3 5 ecdh_curves=X25519"},
 		"HTTP/3, no curves":  {quic("common_tls_context: {}"), "HTTP/3 default"},
 		"HTTP/3, an alias":   {quic("<<: *shared"), ""},
@@ -66,7 +69,7 @@ func TestEnvoyConfig(t *testing.T) {
 		for _, kind := range []struct {
 			name string
 			EnvoyTLS
-		}{{"", config.TCP}, {"HTTP/3 ", config.HTTP3}} {
+		}{{"", config.TCP}, {"HTTP/3 ", config.HTTP3}, {"upstream ", config.Upstream}} {
 			for _, o := range kind.Options {
 				got = append(got, fmt.Sprintf("%s%d %s=%s", kind.name, o.Line, o.Name, strings.Join(o.Values, "|")))
 			}
@@ -76,6 +79,12 @@ func TestEnvoyConfig(t *testing.T) {
 			if !kind.Used && (kind.DefaultCurves || len(kind.Options) > 0) {
 				t.Errorf("%s: %snot marked as used", name, kind.name)
 			}
+		}
+		if config.Upstream.DefaultMaximum {
+			got = append(got, "upstream any version")
+		}
+		if config.UpstreamLocal {
+			got = append(got, "upstream local")
 		}
 		if config.HTTP3Ignores {
 			got = append(got, "HTTP/3 ignores them")

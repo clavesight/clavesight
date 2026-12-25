@@ -10,10 +10,10 @@ package serviceconf
 //
 // For HTTP/3 the same common_tls_context is in the downstream_tls_context of a
 // QuicDownstreamTransport. It is kept apart, as most releases of Envoy do not follow it.
-// An UpstreamTlsContext is for the servers behind Envoy and is left out. Envoy takes its
-// names as tlsParams too.
+// An UpstreamTlsContext, which a cluster has, is the same for the connections to the
+// servers behind Envoy. Envoy takes its names as tlsParams too.
 //
-// Not read: what comes from a control plane, or from other files that this one names.
+// Not read: HTTP/3 to those servers (QuicUpstreamTransport), what comes from a control plane, or from other files that this one names.
 
 import (
 	"net"
@@ -38,13 +38,16 @@ type EnvoyOption struct {
 	Values []string
 }
 
-// EnvoyTLS is what the TLS contexts of one kind say, those of all listeners together.
+// EnvoyTLS is what the TLS contexts of one kind say, those of all listeners or clusters
+// together.
 type EnvoyTLS struct {
 	Used    bool // there is such a context
 	Options []EnvoyOption
 	// DefaultCurves says that a context names no curves, so that Envoy's own list is
 	// used there.
 	DefaultCurves bool
+	// DefaultMaximum says that a context does not set the highest version.
+	DefaultMaximum bool
 }
 
 // EnvoyConfig is what one of Envoy's files says about TLS.
@@ -52,6 +55,8 @@ type EnvoyConfig struct {
 	Path  string
 	TCP   EnvoyTLS // ordinary TLS
 	HTTP3 EnvoyTLS
+	// Upstream is for the servers behind Envoy.
+	Upstream EnvoyTLS
 	// Switch is EnvoySwitch, nil if it is not set.
 	Switch *EnvoyOption
 	// HTTP3Ignores says that the runtime setting is off by which Envoy 1.41 and later
@@ -59,9 +64,11 @@ type EnvoyConfig struct {
 	HTTP3Ignores bool
 	// LocalOnly says that every listener takes connections from this machine only.
 	LocalOnly bool
+	// UpstreamLocal says that every server behind Envoy is on this machine.
+	UpstreamLocal bool
 }
 
-// EnvoyConfigs reads Envoy's files that have a TLS context for a listener.
+// EnvoyConfigs reads Envoy's files that have a TLS context for a listener or a cluster.
 func EnvoyConfigs(root string) []EnvoyConfig {
 	found := []EnvoyConfig{}
 	for _, file := range envoyFiles {
@@ -81,18 +88,20 @@ const envoyHTTP3Switch = "envoy.reloadable_features." + EnvoyHTTP3Follows
 // EnvoyHTTP3Follows is the end of its name, which is in every Envoy that has it.
 const EnvoyHTTP3Follows = "quic_apply_tls_params"
 
-// envoyContext is one DownstreamTlsContext or QuicDownstreamTransport.
+// envoyContext is one DownstreamTlsContext, QuicDownstreamTransport or UpstreamTlsContext.
 type envoyContext struct {
-	http3   bool
-	options []EnvoyOption
-	unsure  bool // part of it is written in a way that is not read
+	kind     func(*EnvoyConfig) *EnvoyTLS // the part of the result it goes in
+	upstream bool                         // for the servers behind Envoy
+	options  []EnvoyOption
+	unsure   bool // part of it is written in a way that is not read
 }
 
-// envoyConfig reads one file. hasTLS is false if no listener in it uses TLS.
+// envoyConfig reads one file. hasTLS is false if nothing in it uses TLS.
 func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 	settings := yamlSettings(text)
 	contexts, order := envoyContexts(settings)
 	addresses, elsewhere := 0, false
+	servers, away := 0, false // the same for the servers behind it
 	for _, s := range settings {
 		if envoySwitch(s, envoyHTTP3Switch) {
 			config.HTTP3Ignores = strings.EqualFold(s.values[0], "false")
@@ -104,6 +113,15 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 			addresses++
 			elsewhere = elsewhere || s.unread || !loopback(s.values[0])
 		}
+		if slices.Contains(s.keys, "clusters") {
+			switch {
+			case keysEnd(s.keys, "address", "socket_address", "address"):
+				servers++
+				away = away || s.unread || !loopback(s.values[0])
+			case keysEnd(s.keys, "clusters", "type") && len(s.values) == 1 && slices.Contains([]string{"EDS", "ORIGINAL_DST"}, s.values[0]):
+				away = true // they are found when Envoy runs
+			}
+		}
 		for _, id := range s.ids {
 			if context := contexts[id]; context != nil {
 				context.add(s)
@@ -111,14 +129,13 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 		}
 	}
 	config.LocalOnly = addresses > 0 && !elsewhere
+	config.UpstreamLocal = servers > 0 && !away
 	for _, id := range order {
-		context, kind := contexts[id], &config.TCP
-		if context.http3 {
-			kind = &config.HTTP3
-		}
+		context := contexts[id]
+		kind := context.kind(&config)
 		kind.Used = true
 		policy := slices.ContainsFunc(context.options, func(o EnvoyOption) bool { return o.Name == servicereport.EnvoyCompliance })
-		curves := false
+		curves, maximum := false, false
 		for _, option := range context.options {
 			if option.Name == servicereport.EnvoyCurves {
 				curves = true
@@ -126,26 +143,45 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 					continue // the policy takes the place of the list
 				}
 			}
+			if option.Name == servicereport.EnvoyMaxVersion {
+				if option.Values[0] == "TLS_AUTO" {
+					continue // the same as none
+				}
+				maximum = true
+			}
 			kind.Options = append(kind.Options, option)
 		}
 		kind.DefaultCurves = kind.DefaultCurves || !curves && !policy && !context.unsure
+		kind.DefaultMaximum = kind.DefaultMaximum || !maximum && !context.unsure
 	}
 	return config, len(order) > 0
 }
 
-// envoyContexts finds the maps that are a DownstreamTlsContext or a
-// QuicDownstreamTransport, by their numbers (keyedSetting.ids), and gives those in the
-// order of the file.
+// envoyUpstream is the end of the "@type" of a context for the servers behind Envoy.
+const envoyUpstream = ".UpstreamTlsContext"
+
+// envoyKinds are the kinds of TLS context, by the end of their "@type".
+var envoyKinds = map[string]func(*EnvoyConfig) *EnvoyTLS{
+	".DownstreamTlsContext":    func(c *EnvoyConfig) *EnvoyTLS { return &c.TCP },
+	".QuicDownstreamTransport": func(c *EnvoyConfig) *EnvoyTLS { return &c.HTTP3 },
+	envoyUpstream:              func(c *EnvoyConfig) *EnvoyTLS { return &c.Upstream },
+}
+
+// envoyContexts finds the maps that are one of envoyKinds, by their numbers
+// (keyedSetting.ids), and gives those in the order of the file.
 func envoyContexts(settings []keyedSetting) (contexts map[int]*envoyContext, order []int) {
 	contexts = map[int]*envoyContext{}
 	for _, s := range settings {
 		if len(s.ids) == 0 || s.keys[len(s.keys)-1] != "@type" || len(s.values) != 1 {
 			continue
 		}
-		http3 := strings.HasSuffix(s.values[0], ".QuicDownstreamTransport")
-		if http3 || strings.HasSuffix(s.values[0], ".DownstreamTlsContext") {
+		dot := strings.LastIndex(s.values[0], ".")
+		if dot < 0 {
+			continue
+		}
+		if kind := envoyKinds[s.values[0][dot:]]; kind != nil {
 			id := s.ids[len(s.ids)-1]
-			contexts[id] = &envoyContext{http3: http3}
+			contexts[id] = &envoyContext{kind: kind, upstream: strings.HasSuffix(s.values[0], envoyUpstream)}
 			order = append(order, id)
 		}
 	}

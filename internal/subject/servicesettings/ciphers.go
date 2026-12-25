@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/gnutlsrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/cipherlists"
@@ -50,6 +51,9 @@ func judgeCiphers(s servicereport.Setting, all []servicereport.Setting, c subjec
 // same line, or on the same known ports (but not in Caddy, whose sites each have their
 // own versions).
 func onlyTLS13(list servicereport.Setting, all []servicereport.Setting) bool {
+	if of := serviceOf(list); of != nil && gnutlsrules.IsPriority(of.ciphers(list)) {
+		return false // it says itself which versions are on, and its suites are chosen by that
+	}
 	only := false
 	for _, s := range all {
 		if s.Service != list.Service || s.Container != list.Container || s.File != list.File || !counts(s) {

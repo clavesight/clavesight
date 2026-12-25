@@ -207,7 +207,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
-| Exim | `tls_eccurve`, `openssl_options` |
+| Exim | `tls_eccurve`, `openssl_options`, `tls_require_ciphers`, also in transports |
 | ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
 | vsftpd | `ssl_ciphers`, `ssl_ciphersuites` and the version switches |
 | OpenLDAP | `TLSECName`, `TLSProtocolMin`, `TLSCipherSuite` |
@@ -218,7 +218,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | coturn | `ec-curve-name`, `cipher-list` |
 | Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile. For the servers behind it, `tls_curves` |
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files. For the servers behind it, the same in `serversTransports` |
-| Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners; for HTTP/3 see below |
+| Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners and clusters; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
 | RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
@@ -232,7 +232,7 @@ the machine. The report names the file and line, and what to change.
 
 Every setting that is read has a row in the **Settings** table under **TLS**.
 The ones that count against the machine come first, with the reason and the
-fix. The rest say "no effect seen" and are not counted. A
+fix. The rest say "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
@@ -258,6 +258,7 @@ Without a setting, most servers use their library's own list. These differ:
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
 | RabbitMQ on Erlang before 28.3, or on one built with OpenSSL before 3.5 | run it on Erlang 29 or later, built with OpenSSL 3.5 or later. RabbitMQ uses Erlang's own TLS library, which leaves only the arithmetic to OpenSSL |
 | Envoy before 1.40 | upgrade, or from 1.33 set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` |
+| Envoy, for the servers behind it | set `tls_maximum_protocol_version: TLSv1_3` in the cluster: its own highest is TLS 1.2 |
 | Envoy's HTTP/3 before 1.39 | upgrade: it has no ML-KEM, whatever `ecdh_curves` says. In 1.39 and 1.40 it always has ML-KEM; from 1.41 it follows the settings |
 | Postfix 3.10 | its own list has no ML-KEM. Set `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1` |
 | Postfix before 3.10 | upgrade to 3.11 or later, whose own list has ML-KEM |
@@ -270,8 +271,8 @@ Without a setting, most servers use their library's own list. These differ:
 | stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
-`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. This comes
-from Postfix's manual, and has been tried with 3.10.6 only.
+`tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. Postfix's
+manual says this; it has been tried with 3.10.6 only.
 
 ### Which settings count
 
@@ -284,8 +285,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
 - **lighttpd's `ssl-conf-cmd` for one port replaces the whole list for all ports.**
   Use `+=` to add instead.
 - The report says "has no effect" for a setting that is not used.
-- A database open only to its own machine is listed but does not count, as that traffic
-  cannot be recorded on the way.
+- A database open only to its own machine is listed but does not count: nobody can record
+  that traffic.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
   database's user.
 - MySQL's second port, 33060 (the X Protocol), is open to every address unless
@@ -299,8 +300,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
-- The settings of an Exim built with GnuTLS (Debian's is) are not read. An OpenLDAP
-  built with it has no setting for groups.
+- An OpenLDAP built with GnuTLS has no setting for groups. In such an Exim (Debian's),
+  `tls_require_ciphers` decides them.
 
 ## Reading the results
 
@@ -327,7 +328,6 @@ FIPS mode. Versions and cipher suites are judged by your
   Docker's official images. A file elsewhere, named when a service starts, is missed,
   except Traefik's. The connection check still shows what the service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
-- **Envoy's and Exim's settings for connecting to other servers** are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.

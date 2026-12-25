@@ -90,6 +90,13 @@ func TestCipherSettings(t *testing.T) {
 		{"Valkey", "tls-ciphers", list, bad},
 		{"coturn", "cipher-list", list, bad},
 		{"Caddy", "ciphers", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
+		{"Samba", "tls priority", "NONE:+VERS-ALL:+VERS-TLS1.3:+RSA:+AES-128-GCM:+AEAD", "allows cipher suite TLS_RSA_WITH_AES_128_GCM_SHA256 (RSA-key-transport: bad)"}, // TLS 1.2 is on too
+		{"Exim", "tls_require_ciphers", "AES128-GCM-SHA256", bad},
+		{"Exim", "transport tls_require_ciphers", "AES128-GCM-SHA256", bad},
+		{"Exim", "transport tls_require_ciphers", "NONE:+VERS-ALL:+RSA:+AES-128-GCM:+AEAD", "allows cipher suite TLS_RSA_WITH_AES_128_GCM_SHA256 (RSA-key-transport: bad)"},
+		{"Exim", "transport tls_require_ciphers", "REMOTE_SMTP_CIPHERS", ""}, // a macro
+		{"Exim", "transport tls_require_ciphers", "${if eq{a}{b}{RC4-SHA}{x}}", ""},
+		{"Envoy", "UpstreamTlsContext cipher_suites", "AES128-GCM-SHA256", bad},
 		{"Traefik", "cipherSuites", "TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
 		{"Traefik", "serversTransports.cipherSuites", "TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
 		{"Envoy", "cipher_suites", "[ECDHE-RSA-AES128-GCM-SHA256|ECDHE-RSA-CHACHA20-POLY1305] AES128-GCM-SHA256", bad},

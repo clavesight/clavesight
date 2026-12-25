@@ -102,6 +102,42 @@ func TestEnvoyHTTP3(t *testing.T) {
 	expect(t, "two that differ", map[string]string{"/usr/local/bin/envoy": before139, "/usr/bin/envoy": v141, "/etc/envoy/envoy.yaml": http3("")})
 }
 
+// What Envoy was seen to offer the servers behind it is in envoy.go in subject/servicesettings.
+func TestEnvoyUpstream(t *testing.T) {
+	t.Parallel()
+	const (
+		old, v140 = "x ecdh_curves x", "ecdh_curves pqc_default_ecdh_curves"
+		off       = "a: { envoy.reloadable_features.pqc_default_ecdh_curves: false }\n"
+		noMaximum = "UpstreamTlsContext tls_maximum_protocol_version TLSv1_2 default restricts"
+		maximum   = "UpstreamTlsContext tls_maximum_protocol_version TLSv1_3"
+		switched  = "envoy.reloadable_features.pqc_default_ecdh_curves false"
+	)
+	cluster := func(address, params string) string {
+		return "static_resources: { clusters: [ { load_assignment: { endpoints: [ { lb_endpoints: [ { endpoint: { address: { socket_address: { address: " + address +
+			" } } } } ] } ] }, transport_socket: { typed_config: {\n\"@type\": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext, " +
+			"common_tls_context: { tls_params: { " + params + " } } } } } ] }\n"
+	}
+	const away, here, tls13 = "192.0.2.1", "127.0.0.1", "tls_maximum_protocol_version: TLSv1_3"
+	for name, test := range map[string]struct {
+		program, text string
+		want          []string
+	}{
+		"nothing set":        {v140, cluster(away, ""), []string{noMaximum}},
+		"on this machine":    {v140, cluster(here, ""), []string{strings.Replace(noMaximum, "default", "default local", 1)}},
+		"chosen by Envoy":    {v140, cluster(away, "tls_maximum_protocol_version: TLS_AUTO"), []string{noMaximum}},
+		"TLS 1.3":            {v140, cluster(away, tls13), []string{maximum}},
+		"TLS 1.3, old":       {old, cluster(away, tls13), []string{maximum, "UpstreamTlsContext ecdh_curves X25519 P-256 default restricts"}},
+		"TLS 1.3, classical": {v140, cluster(away, tls13+", ecdh_curves: [X25519]"), []string{maximum, "UpstreamTlsContext ecdh_curves X25519 restricts"}},
+		"TLS 1.3, ML-KEM":    {v140, cluster(away, tls13+", ecdh_curves: [X25519MLKEM768]"), []string{maximum, "UpstreamTlsContext ecdh_curves X25519MLKEM768"}},
+		"TLS 1.3, FIPS":      {v140, cluster(away, tls13+", compliance_policies: [FIPS_202205]"), []string{maximum, "UpstreamTlsContext compliance_policies FIPS_202205 restricts"}},
+		"switched off":       {v140, cluster(away, tls13) + off, []string{maximum, switched + " restricts"}},
+		"switched off, here": {v140, cluster(here, tls13) + off, []string{maximum + " local", switched + " local restricts"}},
+	} {
+		got := map[string]string{"/usr/local/bin/envoy": test.program, "/etc/envoy/envoy.yaml": test.text}
+		expect(t, name, got, test.want...)
+	}
+}
+
 // A word is found wherever it lies in a large program, across two pieces too.
 func TestProgramHas(t *testing.T) {
 	t.Parallel()

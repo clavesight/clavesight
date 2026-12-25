@@ -117,6 +117,46 @@ func TestEximLists(t *testing.T) {
 		"/etc/exim/exim.conf": "openssl_options = +no_tlsv1_1\n"}, "openssl_options +no_tlsv1_1")
 }
 
+// What Exim was seen to offer other mail servers is in exim.go.
+func TestEximSending(t *testing.T) {
+	t.Parallel()
+	const (
+		config  = "/etc/exim/exim.conf"
+		no13    = "openssl_options = +no_tlsv1_3\n"
+		off     = "tls_advertise_hosts =\n"
+		local   = "local_interfaces = 127.0.0.1\n"
+		router  = "begin routers\nout:\n  driver = dnslookup\n  transport = remote\n"
+		smtp    = "begin transports\nfiles:\n  driver = appendfile\nremote:\n  driver = smtp\n"
+		ciphers = "  tls_require_ciphers = AES128-SHA256\n"
+		listed  = "transport tls_require_ciphers AES128-SHA256"
+		held    = "openssl_options +no_tlsv1_3 restricts"
+	)
+	openSSL, gnuTLS := needing("libssl.so.3"), needing("libgnutls.so.30")
+	for name, test := range map[string]struct {
+		program, text string
+		want          []string
+	}{
+		"TLS for sending alone":         {openSSL, off + no13 + router + smtp, []string{held}},
+		"TLS for neither":               {openSSL, off + no13 + router + smtp + "  hosts_avoid_tls = *\n", nil},
+		"some are avoided":              {openSSL, off + no13 + router + smtp + "  hosts_avoid_tls = 192.0.2.1\n", []string{held}},
+		"takes mail from here, sends":   {openSSL, local + no13 + router + smtp, []string{held}},
+		"takes mail from here":          {openSSL, local + no13, []string{"openssl_options +no_tlsv1_3 local restricts"}},
+		"curves are not for sending":    {openSSL, off + "tls_eccurve = prime256v1\n" + router + smtp, nil},
+		"ciphers of a transport":        {openSSL, router + smtp + ciphers, []string{listed}},
+		"a transport that is not used":  {openSSL, smtp + ciphers, nil},
+		"a transport chosen by message": {openSSL, "begin routers\nr:\n  transport = ${if eq{a}{b}{remote}{x}}\n" + smtp + ciphers, []string{listed}},
+		"a transport in a route":        {openSSL, "begin routers\nr:\n  route_list = * mail.test remote\n" + smtp + ciphers, []string{listed}},
+		"ciphers of another transport":  {openSSL, router + smtp + "other:\n  driver = smtp\n" + ciphers, nil},
+		"GnuTLS, no TLS 1.3": {gnuTLS, router + smtp + "  tls_require_ciphers = NORMAL:-VERS-TLS1.3\n",
+			[]string{"transport tls_require_ciphers NORMAL:-VERS-TLS1.3 restricts"}},
+		"GnuTLS, no ML-KEM": {gnuTLS, "tls_require_ciphers = NORMAL\n", []string{"tls_require_ciphers NORMAL restricts"}},
+		"GnuTLS, ML-KEM":    {gnuTLS, "tls_require_ciphers = NORMAL:+GROUP-X25519-MLKEM768\n", []string{"tls_require_ciphers NORMAL:+GROUP-X25519-MLKEM768"}},
+		"GnuTLS, a macro":   {gnuTLS, router + smtp + "  tls_require_ciphers = REMOTE_CIPHERS\n", []string{"transport tls_require_ciphers REMOTE_CIPHERS"}},
+	} {
+		expect(t, name, map[string]string{"/usr/sbin/exim": test.program, config: test.text}, test.want...)
+	}
+}
+
 // A service that has been removed can leave its configuration behind: nothing
 // of it is read.
 func TestRemovedServices(t *testing.T) {

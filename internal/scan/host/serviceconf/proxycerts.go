@@ -20,7 +20,7 @@ type NamedCertificate struct {
 }
 
 // EnvoyCertificates gives those of Envoy's listeners ("tls_certificates"), HTTP/3's
-// too. Those it gets as secrets from elsewhere, or that are written into the file, are
+// too, but not the one it shows to the servers behind it. Those it gets as secrets from elsewhere, or that are written into the file, are
 // not files.
 func EnvoyCertificates(root string) []NamedCertificate {
 	found := []NamedCertificate{}
@@ -30,9 +30,10 @@ func EnvoyCertificates(root string) []NamedCertificate {
 			continue
 		}
 		settings := yamlSettings(text)
-		_, contexts := envoyContexts(settings)
+		contexts, order := envoyContexts(settings)
+		listeners := slices.DeleteFunc(order, func(id int) bool { return contexts[id].upstream })
 		ours := slices.DeleteFunc(settings, func(s keyedSetting) bool {
-			return !slices.ContainsFunc(s.ids, func(id int) bool { return slices.Contains(contexts, id) })
+			return !slices.ContainsFunc(s.ids, func(id int) bool { return slices.Contains(listeners, id) })
 		})
 		found = append(found, pairs(file, ours, []string{"tls_certificates", "certificate_chain", "filename"}, []string{"tls_certificates", "private_key", "filename"})...)
 	}

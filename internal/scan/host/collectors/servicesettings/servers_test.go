@@ -11,7 +11,8 @@ func TestExim(t *testing.T) {
 		name, config string
 		want         []string
 	}{
-		{"nothing set", "tls_require_ciphers = ECDSA:RSA\n", []string{}},
+		{"nothing set", "tls_dh_max_bits = 4096\n", []string{}},
+		{"ciphers", "tls_require_ciphers = ECDSA:RSA\n", []string{"tls_require_ciphers ECDSA:RSA"}},
 		{"auto", "tls_eccurve = auto\n", []string{"tls_eccurve auto"}},
 		{"classical", "tls_eccurve = prime256v1\n", []string{"tls_eccurve prime256v1 restricts"}},
 		{"ML-KEM named", "tls_eccurve = X25519MLKEM768\n", []string{"tls_eccurve X25519MLKEM768 restricts"}},
