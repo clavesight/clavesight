@@ -12,6 +12,10 @@ package servicesettings
 //   - nginx's ssl_protocols: the first site's before 1.29.2, and each site's own since;
 //   - Apache's SSLProtocol: each site's own, and the first site's where one has none.
 //
+// nginx's stream section follows the rules of its web sites (tried with 1.25.4, 1.27.5 and
+// 1.29.8; before 1.25.5 each server there has a port of its own), and in its mail section
+// each server has a port of its own.
+//
 // Anything not tried, or not understood, is taken to count, so that nothing that
 // holds a machine back is hidden.
 
@@ -43,9 +47,10 @@ type webServer struct {
 	command  string   // the word that hands a command to OpenSSL
 	// servers finds the sites.
 	servers func([]serviceconf.PlacedLine) []serviceconf.WebServer
-	// place says which site's block a line is in, nil for a setting for all sites.
-	// known is false for a line in some other block. conditional says that the line
-	// may not count, as it is in a block with a condition.
+	// place says which site's block a line is in. For a setting for all sites that is the
+	// block around them, nil if they are in none. known is false for a line in some other
+	// block. conditional says that the line may not count, as it is in a block with a
+	// condition.
 	place func(*serviceconf.Block) (site *serviceconf.Block, conditional, known bool)
 	// first are the kinds of setting that the first site of a port decides.
 	first []string
@@ -175,7 +180,11 @@ func (c *webConfig) inUse(site *serviceconf.Block, kind string) []*webSetting {
 	}
 	command := strings.HasPrefix(kind, commandKind)
 	hidden := false
-	for _, level := range []*serviceconf.Block{site, nil} {
+	levels := []*serviceconf.Block{site}
+	if site != nil {
+		levels = append(levels, around(site))
+	}
+	for _, level := range levels {
 		for _, s := range slices.Backward(c.found) {
 			if !s.known || s.site != level || hidden {
 				continue
@@ -190,11 +199,18 @@ func (c *webConfig) inUse(site *serviceconf.Block, kind string) []*webSetting {
 		}) {
 			break
 		}
-		if site == nil {
-			break // both levels are the same
-		}
 	}
 	return used
+}
+
+// around is the block with the settings for all sites of a site's kind: the section of an
+// nginx server, and nil for Apache's virtual hosts, which may stand inside others
+// that change nothing.
+func around(site *serviceconf.Block) *serviceconf.Block {
+	if site.Name == "server" {
+		return site.Parent
+	}
+	return nil
 }
 
 // unused says why a setting is used nowhere, "" if that is not sure.
@@ -202,10 +218,9 @@ func (c *webConfig) unused(s *webSetting) string {
 	if !s.known {
 		return ""
 	}
-	if s.site != nil {
-		i := slices.IndexFunc(c.servers, func(server serviceconf.WebServer) bool { return server.Block == s.site })
+	if i := slices.IndexFunc(c.servers, func(server serviceconf.WebServer) bool { return server.Block == s.site }); i >= 0 && s.site != nil {
 		switch {
-		case i < 0 || c.servers[i].Unsure:
+		case c.servers[i].Unsure:
 			return ""
 		case len(c.servers[i].Addresses) == 0:
 			return servicereport.UnusedNoTLS
@@ -215,7 +230,17 @@ func (c *webConfig) unused(s *webSetting) string {
 		return servicereport.UnusedReplaced
 	}
 	// One for all sites: every site has to be understood, and some take TLS.
-	if slices.ContainsFunc(c.servers, func(server serviceconf.WebServer) bool { return server.Unsure }) || !c.hasTLS() {
+	tls := false
+	for _, server := range c.servers {
+		if server.Block != nil && around(server.Block) != s.site {
+			continue // of another section
+		}
+		if server.Unsure {
+			return ""
+		}
+		tls = tls || len(server.Addresses) > 0
+	}
+	if !tls {
 		return ""
 	}
 	return servicereport.UnusedReplaced

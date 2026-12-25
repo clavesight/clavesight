@@ -38,57 +38,88 @@ const (
 var Caddy = Layout{
 	Name: servicereport.Caddy, Programs: []string{"caddy"},
 	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
-	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true, Backslash: true,
+	Include: []string{"import"}, Blocks: BlocksBraces, Commas: true, Backslash: true, KeepIncludes: true,
+}
+
+// CaddySite is one site block of a Caddyfile.
+type CaddySite struct {
+	Block *Block
+	// Addresses are those it takes TLS on; none if it takes no TLS. Each has the name of
+	// a site in Host, "" for any.
+	Addresses []WebAddress
+	// Unsure says that it has an address that is known only when Caddy runs.
+	Unsure bool
+}
+
+// CaddyTop is the outermost block around a line: a site, a piece to import or the
+// global options. It is nil outside any.
+func CaddyTop(block *Block) *Block {
+	for block != nil && block.Parent != nil {
+		block = block.Parent
+	}
+	return block
+}
+
+// CaddySnippet says whether an outermost block is a reusable piece: "(snippet)" or
+// "&(route)".
+func CaddySnippet(block *Block) bool {
+	return strings.HasPrefix(block.Name, "(") || strings.HasPrefix(block.Name, "&(")
+}
+
+// CaddySites gives the sites of a Caddyfile.
+func CaddySites(lines []PlacedLine) []CaddySite {
+	httpsPort, httpPort := defaultHTTPSPort, defaultHTTPPort
+	seen, order := map[*Block]bool{}, []*Block{}
+	for _, line := range lines {
+		top := CaddyTop(line.Block)
+		if top == nil {
+			continue
+		}
+		if top.Name == "" && line.Block == top && len(line.Values) > 0 {
+			// The global options block, which has no address.
+			if port, err := strconv.Atoi(line.Values[0]); err == nil && port > 0 && port < 65536 {
+				switch line.Word {
+				case "https_port":
+					httpsPort = port
+				case "http_port":
+					httpPort = port
+				}
+			}
+		}
+		if !seen[top] {
+			seen[top] = true
+			order = append(order, top)
+		}
+	}
+	sites := []CaddySite{}
+	for _, block := range order {
+		if block.Name == "" || CaddySnippet(block) {
+			continue
+		}
+		site := CaddySite{Block: block}
+		for _, address := range append([]string{block.Name}, block.Args...) {
+			address = strings.Trim(address, ",")
+			if name, port, ok := caddyAddress(address, httpsPort, httpPort); ok {
+				site.Addresses = append(site.Addresses, WebAddress{Host: name, Port: port})
+			} else if strings.ContainsAny(address, "{}") {
+				site.Unsure = true
+			}
+		}
+		sites = append(sites, site)
+	}
+	return sites
 }
 
 // caddySites gives the TLS sites of a Caddyfile, one for each address.
 func caddySites(config *Config) []site {
-	httpsPort, httpPort := defaultHTTPSPort, defaultHTTPPort
-	topOf := func(b *Block) *Block {
-		for b.Parent != nil {
-			b = b.Parent
-		}
-		return b
-	}
-	blocks, order := map[*Block]bool{}, []*Block{}
-	config.Read(func(_ string, lines []Line) {
-		for _, line := range lines {
-			if line.Block == nil {
-				continue
-			}
-			top := topOf(line.Block)
-			if top.Name == "" && line.Block == top && len(line.Values) > 0 {
-				// The global options block, which has no address.
-				if port, err := strconv.Atoi(line.Values[0]); err == nil && port > 0 && port < 65536 {
-					switch line.Word {
-					case "https_port":
-						httpsPort = port
-					case "http_port":
-						httpPort = port
-					}
-				}
-			}
-			if !blocks[top] {
-				blocks[top] = true
-				order = append(order, top)
-			}
-		}
-	})
 	result := []site{}
-	for _, block := range order {
-		// "(snippet)" and "&(route)" are reusable pieces, and an empty name the
-		// global options.
-		if block.Name == "" || strings.HasPrefix(block.Name, "(") || strings.HasPrefix(block.Name, "&(") {
-			continue
-		}
-		for _, address := range append([]string{block.Name}, block.Args...) {
-			if name, port, ok := caddyAddress(strings.Trim(address, ","), httpsPort, httpPort); ok {
-				entry := site{ports: []int{port}}
-				if name != "" {
-					entry.names = []string{name}
-				}
-				result = append(result, entry)
+	for _, one := range CaddySites(config.InOrder()) {
+		for _, address := range one.Addresses {
+			entry := site{ports: []int{address.Port}}
+			if address.Host != "" {
+				entry.names = []string{address.Host}
 			}
+			result = append(result, entry)
 		}
 	}
 	return result

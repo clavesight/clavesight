@@ -4,6 +4,14 @@ package servicesettings
 // ("ssl-default-bind-curves") or a word on one of those lines ("curves"),
 // which is recorded as "bind curves". The connections HAProxy makes to the
 // servers behind it have settings of their own: see haproxyservers.go.
+//
+// Which one a bind line uses was tried 2026-12-25 with HAProxy 2.8 and 3.2:
+//
+//   - its own word wins over the default, and a later one over an earlier one;
+//   - the lowest and the highest version are chosen apart, each in that way. "force-tlsv12"
+//     sets both;
+//   - "no-tlsv13" counts only if no lowest or highest version is set in either place.
+//     HAProxy warns of that when it starts.
 
 import (
 	"slices"
@@ -28,8 +36,7 @@ func readHAProxy(root string) []servicereport.Setting {
 		return found
 	}
 	for _, config := range layout.Open(root) {
-		defaults, binds := []servicereport.Setting{}, []servicereport.Setting{}
-		tls, reachable := false, false
+		defaults, binds := []*haproxyWord{}, []haproxyBind{}
 		servers := haproxyServers{defaults: map[string]haproxyServerState{}}
 		config.Read(func(file string, lines []serviceconf.Line) {
 			for _, line := range lines {
@@ -37,34 +44,88 @@ func readHAProxy(root string) []servicereport.Setting {
 					return servicereport.Setting{Service: layout.Name, Programs: layout.Programs,
 						File: file, Line: line.Number, Name: name, Value: value}
 				}
+				// words makes settings of the options on the line.
+				words := func(prefix string, values []string) []*haproxyWord {
+					made := []*haproxyWord{}
+					for _, option := range haproxyOptions(values) {
+						made = append(made, &haproxyWord{word: option[0], placedSetting: placedSetting{Setting: setting(prefix+option[0], option[1])}})
+					}
+					return made
+				}
 				servers.line(line, setting)
 				switch {
 				case slices.Contains(haproxyDefaults, line.Word) && len(line.Values) > 0:
-					defaults = append(defaults, setting(line.Word, line.Values[0]))
+					defaults = append(defaults, &haproxyWord{word: strings.TrimPrefix(line.Word, "ssl-default-bind-"),
+						placedSetting: placedSetting{Setting: setting(line.Word, line.Values[0])}})
 				case line.Word == "ssl-default-bind-options":
-					for _, word := range haproxyOptions(line.Values) {
-						defaults = append(defaults, setting(word[0], word[1]))
-					}
+					defaults = append(defaults, words("", line.Values)...)
 				case line.Word == "bind" && slices.Contains(line.Values, "ssl"):
-					local := localBind(line.Values[0])
-					tls, reachable = true, reachable || !local
-					for _, word := range haproxyOptions(line.Values[1:]) {
-						s := setting("bind "+word[0], word[1])
-						s.LocalOnly = local
-						binds = append(binds, s)
-					}
+					binds = append(binds, haproxyBind{at: listeningOn(line.Values[0]), words: words("bind ", line.Values[1:])})
 				}
 			}
 		})
-		if tls {
-			for i := range defaults {
-				defaults[i].LocalOnly = !reachable
-			}
-			found = append(append(found, defaults...), binds...)
+		all := []*haproxyWord{}
+		if len(binds) > 0 {
+			all = defaults
+		}
+		for _, bind := range binds {
+			bind.use(defaults)
+			all = append(all, bind.words...)
+		}
+		for _, word := range all {
+			word.place(servicereport.UnusedReplaced)
+			found = append(found, word.Setting)
 		}
 		found = append(found, servers.settings()...)
 	}
 	return found
+}
+
+// haproxyWord is a setting for bind lines.
+type haproxyWord struct {
+	placedSetting
+	word string // the setting's own word ("curves"), wherever it was written
+}
+
+// haproxyBind is a bind line with TLS.
+type haproxyBind struct {
+	at    listening
+	words []*haproxyWord
+}
+
+// use marks the settings that the line uses: of its own words and of the defaults.
+func (b haproxyBind) use(defaults []*haproxyWord) {
+	// last is the word that decides something: the line's last about it, or the defaults'.
+	last := func(about func(word string) bool) *haproxyWord {
+		for _, words := range [][]*haproxyWord{b.words, defaults} {
+			for _, word := range slices.Backward(words) {
+				if about(word.word) {
+					return word
+				}
+			}
+		}
+		return nil
+	}
+	mark := func(word *haproxyWord) {
+		if word != nil {
+			word.usedAt = append(word.usedAt, b.at)
+		}
+	}
+	for _, name := range []string{"curves", "ciphers", "ciphersuites"} {
+		mark(last(func(word string) bool { return word == name }))
+	}
+	forced := func(word string) bool { return strings.HasPrefix(word, "force-") }
+	lowest := last(func(word string) bool { return word == "ssl-min-ver" || forced(word) })
+	highest := last(func(word string) bool { return word == "ssl-max-ver" || forced(word) })
+	mark(highest)
+	// A forced version that gives the lowest alone holds nothing back, so it is not
+	// marked for that.
+	if lowest != nil && lowest != highest && !forced(lowest.word) {
+		mark(lowest)
+	}
+	if lowest == nil && highest == nil {
+		mark(last(func(word string) bool { return word == "no-tlsv13" }))
+	}
 }
 
 // localBind says whether a bind address ("127.0.0.1:443", "*:443",

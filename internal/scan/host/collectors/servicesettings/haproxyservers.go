@@ -179,7 +179,7 @@ func haproxyOptions(values []string) [][2]string {
 	found := [][2]string{}
 	for i, word := range values {
 		switch {
-		case slices.Contains(servicesettings.HAProxyFlags, word):
+		case slices.Contains(servicesettings.HAProxyFlags, word), word == "force-tlsv13":
 			found = append(found, [2]string{word, ""})
 		case slices.Contains(haproxyWords, word) && i+1 < len(values):
 			found = append(found, [2]string{word, values[i+1]})

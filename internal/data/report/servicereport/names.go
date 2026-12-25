@@ -66,7 +66,7 @@ const (
 	RabbitPageVersions = "management.ssl.versions"
 )
 
-// Why a setting of a web server has no effect (Setting.Unused).
+// Why a setting of a web server or proxy has no effect (Setting.Unused).
 const (
 	// UnusedNoTLS: it is in a site that takes no TLS.
 	UnusedNoTLS = "no TLS"
@@ -74,6 +74,10 @@ const (
 	UnusedOtherSite = "another site decides"
 	// UnusedReplaced: another setting takes its place wherever it would count.
 	UnusedReplaced = "replaced"
+	// UnusedNotImported: it is in a reusable piece (Caddy's) that no site imports.
+	UnusedNotImported = "not imported"
+	// UnusedPlace: the program does not take the setting from where it is.
+	UnusedPlace = "ignored there"
 )
 
 // What a program has built in and no setting for, or none that is set. Each is listed

@@ -60,7 +60,7 @@ func WebHosts(root string) []WebPort {
 			case HAProxy.Name:
 				configured = haproxySites(root, config)
 			case Nginx.Name:
-				configured = webSites(NginxServers(config.InOrder()))
+				configured = webSites(nginxWeb(NginxServers(config.InOrder())))
 			default:
 				configured = webSites(ApacheServers(config.InOrder()))
 			}

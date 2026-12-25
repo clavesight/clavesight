@@ -50,6 +50,9 @@ type Layout struct {
 	// Semicolons: a setting ends at ";", "{" or "}", whatever its lines
 	// (nginx; see nginxtext.go).
 	Semicolons bool
+	// KeepIncludes: the line that includes a file is given as a line too, as it can
+	// name something else (a piece of the same file, in Caddy's).
+	KeepIncludes bool
 	// Lighttpd: the file is in lighttpd's own language (see lighttpdtext.go).
 	Lighttpd bool
 	// Lua: the file is written in Lua (see luatext.go). A setting in a table
@@ -114,6 +117,10 @@ type Line struct {
 	// outside it, and the line that closes one is inside. A line of an
 	// included file is in the block that holds the include line.
 	Block *Block
+
+	// Adds says that the values are put after those the setting has already
+	// ("+=", lighttpd only).
+	Adds bool
 
 	// place is where the line comes among all those of its configuration,
 	// in the order the service reads them (see Config.InOrder).
@@ -269,7 +276,7 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		}
 		if !include {
 			c.lines++
-			line := Line{Word: word, Values: values, Number: entry.number, Block: block, place: c.lines}
+			line := Line{Word: word, Values: values, Number: entry.number, Block: block, Adds: entry.adds, place: c.lines}
 			if entry.table != nil {
 				if entry.table.ID == 0 { // the first setting of the table
 					c.blocksID++
@@ -283,9 +290,17 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			found = append(found, line)
 			continue
 		}
+		if c.layout.KeepIncludes {
+			c.lines++
+			found = append(found, Line{Word: word, Values: values, Number: entry.number, Block: block, place: c.lines})
+		}
+		within := block
+		if entry.table != nil {
+			within = entry.table
+		}
 		for _, value := range values {
 			for _, match := range c.Expand(value) {
-				c.read(match, depth+1, block, visit)
+				c.read(match, depth+1, within, visit)
 			}
 		}
 	}

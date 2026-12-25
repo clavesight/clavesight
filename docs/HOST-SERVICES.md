@@ -277,11 +277,15 @@ from Postfix's manual, and has been tried with 3.10.6 only.
 
 - **nginx and Apache: several sites on one port share the key exchange groups of the
   first (default) site.** A group list in any other site does nothing, whether it is
-  good or bad, so set it in the default site or for all sites. nginx before 1.29.2 also takes
-  `ssl_protocols` from the default site only. The report says "has no effect" for a setting
-  that is not used.
-- A database that accepts connections only from its own machine is listed but
-  does not count, as that traffic cannot be recorded on the way.
+  good or bad: set it in the default site or for all. nginx before 1.29.2 also takes
+  `ssl_protocols` from the default site only.
+- **HAProxy ignores `no-tlsv13` beside `ssl-min-ver`, `ssl-max-ver` or `force-tlsv…`,**
+  leaving TLS 1.3 on.
+- **lighttpd's `ssl-conf-cmd` for one port replaces the whole list for all ports.**
+  Use `+=` to add instead.
+- The report says "has no effect" for a setting that is not used.
+- A database open only to its own machine is listed but does not count, as that traffic
+  cannot be recorded on the way.
 - PostgreSQL counts only with `ssl = on`. Reading its version needs root or the
   database's user.
 - MySQL's second port, 33060 (the X Protocol), is open to every address unless
@@ -290,8 +294,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   `mysqlx = 0`.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
-  them too. Do not edit that file: `RESET PERSIST tls_version` takes a setting out, and
-  MySQL then has to be restarted. Reading the file needs root.
+  them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart
+  MySQL.
 - HAProxy's settings for the servers behind it count if it connects to one of them with
   TLS (`ssl`) on another machine. A setting that every such server replaces with its own
   is not listed.
@@ -317,15 +321,13 @@ FIPS mode. Versions and cipher suites are judged by your
 
 ## Limits
 
-- **A site whose name is not found is not tried,** and may be set up
-  differently.
+- **A site whose name is not found is not tried.**
 - **A service that turns away every known name** is listed as not checked.
-- **Settings are matched to ports for nginx and Apache only.** For other programs every
-  setting read counts, even one that another overrides.
+- **Settings are matched to ports for nginx, Apache, HAProxy, Caddy and lighttpd only.**
+  Elsewhere every setting counts, even an overridden one.
 - **Settings files are looked for in their usual places,** which include those of
-  Docker's official images. A file somewhere else that a service was told of when it
-  started is missed, except Traefik's. The connection check still shows what such a
-  service accepts.
+  Docker's official images. A file elsewhere, named when a service starts, is missed,
+  except Traefik's. The connection check still shows what the service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Most connections onwards are not read:** what nginx, Caddy, Traefik, Envoy or Exim use
   to connect to other servers. HAProxy's and Postfix's are.

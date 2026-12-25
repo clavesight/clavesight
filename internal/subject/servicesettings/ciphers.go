@@ -147,7 +147,8 @@ func judgeCiphers(s servicereport.Setting, all []servicereport.Setting, c subjec
 
 // onlyTLS13 says whether a cipher list goes unused because the settings beside it allow
 // TLS 1.3 alone. It is said only where they surely apply to the same connections: on the
-// same line, or on the same known ports.
+// same line, or on the same known ports (but not in Caddy, whose sites each have their
+// own versions).
 func onlyTLS13(list servicereport.Setting, all []servicereport.Setting) bool {
 	only := false
 	for _, s := range all {
@@ -155,7 +156,7 @@ func onlyTLS13(list servicereport.Setting, all []servicereport.Setting) bool {
 			continue
 		}
 		sameLine := s.Line == list.Line && s.Line > 0
-		samePorts := len(list.Ports) > 0 && !slices.ContainsFunc(list.Ports, func(port int) bool { return !slices.Contains(s.Ports, port) })
+		samePorts := list.Service != servicereport.Caddy && len(list.Ports) > 0 && !slices.ContainsFunc(list.Ports, func(port int) bool { return !slices.Contains(s.Ports, port) })
 		if !sameLine && !samePorts {
 			continue
 		}

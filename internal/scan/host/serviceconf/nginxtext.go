@@ -13,8 +13,10 @@ type setting struct {
 	word   string
 	values []string
 	number int // the line it starts on, from 1
-	// table is the Lua table it is in, nil outside any (luatext.go).
+	// table is the Lua table it is in, or lighttpd's block, nil outside any (luatext.go,
+	// lighttpdtext.go).
 	table *Block
+	adds  bool // see Line.Adds
 }
 
 // nginxSettings splits the text of an nginx file. A setting that opens a block
