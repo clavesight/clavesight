@@ -38,6 +38,12 @@ func rdpRequest(cookie string, methods byte) string {
 	return "\x03\x00\x00" + string([]byte{byte(4 + len(body))}) + body
 }
 
+// What ManageSieve clients are greeted with, and IRC clients told in the end.
+var sieveGreeting = []string{`server: "IMPLEMENTATION" "clavesight"`, `server: "SASL" ""`, `server: "SIEVE" "fileinto"`,
+	`server: "STARTTLS"`, `server: "VERSION" "1.0"`, `server: OK "clavesight ready"`}
+
+const ircGoAhead = "server: :clavesight 670 * :STARTTLS successful, go ahead with TLS handshake"
+
 // TestConversations checks the whole of what is said and recorded for each
 // thing a client may do before it asks for TLS.
 func TestConversations(t *testing.T) {
@@ -66,6 +72,36 @@ func TestConversations(t *testing.T) {
 			"client: USER me", "server: 530 Please use AUTH TLS first", "client: AUTH TLS-C", "server: 234 AUTH TLS successful"}},
 		"FTP the old way": {"ftp", "AUTH SSL\r\n", "", []string{"server: 220 clavesight FTP ready", "client: AUTH SSL", "server: 234 AUTH TLS successful"}},
 		"FTP leaving":     {"ftp", "QUIT\r\n", "said goodbye", []string{"server: 220 clavesight FTP ready", "client: QUIT", "server: 221 Bye"}},
+		"LMTP": {"lmtp", "EHLO a\r\nLHLO a\r\nSTARTTLS\r\n", "", []string{
+			"server: 220 clavesight LMTP ready", "client: EHLO a", "server: 530 5.7.0 Must issue a STARTTLS command first",
+			"client: LHLO a", "server: 250-clavesight", "server: 250 STARTTLS", "client: STARTTLS", "server: 220 Ready to start TLS"}},
+		"NNTP": {"nntp", "MODE READER\r\nCAPABILITIES\r\nAUTHINFO USER me\r\nAUTHINFO SASL PLAIN c2VjcmV0\r\nstarttls\r\n", "", []string{
+			"server: 200 clavesight ready", "client: MODE READER", "server: 200 clavesight ready",
+			"client: CAPABILITIES", "server: 101 Capability list:", "server: VERSION 2", "server: READER", "server: STARTTLS", "server: .",
+			"client: AUTHINFO (hidden)", "server: 483 Use STARTTLS first", "client: AUTHINFO (hidden)", "server: 483 Use STARTTLS first",
+			"client: starttls", "server: 382 Continue with TLS negotiation"}},
+		"NNTP leaving": {"nntp", "QUIT\r\n", "said goodbye", []string{"server: 200 clavesight ready", "client: QUIT", "server: 205 Bye"}},
+		"ManageSieve": {"managesieve", "NOOP\r\nLISTSCRIPTS\r\nSTARTTLS\r\n", "", append(slices.Clone(sieveGreeting),
+			"client: NOOP", `server: OK "NOOP completed"`, "client: LISTSCRIPTS", `server: NO "Use STARTTLS first"`,
+			"client: STARTTLS", `server: OK "Begin TLS negotiation now"`)},
+		"ManageSieve login": {"managesieve", "AUTHENTICATE \"PLAIN\" {6+}\r\nsecret\r\nPUTSCRIPT {3+}\r\na\r\n {4}\r\nb\r\nc\r\nSTARTTLS\r\n", "", append(slices.Clone(sieveGreeting),
+			"client: AUTHENTICATE (hidden)", `server: NO "Use STARTTLS first"`, "client: PUTSCRIPT {3+}", `server: NO "Use STARTTLS first"`,
+			"client: STARTTLS", `server: OK "Begin TLS negotiation now"`)},
+		"ManageSieve, much to skip": {"managesieve", "AUTHENTICATE \"PLAIN\" {99999999+}\r\nsecret\r\n", errTooLong.Error(), append(slices.Clone(sieveGreeting),
+			"client: AUTHENTICATE (hidden)")},
+		"ManageSieve, only a brace": {"managesieve", "HAVESPACE a}\r\nLOGOUT\r\n", "said goodbye", append(slices.Clone(sieveGreeting),
+			"client: HAVESPACE a}", `server: NO "Use STARTTLS first"`, "client: LOGOUT", `server: OK "Logout completed"`)},
+		"IRC at once": {"irc", "STARTTLS\r\n", "", []string{"client: STARTTLS", ircGoAhead}},
+		"IRC by capability": {"irc", "CAP LS 302\r\nPASS secret\r\nNICK me\r\nUSER me 0 * :Me\r\nCAP REQ :sasl\r\nCAP REQ :tls\r\nPING 5\r\nJOIN #a\r\nSTARTTLS\r\n", "", []string{
+			"client: CAP LS 302", "server: :clavesight CAP * LS :tls", "client: PASS (hidden)", "client: NICK me", "client: USER me 0 * :Me",
+			"client: CAP REQ :sasl", "server: :clavesight CAP * NAK :sasl", "client: CAP REQ :tls", "server: :clavesight CAP * ACK :tls",
+			"client: PING 5", "server: :clavesight PONG clavesight 5", "client: JOIN #a", "server: :clavesight 451 * :Use STARTTLS first",
+			"client: STARTTLS", ircGoAhead}},
+		"IRC login": {"irc", "NICK me\r\nUSER me 0 * :Me\r\n", "did not ask for TLS", []string{
+			"client: NICK me", "client: USER me 0 * :Me", "server: ERROR :Use STARTTLS first"}},
+		"IRC, not interested": {"irc", "CAP LS\r\nNICK me\r\nUSER me 0 * :Me\r\nCAP END\r\n", "did not ask for TLS", []string{
+			"client: CAP LS", "server: :clavesight CAP * LS :tls", "client: NICK me", "client: USER me 0 * :Me", "client: CAP END", "server: ERROR :Use STARTTLS first"}},
+		"IRC leaving": {"irc", "QUIT\r\n", "said goodbye", []string{"client: QUIT", "server: ERROR :Bye"}},
 		"XMPP leaving": {"xmpp", "<?xml version='1.0'?><stream:stream xmlns='jabber:client' version='1.0'></stream:stream>", "said goodbye", []string{
 			"client: opened an XMPP stream for domain (none)", "server: opened its stream, offering only STARTTLS (required)", "client: closed the stream"}},
 		"LDAP login":             {"ldap", ldap(ber(0x60, 2, 1, 3)), "LDAP bind (login) request instead of StartTLS", []string{"client: LDAP bind (login) request"}},
@@ -100,7 +136,7 @@ func TestConversations(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", name, accepted.Transcript, test.transcript)
 		}
 		// In the text protocols the client is told just what is recorded.
-		if slices.Contains([]string{"smtp", "imap", "pop3", "ftp"}, test.protocol) {
+		if slices.Contains([]string{"smtp", "lmtp", "imap", "pop3", "ftp", "nntp", "managesieve", "irc"}, test.protocol) {
 			said := ""
 			for _, line := range accepted.Transcript {
 				if text, server := strings.CutPrefix(line, "server: "); server {
@@ -116,7 +152,8 @@ func TestConversations(t *testing.T) {
 
 // TestTooManyCommands: a client that never asks for TLS is not kept.
 func TestTooManyCommands(t *testing.T) {
-	for protocol, command := range map[string]string{"smtp": "NOOP\r\n", "imap": "1 NOOP\r\n", "pop3": "NOOP\r\n", "ftp": "NOOP\r\n"} {
+	for protocol, command := range map[string]string{"smtp": "NOOP\r\n", "imap": "1 NOOP\r\n", "pop3": "NOOP\r\n", "ftp": "NOOP\r\n",
+		"lmtp": "NOOP\r\n", "nntp": "LIST\r\n"} {
 		accepted, err, _ := playClient(t, protocol, strings.Repeat(command, maxCommands+5))
 		if err == nil || !strings.Contains(err.Error(), "did not ask for TLS") || len(accepted.Transcript) != 1+2*maxCommands {
 			t.Errorf("%s: %v after %d lines", protocol, err, len(accepted.Transcript))
@@ -134,6 +171,7 @@ func TestPasswordsNeverShown(t *testing.T) {
 		"AUTH PLAIN c2VjcmV0":  "AUTH (hidden)",
 		"AUTH TLS secret":      "AUTH (hidden)",
 		"AUTH":                 "AUTH (hidden)",
+		"AUTHINFO PASS secret": "AUTHINFO (hidden)",
 		"AUTH TLS":             "AUTH TLS",
 		"auth ssl":             "auth ssl",
 		"EHLO laptop.internal": "EHLO laptop.internal",
@@ -154,9 +192,13 @@ func TestXMPPAnswer(t *testing.T) {
 		`<stream:stream xmlns="jabber:client" to="a'b&amp;">`:        {"xmlns='jabber:client'", "id='clavesight' version"},
 		"<?xml version='1.0'?><stream:stream xmlns='jabber:client'>": {"xmlns='jabber:client'", "id='clavesight' version"},
 	} {
-		_, err, told := playClient(t, "xmpp", opening+"<starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>")
+		accepted, err, told := playClient(t, "xmpp", opening+"<starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>")
 		if err != nil || !strings.HasSuffix(told, "<proceed xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>") {
 			t.Errorf("%s: %v, told %q", opening, err, told)
+		}
+		// The namespace says which of the two protocols it is.
+		if server := strings.Contains(opening, "jabber:server"); server != (accepted.Protocol == XMPPServer) {
+			t.Errorf("%s: taken for %s", opening, accepted.Protocol)
 		}
 		for _, text := range want {
 			if !strings.Contains(told, text) {

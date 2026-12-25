@@ -53,9 +53,6 @@ func readClientHelloStart(reader io.Reader) bool {
 
 func TestAcceptWithOurOwnClient(t *testing.T) {
 	for _, p := range Protocols() {
-		if !p.CanAccept() {
-			continue // the protocols only scanning knows
-		}
 		protocol := p.Name
 		clientSide, serverSide := loopbackPair(t)
 
@@ -78,6 +75,9 @@ func TestAcceptWithOurOwnClient(t *testing.T) {
 		}
 		if !readClientHelloStart(accepted.Reader) {
 			t.Errorf("%s: no ClientHello after Accept (transcript %v)", protocol, accepted.Transcript)
+		}
+		if accepted.Protocol != protocol {
+			t.Errorf("%s: taken for %q", protocol, accepted.Protocol)
 		}
 		if len(accepted.Transcript) < 2 || accepted.DirectTLS {
 			t.Errorf("%s: transcript %v, direct TLS %v", protocol, accepted.Transcript, accepted.DirectTLS)
@@ -162,7 +162,7 @@ func TestAcceptClientsThatDoNotAskForTLS(t *testing.T) {
 func TestAcceptDirectTLS(t *testing.T) {
 	// A SQL Server client in strict mode (TDS 8.0), or a PostgreSQL 17
 	// client with direct TLS, starts with a ClientHello straight away.
-	for _, protocol := range []string{MSSQL, Postgres} {
+	for _, protocol := range []string{MSSQL, Postgres, XMPPServer, IRC} {
 		clientSide, serverSide := loopbackPair(t)
 		go func() { _ = tls.Client(clientSide, &tls.Config{InsecureSkipVerify: true}).Handshake() }()
 		accepted, err := Accept(serverSide, bufio.NewReader(serverSide), protocol)

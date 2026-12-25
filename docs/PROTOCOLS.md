@@ -134,11 +134,15 @@ tested TLS scan.
 | SSH | OpenSSH, PuTTY |
 | SMTP, IMAP, POP3, FTP | OpenSSL, curl |
 | LDAP, PostgreSQL, MySQL, SQL Server, XMPP | their usual client tools |
+| XMPP server-to-server | Prosody, OpenSSL |
+| LMTP | Postfix, OpenSSL |
+| ManageSieve | sieve-connect, OpenSSL |
+| IRC | irssi, OpenSSL |
+| NNTP | Perl's Net::NNTP, OpenSSL |
 | RDP | FreeRDP, Windows |
 | IKEv2, IKEv1 | strongSwan, Windows |
 
-QUIC, DTLS, OpenVPN, VNC, NNTP, ManageSieve, IRC, LMTP and XMPP
-server-to-server clients are not read.
+QUIC, DTLS, OpenVPN and VNC clients are not read.
 
 ## Not scanned
 

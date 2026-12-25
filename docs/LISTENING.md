@@ -68,12 +68,13 @@ Clavesight usually works out what a client speaks. Some clients need a hint:
 | --- | --- |
 | TLS, such as a browser | nothing |
 | SSH | nothing |
-| LDAP, RDP, PostgreSQL, SQL Server, XMPP | nothing |
-| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `--protocol` and its name, such as `--protocol smtp` |
+| LDAP, RDP, PostgreSQL, SQL Server, IRC | nothing |
+| XMPP, from a chat program or another server | nothing |
+| SMTP, IMAP, POP3, FTP, MySQL, LMTP, NNTP, ManageSieve | listen on the usual port (25 or 587, 143, 110, 21, 3306, 24, 119, 4190), or add `--protocol` and its name, such as `--protocol smtp` |
 | IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `--protocol ike` |
 
-**Some clients wait for the server to speak first,** such as mail, FTP and
-MySQL clients. Clavesight recognises them by the usual port. On any other port
+**Some clients wait for the server to speak first,** such as mail, news, FTP
+and MySQL clients. Clavesight recognises them by the usual port. On any other port
 it assumes SSH, so say what the client is, for example `--protocol smtp`.
 
 ```sh
@@ -161,8 +162,7 @@ These are worth knowing before you rely on an answer.
   packet, becomes a record. With `--count 0` the results file grows for as long
   as they keep coming, and with a set `--count` strangers use it up. Listen only
   where you trust the network.
-- **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
-  ManageSieve, IRC, LMTP and XMPP server-to-server.
+- **Some clients cannot be read:** QUIC, DTLS, OpenVPN and VNC.
 - **Some detail is hidden or skipped.** With Encrypted Client Hello you see
   the outer server name and extensions, not the hidden ones. Very old SSL 2.0
   hellos are recognised, not decoded.
@@ -179,7 +179,7 @@ An address of `127.0.0.1:8443` accepts only this machine.
 | Option | What it does | Default |
 | --- | --- | --- |
 | `--count N` | stop after N clients; `0` for no limit | `1` |
-| `--protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql` or `xmpp` | `auto` |
+| `--protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql`, `xmpp`, `xmpp-server`, `nntp`, `managesieve`, `irc` or `lmtp` | `auto` |
 | `--timeout TIME` | how long to wait for a client's messages | `5s` |
 | `--full` | print full reports | summary only |
 | `--format FORMAT` | the reports' format: `text`, `markdown`, `html`, `json` or `cbom`. Any but `text` prints full reports | `text` |

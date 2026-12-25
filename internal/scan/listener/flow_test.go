@@ -34,6 +34,9 @@ func TestFirstBytes(t *testing.T) {
 		{"SSH-2.0-x\r\n", "ssh", "SSH"},
 		{"<?xml version", "xmpp", "XMPP"},
 		{"<stream:stream", "xmpp", "XMPP"},
+		{"CAP LS 302\r\n", "irc", "IRC"},
+		{"starttls\r\n", "irc", "IRC"},
+		{"NICK me\r\n", "irc", "IRC"},
 		{postgres(8, 80877103), "postgres", "PostgreSQL"},
 		{postgres(8, 80877104), "postgres", "PostgreSQL"},
 		{postgres(8, 80877105), "", "it starts 00 00 00 08"},
@@ -62,9 +65,9 @@ func TestFirstBytes(t *testing.T) {
 }
 
 // TestPortsOfGreetings: a silent client is waiting for a greeting only on the
-// ports of protocols whose servers give one, and that can be played.
+// ports of protocols whose servers give one.
 func TestPortsOfGreetings(t *testing.T) {
-	for port, want := range map[string]string{"25": "smtp", "143": "imap", "3306": "mysql", "389": "", "443": "", "8443": "", "x": ""} {
+	for port, want := range map[string]string{"25": "smtp", "143": "imap", "3306": "mysql", "24": "lmtp", "119": "nntp", "4190": "managesieve", "389": "", "443": "", "8443": "", "x": ""} {
 		if got, found := greetsOnPort(port); found != (want != "") || found && got != want {
 			t.Errorf("port %s: %q, %v", port, got, found)
 		}

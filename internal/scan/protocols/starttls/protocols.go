@@ -50,12 +50,14 @@ type Protocol struct {
 	// waits for the client.
 	Greets func(Greeting) bool
 
+	// clientFirst is true if clients do not wait for that greeting.
+	clientFirst bool
+
 	// negotiate is the client's part, up to where TLS starts. domain is for
 	// XMPP, which must name the domain it is connecting to.
 	negotiate func(conn net.Conn, reader *bufio.Reader, domain string) error
 
-	// accept is the server's part, for listening mode. nil if clavesight
-	// cannot play it: nothing in listening mode has needed that yet.
+	// accept is the server's part, for listening mode.
 	accept func(conn net.Conn, reader *bufio.Reader, a *Accepted) error
 
 	// insidePackets is set for SQL Server, whose TLS handshake travels
@@ -97,24 +99,25 @@ var protocols = []Protocol{
 	{Name: XMPPServer, Service: "XMPP server-to-server (STARTTLS)", Ports: []int{5269}, ByPort: true,
 		negotiate: func(conn net.Conn, reader *bufio.Reader, domain string) error {
 			return negotiateXMPP(conn, reader, domain, true)
-		}},
+		}, accept: acceptXMPP},
 	{Name: NNTP, Service: "NNTP (STARTTLS)", Ports: []int{119},
 		Greets:    func(g Greeting) bool { return g.starts("200 ") || g.starts("201 ") },
-		negotiate: plain(negotiateNNTP)},
+		negotiate: plain(negotiateNNTP), accept: acceptNNTP},
 	{Name: Sieve, Service: "ManageSieve (STARTTLS)", Ports: []int{4190},
 		Greets: func(g Greeting) bool {
 			return g.starts(`"`) && g.has(`"SIEVE"`) || strings.HasPrefix(g.line(), `"IMPLEMENTATION"`)
 		},
-		negotiate: plain(negotiateSieve)},
+		negotiate: plain(negotiateSieve), accept: acceptSieve},
 	// Some servers wait for the client, but most greet with a NOTICE.
 	{Name: IRC, Service: "IRC (STARTTLS)", Ports: []int{6667}, ByPort: true,
 		Greets: func(g Greeting) bool {
 			return strings.HasPrefix(g.line(), "NOTICE ") || g.starts(":") && g.has(" NOTICE ")
 		},
-		negotiate: plain(negotiateIRC)},
+		clientFirst: true,
+		negotiate:   plain(negotiateIRC), accept: acceptIRC},
 	{Name: LMTP, Service: "LMTP (STARTTLS)", Ports: []int{24},
 		Greets:    func(g Greeting) bool { return g.by220() == LMTP },
-		negotiate: plain(negotiateLMTP)},
+		negotiate: plain(negotiateLMTP), accept: acceptLMTP},
 }
 
 // plain is a negotiation that needs no domain name.
@@ -140,10 +143,6 @@ func IsSupported(name string) bool {
 	_, found := Named(name)
 	return found
 }
-
-// CanAccept says whether Accept can play the server's part, for listening
-// mode.
-func (p Protocol) CanAccept() bool { return p.accept != nil }
 
 // OnPort gives the protocol usually found on a port.
 func OnPort(port int) (Protocol, bool) {
