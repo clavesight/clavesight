@@ -8,6 +8,10 @@ package servicesettings
 // and P-384 only and have no setting for it. 26.7 and 26.10 accept X25519MLKEM768 and
 // have "tls_kex" (no value: OpenSSL's own list). With a name in it that MySQL does not
 // know, such as "prime256v1" or "SecP256r1MLKEM768", MySQL starts without TLS.
+//
+// "replication_tls_kex" is what a replica offers to the server it copies from. Tried
+// 2026-12-25 with 26.10: with "X25519" it offers that alone, and with no value every
+// ML-KEM group, whatever "tls_kex" says.
 
 import (
 	"path"
@@ -31,7 +35,7 @@ var mySQL = service{
 		switch s.Name {
 		case servicereport.MySQLGroups:
 			return "has classical groups only, and MySQL 8 and 9 have no setting for them", "upgrade to MySQL 26.7 or later"
-		case "tls_kex", "mysqlx_tls_kex", "admin_tls_kex":
+		case "tls_kex", "mysqlx_tls_kex", "admin_tls_kex", "replication_tls_kex":
 			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "remove the line, or add `X25519MLKEM768` to it"
 			}

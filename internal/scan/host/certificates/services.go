@@ -101,6 +101,9 @@ type serviceSpec struct {
 	// replaces the earlier: Debian's postgresql.conf names a default
 	// certificate and conf.d may name another).
 	lastWins bool
+	// saved: the setting that names the certificate where MySQL saves the settings made
+	// with SQL (see mysqlsaved.go).
+	saved string
 }
 
 // The services read here are the ones that name a certificate in a
@@ -187,7 +190,7 @@ var serviceSpecs = []serviceSpec{
 		cert: []string{"ssl_cert_file"}, key: []string{"ssl_key_file"},
 	},
 	{
-		layout: serviceconf.MariaDB, lastWins: true,
+		layout: serviceconf.MariaDB, lastWins: true, saved: "ssl_cert",
 		cert: []string{"ssl_cert", "ssl-cert"}, key: []string{"ssl_key", "ssl-key"},
 		// MySQL 8 makes these in its data folder when none is named
 		// (MariaDB does not, so the files are not there).
@@ -198,8 +201,8 @@ var serviceSpecs = []serviceSpec{
 	},
 	// MySQL's ports for administration and for its X Protocol can each have one of
 	// their own. An entry for each, as only the last of a name counts.
-	{layout: serviceconf.MariaDB, lastWins: true, cert: mysqlWords("admin_ssl_cert"), key: mysqlWords("admin_ssl_key")},
-	{layout: serviceconf.MariaDB, lastWins: true, cert: mysqlWords("mysqlx_ssl_cert"), key: mysqlWords("mysqlx_ssl_key")},
+	{layout: serviceconf.MariaDB, lastWins: true, saved: "admin_ssl_cert", cert: mysqlWords("admin_ssl_cert"), key: mysqlWords("admin_ssl_key")},
+	{layout: serviceconf.MariaDB, lastWins: true, saved: "mysqlx_ssl_cert", cert: mysqlWords("mysqlx_ssl_cert"), key: mysqlWords("mysqlx_ssl_key")},
 	{
 		layout: serviceconf.Exim,
 		cert:   []string{"tls_certificate"}, key: []string{"tls_privatekey"},
@@ -247,6 +250,7 @@ func redisSpec(layout serviceconf.Layout) serviceSpec {
 func ReadServices(root string) []ServiceUse {
 	uses := []ServiceUse{}
 	for _, spec := range serviceSpecs {
+		named := []ServiceUse{}
 		for _, config := range spec.layout.Open(root) {
 			reader := &serviceReader{root: root, spec: spec, config: config}
 			if spec.lastWins {
@@ -259,8 +263,12 @@ func ReadServices(root string) []ServiceUse {
 			} else {
 				config.Read(reader.readFile)
 			}
-			uses = append(uses, reader.result()...)
+			named = append(named, reader.result()...)
 		}
+		if spec.saved != "" {
+			named = withSavedMySQL(root, spec, named)
+		}
+		uses = append(uses, named...)
 	}
 	uses = append(uses, readCockpit(root)...)
 	uses = append(uses, readOwnForms(root)...)

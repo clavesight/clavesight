@@ -17,6 +17,8 @@ package servicesettings
 //
 // skip_networking closes all three.
 //
+// replication_tls_kex (26.7 on) is for the connection that a replica makes to its source.
+//
 // MySQL 8 and later also keep settings in their data folder: those made with the SQL
 // commands SET PERSIST and SET PERSIST_ONLY. They win over the configuration files, and
 // over the command line too (see mysqlSaved).
@@ -32,12 +34,8 @@ import (
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
-// maxVersionFile is the largest version file read, and maxSavedFile the largest file of
-// saved settings.
-const (
-	maxVersionFile = 64 << 10
-	maxSavedFile   = 1 << 20
-)
+// maxVersionFile is the largest version file read.
+const maxVersionFile = 64 << 10
 
 // mysqlName spells an option the one way: MySQL takes "-" and "_" alike, and "loose_"
 // before a name, which only says that a server without the option should start too.
@@ -76,9 +74,6 @@ func mysqlPorts(values effective, mariaDB bool, version string) (main, x, admin 
 	return main, x, admin
 }
 
-// mysqlDataFolders are the usual data folders.
-var mysqlDataFolders = []string{"/var/lib/mysql", "/var/db/mysql"}
-
 // readMySQL gives the TLS settings of MariaDB or MySQL.
 func readMySQL(root string) []servicereport.Setting {
 	layout := serviceconf.MariaDB // the configuration of both
@@ -97,10 +92,7 @@ func readMySQL(root string) []servicereport.Setting {
 	service, version := "MariaDB", ""
 	if !mariaDB {
 		service = "MySQL"
-		folders := mysqlDataFolders
-		if data := values["datadir"].Value; strings.HasPrefix(data, "/") {
-			folders = []string{data}
-		}
+		folders := serviceconf.MySQLDataFolders(values["datadir"].Value)
 		// What was saved is not used if the configuration says so.
 		load, set := values["persisted_globals_load"]
 		for _, folder := range folders {
@@ -145,6 +137,11 @@ func readMySQL(root string) []servicereport.Setting {
 	if adminOwn {
 		addSet(admin.away(), "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites")
 	}
+	if !mariaDB {
+		// What it offers when it connects to another MySQL to copy its data, whatever
+		// tls_kex says (26.10). No port is opened for it, so none can be closed.
+		addSet(true, "replication_tls_kex")
+	}
 	// These choose their key exchange groups themselves, with no setting.
 	if major := vercmp.Major(version); !mariaDB && (major == 8 || major == 9) {
 		add(servicereport.Setting{File: main, Name: servicereport.MySQLGroups, Value: "P-256, P-384, P-521", Default: true}, shared || x.away() || admin.away())
@@ -172,37 +169,15 @@ func mysqlVersion(root, folder string) string {
 
 // mysqlSavable are the settings used here that MySQL can save. It refuses the others,
 // such as bind_address (tried with 8.4.13 and 26.7).
-var mysqlSavable = []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites", "mysqlx_bind_address", "mysqlx_tls_kex",
+var mysqlSavable = []string{"tls_version", "tls_kex", "ssl_cipher", "tls_ciphersuites", "mysqlx_bind_address", "mysqlx_tls_kex", "replication_tls_kex",
 	"admin_ssl_cert", "admin_tls_version", "admin_tls_kex", "admin_ssl_cipher", "admin_tls_ciphersuites"}
 
-// mysqlSaved gives the settings saved in a data folder by SET PERSIST. The file is JSON
-// on one line, in groups ("mysql_static_variables") that differ between releases:
-//
-//	{"Version": 2, "mysql_static_variables": {"tls_version": {"Value": "TLSv1.2", "Metadata": {...}}}}
-//
-// It can hold passwords, so only the settings named above are taken from it.
+// mysqlSaved gives the settings saved in a data folder by SET PERSIST.
 func mysqlSaved(root, folder string) effective {
 	saved := effective{}
-	file := folder + "/" + servicereport.MySQLSavedFile
-	text, err := rootfs.ReadFile(root, file, maxSavedFile)
-	if err != nil {
-		return saved
-	}
-	var groups map[string]json.RawMessage
-	if json.Unmarshal(text, &groups) != nil {
-		return saved // damaged: MySQL would not start with it either
-	}
-	for _, group := range groups {
-		var settings map[string]json.RawMessage
-		if json.Unmarshal(group, &settings) != nil {
-			continue // "Version" is a number
-		}
-		for _, name := range mysqlSavable {
-			var setting struct{ Value *string }
-			if json.Unmarshal(settings[name], &setting) == nil && setting.Value != nil {
-				saved[name] = servicereport.Setting{File: file, Line: 1, Name: name, Value: *setting.Value}
-			}
-		}
+	file, values := serviceconf.MySQLSaved(root, folder, mysqlSavable)
+	for name, value := range values {
+		saved[name] = servicereport.Setting{File: file, Line: 1, Name: name, Value: value}
 	}
 	return saved
 }
