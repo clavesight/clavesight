@@ -99,7 +99,10 @@ func CaddyCertificates(root string) []NamedCertificate {
 		for _, line := range config.InOrder() {
 			if line.Word == "tls" && len(line.Values) >= 2 && path.IsAbs(line.Values[0]) && path.IsAbs(line.Values[1]) &&
 				!strings.ContainsAny(line.Values[0]+line.Values[1], "{}") {
-				found = append(found, NamedCertificate{Config: line.Path, Certificate: line.Values[0], Key: line.Values[1]})
+				one := NamedCertificate{Config: line.Path, Certificate: line.Values[0], Key: line.Values[1]}
+				if !slices.Contains(found, one) { // sites can share a file with the line
+					found = append(found, one)
+				}
 			}
 		}
 		// Read again: a Config can be gone through once.
