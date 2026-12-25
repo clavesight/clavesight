@@ -72,41 +72,47 @@ TLS
                        compared
           In use by:   java; listening on 8443
 
-    Settings (4 holding back post-quantum key exchange, 3 with no effect seen)
+    Settings (5 holding back post-quantum key exchange, 4 with no effect seen)
       These settings were read from the configuration of each installed service. A setting that is not
       listed is left to the TLS library, unless a row says the service has its own default.
-      NAME                                              FOR  POST-QUANTUM
-      nginx setting `ssl_protocols`                     TLS  not ready
+      NAME                                               FOR  POST-QUANTUM
+      nginx setting `ssl_protocols`                      TLS  not ready
           Reason:  Line 3 (`ssl_protocols TLSv1 TLSv1.2`) switches TLS 1.3 off, which post-quantum key
                    exchange needs. Non-compliant by the policy: protocol version TLS 1.0 (TLS-1.0:
                    deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange).
                    To fix: allow `TLSv1.3`, or remove the line
           Path:    /etc/nginx/nginx.conf
-      nginx setting `ssl_ecdh_curve`                    TLS  not ready
+      nginx setting `ssl_ecdh_curve`                     TLS  not ready
           Reason:  Line 4 (`ssl_ecdh_curve secp384r1`) allows no ML-KEM group.
                    To fix: remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its
                    TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the
                    server may not start)
           Path:    /etc/nginx/nginx.conf
-      OpenSSL configuration                             TLS  not ready
+      OpenSSL configuration                              TLS  not ready
           Reason:  Included by `/etc/ssl/openssl.cnf`: `Groups = X25519` allows no ML-KEM group, for
                    programs that do not set their own.
                    To fix: remove the line, or add `X25519MLKEM768` to it
           Path:    /etc/ssl/more.cnf
-      OpenSSL configuration of one, two, three, others  TLS  not ready
+      OpenSSL configuration of one, two, three, others   TLS  not ready
           Reason:  Named by `OPENSSL_CONF`: `Groups = X25519` allows no ML-KEM group
           Path:    [Podman volume srv] /srv/run.cnf
-      Apache setting `sslprotocol`                      TLS  no effect seen
+      GnuTLS settings of exim4                           TLS  not ready
+          Reason:  Named by `GNUTLS_SYSTEM_PRIORITY_FILE`: switches TLS 1.3 off, which post-quantum key
+                   exchange needs
+          Path:    [Podman volume srv] /srv/gnutls-off
+      Apache setting `sslprotocol`                       TLS  no effect seen
           Reason:  Line 9 (`sslprotocol all -SSLv3`): nothing seen that holds it back. Non-compliant by
                    the policy: protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS
                    1.1 (TLS-1.1: deprecated by RFC 8996).
           Path:    /etc/httpd/ssl.conf
-      HAProxy setting `ssl-default-bind-curves`         TLS  no effect seen
+      HAProxy setting `ssl-default-bind-curves`          TLS  no effect seen
           Reason:  Line 5 (`ssl-default-bind-curves X25519MLKEM768:X25519`): nothing seen that holds it
                    back
           Path:    /etc/haproxy/haproxy.cfg
-      OpenSSL configuration of hidden                   TLS  no effect seen
+      OpenSSL configuration of hidden                    TLS  no effect seen
           Reason: Named by `OPENSSL_CONF`, and could not be read   Path: /srv/hidden.cnf
+      GnuTLS settings of exim4 in Docker container mail  TLS  no effect seen
+          Reason: Named by `GNUTLS_SYSTEM_PRIORITY_FILE`: asks for ML-KEM   Path: /srv/gnutls-on
 
       Updated on disk but still running the old copy (restart these):
       LIBRARY                   STILL USED BY

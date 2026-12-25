@@ -13,13 +13,14 @@ package servicesettings
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/gnutlsrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 var samba = service{
 	names: []string{servicereport.Samba},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-		mlKEM, tls13 := gnuTLSPriority(s.Value)
+		mlKEM, tls13 := gnutlsrules.Priority(s.Value)
 		switch {
 		case !tls13:
 			return noTLS13, "take out what removes `VERS-TLS1.3`, or add `:+VERS-TLS1.3` at its end"

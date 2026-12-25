@@ -82,6 +82,18 @@
           "value": "/srv/hidden.cnf: used by hidden"
         },
         {
+          "name": "clavesight:gnutls-config",
+          "value": "/etc/gnutls/config; disabled-version = TLS1.0"
+        },
+        {
+          "name": "clavesight:gnutls-run-config",
+          "value": "/srv/gnutls-off: used by exim4; switches TLS 1.3 off, which post-quantum key exchange needs"
+        },
+        {
+          "name": "clavesight:gnutls-run-config",
+          "value": "/srv/gnutls-on: used by exim4 in Docker container mail"
+        },
+        {
           "name": "clavesight:openssl-config",
           "value": "/etc/ssl/openssl.cnf: providers default, legacy; loaded automatically in FIPS mode: oqs; uses the crypto policy; own settings: MinProtocol = TLSv1.2; Groups = X25519"
         },

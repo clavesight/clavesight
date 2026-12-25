@@ -25,7 +25,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/gnutlsrules"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
+	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
@@ -77,7 +79,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			// offers none (tried with Arch's 3.8.14, December 2026; the
 			// lists in GnuTLS 3.8.8 to 3.8.14's lib/priority.c agree).
 			if inLibraryFolder {
-				part.NotReadyBySettings("has ML-KEM, but offers it only when a setting asks for it (its own config file is not read)")
+				gnuTLSByItsFile(report.GnuTLSConfig, &part)
 			} else {
 				part.NotKnown(gnuTLSUnasked)
 			}
@@ -354,6 +356,24 @@ func libraryPolicyAllows(policy *cryptopolicyreport.Policy, library string, fall
 		}
 	}
 	return fallback
+}
+
+// gnuTLSByItsFile gives the answer of a GnuTLS that goes by its own settings file, nil if
+// there is none.
+func gnuTLSByItsFile(config *gnutlsreport.Config, part *subject.StackPart) {
+	const asked = "has ML-KEM, but offers it only when a setting asks for it"
+	switch {
+	case config == nil:
+		part.NotReadyBySettings(asked)
+	case !config.Read:
+		part.NotKnown(asked + ", and `" + config.Path + "` could not be read")
+	default:
+		if answer := gnutlsrules.File(config.Settings, config.SystemDefault); !answer.Offers {
+			part.NotReadyBySettings("has ML-KEM, but `" + config.Path + "` " + answer.Why)
+			return
+		}
+		part.Ready("supports ML-KEM, and `" + config.Path + "` asks for it")
+	}
 }
 
 // noTLS13 is the answer of a crypto policy that switches TLS 1.3 off.

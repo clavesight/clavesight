@@ -91,7 +91,9 @@ finds:
   over the program's own security file. Only these are kept. They can make an answer worse,
   never better. Node.js's are read from `NODE_OPTIONS`. An `OPENSSL_CONF` file is judged by the key exchange groups
   and highest TLS version it sets for every connection, in the file itself or in
-  one it includes. Traefik's `--configFile`, and its
+  one it includes. A `GNUTLS_SYSTEM_PRIORITY_FILE` file, and `/etc/gnutls/config`, are judged
+  by the default they give to programs that choose nothing themselves, and by what they
+  switch off for all. Traefik's `--configFile`, and its
   `--providers.file.directory` and `--providers.file.filename` or their variables,
   say where its TLS options are. All of these are read in running
   containers too, where a file's name, and any link it leads to, is the container's;

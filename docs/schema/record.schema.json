@@ -1500,6 +1500,49 @@
       ],
       "type": "object"
     },
+    "gnutlsreport.Config": {
+      "description": "A settings file of GnuTLS.",
+      "properties": {
+        "container": {
+          "description": "The running container the programs are in, where path is the file's place; absent if they are in none.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The file.",
+          "type": "string"
+        },
+        "programs": {
+          "description": "The programs that were started with the file; empty for the system's own.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "read": {
+          "description": "Whether the file could be read.",
+          "type": "boolean"
+        },
+        "settings": {
+          "description": "The lines that decide the TLS versions and groups. A named list is written as programs ask for it (@SYSTEM).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "system_default": {
+          "description": "Whether this GnuTLS uses the list @SYSTEM unless told otherwise, as Red Hat's and Fedora's does.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "programs",
+        "read",
+        "settings",
+        "system_default"
+      ],
+      "type": "object"
+    },
     "goreport.ContainerCopy": {
       "description": "A Go program running in a container.",
       "properties": {
@@ -2387,6 +2430,17 @@
             "null"
           ]
         },
+        "gnutls_config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/gnutlsreport.Config"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The system's own settings file of GnuTLS; null if there is none."
+        },
         "go_programs": {
           "description": "Go programs found by the disk search.",
           "items": {
@@ -2511,6 +2565,13 @@
             }
           ],
           "description": "The visibility of running programs; null if Clavesight did not look."
+        },
+        "running_gnutls_configs": {
+          "description": "The GnuTLS settings files that running programs were started with (GNUTLS_SYSTEM_PRIORITY_FILE).",
+          "items": {
+            "$ref": "#/$defs/gnutlsreport.Config"
+          },
+          "type": "array"
         },
         "running_openssl_configs": {
           "description": "The OpenSSL configuration files that running programs were started with (OPENSSL_CONF, or Node.js's --openssl-config).",
@@ -2680,6 +2741,7 @@
         "dotnet_framework",
         "dotnet_programs",
         "fips_mode",
+        "gnutls_config",
         "go_programs",
         "java",
         "java_libraries",
@@ -2697,6 +2759,7 @@
         "readiness_facts",
         "refused_cas",
         "running",
+        "running_gnutls_configs",
         "running_openssl_configs",
         "scan_duration_seconds",
         "scan_started",

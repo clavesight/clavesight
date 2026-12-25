@@ -118,6 +118,7 @@ var collectorsOffer = map[string][]string{
 	"crypto-policy":        {"Started"},
 	"service-settings":     {"Started"},
 	"openssl-settings":     {"Started"},
+	"gnutls-settings":      {"Started"},
 	"nodejs":               {"Started"},
 	"services":             {"Probing"},
 
@@ -166,6 +167,7 @@ var offered = map[string]map[string][]string{
 		"services":             {"Sectioned", "Showing", "Concluding", "Tabled"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
 		"openssl-settings":     {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
+		"gnutls-settings":      {"Described", "Showing", "Stacked", "Tabled"},
 		"nodejs":               {"Described", "Showing", "Stacked"},
 		"windows-crypto":       {"Sectioned", "Able"},
 		"machine-certificates": {"Sectioned", "Placed", "Needing", "Pathed", "Showing", "Answering"},
@@ -284,6 +286,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"OPENSSL_CONF from OPENSSL_CONF",
 		"--openssl-config from NODE_OPTIONS", // this and the next two are Node.js's
 		"--openssl-shared-config from NODE_OPTIONS",
+		"GNUTLS_SYSTEM_PRIORITY_FILE from GNUTLS_SYSTEM_PRIORITY_FILE",
 		"--tls-max-v1.2 from NODE_OPTIONS",
 	}
 	if !slices.Equal(got, want) {

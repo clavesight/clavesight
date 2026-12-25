@@ -34,8 +34,7 @@ TLS
                        accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only with a
                        server that insists, or a program that asks
       GnuTLS 3.8.14  TLS  not ready     compliant                 /lib/GnuTLS-3.8.14
-          Reason:      Has ML-KEM, but offers it only when a setting asks for it (its own config file is
-                       not read)
+          Reason:      Has ML-KEM, but offers it only when a setting asks for it
       OpenSSL 3.0.2  TLS  not ready     non-compliant             /lib/OpenSSL-3.0.2
           Reason:      No ML-KEM before OpenSSL 3.5
 
