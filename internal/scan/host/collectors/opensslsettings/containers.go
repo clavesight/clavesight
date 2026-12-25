@@ -53,6 +53,7 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 		paths = append(paths, library.Path)
 	}
 	images := containers.Read(root).ImagesWith(paths)
+	reader.images = images
 	for _, image := range images {
 		for _, library := range libraries {
 			if !image.Container && slices.Contains(image.Layers, containerpaths.Top(library.Path)) {
@@ -103,9 +104,10 @@ func containerOpenSSLs(report *hostreport.Report) []softwarereport.Library {
 type imageReader struct {
 	report *hostreport.Report
 	root   string
-	read   map[string]bool // what has been read, by its layers and its name there
-	seen   map[string]bool // the files that are in the report
-	places []string        // the names looked for, and those that links in folders led to
+	images []containers.Image // and the containers
+	read   map[string]bool    // what has been read, by its layers and its name there
+	seen   map[string]bool    // the files that are in the report
+	places []string           // the names looked for, and those that links in folders led to
 
 	// used are the files with settings that each image's OpenSSL reads, by imageKey.
 	// It has an entry for every image looked into. unsure are the images where that
@@ -187,8 +189,9 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	for _, file := range byFile(config) {
 		at, container := r.whereIs(image, view, file.path)
 		r.used[imageKey(image)] = append(r.used[imageKey(image)], at)
-		if image.Container && image.Start.HasOpenSSLConf && at != "" && container == "" && !r.seen["\n"+at] && !slices.Contains(image.Layers, containerpaths.Top(at)) {
-			// It is in the image, which does not read it: only this container does.
+		if image.Container && image.Start.HasOpenSSLConf && at != "" && container == "" &&
+			!slices.Contains(image.Layers, containerpaths.Top(at)) && !r.asItsImage(image, at) {
+			// It is in the image, which does not read it: this container was told to.
 			at, _ = view.Leads(file.path)
 			container = image.ContainerName()
 		}
@@ -199,6 +202,30 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 		r.report.ContainerOpenSSLConfigs = append(r.report.ContainerOpenSSLConfigs,
 			opensslreport.ContainerConfig{Path: at, Container: container, Programs: []string{}, DefaultSettings: file.settings})
 	}
+}
+
+// asItsImage says whether the image that a container was made from reads this file too, so
+// that naming the image says enough. at is the file's place on this machine.
+//
+// The image is known only by its layers, which another can have that only sets a variable.
+// It is one that sets the same as the container; if none does, all of them have to read it.
+func (r *imageReader) asItsImage(container containers.Image, at string) bool {
+	chosen, _ := container.Start.OpenSSLConfig("")
+	candidates, reading := 0, 0
+	for _, image := range r.images {
+		if image.Container || len(container.Below) == 0 || !slices.Equal(image.Layers, container.Below) {
+			continue
+		}
+		reads := slices.Contains(r.used[imageKey(image)], at)
+		if named, _ := image.Start.OpenSSLConfig(""); reads && image.Start.HasOpenSSLConf && named == chosen {
+			return true
+		}
+		candidates++
+		if reads {
+			reading++
+		}
+	}
+	return candidates > 0 && reading == candidates
 }
 
 // whereIs gives a file's place as the report has it, "" if it is not there. The
