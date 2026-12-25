@@ -72,7 +72,11 @@ func (Subject) UnusedIn(report *hostreport.Report, name string, layers []string)
 // What it allows is used by the libraries' parts and the OpenSSH server's.
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
-func (Subject) Present(report *hostreport.Report) bool { return report.CryptoPolicy != nil }
+// Present is true if the machine has a policy, or an image or a container. Those are in the
+// CBOM only: the software tables show what they mean for the libraries there.
+func (Subject) Present(report *hostreport.Report) bool {
+	return report.CryptoPolicy != nil || len(report.ContainerCryptoPolicies) > 0
+}
 
 // Readiness gives no parts.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
@@ -109,6 +113,9 @@ type list struct {
 // the algorithms a server offers.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	policy := report.CryptoPolicy
+	if policy == nil {
+		return // the policy is an image's
+	}
 	for _, l := range lists(policy) {
 		fallback := fallbackFor(l, report, c)
 		for i := range l.algorithms {
@@ -159,6 +166,9 @@ func (s Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrep
 // for TLS or for SSH, classified.
 func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	policy := report.CryptoPolicy
+	if policy == nil {
+		return // the policy is an image's
+	}
 	protocol := subject.ProtocolTLS
 	if section == subject.SectionSSH {
 		protocol = subject.ProtocolSSH
@@ -211,19 +221,45 @@ func sentence(words string) string {
 	return words
 }
 
-// MachineProperties names the policy on the machine's CBOM component.
+// MachineProperties names the policy on the machine's CBOM component, and those of its images
+// and containers.
 func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
-	return []subject.Property{{Name: "clavesight:crypto-policy", Value: report.CryptoPolicy.Name}}
+	properties := []subject.Property{}
+	if report.CryptoPolicy != nil {
+		properties = append(properties, subject.Property{Name: "clavesight:crypto-policy", Value: report.CryptoPolicy.Name})
+	}
+	return append(properties, containerProperties(report)...)
 }
 
 // AddToCBOM adds what the policy allows, as protocol components pointing at
 // algorithm components: one for each TLS version, and one for the OpenSSH
 // server.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
-	policy := report.CryptoPolicy
-	allowedBy := " (allowed by crypto policy " + policy.Name + ")"
-	source := []subject.Property{{Name: "clavesight:source", Value: "crypto policy " + policy.Name + ": " + strings.Join(policy.Files, ", ")}}
+	if policy := report.CryptoPolicy; policy != nil {
+		addTLS(policy, "", "", nil, b)
+		addSSHServer(policy, b)
+	}
+	addContainers(report, b)
+}
 
+// allowedBy ends the name of a component. in is " in Docker image almalinux:9", or "" for
+// the machine's own policy.
+func allowedBy(policy *cryptopolicyreport.Policy, in string) string {
+	return " (allowed by crypto policy " + policy.Name + in + ")"
+}
+
+// source says which policy a component is from, and its files.
+func source(policy *cryptopolicyreport.Policy) subject.Property {
+	return subject.Property{Name: "clavesight:source", Value: "crypto policy " + policy.Name + ": " + strings.Join(policy.Files, ", ")}
+}
+
+// refStart starts the reference of every component of a crypto policy.
+const refStart = "protocol:crypto-policy:"
+
+// addTLS adds a component for each TLS version that a policy allows OpenSSL. ref tells the
+// references of an image's policy from the others, "" for the machine's own, and extra are
+// more properties.
+func addTLS(policy *cryptopolicyreport.Policy, ref, in string, extra []subject.Property, b subject.CBOM) {
 	allowed := []subject.Algorithm{}
 	for _, g := range policy.TLSGroups {
 		allowed = append(allowed, subject.Algorithm{Name: g.Name, Role: subject.KeyExchange, Primitives: g.Primitives})
@@ -232,28 +268,31 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		allowed = append(allowed, subject.Algorithm{Name: s.Name, Role: subject.Signature, Primitives: s.Primitives})
 	}
 	for _, version := range policy.TLSVersions {
-		properties := append([]subject.Property{}, source...)
+		properties := append([]subject.Property{source(policy)}, extra...)
 		if policy.TLSGroupsNote != "" {
 			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "groups " + policy.TLSGroupsNote})
 		}
 		b.AddProtocol(subject.ProtocolComponent{
-			Ref: "protocol:crypto-policy:" + version.Name, Name: version.Name + allowedBy,
+			Ref: refStart + ref + version.Name, Name: version.Name + allowedBy(policy, in),
 			Kind: "tls", Version: strings.TrimPrefix(version.Name, "TLS "),
 			Assets: subject.TLSAssets(version.Name, allowed), Properties: properties,
 		})
 	}
+}
 
-	sshAssets := []subject.Asset{}
+// addSSHServer adds a component for what the machine's policy allows its OpenSSH server.
+func addSSHServer(policy *cryptopolicyreport.Policy, b subject.CBOM) {
+	assets := []subject.Asset{}
 	for _, kex := range policy.SSHServerKeyExchange {
-		sshAssets = append(sshAssets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
+		assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
 	}
 	for _, key := range policy.SSHServerHostKeys {
-		sshAssets = append(sshAssets, subject.Algorithm{Name: key.Name, Role: subject.Signature, Primitives: key.Primitives})
+		assets = append(assets, subject.Algorithm{Name: key.Name, Role: subject.Signature, Primitives: key.Primitives})
 	}
-	if len(sshAssets) > 0 {
+	if len(assets) > 0 {
 		b.AddProtocol(subject.ProtocolComponent{
-			Ref: "protocol:crypto-policy:SSH server", Name: "SSH server" + allowedBy,
-			Kind: "ssh", Version: "2.0", Assets: sshAssets, Properties: source,
+			Ref: refStart + "SSH server", Name: "SSH server" + allowedBy(policy, ""),
+			Kind: "ssh", Version: "2.0", Assets: assets, Properties: []subject.Property{source(policy)},
 		})
 	}
 }
