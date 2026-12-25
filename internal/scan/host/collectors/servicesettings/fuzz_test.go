@@ -17,6 +17,7 @@ func FuzzRead(f *testing.F) {
 	f.Add("ssl.engine=\"enable\"\nssl.openssl.ssl-conf-cmd=(\"Protocol\"=>\"-\",\"x\"\nserver.bind=\"\"\n")
 	f.Add("https_port\nhttps_port : options tls-dh=:\ntls-port 1\nbind -\ntls-protocols\ncert\nec-curve-name\nlistening-ip\n")
 	f.Add("{\n default_bind localhost\n}\na {\n tls {\n curves\n protocols x\n protocols tls1.2 tls1.2\n }\n}\ntls {\nbind\n}\n")
+	f.Add("http { upstream u { server; server x; } proxy_ssl_conf_command Groups X; server { proxy_ssl_protocols; location / { proxy_pass https://u; grpc_pass \"\"; } } }\nstream { proxy_ssl on; server { proxy_pass unix:; } }\nproxy_pass x;\n")
 	f.Add("(p) {\n import p\n transport http {\n tls_curves\n }\n}\na {\n reverse_proxy \"\" {\n to :\n transport http {\n tls_curves x\n import p\n }\n }\n}\n")
 	f.Add("http:\n  services:\n    a:\n      loadBalancer:\n        serversTransport: t\n        servers:\n        - url: https://[\n        - url:\n  serversTransports:\n    t:\n      maxVersion: x\n")
 	f.Add("tls:\n  options:\n    a:\n      curvePreferences:\n      - X\n      maxVersion: [\n- - a: b\n\"x: y\n---\n")

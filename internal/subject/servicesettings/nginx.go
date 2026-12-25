@@ -5,6 +5,10 @@ package servicesettings
 // packages change that (tried: 1.20.1 on a RHEL 9 rebuild offers it; Debian
 // 12's and Ubuntu 22.04's builds do not, though their own nginx.conf sets the
 // line).
+//
+// The settings for the servers behind it have the same names after "proxy_", "grpc_" or
+// "uwsgi_", and there is none for groups but the command. Before 1.23.4, TLS 1.3 is not
+// offered to those servers in Red Hat's packages either (tried 2026-12-25).
 
 import (
 	"slices"
@@ -16,13 +20,16 @@ import (
 var nginx = service{
 	names: []string{servicereport.Nginx},
 	ciphers: func(s servicereport.Setting) string {
-		if s.Name == "ssl_conf_command" {
+		if nginxWord(s.Name) == "ssl_conf_command" {
 			return commandCiphers(s.Value)
 		}
-		return listIn("ssl_ciphers")(s)
+		if nginxWord(s.Name) == "ssl_ciphers" {
+			return s.Value
+		}
+		return ""
 	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-		switch s.Name {
+		switch nginxWord(s.Name) {
 		case "ssl_conf_command":
 			return commandRestriction(s.Value)
 		case "ssl_ecdh_curve":
@@ -33,16 +40,25 @@ var nginx = service{
 			}
 			if s.Default {
 				return "leaves TLS 1.3 out, which post-quantum key exchange needs, as nginx does before 1.23.4",
-					"add the line `ssl_protocols TLSv1.2 TLSv1.3;`"
+					"add the line `" + s.Name + " TLSv1.2 TLSv1.3;`"
 			}
-			return noTLS13, "allow `TLSv1.3`, or remove the line"
+			return noTLS13, "allow `TLSv1.3`, or remove the line if nginx is 1.23.4 or later"
 		}
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == "ssl_protocols" {
+		if nginxWord(s.Name) == "ssl_protocols" {
 			return strings.Fields(s.Value)
 		}
 		return nil
 	},
+}
+
+// nginxWord is a setting's name without the start that says it is for the servers behind
+// nginx: "ssl_protocols" for "proxy_ssl_protocols".
+func nginxWord(name string) string {
+	for _, start := range []string{"proxy_", "grpc_", "uwsgi_"} {
+		name = strings.TrimPrefix(name, start)
+	}
+	return name
 }

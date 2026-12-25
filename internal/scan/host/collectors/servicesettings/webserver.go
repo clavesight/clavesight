@@ -75,6 +75,7 @@ type webSetting struct {
 type webConfig struct {
 	webServer
 	main    string // the main file
+	lines   []serviceconf.PlacedLine
 	found   []*webSetting
 	servers []serviceconf.WebServer
 }
@@ -87,7 +88,7 @@ func (s webServer) read(root string) []*webConfig {
 	}
 	for _, config := range s.layout.Open(root) {
 		lines := config.InOrder()
-		c := &webConfig{webServer: s, main: config.Main, servers: s.servers(lines)}
+		c := &webConfig{webServer: s, main: config.Main, lines: lines, servers: s.servers(lines)}
 		for _, line := range lines {
 			if setting, ok := s.setting(line); ok {
 				c.found = append(c.found, setting)

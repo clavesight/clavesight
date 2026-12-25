@@ -2,6 +2,7 @@ package servicesettings
 
 // nginx. Before 1.23.4 what it does with no ssl_protocols line depends on the version
 // and on who built it (see package subject/servicesettings), so both are looked at.
+// The connections to the servers behind it are in nginxservers.go.
 
 import (
 	"regexp"
@@ -36,6 +37,9 @@ func readNginx(root string) []servicereport.Setting {
 	}
 	configs := server.read(root)
 	found := settingsOf(configs)
+	for _, config := range configs {
+		found = append(found, joinCopies(nginxServers(config.main, config.lines, version, version != "" && vercmp.Before(version, 1, 23, 4)))...)
+	}
 	if !vercmp.Before(version, 1, 23, 4) || redHatFamily(root) {
 		return found
 	}

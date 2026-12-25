@@ -200,7 +200,7 @@ as root, Clavesight also reads them for the services that run in containers.
 
 | Service | Settings read |
 | --- | --- |
-| nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
+| nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command`; for the servers behind it, those after `proxy_`, `grpc_` or `uwsgi_` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
 | MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex` |
@@ -252,7 +252,7 @@ Without a setting, most servers use their library's own list. These differ:
 
 | Server | What to do |
 | --- | --- |
-| nginx before 1.23.4 | add `ssl_protocols`, or it may not offer TLS 1.3 (Red Hat's packages do) |
+| nginx before 1.23.4 | add `ssl_protocols`, or it may not offer TLS 1.3 (Red Hat's packages do), and `proxy_ssl_protocols` |
 | PostgreSQL before 18 | upgrade, then set `ssl_groups` |
 | PostgreSQL 18 | set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'` |
 | MySQL 8 and 9 | upgrade to 26.7 or later: they have no setting for this |
@@ -295,8 +295,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
   them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart.
-- The settings of HAProxy, Caddy and Traefik for the servers behind them count unless all
-  those servers are on this machine.
+- Settings for the servers behind a proxy count unless all those servers are on this
+  machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - The settings of an Exim built with GnuTLS (Debian's is) are not read. An OpenLDAP
@@ -327,8 +327,7 @@ FIPS mode. Versions and cipher suites are judged by your
   Docker's official images. A file elsewhere, named when a service starts, is missed,
   except Traefik's. The connection check still shows what the service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
-- **Most connections onwards are not read:** what nginx, Envoy or Exim use to connect
-  to other servers.
+- **Envoy's and Exim's settings for connecting to other servers** are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.
