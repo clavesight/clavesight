@@ -9,14 +9,21 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
-// serverParts gives the readiness of each OpenSSH server whose
-// settings were read. ok is false when there is nothing to go on, and the
-// crypto policy or package version must be used instead.
-func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool) {
+// installedServer is a server's settings with its version, from its program or
+// else its package.
+type installedServer struct {
+	server  opensshreport.Server
+	version string
+}
+
+// installedServers are the servers that are there, and not only their settings.
+func installedServers(report *hostreport.Report) []installedServer {
+	found := []installedServer{}
 	for _, server := range report.SSHServers {
 		packageName := "openssh-server"
 		if strings.HasPrefix(server.Path, "/usr/local/") {
@@ -37,6 +44,17 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 		if !installed {
 			continue
 		}
+		found = append(found, installedServer{server, version})
+	}
+	return found
+}
+
+// serverParts gives the readiness of each OpenSSH server whose
+// settings were read. ok is false when there is nothing to go on, and the
+// crypto policy or package version must be used instead.
+func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool) {
+	for _, installed := range installedServers(report) {
+		server, version := installed.server, installed.version
 		if server.Unreadable != "" {
 			return nil, false
 		}

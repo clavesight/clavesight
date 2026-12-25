@@ -1336,7 +1336,7 @@
           "type": "array"
         },
         "certificate_lines": {
-          "description": "A sentence for each of a machine's own certificates.",
+          "description": "A sentence for each of a machine's own certificates, and for each SSH server's host keys and login keys.",
           "items": {
             "type": "string"
           },
@@ -2095,7 +2095,8 @@
             "SSH",
             "VPN",
             "Disk",
-            "Certificate"
+            "Certificate",
+            "SSH-keys"
           ],
           "type": "string"
         },
@@ -2931,7 +2932,8 @@
             "SSH",
             "VPN",
             "Disk",
-            "Certificate"
+            "Certificate",
+            "SSH-keys"
           ],
           "type": "string"
         },

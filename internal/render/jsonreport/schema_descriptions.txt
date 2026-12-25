@@ -106,13 +106,13 @@ parts: Each piece of software, setting, service, disk or certificate that the an
 images: The container images, each judged on its own.
 
 == hostreport.TopicAnswer: The answer on one topic.
-id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate}
+id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate|SSH-keys}
 label: What the readable reports call it.
 answer: Whether the machine is ready; "none" if it has nothing of the kind. {yes|partly|no|unknown|none}
 harvest_now: Whether the topic is traffic that somebody can record today to decrypt later.
 
 == hostreport.PQPart: One thing that can or cannot use post-quantum cryptography.
-answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate}
+answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate|SSH-keys}
 name: The software's name, such as "OpenSSL"; empty if it is not software.
 version: The software's version, where known.
 item: Which entry of the report it is, where the path does not say: a certificate's SHA-256 fingerprint, or the name of a VPN connection.
@@ -159,7 +159,7 @@ runs_on: The scanned machine that a server or client runs on.
 runs_on_answer: That machine's answer. {yes|partly|no|unknown|none}
 runs_on_key_exchange: The state of that machine's key_exchange line. {No PQ|PQ in some software|PQ in all software|Unknown}
 not_linked: Why Clavesight could not tell which machine it runs on.
-certificate_lines: A sentence for each of a machine's own certificates.
+certificate_lines: A sentence for each of a machine's own certificates, and for each SSH server's host keys and login keys.
 tpm: The machine's security chip, in words for you to read.
 serves: The scanned servers that run on this machine.
 checked: When Clavesight saved the result.

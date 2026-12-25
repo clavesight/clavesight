@@ -13,9 +13,9 @@ Packages from:  (none)
 Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight standard policy, version (date) (built-in)
 
-Key exchange:  Unknown (no TLS, SSH or VPN software found)
-Certificates:  None found
-Overall:       Unknown
+Key exchange:               Unknown (no TLS, SSH or VPN software found)
+Certificates and SSH keys:  None found
+Overall:                    Unknown
 
 TLS
 ---

@@ -189,9 +189,10 @@ type MachineAnswer struct {
 	// overall answer, beside TLS and SSH.
 	HarvestNow bool
 
-	// Information is true for an answer the reports show in a way of their
-	// own and never count (the machine's certificates).
-	Information bool
+	// Proof is true for an answer about what proves who the machine, or
+	// someone using it, is: its certificates and SSH keys. Such answers make up
+	// a line of their own in the summary, and never count in the key exchange.
+	Proof bool
 
 	// FromStacks is true for an answer whose parts come from the libraries,
 	// programs and packages found (see Stacked), which several subjects

@@ -378,7 +378,8 @@ sntrup761:
 | Container image | by its software; it has a key exchange answer only |
 | Client | by what it offers, and what it puts first |
 
-A machine also lists the certificates found on it, and which service uses each.
+A machine also lists its certificates, with the service that uses each, and its SSH
+servers' keys.
 
 A machine's answers are worked out when the file is read, so an improved rule in
 a newer Clavesight reaches old scans. Only answers from version 0.4.0 or earlier
@@ -406,7 +407,7 @@ with every format but `csv`.
 | text, Markdown | a table of servers, clients and images, and a short block for each machine |
 | CSV, JSON | every certificate and every Go program |
 
-The text and Markdown reports list only a machine's first five certificates and
+The text and Markdown reports list only a machine's first five certificates or SSH keys and
 three Go programs.
 
 The readiness page (`report` with no `--name` or `--full`) also works without a

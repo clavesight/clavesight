@@ -147,7 +147,7 @@ func TestShortenedListsNameTheLast(t *testing.T) {
 		t.Errorf("six certificates: %q", got)
 	}
 	got := firstFewCertificates(append(lines, "7"))
-	if len(got) != 6 || !strings.HasPrefix(got[5], "... and 2 more certificates") {
+	if len(got) != 6 || !strings.HasPrefix(got[5], "... and 2 more (") {
 		t.Errorf("seven certificates: %q", got)
 	}
 }

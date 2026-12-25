@@ -22,10 +22,10 @@ func TestAddedAnswerIsShownEverywhere(t *testing.T) {
 		write func(*strings.Builder) error
 		want  string
 	}{
-		"text":     {func(w *strings.Builder) error { return WriteReadinessText(list.All(), w, report) }, "Mesh network:  partly"},
+		"text":     {func(w *strings.Builder) error { return WriteReadinessText(list.All(), w, report) }, "Mesh network:               partly"},
 		"markdown": {func(w *strings.Builder) error { return WriteReadinessMarkdown(list.All(), w, report) }, "Mesh network"},
 		"html":     {func(w *strings.Builder) error { return WriteReadinessHTML(w, report) }, `mesh network: <span class="partly">partly</span>`},
-		"csv":      {func(w *strings.Builder) error { return WriteReadinessCSV(w, report) }, ",mesh_network\n"},
+		"csv":      {func(w *strings.Builder) error { return WriteReadinessCSV(w, report) }, ",mesh_network"},
 	} {
 		var out strings.Builder
 		if err := test.write(&out); err != nil {

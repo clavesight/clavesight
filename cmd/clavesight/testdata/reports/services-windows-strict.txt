@@ -13,9 +13,9 @@ Packages from:  (none)
 Scanned:        0001-01-01 00:00:00 UTC, took 0.0 seconds
 Policy:         Clavesight strict policy, version (date) (built-in)
 
-Key exchange:  No PQ (TLS not ready, SSH none found, VPN none found)
-Certificates:  None found
-Overall:       Key exchange not ready
+Key exchange:               No PQ (TLS not ready, SSH none found, VPN none found)
+Certificates and SSH keys:  None found
+Overall:                    Key exchange not ready
 
 TLS
 ---

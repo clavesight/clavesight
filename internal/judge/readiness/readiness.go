@@ -147,6 +147,8 @@ func answerIn(image hostreport.ContainerImage, part hostreport.PQPart) hostrepor
 // would see.
 func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage) []hostreport.ImageReadiness {
 	result := []hostreport.ImageReadiness{}
+	// An image is only answered for by its software, not its keys.
+	parts = slices.DeleteFunc(slices.Clone(parts), func(part hostreport.PQPart) bool { return part.Protocol == hostreport.AnswerSSHKeys })
 	for _, image := range images {
 		own := []hostreport.PQPart{}
 		for _, folder := range image.Layers {

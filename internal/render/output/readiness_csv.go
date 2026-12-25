@@ -40,6 +40,12 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 			header = append(header, strings.ReplaceAll(strings.ToLower(own.Label), " ", "_"))
 		}
 	}
+	for _, own := range report.Proof { // the certificates have a column above
+		if own.Protocol != hostreport.AnswerCertificate {
+			added = append(added, own.Protocol)
+			header = append(header, strings.ReplaceAll(strings.ToLower(own.Label), " ", "_"))
+		}
+	}
 	write(header...)
 	rows := func(kind string, items []estate.Item) {
 		for _, item := range items {

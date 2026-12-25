@@ -25,7 +25,7 @@ func Summarise(subjects subject.Set, trust judgement.Trust, r *hostreport.PQRead
 		// Reports saved before readiness existed have no answers.
 		return judgement.UnknownSummary("this report has no readiness answers")
 	}
-	return trust.Summarise(keyExchange(subjects, r), "Certificates", certificates(r.Answer(hostreport.AnswerCertificate)))
+	return trust.Summarise(keyExchange(subjects, r), ProofLabel, proof(subjects, r))
 }
 
 // keyExchange words the first line.
@@ -67,20 +67,41 @@ func Word(answers ...string) string {
 	return judgement.Unknown
 }
 
-// certificates words the line about a machine's own certificates, from its
-// readiness answer for them.
-func certificates(answer string) judgement.Line {
-	switch answer {
-	case hostreport.ReadyYes:
-		return judgement.Line{State: judgement.ProofPostQuantum}
-	case hostreport.ReadyPartly:
-		return judgement.Line{State: judgement.ProofSome}
-	case hostreport.ReadyNo:
-		return judgement.Line{State: judgement.ProofClassical}
-	case hostreport.ReadyUnknown:
-		return judgement.Line{State: judgement.Unknown}
+// ProofLabel is what the line about a machine's certificates and keys is called.
+const ProofLabel = "Certificates and SSH keys"
+
+// proof words that line, from the answers about the machine's own certificates
+// and about its SSH servers' keys. Where the two differ, the reason gives each.
+func proof(subjects subject.Set, r *hostreport.PQReadiness) judgement.Line {
+	answers, parts := []string{}, []string{}
+	kinds := subjects.ProofAnswers()
+	slices.SortFunc(kinds, func(a, b subject.MachineAnswer) int { return strings.Compare(a.Label, b.Label) }) // as in ProofLabel
+	for _, own := range kinds {
+		if answer := r.Answer(own.Protocol); answer != "" && answer != hostreport.ReadyNone {
+			answers = append(answers, answer)
+			parts = append(parts, own.Label+": "+proofWord([]string{answer}))
+		}
 	}
-	return judgement.Line{State: judgement.ProofNoneFound}
+	line := judgement.Line{State: proofWord(answers)}
+	if len(answers) > 1 && !allAre(answers, answers[0]) {
+		line.Reason = strings.Join(parts, ", ")
+	}
+	return line
+}
+
+// proofWord gives the word for the answers that were found.
+func proofWord(answers []string) string {
+	switch {
+	case len(answers) == 0:
+		return judgement.ProofNoneFound
+	case allAre(answers, hostreport.ReadyYes):
+		return judgement.ProofPostQuantum
+	case slices.Contains(answers, hostreport.ReadyYes) || slices.Contains(answers, hostreport.ReadyPartly):
+		return judgement.ProofSome
+	case slices.Contains(answers, hostreport.ReadyNo):
+		return judgement.ProofClassical
+	}
+	return judgement.Unknown
 }
 
 // allAre says whether every answer in the list is the given one.

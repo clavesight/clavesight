@@ -24,6 +24,10 @@ const (
 	// AnswerCertificate is about the machine's own certificates: "yes" means
 	// every certificate's key, signature and chain is post-quantum.
 	AnswerCertificate = "Certificate"
+
+	// AnswerSSHKeys is about the machine's SSH servers: "yes" means each offers
+	// a post-quantum host key and accepts post-quantum keys for logging in.
+	AnswerSSHKeys = "SSH-keys"
 )
 
 // TopicAnswer is the answer for one topic.
@@ -69,6 +73,7 @@ var topics = []TopicAnswer{
 	{ID: AnswerVPN, Label: "VPN", HarvestNow: true},
 	{ID: AnswerDisk, Label: "Data at rest"},
 	{ID: AnswerCertificate, Label: "Certificates"},
+	{ID: AnswerSSHKeys, Label: "SSH keys"},
 }
 
 // NewAnswers makes answers from ids of the topics above, each followed by its

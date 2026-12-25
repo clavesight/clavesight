@@ -107,7 +107,7 @@ func (set Set) Scannables() []Scannable {
 func (set Set) HarvestNowAnswers() []MachineAnswer {
 	answers := []MachineAnswer{}
 	for _, host := range set.Hosts {
-		if answer := host.ReadinessAnswer(); answer.Protocol != "" && answer.HarvestNow && !answer.Information {
+		if answer := host.ReadinessAnswer(); answer.Protocol != "" && answer.HarvestNow && !answer.Proof {
 			answers = append(answers, answer)
 		}
 	}
@@ -117,14 +117,14 @@ func (set Set) HarvestNowAnswers() []MachineAnswer {
 // MachineAnswers lists the answers of their own that the host subjects give
 // about a machine, in the order the reports show them: those that count in
 // the machine's overall answer first, then the rest, each in the order of
-// the list. Answers that are for information only are left out, and so are
+// the list. Those about proof are left out (see ProofAnswers), and so are
 // those the reports show on their own (FromStacks: TLS and SSH).
 func (set Set) MachineAnswers() []MachineAnswer {
 	counted, others := []MachineAnswer{}, []MachineAnswer{}
 	for _, host := range set.Hosts {
 		answer := host.ReadinessAnswer()
 		switch {
-		case answer.Protocol == "" || answer.Information || answer.FromStacks:
+		case answer.Protocol == "" || answer.Proof || answer.FromStacks:
 		case answer.HarvestNow:
 			counted = append(counted, answer)
 		default:
@@ -132,6 +132,18 @@ func (set Set) MachineAnswers() []MachineAnswer {
 		}
 	}
 	return append(counted, others...)
+}
+
+// ProofAnswers lists the answers about what proves who a machine is (see
+// MachineAnswer.Proof), in the order of the subjects.
+func (set Set) ProofAnswers() []MachineAnswer {
+	answers := []MachineAnswer{}
+	for _, host := range set.Hosts {
+		if answer := host.ReadinessAnswer(); answer.Protocol != "" && answer.Proof {
+			answers = append(answers, answer)
+		}
+	}
+	return answers
 }
 
 // ServerSummary gives the summary lines of a server's report: those of the

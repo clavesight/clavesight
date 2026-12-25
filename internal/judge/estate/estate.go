@@ -67,6 +67,9 @@ type Report struct {
 	// Answers describes the answers of their own that a machine can have,
 	// in the order the reports show them.
 	Answers []subject.MachineAnswer `json:"-"`
+
+	// Proof describes those about its certificates and keys.
+	Proof []subject.MachineAnswer `json:"-"`
 }
 
 // KeyExchange, Proof and Overall are the words of the three summary lines,
@@ -130,7 +133,8 @@ type Item struct {
 	NotLinked         string `json:"not_linked,omitempty"`
 
 	// CertificateLines are one line for each of the machine's own
-	// certificates, with the service that uses it. For information only: they
+	// certificates, with the service that uses it, and two for each SSH
+	// server: its host keys and the login keys it accepts. They
 	// never change Answer (a certificate's signature matters when a quantum
 	// computer can break it, not for traffic recorded today).
 	CertificateLines []string `json:"certificate_lines"`
@@ -251,6 +255,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		Images:     []Item{},
 		NotScanned: append([]string{}, failed...),
 		Answers:    subjects.MachineAnswers(),
+		Proof:      subjects.ProofAnswers(),
 	}
 
 	report.Trust = trustOf(servers, clients, hosts)
@@ -462,14 +467,18 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
+	proof := map[string]bool{} // certificates and SSH keys, listed on their own
+	for _, own := range subjects.ProofAnswers() {
+		proof[own.Protocol] = true
+	}
 	for _, part := range parts {
-		if part.Protocol == hostreport.AnswerCertificate {
+		if proof[part.Protocol] {
 			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
 		}
 	}
 	for _, part := range hostreport.GroupParts(parts) {
-		if part.Protocol == hostreport.AnswerCertificate {
-			continue // listed on their own, for information
+		if proof[part.Protocol] {
+			continue
 		}
 		if (item.Answer == Yes && !beside[part.Protocol]) || part.PostQuantum != Yes {
 			reason := part.Protocol + ": " + part.Title() + ": " + part.Why
@@ -493,7 +502,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	return item
 }
 
-// certificateLine is one machine certificate as a line: what it is, the
+// certificateLine is one machine certificate, or an SSH server's keys, as a line: what it is, the
 // answer for its key and chain, and the service using it.
 func certificateLine(part hostreport.PQPart) string {
 	line := part.Title() + ": " + part.PostQuantum + " (" + part.Why + ")"

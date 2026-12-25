@@ -3,8 +3,8 @@ package openssh
 // Which signature algorithms OpenSSH accepts, so which kinds of key. Three
 // settings say so: HostKeyAlgorithms for a server's own keys,
 // PubkeyAcceptedAlgorithms for the keys people log in with, and
-// CASignatureAlgorithms for a certificate authority's. None of them changes
-// readiness, which is about key exchange.
+// CASignatureAlgorithms for a certificate authority's. key_readiness.go says what
+// they mean for a machine's answers.
 //
 // Tried 2026-12-25 with OpenSSH 10.4, 10.5 and 10.6 ("sshd -T", "ssh -G" and
 // logging in): 10.6 accepts post-quantum keys in all three unless a list leaves
@@ -13,6 +13,7 @@ package openssh
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
@@ -116,33 +117,26 @@ func leavesOut(settings []opensshreport.SignatureSetting, name, version, kind, c
 // notAccepted is the reason added to a key's verdict where leavesOut is true.
 func notAccepted(name string) string { return "not accepted, because `" + name + "` leaves it out" }
 
-// postQuantumKeys says whether post-quantum keys are accepted, or "" if that is
-// not known. Microsoft's build has been behind others, so a new one is not
-// judged by its version.
+// postQuantumKeys is the report's row on post-quantum keys in all the settings, or ""
+// if there is nothing sure to say.
 func postQuantumKeys(version string, windowsBuild bool, unreadable string, settings []opensshreport.SignatureSetting) string {
-	if !vercmp.Readable(version) {
-		return ""
-	}
-	if !vercmp.AtLeast(version, 10, 6) {
-		return "not possible: they need OpenSSH 10.6 or later"
-	}
-	if windowsBuild || unreadable != "" {
-		return ""
-	}
-	blocking := []string{}
-	for _, name := range []string{hostKeyList, pubkeyList, authorityList} {
-		if leavesOut(settings, name, version, sshkey.CompositeName, "") {
-			blocking = append(blocking, "`"+name+"`")
-		}
-	}
-	if len(blocking) > 0 {
+	answer, _, blocking := acceptsPostQuantum(version, windowsBuild, unreadable, settings, hostKeyList, pubkeyList, authorityList)
+	switch {
+	case len(blocking) > 0:
 		return "left out by " + strings.Join(blocking, " and ") + ": add `" + sshkey.MLDSA44Ed25519 + "` to allow them"
+	case answer == hostreport.ReadyNo:
+		return "not possible: they need OpenSSH 10.6 or later"
+	case answer == hostreport.ReadyYes:
+		return "accepted (`" + sshkey.MLDSA44Ed25519 + "`)"
 	}
-	return "accepted (`" + sshkey.MLDSA44Ed25519 + "`)"
+	return ""
 }
 
 // serverSignatureSettings are all of a server's, with its HostKeyAlgorithms.
 func serverSignatureSettings(server opensshreport.Server) []opensshreport.SignatureSetting {
+	if server.SignatureSettings == nil {
+		return nil // saved before they were read
+	}
 	return append([]opensshreport.SignatureSetting{{Name: hostKeyList, Setting: server.HostKeyAlgorithmsSetting}}, server.SignatureSettings...)
 }
 

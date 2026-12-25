@@ -162,7 +162,7 @@ section:
 
 | Setting | Values |
 | --- | --- |
-| `classical_certificates` | `allowed` (standard) or `refused` (strict): whether a system with a classical certificate can be **Ready** overall |
+| `classical_certificates` | `allowed` (standard) or `refused` (strict): whether a system with a classical certificate or SSH host key, or an SSH server that accepts only classical login keys, can be **Ready** overall |
 | `do_not_trust` | algorithms that [stop counting](#stop-trusting-an-algorithm) as post-quantum |
 
 No policy can make classical key exchange count as ready. Every report names the

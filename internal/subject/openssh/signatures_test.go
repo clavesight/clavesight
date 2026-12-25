@@ -59,11 +59,13 @@ func TestPostQuantumKeys(t *testing.T) {
 		settings   []opensshreport.SignatureSetting
 		want       string
 	}{
-		"by default":     {version: "10.6", want: "accepted"},
-		"later":          {version: "11.0", want: "accepted"},
+		"by default":     {version: "10.6", settings: []opensshreport.SignatureSetting{}, want: "accepted"},
+		"later":          {version: "11.0", settings: []opensshreport.SignatureSetting{}, want: "accepted"},
 		"too old":        {version: "10.5", settings: []opensshreport.SignatureSetting{list(pubkeyList, "ssh-mldsa44-ed25519")}, want: "need OpenSSH 10.6"},
 		"not known":      {version: "", want: ""},
-		"Windows":        {version: "10.6", windows: true, want: ""},
+		"saved before":   {version: "10.6", want: ""},
+		"for some":       {version: "10.6", settings: []opensshreport.SignatureSetting{{Name: pubkeyList, Setting: "ssh-ed25519", ForSome: true}}, want: ""},
+		"Windows":        {version: "10.6", windows: true, settings: []opensshreport.SignatureSetting{}, want: ""},
 		"Windows, old":   {version: "9.5", windows: true, want: "need OpenSSH 10.6"},
 		"not read":       {version: "10.6", unreadable: "/etc/ssh/sshd_config", want: ""},
 		"one setting":    {version: "10.6", settings: []opensshreport.SignatureSetting{list(pubkeyList, "ssh-ed25519")}, want: "left out by `PubkeyAcceptedAlgorithms`:"},

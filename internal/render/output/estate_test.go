@@ -49,9 +49,9 @@ func TestReadinessTextOfEverything(t *testing.T) {
 			"Images        1      0                    0        0                   1\n\nOVERALL",
 		"SERVERS\n-------", "not known: no machine has its address\n",
 		"MACHINES\n--------", "  box (Debian 13)\n",
-		"    Key exchange:  PQ in some software\n    Certificates:  Classical\n    Overall:       Key exchange not ready\n    TLS:           not ready\n    SSH:           ready\n"+
-			"    VPN:           partly\n    Data at rest:  unknown\n    Later check:   ready\n    TPM:           2.0 (Intel)\n    Serves:        old.example:443\n    Why:\n",
-		"  bare\n    Key exchange:  Unknown\n    Certificates:  None found\n    Overall:       Unknown\n\nCONTAINER IMAGES\n----------------",
+		"    Key exchange:               PQ in some software\n    Certificates and SSH keys:  Classical\n    Overall:                    Key exchange not ready\n    TLS:                        not ready\n    SSH:                        ready\n"+
+			"    VPN:                        partly\n    Data at rest:               unknown\n    Later check:                ready\n    TPM:                        2.0 (Intel)\n    Serves:                     old.example:443\n    Why:\n",
+		"  bare\n    Key exchange:               Unknown\n    Certificates and SSH keys:  None found\n    Overall:                    Unknown\n\nCONTAINER IMAGES\n----------------",
 		"web:1  box      No PQ         TLS: OpenSSL 1.1.1; SSH: old\n",
 		"CLIENTS\n-------", "client 192.0.2.7  TLS       PQ only       Classical              Ready    X25519MLKEM768  box (PQ in some software)\n",
 		"NOT SCANNED\n-----------")

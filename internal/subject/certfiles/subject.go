@@ -188,7 +188,7 @@ func drawCertificateFiles(report *hostreport.Report, v *judgement.Report, d subj
 	}
 	d.Heading("CERTIFICATE FILES")
 	d.Explain("The disk search found these certificates in files. They are an inventory of what is on disk, beyond the certificates " +
-		"the machine presents. They do not change the Certificates answer.")
+		"the machine presents. They do not change the answer for the machine's own certificates.")
 	rows := [][]string{}
 	for _, c := range report.CertificateFiles {
 		rows = append(rows, append([]string{c.Path, c.Owner}, certificateCells(c, v, d)...))
@@ -212,7 +212,7 @@ func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d sub
 	}
 	d.Heading("WINDOWS CERTIFICATE STORES")
 	d.Explain("These certificates are in the machine's other certificate stores (users' stores are not read). They are an inventory, " +
-		"like CERTIFICATE FILES. They do not change the Certificates answer.")
+		"like CERTIFICATE FILES. They do not change the answer for the machine's own certificates.")
 	rows := [][]string{}
 	for _, c := range report.StoreCertificates {
 		cells := certificateCells(c, v, d)

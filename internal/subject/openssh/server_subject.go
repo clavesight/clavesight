@@ -61,13 +61,16 @@ func (Server) Shown() subject.Shown {
 			" allows SSH server cipher: ", " allows SSH server MAC: "}}
 }
 
-// ReadinessAnswer is empty: the server's part counts towards the SSH
-// answer, which is worked out with the libraries' (see subject.Stacked).
-func (Server) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
+// ReadinessAnswer is about the server's keys (key_readiness.go). Its key exchange
+// counts towards the SSH answer, which is worked out with the libraries' (see
+// subject.Stacked).
+func (Server) ReadinessAnswer() subject.MachineAnswer {
+	return subject.MachineAnswer{Protocol: hostreport.AnswerSSHKeys, Label: "SSH keys", Proof: true}
+}
 
 func (Server) Present(report *hostreport.Report) bool { return len(report.SSHServers) > 0 }
 
-// Readiness gives no parts: see Stacks.
+// Readiness gives no parts: see Stacks and Conclude.
 func (Server) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // Stacks gives the readiness of each server whose settings were read, or

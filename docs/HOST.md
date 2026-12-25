@@ -48,9 +48,9 @@ It searches the disks, which can take a few minutes, and prints a summary:
 
 ```text
 web01 (this machine)
-  Key exchange:          PQ in some software (TLS partly, SSH partly, VPN none found)
-  Certificates:          Classical
-  Overall:               Key exchange not ready
+  Key exchange:              PQ in some software (TLS partly, SSH partly, VPN none found)
+  Certificates and SSH keys: Classical
+  Overall:                   Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name web01
@@ -218,15 +218,16 @@ counts them:
 
 The brackets show the answer for TLS, SSH and VPN, or "none found".
 
-**Certificates** says what kind the machine's own certificates are, which prove
-who it is: *PQ*, *PQ in some*, *Classical*, *None found* or *Unknown*.
+**Certificates and SSH keys** says whether what proves who is who can be
+post-quantum: *PQ*, *PQ in some*, *Classical*, *None found* or *Unknown*. It covers
+the machine's own certificates, and [its SSH servers' keys](HOST-SSH.md#does-a-key-change-the-answer).
 
 **Overall** puts the two together, under your [security policy](POLICIES.md):
 
 | Answer | Meaning |
 | --- | --- |
-| Ready | all the software is ready, and the policy accepts the certificates |
-| Certificate not ready | the software is ready, but the policy asks for post-quantum certificates, as `--policy strict` does |
+| Ready | all the software is ready, and the policy accepts the certificates and SSH keys. It means able to use post-quantum, not that classical is refused |
+| Certificate not ready | the software is ready, but the policy asks for post-quantum certificates and SSH keys, as `--policy strict` does |
 | Key exchange not ready | some software is not ready. The full report names it |
 
 ### The full report

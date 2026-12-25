@@ -40,15 +40,26 @@ their encryption keys. It decides whether SSH is ready.
 With OpenSSH 9.0 or later the default list is post-quantum. Microsoft's build
 for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 
-**Keys do not change the answer,** which is about key exchange. Post-quantum host
-and login keys need OpenSSH 10.6 or later, and few systems have it yet. The row
-**Post-quantum keys** says whether yours accepts them.
+### Does a key change the answer?
+
+Keys never change the key exchange answer. They have their own, in the summary's
+**Certificates and SSH keys** line. Each side answers only for what it provides:
+
+| Keys | Post-quantum when |
+| --- | --- |
+| Host keys | the server has a post-quantum one and offers it. Classical ones may be there too |
+| Login keys | the server accepts post-quantum ones. The keys that people have in `authorized_keys` do not count, as each person chooses their own |
+
+The `standard` [policy](POLICIES.md) allows classical keys, so they do not stop a
+machine being *Ready*. With `--policy strict` it is *Certificate not ready* until both
+are post-quantum, which needs OpenSSH 10.6 or later. The row **Post-quantum keys**
+says whether yours accepts them.
 
 ## The SSH server
 
 ### Settings
 
-| Setting | Changes the answer? |
+| Setting | Changes the key exchange answer? |
 | --- | --- |
 | `KexAlgorithms` | yes |
 | `HostKeyAlgorithms`, `PubkeyAcceptedAlgorithms`, `CASignatureAlgorithms` | no |

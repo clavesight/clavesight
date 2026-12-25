@@ -452,9 +452,9 @@ func TestHostReportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Key exchange:  PQ in some software (TLS ready, SSH not ready, VPN none found)",
-		"Certificates:  Classical",
-		"Overall:       Key exchange not ready",
+	order := []string{"Policy:", "Key exchange:               PQ in some software (TLS ready, SSH not ready, VPN none found)",
+		"Certificates and SSH keys:  Classical",
+		"Overall:                    Key exchange not ready",
 		"PROBLEMS\n--------\n  This section lists what the scan could not do. The report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
