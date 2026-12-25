@@ -203,7 +203,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
-| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, and `admin_tls_version`, `admin_tls_kex` and the like |
+| MariaDB, MySQL | `tls_version`, `tls_kex`, `ssl_cipher`, `tls_ciphersuites`; for MySQL's other ports `mysqlx_tls_kex`, `admin_tls_version` and the like; for a replica `replication_tls_kex` |
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms, in `main.cf` and for one port in `master.cf` |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list`, `ssl_cipher_suites` |
 | HAProxy | for its clients, `ssl-default-bind-` options and those on `bind` lines. For the servers behind it, `ssl-default-server-` options and those on `default-server`, `server`, `server-template` and `peer` lines |
@@ -294,8 +294,7 @@ from Postfix's manual, and has been tried with 3.10.6 only.
   `mysqlx = 0`.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
-  them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart
-  MySQL.
+  them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart.
 - HAProxy's settings for the servers behind it count if it connects to one of them with
   TLS (`ssl`) on another machine. A setting that every such server replaces with its own
   is not listed.

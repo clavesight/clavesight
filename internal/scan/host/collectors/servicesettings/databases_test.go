@@ -135,6 +135,8 @@ func TestMySQLPorts(t *testing.T) {
 		"no network at all":                   {"skip_networking\nadmin_address = 192.0.2.1\ntls_version = TLSv1.2\n", []string{"tls_version TLSv1.2 local restricts"}},
 		"the X Protocol's own groups":         {"loose_mysqlx-tls-kex = X25519\n", []string{"mysqlx_tls_kex X25519 restricts"}},
 		"its own instead of the main ones":    {inside + "tls_kex = X25519\nmysqlx_tls_kex = X25519MLKEM768\n", []string{"tls_kex X25519 local restricts", "mysqlx_tls_kex X25519MLKEM768"}},
+		"what a replica offers":               {inside + "replication-tls-kex = X25519\n", []string{"replication_tls_kex X25519 restricts"}},
+		"a replica with no open port":         {"skip_networking\nreplication_tls_kex = X25519MLKEM768\n", []string{"replication_tls_kex X25519MLKEM768"}},
 		"groups of an X Protocol that is off": {"mysqlx = OFF\nmysqlx_tls_kex = X25519\n", nil},
 		"administration's own":                {own + "admin_tls_version = TLSv1.2\nadmin_tls_kex = X25519\n", []string{"admin_tls_version TLSv1.2 restricts", "admin_tls_kex X25519 restricts"}},
 		"administration's own, inside":        {"admin_address = ::1\nadmin_ssl_cert = a.pem\nadmin_tls_kex = X25519\n", []string{"admin_tls_kex X25519 local restricts"}},
