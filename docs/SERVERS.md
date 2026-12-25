@@ -264,7 +264,7 @@ A server that refuses strict mode logs error 17821 about five times.
 | Mail, FTP and MySQL saying they are busy | Clavesight waits 1, 2, then 4 seconds and retries |
 | Mail servers that greet late | detection waits 2 seconds; add `--protocol smtp` |
 | Silent servers (SQL Server, RDP, LDAP and others) | detection takes 2 seconds longer; `--protocol NAME` skips the wait |
-| Servers that need ALPN (the application's protocol name) | if every handshake is refused, the scan retries with common names, and says so |
+| Servers that need ALPN (an application's name), or refuse the site name | the scan retries with common ones, then without a site name |
 | Servers that hang up on quick connections (FortiGate) | the scan slows down, and says so |
 | OpenSSH 9.8 and later | may refuse a repeat scan for a few minutes, and host keys may be missing |
 | strongSwan | ignores an address for about 30 seconds after several quick IKE scans |

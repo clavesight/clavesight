@@ -97,6 +97,11 @@ type Options struct {
 	// domain for XMPP. Ignored for SSH.
 	ServerName string
 
+	// OnlyThisName is for a caller who wants to know what the server does for
+	// ServerName and no other site: a TLS server that refuses the name is not
+	// tried again without it.
+	OnlyThisName bool
+
 	// Timeout is how long to wait for each connection and reply.
 	Timeout time.Duration
 
@@ -203,6 +208,11 @@ func Scan(options Options) (*netreport.Server, error) {
 	// A protocol that can use either (OpenVPN) has said which already.
 	report.Target.Transport = report.Transport()
 	report.NoteName()
+	if asked := hostname.ToAskFor(options.ServerName); report.TLS != nil && report.TLS.ServerNameSent == "" && report.Target.Name == "" && asked != options.Host {
+		// The server refused the name, and was scanned without it. The result is
+		// still that of the site asked for, not of the address on its own.
+		report.Target.Name = asked
+	}
 	report.Coverage = serverCoverage(report, options) // coverage.go
 
 	report.ScanDurationSeconds = scalar.Seconds(time.Since(started))
@@ -315,11 +325,12 @@ func runScan(report *netreport.Server, options Options, address string) error {
 	switch report.Protocol {
 	case ProtocolTLS:
 		s := &tlsscan.Scanner{
-			Address:    address,
-			Host:       options.Host,
-			ServerName: options.ServerName,
-			Timeout:    options.Timeout,
-			Via:        options.Via,
+			Address:      address,
+			Host:         options.Host,
+			ServerName:   options.ServerName,
+			OnlyThisName: options.OnlyThisName,
+			Timeout:      options.Timeout,
+			Via:          options.Via,
 		}
 		if report.StartTLS == starttls.MSSQL {
 			// SQL Server: scan both ways of starting TLS.

@@ -388,7 +388,7 @@ func attempt(service *subject.ProbeTarget, name string) (done bool, failure stri
 		protocol = service.Speaks
 	}
 	result, err := scanner.Scan(scanner.Options{
-		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: protocol, ServerName: name,
+		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: protocol, ServerName: name, OnlyThisName: true, // (see probeService and probeSites)
 		Timeout: probeTimeout, Via: service.Via,
 		// Only this port: no web request, and no QUIC.
 		RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,

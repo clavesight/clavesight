@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
@@ -89,6 +90,34 @@ func TestStopAtMySQLThatIsSlow(t *testing.T) {
 		report, err := Scan(Options{Host: host, Port: port, Timeout: 200 * time.Millisecond, StopAtMySQL: stop, RedirectCheck: RedirectOff})
 		if errors.Is(err, ErrMySQLLeftAlone) != stop || !stop && (err != nil || report.StartTLS != "mysql") {
 			t.Errorf("stop %v: error %v, report %+v", stop, err, report)
+		}
+	}
+}
+
+// TestRefusedNameKeepsItsResult: a server that will not have the site name is
+// scanned without it, and the result is still filed under the site asked for:
+// it must not take the place of the address's own.
+func TestRefusedNameKeepsItsResult(t *testing.T) {
+	t.Parallel()
+	const name = "www.nowhere.invalid"
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.TLS = &tls.Config{GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if hello.ServerName == name {
+			return nil, errors.New("no site for this name")
+		}
+		return nil, nil
+	}}
+	server.StartTLS()
+	t.Cleanup(server.Close)
+	_, port, _ := net.SplitHostPort(server.Listener.Addr().String())
+	for asked, only := range map[string]bool{"": false, name: false, name + ".": true} {
+		report, err := Scan(Options{Host: "127.0.0.1", ServerName: asked, OnlyThisName: only, Port: port, Protocol: ProtocolTLS,
+			Timeout: 2 * time.Second, RedirectCheck: RedirectOff, QUICCheck: QUICCheckOff})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := strings.TrimSuffix(asked, "."); report.Target.Name != want || acceptedAnyVersion(report.TLS) == only {
+			t.Errorf("%q: filed under %q, accepted %v", asked, report.Target.Name, acceptedAnyVersion(report.TLS))
 		}
 	}
 }
