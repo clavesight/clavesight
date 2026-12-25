@@ -38,6 +38,20 @@ These are TLS servers on other stacks, and servers set up to behave oddly. On 20
 - Exim 4.100 on AlmaLinux and FreeBSD, greeting 10 to 17 seconds late: found no TLS before the fix, agreed after it (scans of 20 to 50 seconds).
 - NATS (plain-text `INFO` first, then TLS) is not a protocol Clavesight knows: the scan stops with an error naming the greeting.
 
+### Servers that insist on a site name
+
+Each was given one site, `right.test`, and scanned by address, with a wrong name and with
+the right one (2026-12-25).
+
+| Server | By address | Wrong name |
+| --- | --- | --- |
+| nginx with `ssl_reject_handshake`, HAProxy with `strict-sni` | refused; the report asks for `--sni` | the same |
+| Caddy | key exchange read, the rest unknown; the report asks for `--sni` | the same |
+| Caddy with `default_sni` | not tried | scanned without the name |
+| Java 25 (JSSE) with an `SNIMatcher` | scanned in full | scanned without the name |
+
+With the right name, each was scanned in full (Caddy with `default_sni` was not tried).
+
 ### ML-DSA certificates
 
 This was a TLS 1.3 server with an ML-DSA-65 certificate (nginx, OpenSSL 3.5.10, Debian 13).

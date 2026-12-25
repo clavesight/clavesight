@@ -146,7 +146,7 @@ Clavesight finds out what a server does by trying things. Most servers answer pl
 
 | Cause | What to do |
 | --- | --- |
-| The server wants a particular name (the report says "unrecognized name") | add `--sni NAME` |
+| The server wants a particular name, as many web servers do when scanned by address | add `--sni NAME`, as the report suggests |
 | It is very slow (Clavesight waits up to 30 seconds for a slow reply) | add `--timeout 30s` |
 | It wants a login first, as some VPN servers do on UDP | scan its TCP port |
 | It refuses clients that keep connecting (MySQL, OpenSSH, strongSwan, VNC) | wait a few minutes, and scan less often |

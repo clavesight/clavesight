@@ -70,6 +70,10 @@ thorough scan.
 - **Certificates** are checked against the system's trusted roots, with the
   name checked separately so the root is known even when the name does not
   match.
+- **Site names:** a server that refuses every handshake is tried once more without
+  the site name, and the report says if that was what it needed. Some servers, such as
+  Caddy, choose the key exchange and only then refuse the name. Their key
+  exchange is reported, and what they did not say about TLS 1.2 is "unknown".
 - **STARTTLS** protocols (SMTP, IMAP, LDAP, PostgreSQL, XMPP and others)
   first have the plain conversation that leads to TLS, on every connection.
   SQL Server carries TLS inside its own packets and is scanned twice, as its

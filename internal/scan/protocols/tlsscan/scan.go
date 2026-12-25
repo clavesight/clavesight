@@ -58,6 +58,10 @@ type Scanner struct {
 	// extension. If empty, Host is used (unless Host is an IP address).
 	ServerName string
 
+	// OnlyThisName means that an answer to a client without the name is of no
+	// use: a server that refuses ServerName is left at that (see refusedname.go).
+	OnlyThisName bool
+
 	// Timeout is how long to wait for each connection and reply.
 	Timeout time.Duration
 
@@ -91,6 +95,18 @@ type Scanner struct {
 	// sawSilence is set when a probe got no reply in time, and plainText
 	// when a server answered with something that is not TLS (a greeting).
 	sawSilence, plainText bool
+
+	// slowChecked is set once a silent server has been given longer (see
+	// scanVersions, which may run more than once): it is not waited for again.
+	slowChecked bool
+
+	// nameToCheck is the name that a client would look for in the certificate:
+	// ServerName, even when the server would not have it sent (see refusedname.go).
+	nameToCheck string
+
+	// refusedTLS12 is why the server refused the TLS 1.2 offer, nil if it did not
+	// or gave no reason (see noteStall).
+	refusedTLS12 *alertError
 
 	// unrecognizedName is set when a server refused a handshake with the
 	// alert that asks for a server name it knows.
@@ -160,6 +176,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		s.ServerName = s.Host
 	}
 	s.ServerName = hostname.ToAskFor(s.ServerName)
+	s.nameToCheck = s.ServerName
 
 	report := &tlsreport.Report{
 		ServerNameSent:   s.ServerName,
@@ -198,6 +215,22 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			s.alpn = nil
 			s.problems = s.problems[:problemsBefore] // do not list them twice
 		}
+	}
+	stalled := s.stalls()
+	if (len(supported) == 0 || stalled != nil) && s.ServerName != "" && !s.OnlyThisName && s.blocked == nil && !s.Datagram && !s.plainText {
+		// Perhaps the server will not have the name.
+		if again, answers, alpnNeeded := s.versionsWithoutName(); len(again) > 0 {
+			stalled = nil
+			supported, versionAnswers = again, answers
+			report.ServerNameSent = ""
+			report.Notes = append(report.Notes, refusedNameNote(s.nameToCheck))
+			if alpnNeeded {
+				report.Notes = append(report.Notes, alpnNote)
+			}
+		}
+	}
+	if stalled != nil {
+		s.noteStall(stalled)
 	}
 	if s.slowNote != "" {
 		report.Notes = append(report.Notes, s.slowNote)
@@ -274,8 +307,10 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		report.SignatureSchemes.TLS13 = s.scanTLS13SignatureSchemes()
 		if len(report.SignatureSchemes.TLS13) == 0 && s.blocked == nil {
 			s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
-			s.addProblem("TLS 1.3 signature schemes could not be determined: the server would not complete a ServerHello " +
-				"using x25519, P-256, P-384 or P-521 key exchange")
+			if stalled == nil { // (that has been said: see noteStall)
+				s.addProblem("TLS 1.3 signature schemes could not be determined: the server would not complete a ServerHello " +
+					"using x25519, P-256, P-384 or P-521 key exchange")
+			}
 		}
 		report.Notes = append(report.Notes,
 			"TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. "+
@@ -352,6 +387,9 @@ func (s *Scanner) noHandshakeProblem() string {
 	case s.Datagram:
 		return "the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 			"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)"
+	case s.unrecognizedName && s.ServerName != "":
+		return fmt.Sprintf("the server refused every handshake with an \"unrecognized name\" alert: it does not know the name %q, "+
+			"and does not go on without one either. Give a name it knows with --sni NAME", s.ServerName)
 	case s.unrecognizedName:
 		return "the server refused every handshake with an \"unrecognized name\" alert: it needs a server name it knows. " +
 			"Scanning by IP address sends none, so give the name with --sni NAME"
@@ -366,14 +404,23 @@ func (s *Scanner) noHandshakeProblem() string {
 	case s.sawSilence:
 		return "the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
 			"(a mail server looking up this address, for example), so try a longer wait, such as --timeout 30s. If it is a service " +
-			"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)"
+			"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)" + s.nameHint()
 	}
 	hint := ""
 	if s.sawHangUp && !s.sawAlert {
 		hint = " It hung up without saying why: it may be turning this address away for connecting too often, so scan it again in a few minutes."
 	}
 	return "the server did not accept any TLS handshake." + hint + " If it is a service that starts in plain text " +
-		"(mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)"
+		"(mail, LDAP, RDP and so on), choose the protocol with --protocol NAME (such as smtp)" + s.nameHint()
+}
+
+// nameHint is added to the reasons for no answer when no site name was sent, as
+// some servers insist on one and do not say so.
+func (s *Scanner) nameHint() string {
+	if s.ServerName != "" {
+		return ""
+	}
+	return ". If it needs a site name, which a scan by IP address does not send, give it with --sni NAME"
 }
 
 // readCertificates adds the server's certificates to the report: those the
@@ -411,7 +458,7 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 	}
 	// The certificate must be for the name asked for, as a client would check:
 	// with --sni that is not the host connected to.
-	report.Certificates = certificates.reports(s.ServerName)
+	report.Certificates = certificates.reports(s.nameToCheck)
 	if err != nil && err != errSkipped && s.blocked == nil { // (a block has already been reported)
 		// The earlier handshakes may have collected a certificate anyway,
 		// for example when the server demands one from the client.
@@ -443,13 +490,12 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		// goes first (see protocols/dtls/conn.go).
 		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
-	slowChecked := false
 	unsure := []uint16{}
 	for _, version := range order {
 		ok, answer, err := s.supportsVersion(version)
-		if !ok && !s.Datagram && s.sawSilence && !slowChecked && s.slowNote == "" {
+		if !ok && !s.Datagram && s.sawSilence && !s.slowChecked && s.slowNote == "" {
 			// The first silence: is the server only slow? (See trySlow.)
-			slowChecked = true
+			s.slowChecked = true
 			if s.trySlow() {
 				ok, answer, err = s.supportsVersion(version)
 			} else if s.plainText {
@@ -574,6 +620,9 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse, error)
 		var alert *alertError
 		if errors.As(err, &alert) {
 			s.sawAlert = true
+			if version == tlsreport.VersionTLS12 {
+				s.refusedTLS12 = alert
+			}
 			s.unrecognizedName = s.unrecognizedName || alert.description == alertUnrecognizedName
 		}
 		return false, nil, err

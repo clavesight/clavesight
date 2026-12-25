@@ -68,10 +68,11 @@ func TestScanSilentServer(t *testing.T) {
 	address, connections := startSlowServer(t, nil, "", 0, 0)
 	started := time.Now()
 	report := (&Scanner{Address: address, Host: "localhost", Timeout: 200 * time.Millisecond}).Scan()
-	if got := connections.Load(); got > 12 {
+	if got := connections.Load(); got > 13 {
 		t.Errorf("%d connections", got)
 	}
-	if time.Since(started) > 8*time.Second {
+	// The long wait is 1.2 seconds, and is made once, not for every way of asking.
+	if time.Since(started) > 5*time.Second {
 		t.Errorf("took %v", time.Since(started))
 	}
 	if !strings.Contains(strings.Join(report.Problems, "\n"), "--timeout") {
