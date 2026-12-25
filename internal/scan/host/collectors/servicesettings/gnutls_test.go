@@ -44,7 +44,8 @@ func needing(libraries ...string) string {
 func TestBuiltWithGnuTLS(t *testing.T) {
 	gnu, open := needing("libc.so.6", "libgnutls.so.30"), needing("libssl.so.3", "libc.so.6")
 	const exim, eximConfig = "/usr/sbin/exim4", "/etc/exim4/exim4.conf"
-	expect(t, "Exim with GnuTLS", map[string]string{exim: gnu, eximConfig: "tls_eccurve = prime256v1\n"})
+	expect(t, "Exim with GnuTLS", map[string]string{exim: gnu, eximConfig: "tls_eccurve = prime256v1\n"},
+		"tls_require_ciphers NORMAL default restricts")
 	expect(t, "Exim with OpenSSL", map[string]string{exim: open, eximConfig: "tls_eccurve = prime256v1\n"},
 		"tls_eccurve prime256v1 restricts")
 	expect(t, "Exim that cannot be read", map[string]string{exim: "not a program", eximConfig: "tls_eccurve = prime256v1\n"},

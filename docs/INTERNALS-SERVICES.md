@@ -176,7 +176,7 @@ The host scan also reads the TLS settings of nginx, Apache, PostgreSQL,
 MariaDB, MySQL, Postfix, Dovecot, HAProxy, Exim, ProFTPD, vsftpd, OpenLDAP,
 OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey, coturn, MongoDB, RabbitMQ, Caddy,
 Traefik, Envoy, Prosody, ejabberd, Samba and CUPS from their configuration files. A part of Apache's or ProFTPD's that is
-known to be switched off (`<IfDefine>`) is left out. Only what rules post-quantum key
+known to be switched off (`<IfDefine>`) is left out. Exim's file is read line by line as Exim does, with its macros and `.ifdef` parts. Only what rules post-quantum key
 exchange out changes an answer. For most of them that takes a setting, as
 their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is
@@ -190,6 +190,8 @@ in the program show both. RabbitMQ uses the TLS library of Erlang, whose folder 
 Whether that Erlang was built with ML-KEM is read from its `crypto` library.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no
 ML-KEM, and counts for a domain controller only: a file server does not use TLS.
+An Exim built with GnuTLS asks for the same kind of set by name unless told otherwise, which its
+program's list of libraries shows.
 
 For nginx, Apache, HAProxy, Caddy and lighttpd, each setting is followed to the ports that
 use it, by the rules the real programs were seen to keep. One that no port uses is shown with

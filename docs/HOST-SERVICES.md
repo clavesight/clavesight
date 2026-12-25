@@ -265,14 +265,15 @@ Without a setting, most servers use their library's own list. These differ:
 | Exim | **never put an ML-KEM name in `tls_eccurve`**: every connection then fails. Remove the line, or set `auto` |
 | vsftpd | only switching TLS 1.3 off matters; there is no setting for groups |
 | coturn | remove `ec-curve-name`: whatever it says, coturn then uses classical key exchange only |
-| Prosody | it uses a list of its own, which has no ML-KEM in 13.0. Clavesight reads the list from Prosody's code. Set `curveslist = { "X25519MLKEM768", "X25519", "P-256", "P-384" }` in the global `ssl` table |
+| Prosody | its own list has no ML-KEM in 13.0. Clavesight reads the list from Prosody's code. Set `curveslist = { "X25519MLKEM768", "X25519", "P-256", "P-384" }` in the global `ssl` table |
 | Samba, as a domain controller | its directory (LDAP) uses GnuTLS's `NORMAL` set, which has no ML-KEM. Set `tls priority = NORMAL:-VERS-SSL3.0:+GROUP-X25519-MLKEM768`, if its GnuTLS is 3.8.8 or later and built with ML-KEM |
 | CUPS built with GnuTLS | `SSLOptions NoSystem` leaves the crypto policy for the same `NORMAL` set. Take `NoSystem` out |
-| stunnel | it uses a list of its own, which has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
+| Exim built with GnuTLS (Debian, Ubuntu) | without `tls_require_ciphers` it uses `NORMAL` too. Nothing cures it yet: their GnuTLS has no ML-KEM |
+| stunnel | its own list has no ML-KEM in older releases (5.72 has none, 5.82 does). Clavesight reads the list from the program. Set `curves = X25519MLKEM768:X25519:P-256` |
 
 Postfix 3.6.17, 3.7.13, 3.8.8 and 3.9.2 onwards should also work with
 `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both set to nothing. Postfix's
-manual says this; it has been tried with 3.10.6 only.
+manual says this; only 3.10.6 was tried.
 
 ### Which settings count
 
@@ -295,13 +296,12 @@ manual says this; it has been tried with 3.10.6 only.
   `mysqlx = 0`.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
-  them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart.
+  them too, with root. Use `RESET PERSIST tls_version`, then restart.
 - Settings for the servers behind a proxy count unless all those servers are on this
   machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
-- An OpenLDAP built with GnuTLS has no setting for groups. In such an Exim (Debian's),
-  `tls_require_ciphers` decides them.
+- An OpenLDAP built with GnuTLS has no setting for groups.
 
 ## Reading the results
 

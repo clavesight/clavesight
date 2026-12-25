@@ -44,6 +44,12 @@ func installed(root string, programs []string) bool {
 // GnuTLS, which ignores the settings made for OpenSSL. It reads the list of
 // libraries each needs; nothing is run.
 func usesGnuTLS(root string, files []string) bool {
+	return usesLibrary(root, files, "libgnutls")
+}
+
+// usesLibrary says whether one of the programs or libraries needs a library whose file name
+// starts as given. One that has it built in does not.
+func usesLibrary(root string, files []string, library string) bool {
 	return slices.ContainsFunc(files, func(name string) bool {
 		f, err := regularfile.Open(rootfs.Locate(root, name))
 		if err != nil {
@@ -55,7 +61,7 @@ func usesGnuTLS(root string, files []string) bool {
 			return false
 		}
 		needed, err := program.ImportedLibraries()
-		return err == nil && slices.ContainsFunc(needed, func(l string) bool { return strings.HasPrefix(l, "libgnutls") })
+		return err == nil && slices.ContainsFunc(needed, func(l string) bool { return strings.HasPrefix(l, library) })
 	})
 }
 

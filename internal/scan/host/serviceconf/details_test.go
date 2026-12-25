@@ -95,16 +95,6 @@ func TestIncludeLimits(t *testing.T) {
 	}
 }
 
-func TestMacros(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "/m", "DIR = /etc\nDIR = /later\nDIR_TLS = DIR/tls\nEMPTY =\nlower = /x\nNO_VALUE\na = DIR_TLS/c DIR/d\nb = EMPTY/e NOPE/f AB/g\n")
-	got := readAll(root, Layout{Files: []File{{Glob: "/m"}}, Macros: true})
-	want := []string{"m: dir /etc", "m: dir /later", "m: dir_tls /etc/tls", "m: empty", "m: lower /x", "m: no_value", "m: a /etc/tls/c /etc/d", "m: b AB/g"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %q\nwant %q", got, want)
-	}
-}
-
 func TestBlockTags(t *testing.T) {
 	for line, want := range map[string][]string{"<a b >": {"a", "b"}, "<a>": {"a"}, "<A \"x y\">": {"a", "x", "y"}, "a >": nil} {
 		word, values := splitLine(line, false)

@@ -51,9 +51,15 @@ func eximRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, f
 		return "", ""
 	}
 	if isEximPriority(s) {
+		place := ""
+		if s.Name != "tls_require_ciphers" {
+			place = " in each transport that sends mail"
+		}
 		switch mlKEM, tls13 := gnutlsrules.Priority(s.Value); {
 		case !tls13:
 			return noTLS13, priorityTLS13
+		case !mlKEM && s.Default:
+			return noMLKEM, "set `tls_require_ciphers = " + servicereport.EximDefault + ":+GROUP-X25519-MLKEM768`" + place + ", if its GnuTLS is 3.8.8 or later and built with ML-KEM. Debian's and Ubuntu's are not, so far: TLS then fails, as they do not know the name"
 		case !mlKEM:
 			return noMLKEM, "add `:+GROUP-X25519-MLKEM768` at its end, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
 		}

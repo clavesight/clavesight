@@ -8,17 +8,16 @@
 //
 //   - include lines are read where they stand (a relative name is under the
 //     main file's folder, and may hold wildcards);
-//   - macros are replaced where a service has them (Exim);
+//   - macros are replaced where a service has them (Exim, eximtext.go);
 //   - a part that is known to be switched off is left out (Apache, ProFTPD);
 //   - a service that is configured is not necessarily running: the caller
 //     checks that separately.
 package serviceconf
 
 import (
+	"iter"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
@@ -67,10 +66,11 @@ type Layout struct {
 	// one of these (include lines count anywhere). Empty means every line
 	// counts.
 	Sections []string
-	// Macros: names written in capitals are macros defined in the file
-	// ("MAIN_TLS_CERTIFICATE = CONFDIR/exim.crt") and are replaced where
-	// used. A value still holding an undefined one is left out.
-	Macros bool
+	// Exim: the file is Exim's, with macros and parts that count only if one is defined
+	// (see eximtext.go).
+	Exim bool
+	// Own are names that Exim itself defines (true) or does not, as far as is known.
+	Own map[string]bool
 	// LDIF: lines are "name: value", as in OpenLDAP's cn=config.
 	LDIF bool
 	// JoinWords: a setting is written as two words ("tls certfile = ..." in
@@ -168,7 +168,8 @@ type Config struct {
 	reading  map[string]bool     // the files being read now, each included by the one before
 	expanded map[string][]string // what each include line's name stands for
 	repeated int                 // the size of the files read more than once
-	macros   map[string]string
+	macros   map[string]string   // lighttpd's variables
+	exim     *eximMacros
 	blocksID int // the last Block.ID given
 	lines    int // how many lines have been read, for Line.place
 
@@ -303,13 +304,10 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	if c.layout.LDIF {
 		joinFolded(lines)
 	}
-	if c.layout.Macros {
-		c.readMacros(lines)
-	}
 	var found []Line
 	section := ""
 	var open parts
-	for _, entry := range c.settings(string(data), lines) {
+	for entry := range c.settings(string(data), lines) {
 		word, values := entry.word, entry.values
 		if c.conditions != nil && c.conditions.follow(&open, word, values) {
 			continue
@@ -323,9 +321,6 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 			if !include && !inSections(section, c.layout.Sections) {
 				continue
 			}
-		}
-		if c.layout.Macros {
-			values = c.replaceMacros(values)
 		}
 		if !include {
 			c.lines++
@@ -363,7 +358,15 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 
 // settings splits a file into its settings. text is the file, and lines the
 // same with the lines that carry on already joined.
-func (c *Config) settings(text string, lines []string) []setting {
+func (c *Config) settings(text string, lines []string) iter.Seq[setting] {
+	if c.layout.Exim {
+		return c.eximSettings(lines)
+	}
+	return slices.Values(c.allSettings(text, lines))
+}
+
+// allSettings is settings for a file whose settings do not depend on the files it includes.
+func (c *Config) allSettings(text string, lines []string) []setting {
 	if c.layout.Semicolons {
 		return nginxSettings(text)
 	}
@@ -468,7 +471,7 @@ func blockMark(style BlockStyle, word string, values []string) (opens bool, name
 // Absolute makes a file name found in the configuration into a path: a name
 // without a folder is under Base. A name with a variable in it gives "".
 func (c *Config) Absolute(name string) string {
-	if strings.Contains(name, "$") {
+	if strings.Contains(name, "$") || c.layout.Exim && leftMacro.MatchString(name) {
 		return ""
 	}
 	if strings.HasPrefix(name, "/") {
@@ -646,64 +649,3 @@ func inSections(section string, names []string) bool {
 	}
 	return false
 }
-
-// macroName is how a macro is written: capitals, digits and underscores.
-var macroName = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
-
-// readMacros notes the macros a file defines ("CONFDIR = /etc/exim4"; the
-// line's first word has been put in lower case, so only the shape is
-// checked here and the name is kept in capitals).
-func (c *Config) readMacros(lines []string) {
-	if c.macros == nil {
-		c.macros = map[string]string{}
-	}
-	for _, line := range lines {
-		name, _, found := strings.Cut(strings.TrimSpace(line), "=")
-		name = strings.TrimSpace(name)
-		if found && macroName.MatchString(name) {
-			_, values := splitLine(line, false)
-			// The first definition counts: Debian's later ones are
-			// inside ".ifndef", which the user's own value defeats.
-			if _, defined := c.macros[name]; len(values) > 0 && !defined {
-				c.macros[name] = values[0]
-			}
-		}
-	}
-}
-
-// replaceMacros puts each macro's value where its name is used, and drops
-// a value that still holds the name of a macro that is not defined.
-func (c *Config) replaceMacros(values []string) []string {
-	kept := []string{}
-	for _, value := range values {
-		for round := 0; round < 4; round++ { // a macro may use another
-			for _, name := range c.macroNames() {
-				value = strings.ReplaceAll(value, name, c.macros[name])
-			}
-		}
-		if !macroUse.MatchString(value) {
-			kept = append(kept, value)
-		}
-	}
-	return kept
-}
-
-// macroNames lists the macros longest first, so that one that starts with
-// another's name (MAIN_TLS_CERTIFICATE, MAIN_TLS) is replaced whole.
-func (c *Config) macroNames() []string {
-	names := make([]string, 0, len(c.macros))
-	for name := range c.macros {
-		names = append(names, name)
-	}
-	sort.Slice(names, func(i, j int) bool {
-		if len(names[i]) != len(names[j]) {
-			return len(names[i]) > len(names[j])
-		}
-		return names[i] < names[j]
-	})
-	return names
-}
-
-// macroUse finds a macro name left in a value: a word of capitals, at least
-// four letters, at the start of the value or after a slash is not one.
-var macroUse = regexp.MustCompile(`(^|[^A-Za-z0-9_.-])[A-Z][A-Z0-9_]{3,}($|[^A-Za-z0-9_.-])`)

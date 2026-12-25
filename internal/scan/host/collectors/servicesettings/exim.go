@@ -11,19 +11,26 @@ package servicesettings
 //     the mail that one sends. With OpenSSL it is a list of cipher suites; with GnuTLS it is a
 //     priority string, which decides the versions and groups too.
 //
-// Not listed: that with GnuTLS and nothing set Exim uses "NORMAL", which has no ML-KEM.
+// With GnuTLS and nothing set, or an empty value, Exim asks for "NORMAL" by name, which has no
+// ML-KEM. That is listed too (4.98 to 4.100, Debian and Ubuntu).
 
 import (
+	"errors"
+	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 const (
 	eximOptions = "openssl_options"
 	eximCiphers = "tls_require_ciphers"
+	// eximTransport starts the name of a setting for the mail that Exim sends.
+	eximTransport = "transport "
 )
 
 // readExim gives the TLS settings of an Exim, for the mail it takes if it offers TLS, and
@@ -34,12 +41,14 @@ func readExim(root string) []servicereport.Setting {
 	if !installed(root, layout.Programs) {
 		return found
 	}
-	gnuTLS := usesGnuTLS(root, programFiles(root, layout.Programs))
-	// Macros are not replaced: a group name such as X25519MLKEM768 looks
-	// like one that was never defined, and would be dropped.
-	layout.Macros = false
+	programs := programFiles(root, layout.Programs)
+	gnuTLS := usesGnuTLS(root, programs)
+	if gnuTLS || usesLibrary(root, programs, "libssl") {
+		// The configuration that comes with Exim has a cipher list for each library.
+		layout.Own = map[string]bool{"_HAVE_TLS": true, "_HAVE_GNUTLS": gnuTLS, "_HAVE_OPENSSL": !gnuTLS}
+	}
 	for _, config := range layout.Open(root) {
-		exim := eximSections(config.InOrder())
+		exim := eximSections(root, config.InOrder())
 		add := func(s servicereport.Setting, local bool) {
 			if s.Value != "" {
 				s.Service, s.Programs, s.LocalOnly = layout.Name, layout.Programs, local
@@ -60,11 +69,19 @@ func readExim(root string) []servicereport.Setting {
 		}
 		if offers {
 			add(exim.main[eximCiphers], local)
+			if gnuTLS && exim.main[eximCiphers].Value == "" {
+				add(servicereport.Setting{File: config.Main, Name: eximCiphers, Value: servicereport.EximDefault, Default: true}, local)
+			}
 		}
+		own := false // a transport that leaves the choice to Exim
 		for _, transport := range sending {
 			s := transport[eximCiphers]
-			s.Name = "transport " + s.Name
+			own = own || s.Value == ""
+			s.Name = eximTransport + s.Name
 			add(s, false)
+		}
+		if gnuTLS && own { // once, however many there are
+			add(servicereport.Setting{File: config.Main, Name: eximTransport + eximCiphers, Value: servicereport.EximDefault, Default: true}, false)
 		}
 	}
 	return found
@@ -79,10 +96,22 @@ type eximConfig struct {
 	routed     []string // the transports that routers name
 }
 
+// needsFile is a router's list of domains that is empty while a file is not there. Debian's
+// configuration always has such a router, for a file (hubbed_hosts) that few make:
+//
+//	domains = "${if exists{/etc/exim4/hubbed_hosts}{partial-lsearch;/etc/exim4/hubbed_hosts}fail}"
+var needsFile = regexp.MustCompile(`^\$\{if exists\{(/[^{}$]+)\} ?\{[^{}]*\} ?fail\}$`)
+
 // eximSections sorts the lines. A router or transport starts with its name and a colon.
-func eximSections(lines []serviceconf.PlacedLine) eximConfig {
+func eximSections(root string, lines []serviceconf.PlacedLine) eximConfig {
 	exim := eximConfig{main: effective{}, transports: map[string]effective{}}
 	section, transport := "", effective{}
+	routed := []string{} // by the router that is being read
+	endRouter := func() {
+		exim.routed = append(exim.routed, routed...)
+		routed = nil
+	}
+	off := false // whether that router is never used
 	for _, line := range lines {
 		if line.Word == "begin" {
 			section = "other"
@@ -95,13 +124,26 @@ func eximSections(lines []serviceconf.PlacedLine) eximConfig {
 		case "":
 			exim.main[line.Word] = settingOf(line)
 		case "routers":
+			if strings.HasSuffix(line.Word, ":") && len(line.Values) == 0 {
+				endRouter()
+				off = false
+				continue
+			}
+			if file := needsFile.FindStringSubmatch(lineValue(line.Line)); line.Word == "domains" && file != nil {
+				_, err := rootfs.Stat(root, file[1])
+				off = errors.Is(err, fs.ErrNotExist)
+			}
+			if off {
+				routed = nil
+				continue
+			}
 			switch value := strings.ToLower(lineValue(line.Line)); line.Word {
 			case "transport":
-				exim.routed = append(exim.routed, value)
+				routed = append(routed, value)
 			case "route_list", "route_data": // a route may end with a transport's name
 				for _, word := range strings.FieldsFunc(value, func(r rune) bool { return r == ' ' || r == ';' }) {
 					if !strings.Contains(word, "$") {
-						exim.routed = append(exim.routed, word)
+						routed = append(routed, word)
 					}
 				}
 			}
@@ -115,6 +157,7 @@ func eximSections(lines []serviceconf.PlacedLine) eximConfig {
 			transport[line.Word] = settingOf(line)
 		}
 	}
+	endRouter()
 	return exim
 }
 
