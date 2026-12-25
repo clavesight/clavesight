@@ -6,6 +6,7 @@ package opensslsettings
 import (
 	"slices"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/opensslrules"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -27,11 +28,11 @@ func (Subject) Paths(report *hostreport.Report) []string {
 
 var _ subject.Unused = Subject{}
 
-// UnusedIn gives the files that the image with these layers has, and does not read.
-func (Subject) UnusedIn(report *hostreport.Report, layers []string) []string {
+// UnusedIn gives the files that this image has, and does not read.
+func (Subject) UnusedIn(report *hostreport.Report, name string, layers []string) []string {
 	paths := []string{}
 	for _, c := range report.ContainerOpenSSLConfigs {
-		if slices.ContainsFunc(c.UnusedIn, func(image []string) bool { return slices.Equal(image, layers) }) {
+		if slices.ContainsFunc(c.UnusedIn, func(image containerpaths.Image) bool { return image.Is(name, layers) }) {
 			paths = append(paths, c.Path)
 		}
 	}

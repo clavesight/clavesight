@@ -24,37 +24,45 @@ type Mount struct {
 	Destination string // in the container
 }
 
-// dockerContainer gives a Docker container's name, "" if it is not known, and what is
-// mounted in it. base is Docker's folder.
-func dockerContainer(root, base, id string) (name string, mounts []Mount) {
+// dockerContainer gives a Docker container's name, "" if it is not known, what is mounted
+// in it, and what is set there, which has what its image sets. base is Docker's folder.
+func dockerContainer(root, base, id string) (name string, mounts []Mount, start Start) {
 	var config struct {
 		Name        string
 		MountPoints map[string]struct{ Type, Source, Destination string }
+		Config      startConfig
 	}
 	if !readJSON(filepath.Join(root, base, "containers", id, "config.v2.json"), &config) {
-		return "", nil
+		return "", nil, Start{}
 	}
 	for _, m := range config.MountPoints {
 		if m.Type == "bind" || m.Type == "volume" { // a "tmpfs" starts empty
 			mounts = append(mounts, Mount{m.Source, m.Destination})
 		}
 	}
-	return strings.TrimPrefix(config.Name, "/"), usable(mounts)
+	return strings.TrimPrefix(config.Name, "/"), usable(mounts), config.Config.start()
 }
 
-// podmanMounts gives what was mounted in a Podman container when it last started.
-func podmanMounts(root, base, id string) []Mount {
+// podmanContainer gives what was mounted in a Podman container, and set there, when it last
+// started.
+func podmanContainer(root, base, id string) ([]Mount, Start) {
 	var config struct {
-		Mounts []struct{ Type, Source, Destination string }
+		Mounts  []struct{ Type, Source, Destination string }
+		Process struct {
+			Env environment
+			Cwd string
+		}
 	}
-	readJSON(filepath.Join(root, base, "overlay-containers", id, "userdata/config.json"), &config)
+	if !readJSON(filepath.Join(root, base, "overlay-containers", id, "userdata/config.json"), &config) {
+		return nil, Start{} // never started
+	}
 	mounts := []Mount{}
 	for _, m := range config.Mounts {
 		if m.Type == "bind" {
 			mounts = append(mounts, Mount{m.Source, m.Destination})
 		}
 	}
-	return usable(mounts)
+	return usable(mounts), startConfig{Env: config.Process.Env, WorkingDir: config.Process.Cwd}.start()
 }
 
 // usable takes out those without full names, and puts the rest in order: one inside

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
@@ -44,7 +45,7 @@ func TestImageAnswersUnusedSettings(t *testing.T) {
 	base, child := []string{"/l/base"}, []string{"/l/base", "/l/top"}
 	names := &containers.Names{Images: []containers.Image{{Name: "old", Layers: base}, {Name: "relinked", Layers: child}}}
 	report := &hostreport.Report{ContainerOpenSSLConfigs: []opensslreport.ContainerConfig{
-		{Path: file, DefaultSettings: []string{"Groups = P-256"}, UnusedIn: [][]string{child}}}}
+		{Path: file, DefaultSettings: []string{"Groups = P-256"}, UnusedIn: []containerpaths.Image{{Layers: child}}}}}
 	recordImages(report, names, t.TempDir())
 	got := readiness.ImageAnswers([]hostreport.PQPart{
 		{Protocol: "TLS", PostQuantum: hostreport.ReadyYes, Path: "/l/base/usr/lib/libssl.so.3"},

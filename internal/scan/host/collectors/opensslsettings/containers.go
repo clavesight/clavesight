@@ -56,21 +56,34 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 	for _, image := range images {
 		for _, library := range libraries {
 			if !image.Container && slices.Contains(image.Layers, containerpaths.Top(library.Path)) {
-				reader.readConfig(image, path.Join(library.ConfigFolder, configName))
-			}
-		}
-	}
-	reader.markUnused(images)
-	// The files that a container has written itself hold its openssl.cnf only if it
-	// was changed there, and its OpenSSL is in its image, so all the places are
-	// tried: the names, and where links in the images led.
-	for _, image := range images {
-		if image.Container {
-			for _, name := range slices.Clone(reader.places) {
+				usual := path.Join(library.ConfigFolder, configName)
+				name, sure := image.Start.OpenSSLConfig(usual)
+				if name == usual {
+					reader.place(usual)
+				}
+				if !sure {
+					reader.unsure[imageKey(image)] = true
+				}
 				reader.readConfig(image, name)
 			}
 		}
 	}
+	// The files that a container has written itself hold its openssl.cnf only if it
+	// was changed there, and its OpenSSL is in its image, so all the places are
+	// tried: the names, and where links in the images led.
+	for _, image := range images {
+		if !image.Container {
+			continue
+		}
+		if name, _ := image.Start.OpenSSLConfig(configName); name != configName { // it reads this one alone
+			reader.readConfig(image, name)
+			continue
+		}
+		for _, name := range slices.Clone(reader.places) {
+			reader.readConfig(image, name)
+		}
+	}
+	reader.markUnused(images)
 }
 
 // containerOpenSSLs are the OpenSSL libraries found in images and containers that
@@ -101,16 +114,19 @@ type imageReader struct {
 	unsure map[string]bool
 }
 
-// imageKey tells images apart. Several can have one name, or none.
-func imageKey(image containers.Image) string { return strings.Join(image.Layers, "\n") }
+// imageKey tells images apart. Several can have one name, or none, and one that only sets a
+// variable has the layers of the image it was made from.
+func imageKey(image containers.Image) string {
+	return image.Name + "\n" + strings.Join(image.Layers, "\n")
+}
 
 // markUnused notes which images have a file and do not read it. An image can replace
 // the link that led to it (Debian's /usr/lib/ssl/openssl.cnf is one to
 // /etc/ssl/openssl.cnf), or the openssl.cnf that included it, and still hold the file
 // in a layer below. It says nothing then of a container made from that image.
 //
-// An image that names a file in OPENSSL_CONF reads that one instead. This is known only
-// of running containers (see MarkStarted).
+// An image that names a file in OPENSSL_CONF reads that one instead. (The programs of running
+// containers can have been told otherwise: see MarkStarted.)
 func (r *imageReader) markUnused(images []containers.Image) {
 	for _, library := range r.report.Libraries {
 		if library.Name != "OpenSSL" || library.ConfigFolder != "" {
@@ -128,16 +144,15 @@ func (r *imageReader) markUnused(images []containers.Image) {
 			used, looked := r.used[imageKey(image)]
 			if config.Container == "" && !image.Container && looked && !r.unsure[imageKey(image)] &&
 				slices.Contains(image.Layers, containerpaths.Top(config.Path)) && !slices.Contains(used, config.Path) {
-				config.UnusedIn = append(config.UnusedIn, image.Layers)
+				config.UnusedIn = append(config.UnusedIn, containerpaths.Image{Name: image.Name, Layers: image.Layers})
 			}
 		}
 	}
 }
 
 // readConfig reads the file that a container made from the image would find under a
-// name, with those it includes.
+// name, with those it includes. The name is "" if it reads none.
 func (r *imageReader) readConfig(image containers.Image, name string) {
-	r.place(name)
 	view := image.View(r.root)
 	key := strings.Join(append([]string{image.Name, name}, image.Layers...), "\n")
 	if r.read[key] {
@@ -146,6 +161,9 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	r.read[key] = true
 	if _, looked := r.used[imageKey(image)]; !looked {
 		r.used[imageKey(image)] = []string{} // looked into: it may read none
+	}
+	if name == "" {
+		return
 	}
 	at, container := r.whereIs(image, view, name)
 	if at == "" {
@@ -159,7 +177,7 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	if config == nil {
 		return
 	}
-	if container == "" {
+	if container == "" && !image.Start.HasOpenSSLConf {
 		r.place(strings.TrimPrefix(at, containerpaths.Top(at)))
 	}
 	addProblems(r.report, image.Name, config.Unread)
@@ -169,6 +187,11 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	for _, file := range byFile(config) {
 		at, container := r.whereIs(image, view, file.path)
 		r.used[imageKey(image)] = append(r.used[imageKey(image)], at)
+		if image.Container && image.Start.HasOpenSSLConf && at != "" && container == "" && !r.seen["\n"+at] && !slices.Contains(image.Layers, containerpaths.Top(at)) {
+			// It is in the image, which does not read it: only this container does.
+			at, _ = view.Leads(file.path)
+			container = image.ContainerName()
+		}
 		if at == "" || r.seen[container+"\n"+at] {
 			continue
 		}

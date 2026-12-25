@@ -2,6 +2,8 @@
 // configuration files.
 package opensslreport
 
+import "github.com/clavesight/clavesight/internal/data/containerpaths"
+
 // IncludedSetting is a TLS setting that is not in the configuration file itself
 // but in one that it includes.
 type IncludedSetting struct {
@@ -57,10 +59,9 @@ type ContainerConfig struct {
 
 	DefaultSettings []string `json:"default_settings"` // as Config.DefaultSettings
 
-	// UnusedIn are the layers of each image that has the file and whose OpenSSL does
-	// not read it. The scan adds the file to those it says the image hides, which is
+	// UnusedIn is each image that has the file and whose OpenSSL does not read it. The scan adds the file to those it says the image hides, which is
 	// what is saved (hostreport.ContainerImage).
-	UnusedIn [][]string `json:"-"`
+	UnusedIn []containerpaths.Image `json:"-"`
 }
 
 // Config is what matters in one openssl.cnf file.

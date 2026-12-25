@@ -118,8 +118,10 @@ type PQPart struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// AnswerInImage is what a part's answer is in the image with these layers.
+// AnswerInImage is what a part's answer is in one image. Image is its name, "" where every
+// image with these layers has the answer.
 type AnswerInImage struct {
+	Image            string
 	Layers           []string
 	PostQuantum, Why string
 	RestsOn          []string // as PQPart's

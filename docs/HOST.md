@@ -345,6 +345,7 @@ not running is not covered, and nor are Java options kept in a file
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`
 or `Protocol`) counts against the TLS answer. A program can still set its own.
+For a container image or a stopped container, Clavesight goes by the `OPENSSL_CONF` set in it.
 Most builds of Node.js read only the part of such a file that `nodejs_conf` names, and
 Clavesight judges them by that part.
 Clavesight also reads the files it includes, such as those in Ubuntu's

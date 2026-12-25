@@ -62,6 +62,7 @@ func (n *Names) containerd(root, base string) {
 	// What each container's snapshot belongs to, and each image's layers.
 	containerOf := map[string]string{}   // namespace/snapshot key -> description
 	imageLayers := map[string][]string{} // image name -> chain IDs, bottom first
+	imageStart := map[string]Start{}     // and what it sets
 	v1.buckets(func(namespace string, inside bucket) {
 		if records, ok := inside.path("containers"); ok {
 			records.buckets(func(id string, record bucket) {
@@ -74,8 +75,8 @@ func (n *Names) containerd(root, base string) {
 			images.buckets(func(name string, record bucket) {
 				if target, ok := record.path("target"); ok {
 					digest, _ := target.value("digest")
-					if chain := imageChain(root, base, digest, 0); len(chain) > 0 {
-						imageLayers[namespace+"\x00"+name] = chain
+					if chain, start := imageChain(root, base, digest, 0); len(chain) > 0 {
+						imageLayers[namespace+"\x00"+name], imageStart[namespace+"\x00"+name] = chain, start
 					}
 				}
 			})
@@ -146,15 +147,16 @@ func (n *Names) containerd(root, base string) {
 		for _, key := range slices.Sorted(maps.Keys(own)) {
 			below := layersBelow(parents[key], func(name string) string { return folderOf[name] }, func(name string) string { return parents[name] })
 			var mounts []Mount
+			var start Start
 			if namespace, number, _ := strings.Cut(key, "/"); dockerSnapshot(root, namespace, number) != "" {
-				_, mounts = dockerContainer(root, "/var/lib/docker", number)
+				_, mounts, start = dockerContainer(root, "/var/lib/docker", number)
 			}
-			n.addContainer(own[key], folderOf[key], below, mounts)
+			n.addContainer(own[key], folderOf[key], below, mounts, start)
 		}
 		// Each image as a list of folders, for judging it on its own.
 		for _, key := range names {
 			namespace, name, _ := strings.Cut(key, "\x00")
-			if hasBetterName(key, imageLayers) {
+			if hasBetterName(key, imageLayers, imageStart) {
 				continue
 			}
 			layers := []string{}
@@ -164,7 +166,7 @@ func (n *Names) containerd(root, base string) {
 				}
 			}
 			if len(layers) == len(imageLayers[key]) {
-				n.Images = append(n.Images, Image{Name: "containerd image " + name, Layers: layers})
+				n.Images = append(n.Images, Image{Name: "containerd image " + name, Layers: layers, Start: imageStart[key]})
 			}
 		}
 	}
@@ -243,23 +245,26 @@ func describeContainerdContainer(id, image string, labels map[string]string) str
 	return text
 }
 
-// imageChain gives the chain IDs of an image's layers, bottom first, from
+// imageChain gives the chain IDs of an image's layers, bottom first, and what it sets, from
 // its manifest, or the first manifest of an index that was pulled. It
 // returns nothing if the files are not there.
-func imageChain(root, base, digest string, depth int) []string {
+func imageChain(root, base, digest string, depth int) ([]string, Start) {
 	var document struct {
 		Manifests []struct{ Digest string } `json:"manifests"`
-		Config    struct{ Digest string }   `json:"config"`
-		RootFS    struct {
+		Config    struct {
+			Digest      string // a manifest's
+			startConfig        // an image's
+		} `json:"config"`
+		RootFS struct {
 			DiffIDs []string `json:"diff_ids"`
 		} `json:"rootfs"`
 	}
 	if depth > 2 || !readBlob(root, base, digest, &document) {
-		return nil
+		return nil, Start{}
 	}
 	for _, manifest := range document.Manifests { // an index: one per platform
-		if chain := imageChain(root, base, manifest.Digest, depth+1); len(chain) > 0 {
-			return chain
+		if chain, start := imageChain(root, base, manifest.Digest, depth+1); len(chain) > 0 {
+			return chain, start
 		}
 	}
 	if document.Config.Digest != "" {
@@ -274,7 +279,7 @@ func imageChain(root, base, digest string, depth int) []string {
 		sum := sha256.Sum256([]byte(chains[i-1] + " " + diff))
 		chains = append(chains, "sha256:"+hex.EncodeToString(sum[:]))
 	}
-	return chains
+	return chains, document.Config.start()
 }
 
 // readBlob reads a JSON file of the content store.
@@ -302,7 +307,7 @@ func isDigestName(name string) bool {
 // zero byte, name) is there under a name that says more, so that it is listed
 // once. Kubernetes stores an image under its tag, as "name@sha256:..." and as
 // "sha256:..."; one that was pulled by digest has no tag.
-func hasBetterName(key string, imageLayers map[string][]string) bool {
+func hasBetterName(key string, imageLayers map[string][]string, imageStart map[string]Start) bool {
 	rank := func(name string) int {
 		switch {
 		case strings.HasPrefix(name, "sha256:"):
@@ -319,7 +324,7 @@ func hasBetterName(key string, imageLayers map[string][]string) bool {
 	}
 	for other, layers := range imageLayers {
 		otherNamespace, otherName, _ := strings.Cut(other, "\x00")
-		if other == key || otherNamespace != namespace || !slices.Equal(layers, imageLayers[key]) {
+		if other == key || otherNamespace != namespace || !slices.Equal(layers, imageLayers[key]) || imageStart[other] != imageStart[key] {
 			continue
 		}
 		if theirs := rank(otherName); theirs < own || (theirs == own && otherName < name) {

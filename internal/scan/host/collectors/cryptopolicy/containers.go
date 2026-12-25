@@ -90,7 +90,14 @@ func collectImages(report *hostreport.Report, root string) {
 				cryptopolicyreport.InContainers{Path: name, Libraries: []string{}, OpenSSLConfigs: []string{}, Policy: describe(policy)})
 		}
 		p := &report.ContainerCryptoPolicies[i]
-		if config := onMachine(root, view.Place(openSSLConfig)); bringsIn(view) && !slices.Contains(p.OpenSSLConfigs, config) {
+		read, _ := image.Start.OpenSSLConfig(openSSLConfig)
+		config := onMachine(root, view.Place(read))
+		switch {
+		case !bringsIn(view, read):
+			if image.Start.HasOpenSSLConf {
+				p.NotFollowedIn = append(p.NotFollowedIn, containerpaths.Image{Name: image.Name, Layers: image.Layers})
+			}
+		case !slices.Contains(p.OpenSSLConfigs, config):
 			p.OpenSSLConfigs = append(p.OpenSSLConfigs, config)
 		}
 	}
@@ -105,11 +112,12 @@ func addChanged(report *hostreport.Report, root string, container containers.Ima
 		return
 	}
 	libraries := []string{}
+	read, _ := container.Start.OpenSSLConfig(openSSLConfig)
 	for _, library := range report.Libraries {
 		top := containerpaths.Top(library.Path)
 		if !slices.Contains(paths, library.Path) || !slices.Contains(container.Layers, top) && !slices.Contains(container.Below, top) ||
 			onMachine(root, view.Locate(strings.TrimPrefix(library.Path, top))) != library.Path || // replaced or deleted above
-			library.Name == "OpenSSL" && !bringsIn(view) || slices.Contains(libraries, library.Name) {
+			library.Name == "OpenSSL" && !bringsIn(view, read) || slices.Contains(libraries, library.Name) {
 			continue
 		}
 		libraries = append(libraries, library.Name)
@@ -129,9 +137,13 @@ func addChanged(report *hostreport.Report, root string, container containers.Ima
 		Path: name, Container: container.ContainerName(), Libraries: libraries, OpenSSLConfigs: []string{}, Policy: describe(policy)})
 }
 
-// bringsIn says whether the openssl.cnf in a view includes the crypto policy.
-func bringsIn(view *containers.View) bool {
-	config, err := sysconfig.ReadOpenSSLConfigIn(view, openSSLConfig)
+// bringsIn says whether the file that OpenSSL reads in a view, "" for none, includes the
+// crypto policy.
+func bringsIn(view *containers.View, file string) bool {
+	if file == "" {
+		return false
+	}
+	config, err := sysconfig.ReadOpenSSLConfigIn(view, file)
 	return err == nil && config != nil && config.UsesCryptoPolicy
 }
 
@@ -147,7 +159,7 @@ func onMachine(root, place string) string {
 // it is not an image's that is in the report already.
 func addRunning(report *hostreport.Report, container subject.StartedContainer) {
 	view := containers.Rooted(container.Root)
-	libraries := loaded(container.Result.Processes, bringsIn(view))
+	libraries := loaded(container.Result.Processes, bringsIn(view, openSSLConfig))
 	if len(libraries) == 0 {
 		return
 	}
