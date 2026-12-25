@@ -1296,6 +1296,9 @@ func (s *Scanner) probe(options clientHelloOptions) (*serverResponse, error) {
 		// much less likely, at the cost of one more wait for each real
 		// refusal.
 		response, err = s.probeOnce(options)
+		if isSilence(err) && s.goneSilent() {
+			return nil, &transportError{errGoneSilent}
+		}
 	}
 	if s.mayBeTurnedAway(err) {
 		return s.askAgain(options)

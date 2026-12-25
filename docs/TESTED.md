@@ -341,6 +341,7 @@ PPTP is detected automatically on port 1723, or scanned with `--protocol pptp`. 
 ### OpenVPN
 
 - OpenVPN 2.6.14 on Linux over UDP and TCP, with identical results, and 2.7.5 in [OPNsense 26.7](#opnsense-267).
+- A Debian server (2026-12-25) that stopped answering after 3 to 50 packets: *Unknown* each time, in 6 to 12 seconds.
 - `tls-auth` (SHA1, SHA256, SHA512) and `tls-crypt` servers, with `--openvpn-key FILE`.
 
 ## QUIC and DTLS
@@ -378,6 +379,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 - wolfSSL 5.9.4 example server (built with DTLS 1.3 and ML-KEM): DTLS 1.3 with three cipher suites, twelve groups of which X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 are post-quantum hybrids (the same three its own client could negotiate), and the signature scheme of its ECDSA P-256 certificate; it asks every client for a cookie first, which the scan answers.
 - Its DTLS 1.2 mode scanned in full (7 suites, three curves, the certificate).
 - The example server serves one client at a time, so it was run behind a small relay that starts one per client.
+- Cut off after 3 to 50 packets (2026-12-25), wolfSSL 5.9.4 and OpenSSL's `s_server -dtls`: never *No PQ* any more. Before, wolfSSL was wrongly *No PQ* when cut off after 6, 10 or 16 packets.
 - Not tried: other DTLS 1.3 servers, and VPN data channels other than ocserv.
 - With this server's ECDSA P-256 certificate the curve scan first missed P-384 and P-521 (it also did over TCP); fixed 2026-12-10, see [TLS 1.2 curves](#tls-12-curves-with-an-ecdsa-certificate)
 

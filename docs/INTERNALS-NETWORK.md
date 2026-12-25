@@ -135,6 +135,7 @@ These are TLS carried over UDP.
 - **Cut off:** if a QUIC server that has answered goes silent, Clavesight sends it one
   small offer of classical key exchange. No answer to that either ends the scan. A
   server is "PQ only" if it refused classical key exchange, never if it said nothing.
+  A DTLS server that goes silent is sent the first offer it answered, twice.
 - **Silence:** over UDP a refusal is often silence, so the wait follows the
   measured round trip time. A silent probe is asked again once, so that a
   lost packet is not taken for a refusal.

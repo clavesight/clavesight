@@ -332,7 +332,8 @@ func (u *unwritable) SetDeadline(time.Time) error { return nil }
 func (u *unwritable) Close() error                { u.closed = true; return nil }
 
 // TestOverDatagrams: over UDP (DTLS) the likeliest version goes first, a quiet
-// offer is made twice, the pre-shared key suites are offered, and nothing is
+// offer is made twice and then one that was answered before (has the server gone, or
+// is this how it refuses?), the pre-shared key suites are offered, and nothing is
 // done that needs TCP.
 func TestOverDatagrams(t *testing.T) {
 	t.Parallel()
@@ -356,7 +357,8 @@ func TestOverDatagrams(t *testing.T) {
 		s.Dial = func() (net.Conn, error) { return net.Dial("tcp", address) }
 	}
 	report := server.scan(t)
-	first := []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS11, tlsreport.VersionTLS10, tlsreport.VersionTLS10}
+	first := []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS11, tlsreport.VersionTLS12,
+		tlsreport.VersionTLS10, tlsreport.VersionTLS10, tlsreport.VersionTLS12}
 	if len(versions) < len(first) || !slices.Equal(versions[:len(first)], first) {
 		t.Errorf("versions offered: %x", versions)
 	}
