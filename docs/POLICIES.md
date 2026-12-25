@@ -93,6 +93,26 @@ HMAC-MD5 and HMAC-RIPEMD-160 are not. SSH compression is not rated.
 The policies follow current RFCs, NIST's post-quantum standards and common
 guidance. Check them against your own standard.
 
+### Cipher lists in services' settings
+
+A setting such as nginx's `ssl_ciphers HIGH:!aNULL` chooses the cipher suites of TLS
+1.2 and older. A host scan works out which suites the list allows, by OpenSSL's rules,
+and judges each. The built-in policies fail two groups that common lists let in:
+
+| Suites | Why | To leave them out, add |
+| --- | --- | --- |
+| `AES128-SHA`, `AES256-GCM-SHA384` and others with no `ECDHE` or `DHE` in the name | no forward secrecy | `:!kRSA` |
+| those that end in `-SHA` | SHA-1 is deprecated | `:!SHA1` |
+
+This list has neither: `ECDHE+AESGCM:ECDHE+CHACHA20`.
+
+- **"if its TLS library still has it"** is said of RC4, 3DES, IDEA and SEED, which most
+  builds of OpenSSL now leave out. They are listed only if the setting names them, or
+  has `MEDIUM`.
+- No list can add post-quantum key exchange, so a finding here does not change the
+  machine's readiness answer.
+- Suites that need a shared secret or a DSA certificate are left out.
+
 ## Reading the results
 
 Every algorithm is broken into its building blocks ("primitives"). For example,

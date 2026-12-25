@@ -232,8 +232,8 @@ the machine. The report names the file and line, and what to change.
 
 Every setting that is read has a row in the **Settings** table under **TLS**.
 The ones that count against the machine come first, with the reason and the
-fix. The rest say "no effect seen" and are not counted: they show that
-Clavesight read the setting and found nothing wrong.
+fix. The rest say "no effect seen" and are not counted. A
+[weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
 know the name, and some servers then do not start. Where the fix offers to
@@ -312,7 +312,7 @@ ready, the report names the cause:
 | unknown | the library was not identified, or several differ |
 
 A Java server's cause is its Java installation's: a version without ML-KEM, or
-FIPS mode. TLS versions and cipher suites are judged by your
+FIPS mode. Versions and cipher suites are judged by your
 [policy](POLICIES.md), and failures are listed under the table.
 
 ## Limits

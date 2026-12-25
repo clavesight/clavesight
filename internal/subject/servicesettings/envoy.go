@@ -34,6 +34,7 @@ var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1"
 
 var envoy = service{
 	names:      []string{servicereport.Envoy},
+	ciphers:    listIn("cipher_suites"),
 	builtIn:    servicereport.EnvoyHTTP3Groups,
 	builtInFor: "HTTP/3",
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {

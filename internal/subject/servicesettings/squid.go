@@ -18,6 +18,12 @@ import (
 
 var squid = service{
 	names: []string{servicereport.Squid},
+	ciphers: func(s servicereport.Setting) string {
+		if strings.HasSuffix(s.Name, " cipher") {
+			return s.Value
+		}
+		return ""
+	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		_, option, _ := strings.Cut(s.Name, " ")
 		switch option {

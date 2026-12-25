@@ -15,6 +15,12 @@ import (
 
 var nginx = service{
 	names: []string{servicereport.Nginx},
+	ciphers: func(s servicereport.Setting) string {
+		if s.Name == "ssl_conf_command" {
+			return commandCiphers(s.Value)
+		}
+		return listIn("ssl_ciphers")(s)
+	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case "ssl_conf_command":

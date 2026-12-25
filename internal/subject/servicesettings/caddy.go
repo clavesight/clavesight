@@ -25,7 +25,8 @@ import (
 )
 
 var caddy = service{
-	names: []string{servicereport.Caddy},
+	names:   []string{servicereport.Caddy},
+	ciphers: listIn("ciphers"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.Contains(s.Value, "{") {
 			return "", "" // "{$CURVES}" or "{args[0]}", known only when Caddy runs

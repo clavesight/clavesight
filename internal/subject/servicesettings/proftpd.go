@@ -7,7 +7,8 @@ import (
 )
 
 var proFTPD = service{
-	names: []string{servicereport.ProFTPD},
+	names:   []string{servicereport.ProFTPD},
+	ciphers: listIn("tlsciphersuite"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case "tlsecdhcurve":

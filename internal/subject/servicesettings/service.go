@@ -32,6 +32,9 @@ type service struct {
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
 	versions func(s servicereport.Setting) []string
+	// ciphers is the setting's list of cipher suites for TLS 1.2 and older, in
+	// OpenSSL's form, "" if it is another setting; nil for a program with none.
+	ciphers func(s servicereport.Setting) string
 }
 
 // services are the programs whose settings are read.

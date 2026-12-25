@@ -13,7 +13,8 @@ import (
 )
 
 var mongoDB = service{
-	names: []string{servicereport.MongoDB},
+	names:   []string{servicereport.MongoDB},
+	ciphers: listIn("setparameter.opensslcipherconfig"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		off := strings.FieldsFunc(s.Value, func(r rune) bool { return r == ',' || r == ' ' })
 		if strings.HasSuffix(strings.ToLower(s.Name), ".disabledprotocols") && slices.Contains(off, "TLS1_3") {

@@ -28,7 +28,13 @@ import (
 const prosodyFix = "set `curveslist = { \"X25519MLKEM768\", \"X25519\", \"P-256\", \"P-384\" }` in the global `ssl` table (in FIPS mode, `{ \"SecP256r1MLKEM768\", \"P-256\", \"P-384\" }`), " + needsNewSSL
 
 var prosody = service{
-	names:   []string{servicereport.Prosody},
+	names: []string{servicereport.Prosody},
+	ciphers: func(s servicereport.Setting) string {
+		if path.Ext(s.Name) == ".ciphers" {
+			return s.Value
+		}
+		return ""
+	},
 	builtIn: servicereport.ProsodyList,
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == servicereport.ProsodyList {

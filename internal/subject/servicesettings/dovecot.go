@@ -8,7 +8,8 @@ import (
 )
 
 var dovecot = service{
-	names: []string{servicereport.Dovecot},
+	names:   []string{servicereport.Dovecot},
+	ciphers: listIn("ssl_cipher_list"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == "ssl_curve_list" {
 			return groupList(s.Value)

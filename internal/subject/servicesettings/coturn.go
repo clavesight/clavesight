@@ -12,7 +12,8 @@ import (
 )
 
 var coturn = service{
-	names: []string{servicereport.Coturn},
+	names:   []string{servicereport.Coturn},
+	ciphers: listIn("cipher-list"),
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == "ec-curve-name" {
 			return "sets one classical curve, and takes no ML-KEM name", "remove the line"
