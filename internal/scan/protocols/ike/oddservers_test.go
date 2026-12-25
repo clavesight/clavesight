@@ -3,6 +3,7 @@ package ike
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"net"
 	"runtime"
 	"slices"
@@ -472,7 +473,81 @@ func TestOtherPeoplesReplies(t *testing.T) {
 	}
 }
 
-// TestLostPacketsAreSentAgain: up to three times, and a closed port is known
+// TestFirstWait: a nearby server is asked again sooner than a far one, and there is
+// always time for three tries.
+func TestFirstWait(t *testing.T) {
+	for _, c := range []struct{ roundTrip, timeout, want time.Duration }{
+		{0, 5 * time.Second, time.Second}, // not known yet
+		{time.Millisecond, 5 * time.Second, 500 * time.Millisecond},
+		{200 * time.Millisecond, 5 * time.Second, 800 * time.Millisecond},
+		{2 * time.Second, 5 * time.Second, time.Second},
+		{time.Millisecond, 300 * time.Millisecond, 100 * time.Millisecond},
+	} {
+		if got := (&Scanner{Timeout: c.timeout, roundTrip: c.roundTrip}).firstWait(); got != c.want {
+			t.Errorf("%v away, timeout %v: %v, want %v", c.roundTrip, c.timeout, got, c.want)
+		}
+	}
+}
+
+// TestResendTimes: the repeats come soon at first and then further apart, and the
+// wait as a whole is the timeout.
+func TestResendTimes(t *testing.T) {
+	t.Parallel()
+	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	var arrived atomic.Int64
+	go func() {
+		for {
+			if _, _, err := silent.ReadFrom(make([]byte, 65536)); err != nil {
+				return
+			}
+			arrived.Add(1)
+		}
+	}()
+	s := &Scanner{Address: silent.LocalAddr().String(), Timeout: 5 * time.Second, roundTrip: time.Millisecond} // sent at 0, 0.5, 1, 2 and 4 seconds
+	started := time.Now()
+	_, err = s.exchange(newSPI(), newSPI())
+	if took := time.Since(started); !errors.Is(err, errNoAnswer) || took < s.Timeout || took > s.Timeout+time.Second {
+		t.Errorf("%v after %v", err, took)
+	}
+	if arrived.Load() != 5 {
+		t.Errorf("sent %d times, want 5", arrived.Load())
+	}
+}
+
+// TestIKEv1AnswerLost: an IKEv1 answer that is lost is asked for again when there is
+// reason to think that it was, and only then.
+func TestIKEv1AnswerLost(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		resent bool
+		want   bool
+	}{{"packets are being lost", true, true}, {"nothing says so", false, false}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var first atomic.Value // when the first message came: all its tries are lost
+			policy := serverPolicy{speaksIKEv1: true, acceptsIKEv1: true}
+			started := time.Now()
+			policy.alter = func(request, answer []byte) []byte {
+				first.CompareAndSwap(nil, time.Now())
+				if time.Since(first.Load().(time.Time)) < 280*time.Millisecond {
+					return nil
+				}
+				return answer
+			}
+			s := &Scanner{Address: startServer(t, policy), Timeout: 300 * time.Millisecond, resent: c.resent}
+			if _, enabled := s.checkIKEv1(); enabled != c.want {
+				t.Errorf("enabled %v after %v, want %v", enabled, time.Since(started), c.want)
+			}
+		})
+	}
+}
+
+// TestLostPacketsAreSentAgain: three times within the timeout, and a closed port is known
 // at once.
 func TestLostPacketsAreSentAgain(t *testing.T) {
 	t.Parallel()

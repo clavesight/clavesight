@@ -312,7 +312,8 @@ IPsec VPNs agree their keys with IKEv2, on UDP ports 500 and 4500.
 - strongSwan 6.0.1 (Debian 13) and 6.1.0 (Alpine, for ML-KEM), each given a known list of algorithms.
 - The key exchange groups, ciphers, PRFs, integrity algorithms and ML-KEM sizes reported matched the lists, including servers that allow some algorithms with some groups only, and servers that require ML-KEM.
 - IKEv1 was reported only when strongSwan accepted it.
-- strongSwan 6.2.0 with 5% to 20% of packets lost in both directions (2026-12-25), 18 scans: 17 complete, one said what was missing. They took 20 seconds to nearly two minutes.
+- strongSwan 6.2.0 with packets lost at random in both directions (2026-12-25): no wrong key exchange verdict, and every incomplete report says so. With 5% or 10% lost, 46 scans in 47 were complete, and took 9 to 22 seconds (32 to 59 before lost offers were sent again sooner). With 20% lost, one in six was, in just over a minute.
+- That strongSwan was built without IKEv1 (its log says so), and was reported as "not detected".
 - Windows Server 2025's own IKE service, answering through a temporary IPsec rule: the groups, ciphers, PRFs and integrity algorithms matched its built-in default set (3DES, SHA-1 and 1024-bit DH among them) and a custom default set.
 - Windows accepts any post-quantum part of an offer, even a made-up one; Clavesight detects this and counts none.
 - strongSwan 6.0.6 (AlmaLinux 10, 2026-12-13) with its default proposal: 41 ciphers found, Camellia-CCM included, each key length listed 256, 192, 128 as offered; its own choice AES-CBC 128, HMAC-SHA2-256, P-256.
