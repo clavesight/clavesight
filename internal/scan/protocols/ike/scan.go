@@ -49,6 +49,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/udppace"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -82,6 +83,12 @@ type Scanner struct {
 	// once it had gone silent after that (see send).
 	answered bool
 	cutOff   bool
+
+	// roundTrip is the shortest time an answer has taken, 0 until there is one, and
+	// resent is set once an answer came only after the message was sent again, which
+	// shows that packets are being lost (or held back).
+	roundTrip time.Duration
+	resent    bool
 
 	// lost is set by acceptsAsGiven when an offer got no answer.
 	lost bool
@@ -784,6 +791,11 @@ func (s *Scanner) checkIKEv1() (description string, enabled bool) {
 	for _, offer := range ikev1Offers {
 		cookie := newSPI()
 		reply, err := s.exchange(buildIKEv1Probe(cookie, offer), cookie)
+		if errors.Is(err, errNoAnswer) && (s.resent || description != "") {
+			// Usually silence is how a server without IKEv1 answers. But here packets
+			// are being lost, or the server has just answered in IKEv1.
+			reply, err = s.exchange(buildIKEv1Probe(cookie, offer), cookie)
+		}
 		if err != nil {
 			break // silence: do not wait again for each further offer
 		}
@@ -801,8 +813,11 @@ func (s *Scanner) checkIKEv1() (description string, enabled bool) {
 }
 
 // exchange sends a message and waits for the reply that belongs to it
-// (identified by our SPI in its first 8 bytes). UDP messages can be lost,
-// so it sends up to three times within the timeout.
+// (identified by our SPI in its first 8 bytes). UDP messages can be lost, so it is
+// sent again after a wait that suits how far away the server is (firstWait), then
+// after the same wait, twice that, four times that, and so on until the timeout. The
+// first repeats come soon because a lost packet is the usual reason, and the later
+// ones slow down because a server may be limiting how often it answers.
 func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 	conn, err := connect.Dial(s.Via, "udp", s.Address, s.Timeout)
 	if err != nil {
@@ -815,13 +830,22 @@ func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 		message = append([]byte{0, 0, 0, 0}, message...)
 	}
 
-	wait := s.Timeout / 3
+	started := time.Now()
+	deadline := started.Add(s.Timeout)
+	wait := s.firstWait()
 	buffer := make([]byte, 65536)
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; time.Now().Before(deadline); attempt++ {
 		if _, err := conn.Write(message); err != nil {
 			return nil, err
 		}
-		if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
+		if attempt > 1 {
+			wait *= 2
+		}
+		until := time.Now().Add(wait)
+		if deadline.Before(until.Add(wait / 4)) {
+			until = deadline // too little time is left for another try to be worth it
+		}
+		if err := conn.SetReadDeadline(until); err != nil {
 			return nil, err
 		}
 
@@ -845,11 +869,26 @@ func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 				reply = reply[4:]
 			}
 			if len(reply) >= 8 && bytes.Equal(reply[:8], spi) && !isRequest(reply, sent) {
+				if attempt > 0 {
+					s.resent = true // and which message this answers is not known, so no time is taken
+				} else if taken := max(time.Since(started), time.Millisecond); s.roundTrip == 0 || taken < s.roundTrip {
+					s.roundTrip = taken
+				}
 				return append([]byte{}, reply...), nil
 			}
 		}
 	}
 	return nil, errNoAnswer
+}
+
+// firstWait is how long to wait for an answer before a message is sent again: at most
+// a third of the timeout, so that there is time for three tries.
+func (s *Scanner) firstWait() time.Duration {
+	resend := udppace.MaxResend // until something is known of the distance
+	if s.roundTrip > 0 {
+		resend, _ = udppace.Pace(s.roundTrip)
+	}
+	return min(resend, s.Timeout/3)
 }
 
 // isRequest says whether what came back is a request and not a reply: our own

@@ -1,7 +1,7 @@
 // Package udppace says how long to wait on a UDP server that may stay
 // silent. It is shared by the scanners that run over UDP and have to give
 // up on a server that has refused an offer by saying nothing (OpenVPN,
-// DTLS).
+// DTLS). The IKE scanner takes from it only how soon to send again.
 //
 // Over UDP an unanswered packet is sent again after "resend", and a server
 // that refuses an offer often says nothing at all (OpenVPN 2.6 drops the

@@ -112,6 +112,9 @@ explicit refusal counts, so a lost reply never makes a server look
 better than it is. In the same way, a server that never answers an offer of
 ML-KEM is "unknown", not without it.
 
+A UDP packet can be lost, so each offer is sent again until the timeout: soon at first,
+going by how quickly the server has answered before, and then further and further apart.
+
 When an offer gets no answer, Clavesight repeats the one that every scan starts with,
 which this server has answered before. If that gets no answer either, the server has
 stopped answering altogether, and the scan ends there.
