@@ -10,6 +10,9 @@ package serviceconf
 //
 // A router uses "default" unless it names another. Which are used is not worked
 // out: every one is given.
+//
+// The connections to the servers behind Traefik have the same settings elsewhere, in
+// recent versions (3.7 and later; see traefikonward.go).
 
 import (
 	"net"
@@ -28,6 +31,12 @@ type TraefikOption struct {
 	Line   int
 	Name   string // "curvePreferences", as Traefik's guide writes it
 	Values []string
+
+	// Onward says that it is for the servers behind Traefik. The name then starts with
+	// where it is: "serversTransports.maxVersion".
+	Onward bool
+	// Servers are the addresses of those servers, if all are known.
+	Servers []string
 }
 
 // traefikOptionNames are the settings that are kept. Traefik takes them in any
@@ -64,6 +73,7 @@ func TraefikOptionsAt(root, name string) []TraefikOption {
 
 // optionsIn gives the TLS options in these files.
 func optionsIn(files []textFile) (options []TraefikOption) {
+	servers := traefikServers{}
 	for _, file := range files {
 		settings := yamlSettings
 		switch strings.ToLower(path.Ext(file.path)) {
@@ -73,16 +83,26 @@ func optionsIn(files []textFile) (options []TraefikOption) {
 			continue
 		}
 		for _, s := range settings(file.text) {
-			if s.unread || len(s.keys) != 4 || !strings.EqualFold(s.keys[0], "tls") || !strings.EqualFold(s.keys[1], "options") {
+			servers.read(file.path, s)
+			if s.unread || len(s.keys) < 2 {
 				continue
 			}
 			for _, name := range traefikOptionNames {
-				if strings.EqualFold(s.keys[3], name) {
-					options = append(options, TraefikOption{Path: file.path, Line: s.line, Name: name, Values: s.values})
+				if !strings.EqualFold(s.keys[len(s.keys)-1], name) {
+					continue
+				}
+				option := TraefikOption{Path: file.path, Line: s.line, Name: name, Values: s.values}
+				if keysAre(s.keys[:len(s.keys)-1], "tls", "options", "*") {
+					options = append(options, option)
+				} else if transport, onward := transportOf(s.keys[:len(s.keys)-1]); onward {
+					option.Name, option.Onward = transport.prefix+name, true
+					options = append(options, option)
+					servers.wanted(len(options)-1, transport)
 				}
 			}
 		}
 	}
+	servers.fill(options)
 	return options
 }
 

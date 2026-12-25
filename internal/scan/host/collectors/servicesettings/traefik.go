@@ -7,10 +7,10 @@ package servicesettings
 // started.go.
 //
 // Not read: options made by Kubernetes or a key-value store, which are not files
-// (Docker labels cannot make any: they only name them),
-// and those for the servers behind Traefik ("serversTransports").
+// (Docker labels cannot make any: they only name them).
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
@@ -28,11 +28,16 @@ func readTraefik(root string) []servicereport.Setting {
 	return traefikSettings(options, local)
 }
 
-// traefikSettings puts the options in the report's form.
+// traefikSettings puts the options in the report's form. local says that Traefik takes
+// connections from this machine only.
 func traefikSettings(options []serviceconf.TraefikOption, local bool) []servicereport.Setting {
 	layout := serviceconf.Traefik
 	found := []servicereport.Setting{}
 	for _, option := range options {
+		local := local
+		if option.Onward {
+			local = len(option.Servers) > 0 && !slices.ContainsFunc(option.Servers, func(server string) bool { return !localServer(server) })
+		}
 		found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: option.Path, Line: option.Line,
 			Name: option.Name, Value: strings.Join(option.Values, " "), LocalOnly: local})
 	}
