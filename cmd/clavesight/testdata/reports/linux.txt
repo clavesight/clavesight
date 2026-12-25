@@ -61,10 +61,10 @@ TLS
                        Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
                        ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
                        other ports): `ssl_protocols` at /etc/nginx/nginx.conf line 3: to fix, allow
-                       `TLSv1.3`, or remove the line; `ssl_ecdh_curve` at /etc/nginx/nginx.conf line 4:
-                       to fix, remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if
-                       its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and
-                       the server may not start)
+                       `TLSv1.3`, or remove the line if nginx is 1.23.4 or later; `ssl_ecdh_curve` at
+                       /etc/nginx/nginx.conf line 4: to fix, remove the line, or add `X25519MLKEM768` (or
+                       `SecP256r1MLKEM768`) to it if its TLS library is OpenSSL 3.5 or later (an older
+                       one does not know the name, and the server may not start)
           In use by:   nginx; listening on 443
       service on port 8443 (java: Tomcat) in web   TLS  not ready     non-compliant
           Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
@@ -80,7 +80,7 @@ TLS
           Reason:  Line 3 (`ssl_protocols TLSv1 TLSv1.2`) switches TLS 1.3 off, which post-quantum key
                    exchange needs. Non-compliant by the policy: protocol version TLS 1.0 (TLS-1.0:
                    deprecated by RFC 8996); version TLS 1.2 (TLS-1.2: no post-quantum key exchange).
-                   To fix: allow `TLSv1.3`, or remove the line
+                   To fix: allow `TLSv1.3`, or remove the line if nginx is 1.23.4 or later
           Path:    /etc/nginx/nginx.conf
       nginx setting `ssl_ecdh_curve`                     TLS  not ready
           Reason:  Line 4 (`ssl_ecdh_curve secp384r1`) allows no ML-KEM group.
