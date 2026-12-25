@@ -15,6 +15,8 @@ package servicesettings
 // "curves" given twice adds up; the last "protocols" counts. Caddy does not
 // start with a name it does not know, and knows them in lower case only:
 // x25519mlkem768 from 2.10 (its source), and not secp256r1mlkem768.
+//
+// "tls_curves" is the same for the connections to the servers behind Caddy (tried 2026-12-25).
 
 import (
 	"slices"
@@ -32,7 +34,7 @@ var caddy = service{
 			return "", "" // "{$CURVES}" or "{args[0]}", known only when Caddy runs
 		}
 		switch s.Name {
-		case "curves":
+		case "curves", "tls_curves":
 			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "remove the line, or add `x25519mlkem768` to it if Caddy is 2.10 or later (an older one does not start with that name)"
 			}

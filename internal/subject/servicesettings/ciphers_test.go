@@ -91,6 +91,7 @@ func TestCipherSettings(t *testing.T) {
 		{"coturn", "cipher-list", list, bad},
 		{"Caddy", "ciphers", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
 		{"Traefik", "cipherSuites", "TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
+		{"Traefik", "serversTransports.cipherSuites", "TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
 		{"Envoy", "cipher_suites", "[ECDHE-RSA-AES128-GCM-SHA256|ECDHE-RSA-CHACHA20-POLY1305] AES128-GCM-SHA256", bad},
 		{"MongoDB", "setparameter.opensslcipherconfig", list, bad},
 		{"Prosody", "ssl.ciphers", list, bad},

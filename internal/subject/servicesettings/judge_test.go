@@ -52,6 +52,7 @@ func TestLowestVersionIsAFallback(t *testing.T) {
 		{"Caddy", "protocols", "tls1.2", true},
 		{"Caddy", "protocols", "tls1.2 tls1.2", false},
 		{"Traefik", "minVersion", "VersionTLS12", true},
+		{"Traefik", "serversTransport.minVersion", "VersionTLS12", true},
 	} {
 		s := servicereport.Setting{Service: test.service, Name: test.name, Value: test.value, File: "/f", Line: 1}
 		for _, answer := range []string{hostreport.ReadyYes, hostreport.ReadyNo} {

@@ -28,8 +28,9 @@ package servicesettings
 //	    }
 //	}
 //
-// Not read: what Caddy sends on to other servers ("tls_curves"), settings kept as JSON, and
-// the block that an "import" line can hand to a piece ("{block}"). What it hands over as
+// The connections to the servers behind Caddy are in caddyservers.go.
+//
+// Not read: settings kept as JSON, and the block that an "import" line can hand to a piece ("{block}"). What it hands over as
 // words ("{args[0]}") is shown as written, and not judged.
 
 import (
@@ -58,13 +59,14 @@ func readCaddy(root string) []servicereport.Setting {
 			}
 			done[line.Block] = true
 			top := serviceconf.CaddyTop(line.Block)
-			for _, s := range inside.settings(line.Block) {
+			for _, s := range inside.settings(line.Block, "curves", "protocols", "ciphers") {
 				placed := placedSetting{Setting: s, usedAt: users.of(top)}
 				placed.Service, placed.Programs = layout.Name, layout.Programs
 				placed.place(users.unused(top))
 				found = append(found, placed.Setting)
 			}
 		}
+		found = append(found, caddyServers(lines, inside, users)...)
 	}
 	return joinCopies(found)
 }
@@ -102,19 +104,21 @@ func linesInside(lines []serviceconf.PlacedLine) *caddyLines {
 	return inside
 }
 
-// settings gives those of one "tls" block, with those of the pieces imported in it.
+// caddyReplaced are the settings of which the last counts. Any other adds up.
+var caddyReplaced = []string{"protocols", "tls_curves"}
+
+// settings gives those with these names of one block, such as "tls", with those of the
+// pieces imported in it.
 //
 // A list written on several lines is one setting. Its place is then the first of the lines
 // in the block itself, which may be an "import": two sites can add different things to
 // one piece, and a setting is told from others by its place.
-func (c *caddyLines) settings(tls *serviceconf.Block) []servicereport.Setting {
+func (c *caddyLines) settings(block *serviceconf.Block, names ...string) []servicereport.Setting {
 	found, at := []servicereport.Setting{}, map[string]int{}
 	owners := []serviceconf.PlacedLine{} // the block's own line for each of found
-	for _, own := range c.of[tls] {
+	for _, own := range c.of[block] {
 		for _, line := range c.expand(own, 0) {
-			switch line.Word {
-			case "curves", "protocols", "ciphers":
-			default:
+			if !slices.Contains(names, line.Word) {
 				continue
 			}
 			s := settingOf(line)
@@ -123,7 +127,7 @@ func (c *caddyLines) settings(tls *serviceconf.Block) []servicereport.Setting {
 			case !again:
 				at[line.Word] = len(found)
 				found, owners = append(found, s), append(owners, own)
-			case line.Word == "protocols":
+			case slices.Contains(caddyReplaced, line.Word):
 				found[i] = s
 			default:
 				found[i].Value = strings.TrimSpace(found[i].Value + " " + s.Value)

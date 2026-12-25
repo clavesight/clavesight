@@ -8,6 +8,9 @@ package servicesettings
 // ("versiontls12", "TLS12") is ignored without a word. Traefik knows
 // X25519MLKEM768 from 3.5 (its source); a site whose options hold a name it does
 // not know is not served.
+//
+// The settings for the servers behind it act the same (tried 2026-12-25 with 3.8.3), except
+// that Traefik ignores all those of a transport if one has a value it does not know.
 
 import (
 	"slices"
@@ -21,15 +24,23 @@ import (
 var traefikVersions = map[string]string{"VersionTLS10": "TLSv1.0", "VersionTLS11": "TLSv1.1", "VersionTLS12": "TLSv1.2", "VersionTLS13": "TLSv1.3"}
 
 var traefik = service{
-	names:   []string{servicereport.Traefik},
-	ciphers: listIn("cipherSuites"),
+	names: []string{servicereport.Traefik},
+	ciphers: func(s servicereport.Setting) string {
+		if word, _ := traefikWord(s.Name); word == "cipherSuites" {
+			return s.Value
+		}
+		return ""
+	},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if strings.Contains(s.Value, "{{") {
 			return "", "" // a template, known only when Traefik runs
 		}
-		switch s.Name {
+		switch word, onward := traefikWord(s.Name); word {
 		case "curvePreferences":
 			if s.Value != "" && !opensslrules.AllowsMLKEM(s.Value) {
+				if onward { // every Traefik with this setting has ML-KEM
+					return noMLKEM, "remove the setting, or add `X25519MLKEM768` to it"
+				}
 				return noMLKEM, "remove the setting, or add `X25519MLKEM768` to it if Traefik is 3.5 or later (an older one does not serve a site with that name)"
 			}
 		case "maxVersion":
@@ -40,9 +51,16 @@ var traefik = service{
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == "minVersion" {
+		if word, _ := traefikWord(s.Name); word == "minVersion" {
 			return []string{traefikVersions[s.Value]}
 		}
 		return nil
 	},
+}
+
+// traefikWord is the last part of a setting's name, which says what it sets. onward says
+// that it is for the servers behind Traefik: "serversTransports.maxVersion".
+func traefikWord(name string) (word string, onward bool) {
+	dot := strings.LastIndex(name, ".")
+	return name[dot+1:], dot >= 0
 }

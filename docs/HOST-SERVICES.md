@@ -216,8 +216,8 @@ as root, Clavesight also reads them for the services that run in containers.
 | Squid | `options`, `tls-dh`, `tls-min-version` and `cipher` on `https_port` lines, and on `http_port` lines with `ssl-bump` |
 | Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
 | coturn | `ec-curve-name`, `cipher-list` |
-| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile |
-| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files |
+| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile. For the servers behind it, `tls_curves` |
+| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files. For the servers behind it, the same in `serversTransports` |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
 | RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `management.ssl.versions` |
@@ -295,9 +295,8 @@ from Postfix's manual, and has been tried with 3.10.6 only.
 - MySQL keeps the settings made with the SQL command `SET PERSIST` in
   `mysqld-auto.cnf`, in its data folder. They win over `my.cnf`, so Clavesight reads
   them too, with root. Do not edit that file: use `RESET PERSIST tls_version`, then restart.
-- HAProxy's settings for the servers behind it count if it connects to one of them with
-  TLS (`ssl`) on another machine. A setting that every such server replaces with its own
-  is not listed.
+- The settings of HAProxy, Caddy and Traefik for the servers behind them count unless all
+  those servers are on this machine.
 - Postfix counts if it uses TLS to receive **or** to send mail. Where TLS must be used,
   only the `_mandatory_` settings count.
 - The settings of an Exim built with GnuTLS (Debian's is) are not read. An OpenLDAP
@@ -328,8 +327,8 @@ FIPS mode. Versions and cipher suites are judged by your
   Docker's official images. A file elsewhere, named when a service starts, is missed,
   except Traefik's. The connection check still shows what the service accepts.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
-- **Most connections onwards are not read:** what nginx, Caddy, Traefik, Envoy or Exim use
-  to connect to other servers. HAProxy's and Postfix's are.
+- **Most connections onwards are not read:** what nginx, Envoy or Exim use to connect
+  to other servers.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.

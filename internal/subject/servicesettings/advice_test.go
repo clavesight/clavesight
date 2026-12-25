@@ -33,7 +33,7 @@ func TestAdviceSaysWhatItNeeds(t *testing.T) {
 func everyKind() []servicereport.Setting {
 	found := []servicereport.Setting{}
 	for _, name := range []string{"ssl_ecdh_curve", "ssl_groups", "ssl_curve_list", "tlsecdhcurve", "tlsecname",
-		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "curvePreferences", servicereport.PostfixCurves} {
+		"olctlsecname", "ssl-default-bind-curves", "bind curves", "tls-groups", "curves", "tls_curves", "curvePreferences", servicereport.PostfixCurves} {
 		for _, version := range []string{"", "3.8.5", "3.8.8", "3.11.0", "16", "18"} {
 			found = append(found, servicereport.Setting{Name: name, Value: "prime256v1", Version: version})
 		}
@@ -57,5 +57,14 @@ func TestAdviceForMySQLSaved(t *testing.T) {
 	setting.Value = "TLSv1.2,TLSv1.3"
 	if why, fix := mySQL.restriction(setting, nil); why+fix != "" {
 		t.Errorf("nothing wrong: %q, %q", why, fix)
+	}
+}
+
+// Every Traefik that has a setting for groups towards the servers behind it knows ML-KEM, so
+// the advice for that one names no version.
+func TestAdviceForTraefikServers(t *testing.T) {
+	setting := servicereport.Setting{Service: servicereport.Traefik, Name: "serversTransports.curvePreferences", Value: "X25519"}
+	if why, fix := traefik.restriction(setting, nil); why != noMLKEM || !strings.Contains(fix, "X25519MLKEM768") || strings.Contains(fix, "3.5") {
+		t.Errorf("%q, %q", why, fix)
 	}
 }
