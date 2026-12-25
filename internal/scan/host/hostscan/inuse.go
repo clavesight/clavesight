@@ -6,12 +6,12 @@ package hostscan
 // readiness summary are in use (ApplyUse, which needs only the report).
 //
 // Only parts that are a file or folder can be marked: a library, a Go
-// program, a Java installation. Each is "listening" (a program using it
+// program, a Java installation, the SSH server. Each is "listening" (a program using it
 // accepts connections from other machines), "running" (a program using it
 // is running), "linked" (nothing using it is running, but programs on the
 // disk need it: a stopped service, a nightly job, a tool; see package
-// linking) or "not seen". Parts that are settings (SSH server
-// configuration, .NET) are left unmarked, and always count.
+// linking) or "not seen". An SSH server that is not running is "set to start" or
+// "switched off". Parts that are settings (.NET) are left unmarked, and always count.
 //
 // "Not seen" lowers a part's weight only when the whole picture was seen
 // (as root or administrator) and something else for the same protocol is
@@ -144,6 +144,12 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 					copies[file] = readFrom
 				}
 			}
+		}
+	}
+
+	for program, process := range onDemand(report, result.Processes) { // ondemand.go
+		if users[same(program)] == nil {
+			record(users, same(program), filepath.Base(process.Program), process)
 		}
 	}
 

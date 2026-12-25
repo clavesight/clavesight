@@ -122,7 +122,7 @@ path: The file or folder.
 other_names: How many further names the file has.
 post_quantum: Whether it can use post-quantum cryptography. {yes|no|partly|unknown}
 why: The reason, in words for you to read.
-use: Whether it was in use during the scan; empty if that is not known. {listening|running|linked|not seen}
+use: Whether it was in use during the scan; empty if that is not known. {listening|running|linked|not seen|set to start|switched off}
 programs: Every program using it.
 ports: The TCP ports those programs listen on.
 udp_ports: The UDP ports those programs receive on.
@@ -721,6 +721,8 @@ files: Every settings file read.
 program: The sshd program, if found.
 version: The OpenSSH version written in the program.
 windows_build: Whether it is Microsoft's build of OpenSSH.
+starts: Whether the machine starts it by itself, or when somebody connects; absent if that is not known. {yes|no}
+ports: The ports its settings name; empty if they leave it at 22.
 kex_algorithms_setting: KexAlgorithms as written; empty if not set.
 set_in: The file KexAlgorithms is set in.
 key_exchange: The key exchanges the setting allows or adds.

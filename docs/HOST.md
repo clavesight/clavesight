@@ -256,6 +256,7 @@ other machines:
 | no running program uses it, and no installed software was found that links to it | nothing found uses it |
 | no running program uses it, and the disk was not fully searched, so installed software may link to it | the search was limited to some folders |
 | no running program was seen using it; ... | the same, but the scan could not see every program (it was not run as root) |
+| Not running, but set to start; or not set to start | the same, for [an SSH server](HOST-SSH.md#is-the-server-in-use). It still counts |
 | Not running, or not seen running | the same, for a program or a setting rather than a library |
 
 When you run as administrator, software that nothing runs or needs does not

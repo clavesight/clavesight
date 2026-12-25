@@ -11,6 +11,12 @@ const (
 	UseRunning   = "running"
 	UseLinked    = "linked"
 	UseNotSeen   = "not seen"
+
+	// Of a server that was not running: whether the machine starts it by itself.
+	// Both count towards the answer. One that is set to start is also as good
+	// as in use (see readiness.Overall).
+	UseSetToStart  = "set to start"
+	UseSwitchedOff = "switched off"
 )
 
 // RunningPrograms says how much of what is running could be seen.
@@ -47,6 +53,14 @@ func (r *RunningPrograms) Idle() string {
 		return "not seen running"
 	}
 	return "not running"
+}
+
+// IdleServer is Idle for a server, with whether it is set to start.
+func (r *RunningPrograms) IdleServer(use string) string {
+	if use == UseSetToStart {
+		return r.Idle() + ", but set to start"
+	}
+	return r.Idle() + ", and not set to start"
 }
 
 // NoUser says the same of a library, which does not run itself: the programs

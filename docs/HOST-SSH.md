@@ -75,6 +75,22 @@ from the default does not say what is left, so nothing is listed for it.
 The server is judged by the policy rules `SSH-server-post-quantum` and
 `SSH-server-no-post-quantum`, even when no setting names anything.
 
+### Is the server in use?
+
+| Row | Says |
+| --- | --- |
+| **Running** | whether the server was running during the scan, and the port it listens on |
+| **Starts** | whether it starts by itself: with the machine, or when somebody connects |
+
+Ubuntu and macOS can listen for SSH themselves, and start the server only when
+somebody connects. The row then names the program that listens.
+
+Every installed server counts towards the machine's answers, running or not, because
+one command starts it. If nobody needs a server, remove it.
+
+**Starts** is read from systemd, FreeBSD's `rc.conf`, macOS's list of services or
+Windows' services. It is left out where that is not known.
+
 ### Which kinds of key are accepted
 
 Three settings list the signature algorithms that OpenSSH accepts, and so the kinds of key:

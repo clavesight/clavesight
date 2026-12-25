@@ -9,6 +9,8 @@ package openssh
 //   - Login keys: the client provides them, so the server is ready if it accepts
 //     post-quantum ones. What people have in authorized_keys does not count.
 //
+// Every installed server that has a host key counts, running or not.
+//
 // Certificate authorities do not count: they are somebody else's keys.
 
 import (

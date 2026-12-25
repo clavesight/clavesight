@@ -106,6 +106,12 @@ type Server struct {
 	// WindowsBuild: it is Microsoft's build of OpenSSH.
 	WindowsBuild bool `json:"windows_build"`
 
+	// Starts says whether the machine starts the server by itself, or when
+	// somebody connects: StartsYes, StartsNo or "" if not known. Ports are the
+	// ports its settings name; there are none if they leave it at 22.
+	Starts string `json:"starts,omitempty"`
+	Ports  []int  `json:"ports"`
+
 	// KexSetting is KexAlgorithms as written ("" if not set: sshd's
 	// default), and KexSetIn the file it is in.
 	KexSetting string `json:"kex_algorithms_setting,omitempty"`
@@ -159,6 +165,12 @@ type Server struct {
 	// not known.
 	Unreadable string `json:"unreadable,omitempty"`
 }
+
+// The values of Server.Starts.
+const (
+	StartsYes = "yes"
+	StartsNo  = "no"
+)
 
 // SignatureSetting is a list of the signature algorithms that OpenSSH accepts, so
 // of the kinds of key: PubkeyAcceptedAlgorithms for logging in, or

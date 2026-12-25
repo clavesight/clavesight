@@ -200,7 +200,8 @@ func ofContainer(image hostreport.ContainerImage, part hostreport.PQPart) bool {
 // left on the disk, that nothing runs and no program needs, does not spoil
 // the answer of a machine whose software is ready. A library that programs
 // on the disk need ("linked") counts, as they can be started at any time.
-// Otherwise every part counts.
+// Otherwise every part counts. So does an SSH server that is switched off (the
+// use of a server is never "not seen"): one command starts it.
 func Overall(parts []hostreport.PQPart, protocol string, complete bool) string {
 	yes, no, unknown := 0, 0, 0
 	for _, part := range counted(parts, protocol, complete) {
@@ -230,7 +231,7 @@ func Overall(parts []hostreport.PQPart, protocol string, complete bool) string {
 // (see overall).
 func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostreport.PQPart {
 	someInUse := slices.ContainsFunc(parts, func(p hostreport.PQPart) bool {
-		return p.Protocol == protocol && (p.Use == hostreport.UseListening || p.Use == hostreport.UseRunning || p.Use == hostreport.UseLinked)
+		return p.Protocol == protocol && (p.Use == hostreport.UseListening || p.Use == hostreport.UseRunning || p.Use == hostreport.UseLinked || p.Use == hostreport.UseSetToStart)
 	})
 	result := []hostreport.PQPart{}
 	for _, part := range parts {

@@ -47,6 +47,7 @@ SSH
 
     /etc/ssh/sshd_config
       Program:                   /usr/sbin/sshd (version not known)
+      Starts:                    with the machine, or when somebody connects
       KexAlgorithms:             curve25519-sha256
       Set in:                    /etc/ssh/sshd_config
       HostKeyAlgorithms:         not known: could not read /etc/ssh/keys.conf
@@ -122,6 +123,7 @@ SSH
 
     /usr/local/etc/ssh/sshd_config
       Program:                   /usr/local/sbin/sshd (OpenSSH 10.6)
+      Starts:                    not by itself
       KexAlgorithms:             not set: sshd's default list applies
       HostKeyAlgorithms:         not set: sshd's default applies
       PubkeyAcceptedAlgorithms:  not set for every connection (a `Match` block sets it for some

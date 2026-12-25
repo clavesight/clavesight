@@ -146,6 +146,7 @@ cryptography (`post_quantum`) and, where known, which `programs` use it and the
 | `running` | a program using it is running |
 | `linked` | an installed program is built to use it, but none was seen running |
 | `not seen` | no user was found |
+| `set to start`, `switched off` | an SSH server that was not running, and whether it starts by itself |
 | missing | not known |
 
 **Software that is not ready and in use now:**

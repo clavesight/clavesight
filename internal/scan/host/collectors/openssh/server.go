@@ -57,6 +57,9 @@ func sshdPlaces() []sshdPlace {
 	}
 }
 
+// orNoPorts is the list, empty rather than nil: it is a list in the JSON.
+func orNoPorts(ports []int) []int { return append([]int{}, ports...) }
+
 // programOf takes the program out of a service's command line, which may be
 // in quotes and have options after it.
 func programOf(command string) string {
@@ -104,7 +107,10 @@ func collectServers(report *hostreport.Report, root string) {
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
 			Unreadable: config.Unreadable, KeyExchange: []settingreport.Algorithm{}, HostKeyAlgorithms: []settingreport.Algorithm{},
 			HostKeyAlgorithmsSetting: config.HostKeyAlgorithms, HostKeyAlgorithmsSetIn: config.HostKeyAlgorithmsFile,
-			HostKeysUnreadable: config.HostKeysUnreadable,
+			HostKeysUnreadable: config.HostKeysUnreadable, Ports: orNoPorts(config.Ports),
+		}
+		if program != "" {
+			server.Starts = sshdStarts(root, program)
 		}
 		// RHEL 8 gives sshd the crypto policy on its command line, which
 		// wins over sshd_config.

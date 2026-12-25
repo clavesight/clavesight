@@ -51,6 +51,10 @@ func ApplyUse(subjects subject.Set, report *hostreport.Report, parts []subject.S
 		case len(linkedBy(report, part.File)) > 0:
 			part.Use = hostreport.UseLinked
 			part.Programs = namesOf(linkedBy(report, part.File))
+		case part.Idle != "":
+			if part.Idle != subject.IdleNotKnown {
+				part.Use = part.Idle
+			}
 		default:
 			lower := strings.ToLower(part.File)
 			if !slices.ContainsFunc(containerStorage, func(folder string) bool { return strings.Contains(lower, folder) }) {
