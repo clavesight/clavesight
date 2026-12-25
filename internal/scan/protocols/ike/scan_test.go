@@ -538,6 +538,9 @@ func TestSilentServer(t *testing.T) {
 	if report.IKEv2Supported {
 		t.Error("IKEv2 reported as supported by a silent server")
 	}
+	if !report.Silent {
+		t.Error("not said to be silent")
+	}
 	if len(report.Problems) == 0 || !strings.Contains(report.Problems[0], "no IKEv2 answer") {
 		t.Errorf("problems = %v, want a 'no IKEv2 answer' problem", report.Problems)
 	}

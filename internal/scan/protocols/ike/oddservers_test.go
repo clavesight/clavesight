@@ -296,6 +296,9 @@ func TestServersThatAnswerOddly(t *testing.T) {
 			}
 			report := scanPolicy(t, policy)
 			wantProblem(t, report, c.problem)
+			if report.Silent { // even a damaged answer is one
+				t.Error("said to be silent")
+			}
 			if len(report.Problems) != 1 || report.IKEv2Supported != c.supported {
 				t.Errorf("problems %q, IKEv2 %v", report.Problems, report.IKEv2Supported)
 			}

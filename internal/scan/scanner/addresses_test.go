@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"crypto/tls"
 	"errors"
 	"net"
 	"slices"
@@ -165,4 +166,75 @@ func TestRedirectLooksUpItsOwnName(t *testing.T) {
 	if got := report.RedirectScan.Target; got.Host != "other.clavesight.test" || got.IPAddress != "127.0.0.1" {
 		t.Errorf("scanned %+v", got)
 	}
+}
+
+// TestNextAddressTriedOverUDP: over UDP the next address is scanned if the first
+// says nothing, and the report says that it was. A refusal is an answer.
+func TestNextAddressTriedOverUDP(t *testing.T) {
+	t.Parallel()
+	const host = "two.clavesight.test" // nothing listens at ::1
+	const note = "Nothing answered at ::1, so the server at 127.0.0.1 was scanned: the name leads to both."
+	for name, test := range map[string]struct {
+		protocol, port string
+		accepted       bool
+	}{
+		"QUIC":           {ProtocolQUIC, startQUICServer(t, []tls.CurveID{tls.X25519}), true},
+		"DTLS, refusing": {ProtocolDTLS, startUDP(t, true), false},
+		"DTLS, not QUIC": {ProtocolQUIC, startUDP(t, true), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			report, err := Scan(Options{Host: host, Port: test.port, Protocol: test.protocol, Timeout: 400 * time.Millisecond})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if report.Target.IPAddress != "127.0.0.1" || !slices.Contains(report.TLS.Notes, note) || acceptedAnyVersion(report.TLS) != test.accepted {
+				t.Errorf("scanned %s, accepted %v, notes %q, problems %q", report.Target.IPAddress, acceptedAnyVersion(report.TLS), report.TLS.Notes, report.TLS.Problems)
+			}
+		})
+	}
+	// An address that refuses is the server: the next is left alone.
+	t.Run("the first refuses", func(t *testing.T) {
+		t.Parallel()
+		options := Options{Host: host, Port: startUDP(t, true), Protocol: ProtocolDTLS, Timeout: 300 * time.Millisecond, addresses: []string{"127.0.0.1", "::1"}}
+		report, err := Scan(options)
+		if err != nil || report.Target.IPAddress != "127.0.0.1" || strings.Contains(strings.Join(report.TLS.Notes, " "), "Nothing answered") {
+			t.Errorf("%v, scanned %s, notes %q", err, report.Target.IPAddress, report.TLS.Notes)
+		}
+	})
+}
+
+// TestNoAddressAnswersOverUDP: the report is that of the first address, and names
+// the others.
+func TestNoAddressAnswersOverUDP(t *testing.T) {
+	t.Parallel()
+	port := startUDP(t, false) // says nothing
+	for _, protocol := range []string{ProtocolDTLS, ProtocolQUIC, "ike"} {
+		t.Run(protocol, func(t *testing.T) {
+			t.Parallel()
+			report, err := Scan(Options{Host: "two.clavesight.test", Port: port, Protocol: protocol, Timeout: 200 * time.Millisecond})
+			if err != nil {
+				t.Fatal(err)
+			}
+			problems := []string{}
+			if report.TLS != nil {
+				problems = report.TLS.Problems
+			} else if report.IKE != nil {
+				problems = report.IKE.Problems
+			}
+			said := slices.ContainsFunc(problems, func(p string) bool {
+				return strings.HasPrefix(p, "nothing answered at the other addresses") && strings.Contains(p, "(127.0.0.1)")
+			})
+			if report.Target.IPAddress != "::1" || !said || report.Coverage.Complete {
+				t.Errorf("scanned %s, problems %q", report.Target.IPAddress, problems)
+			}
+		})
+	}
+	t.Run("openvpn", func(t *testing.T) { // whose silence is an error
+		t.Parallel()
+		_, err := Scan(Options{Host: "two.clavesight.test", Port: port, Protocol: "openvpn", Timeout: 200 * time.Millisecond})
+		if err == nil || !strings.Contains(err.Error(), "[::1]:"+port) || !strings.Contains(err.Error(), "127.0.0.1:"+port) {
+			t.Errorf("the error does not name both addresses: %v", err)
+		}
+	})
 }
