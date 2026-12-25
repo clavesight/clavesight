@@ -75,9 +75,10 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	for _, r := range Restrictions(report) {
 		ruledOut[Key(r.Setting)] = r
 	}
-	rows := []subject.ExtraRow{}
+	rows, together := []subject.ExtraRow{}, byContainer(report)
 	for _, s := range report.ServiceSettings {
 		r, restricted := ruledOut[Key(s)]
+		remark, only := remarkOn(s, together[s.Container])
 		reason := settingWhere(s) + ": nothing seen that holds it back"
 		switch {
 		case restricted && r.Counts():
@@ -86,8 +87,11 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 			reason = settingWhere(s) + " has no effect: " + whyUnused(s)
 		case restricted:
 			reason = settingWhere(s) + " " + r.Why + " (local connections only, so not counted)"
+		case remark != "":
+			reason = settingWhere(s) + " " + remark
 		}
-		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: Key(s)})
+		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File, Item: Key(s),
+			Only: only && !restricted && s.Unused == ""})
 	}
 	return rows
 }

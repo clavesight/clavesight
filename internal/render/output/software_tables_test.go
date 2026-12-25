@@ -452,3 +452,20 @@ func TestJavaProgramsShareTheirJavasAnswer(t *testing.T) {
 		t.Error("a Java program was counted in the table's answer")
 	}
 }
+
+// A setting that allows post-quantum key exchange only says so, between the rows that hold
+// it back and those with no effect.
+func TestSettingsTablePQOnly(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "db01", OS: "linux"}, DiskSearch: &hostreport.DiskSearch{}, Problems: []string{},
+		ServiceSettings: []servicereport.Setting{
+			{Service: "MySQL", Version: "26.7.0", Name: "tls_version", Value: "TLSv1.3", File: "/etc/my.cnf", Line: 2},
+			{Service: "MySQL", Version: "26.7.0", Name: "force_pqc", Value: "ON", File: "/etc/my.cnf", Line: 3}}}
+	text := hostText(t, report)
+	if !strings.Contains(text, "1 with no effect seen, 1 allowing post-quantum key exchange only") {
+		t.Errorf("the heading does not count it:\n%s", text)
+	}
+	forced, other := strings.Index(text, "force_pqc"), strings.Index(text, "tls_version")
+	if !strings.Contains(text, "PQ only") || forced < 0 || forced > other {
+		t.Errorf("no row that says PQ only, or not in its place:\n%s", text)
+	}
+}

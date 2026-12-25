@@ -789,6 +789,10 @@ type ExtraRow struct {
 	// Use is its IN USE BY cell. Both are for such rows; a setting has
 	// neither.
 	Ready, Use string
+
+	// Only says that the row is a setting that allows post-quantum key exchange and
+	// nothing else. The row says so in place of "no effect seen".
+	Only bool
 }
 
 // RowKey names a row of the software tables by what it is, its file and, where

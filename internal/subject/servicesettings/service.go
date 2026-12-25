@@ -28,6 +28,10 @@ type service struct {
 	// the report from the same machine or container, for a program whose
 	// settings are judged together.
 	restriction func(s servicereport.Setting, all []servicereport.Setting) (why, fix string)
+	// remark says what a setting that holds nothing back does, as the end of a sentence
+	// about it, where that is worth telling; "" for any other. only is true if the setting
+	// allows post-quantum key exchange and nothing else. nil for a program with none.
+	remark func(s servicereport.Setting, all []servicereport.Setting) (text string, only bool)
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
 	versions func(s servicereport.Setting) []string
@@ -77,11 +81,7 @@ func counts(s servicereport.Setting) bool { return !s.LocalOnly && s.Unused == "
 // Restrictions lists the settings in the report that rule it out. Which
 // server or virtual host block wins is not worked out: each counts.
 func Restrictions(report *hostreport.Report) []Restriction {
-	found := []Restriction{}
-	together := map[string][]servicereport.Setting{} // by container, "" for the machine's own
-	for _, s := range report.ServiceSettings {
-		together[s.Container] = append(together[s.Container], s)
-	}
+	found, together := []Restriction{}, byContainer(report)
 	for _, s := range report.ServiceSettings {
 		of := serviceOf(s)
 		if of == nil {
@@ -92,6 +92,24 @@ func Restrictions(report *hostreport.Report) []Restriction {
 		}
 	}
 	return found
+}
+
+// byContainer gives the settings that are from the same machine or container, "" for the
+// machine's own.
+func byContainer(report *hostreport.Report) map[string][]servicereport.Setting {
+	together := map[string][]servicereport.Setting{}
+	for _, s := range report.ServiceSettings {
+		together[s.Container] = append(together[s.Container], s)
+	}
+	return together
+}
+
+// remarkOn is what a program's remark says about a setting, "" for nothing.
+func remarkOn(s servicereport.Setting, all []servicereport.Setting) (text string, only bool) {
+	if of := serviceOf(s); of != nil && of.remark != nil {
+		return of.remark(s, all)
+	}
+	return "", false
 }
 
 // policyNames are the TLS versions as the policy knows them.
