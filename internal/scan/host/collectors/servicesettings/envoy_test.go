@@ -57,6 +57,51 @@ func TestEnvoy(t *testing.T) {
 	}
 }
 
+// What HTTP/3 does with its settings depends on the release alone (measured: see envoy.go
+// in subject/servicesettings).
+func TestEnvoyHTTP3(t *testing.T) {
+	t.Parallel()
+	const (
+		before139 = "x ecdh_curves X25519Kyber768KeyShareE"
+		v140      = "ecdh_curves pqc_default_ecdh_curves"
+		v141      = v140 + " quic_apply_tls_params"
+		off       = "a: { envoy.reloadable_features.pqc_default_ecdh_curves: false }\n"
+		ignore    = "b: { envoy.reloadable_features.quic_apply_tls_params: false }\n"
+		classical = "tls_params: { ecdh_curves: [X25519] }"
+		own       = "Envoy's own HTTP/3 groups X25519 P-256 P-384 default restricts"
+		switched  = "envoy.reloadable_features.pqc_default_ecdh_curves false restricts"
+	)
+	socket := func(kind, context string) string {
+		return "{ typed_config: { \"@type\": type.googleapis.com/envoy.extensions.transport_sockets." + kind + ", " + context + " } }\n"
+	}
+	http3 := func(params string) string {
+		return "quic: " + socket("quic.v3.QuicDownstreamTransport", "downstream_tls_context: { common_tls_context: { "+params+" } }")
+	}
+	tcp := "tcp: " + socket("tls.v3.DownstreamTlsContext", "common_tls_context: {}")
+	for name, test := range map[string]struct {
+		program, text string
+		want          []string
+	}{
+		"old, nothing set":     {before139, http3(""), []string{own}},
+		"old, with ML-KEM set": {before139, http3("tls_params: { ecdh_curves: [X25519MLKEM768] }"), []string{own}},
+		"old, both kinds":      {before139, http3("") + tcp, []string{"ecdh_curves X25519 P-256 default restricts", own}},
+		"1.40, nothing set":    {v140, http3("") + off, nil},
+		"1.40, a classical":    {v140, http3(classical), nil},
+		"1.41, nothing set":    {v141, http3(""), nil},
+		"1.41, a classical":    {v141, http3(classical), []string{"ecdh_curves X25519 restricts"}},
+		"1.41, with ML-KEM":    {v141, http3("tls_params: { ecdh_curves: [X25519MLKEM768] }"), []string{"ecdh_curves X25519MLKEM768"}},
+		"1.41, FIPS":           {v141, http3("tls_params: { compliance_policies: [FIPS_202205] }"), []string{"compliance_policies FIPS_202205 restricts"}},
+		"1.41, TLS 1.2":        {v141, http3("tls_params: { tls_maximum_protocol_version: TLSv1_2 }"), nil},
+		"1.41, switched off":   {v141, http3("") + off, []string{switched}},
+		"1.41, told to ignore": {v141, http3(classical) + ignore, nil},
+		"1.41, both kinds off": {v141, http3("") + tcp + off, []string{switched}},
+		"a script":             {"#!/bin/sh", http3(classical), nil},
+	} {
+		expect(t, name, map[string]string{"/usr/local/bin/envoy": test.program, "/etc/envoy/envoy.yaml": test.text}, test.want...)
+	}
+	expect(t, "two that differ", map[string]string{"/usr/local/bin/envoy": before139, "/usr/bin/envoy": v141, "/etc/envoy/envoy.yaml": http3("")})
+}
+
 // A word is found wherever it lies in a large program, across two pieces too.
 func TestProgramHas(t *testing.T) {
 	t.Parallel()
