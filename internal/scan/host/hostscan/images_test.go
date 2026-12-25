@@ -1,10 +1,13 @@
 package hostscan
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/containerpaths"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
@@ -53,5 +56,29 @@ func TestImageAnswersUnusedSettings(t *testing.T) {
 	}, report.ReadinessFacts.Images)
 	if len(got) != 2 || len(got[0].Parts) != 2 || len(got[1].Parts) != 1 || got[1].Answers.Of(hostreport.AnswerTLS) != hostreport.ReadyYes {
 		t.Errorf("%+v", got)
+	}
+}
+
+// An image whose OpenSSL reads another file than the one that brings the crypto policy in
+// is told apart from the image with the same layers, in a saved report too.
+func TestPolicyNotFollowedIsSaved(t *testing.T) {
+	const layer = "/var/lib/docker/overlay2/abc/diff"
+	const config = layer + "/etc/pki/tls/openssl.cnf"
+	names := &containers.Names{Images: []containers.Image{{Name: "follows", Layers: []string{layer}}, {Name: "does not", Layers: []string{layer}}}}
+	report := &hostreport.Report{ContainerCryptoPolicies: []cryptopolicyreport.InContainers{{Path: layer + cryptopolicyreport.StateFile,
+		OpenSSLConfigs: []string{config}, NotFollowedIn: []containerpaths.Image{{Name: "does not", Layers: []string{layer}}}, Policy: &cryptopolicyreport.Policy{Name: "DEFAULT"}}}}
+	recordImages(report, names, t.TempDir())
+	text, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved hostreport.Report
+	if err := json.Unmarshal(text, &saved); err != nil {
+		t.Fatal(err)
+	}
+	for _, image := range saved.ReadinessFacts.Images {
+		if hidden := slices.Contains(image.Hidden, config); hidden != (image.Name == "does not") {
+			t.Errorf("%s: hidden %v", image.Name, hidden)
+		}
 	}
 }

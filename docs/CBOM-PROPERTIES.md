@@ -117,6 +117,8 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `package-manager` | what installs software there, such as `rpm` |
 | `fips-mode` | whether the system allows only FIPS-approved cryptography |
 | `crypto-policy` | the system-wide cryptography policy (Red Hat family) |
+| `container-crypto-policy` | the policy of an image or a container, and whether OpenSSL follows it there |
+| `crypto-policy-in` | on a component of such a policy, each image or container that it is for |
 | `openssl-config` | an OpenSSL configuration file, and what it changes |
 | `openssl-run-config` | one that running programs were told to use, and which programs |
 | `gnutls-config` | GnuTLS's own settings file, and its settings that matter |

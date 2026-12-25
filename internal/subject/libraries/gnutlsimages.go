@@ -68,7 +68,7 @@ func gnuTLSInImages(report *hostreport.Report, library softwarereport.Library, p
 		answers = answersInImages(report, library, "supports ML-KEM")
 	} else if report.ReadinessFacts != nil {
 		for _, image := range report.ReadinessFacts.Images {
-			if !image.Container && holds(image, library.Path) {
+			if !image.Container && image.Holds(library.Path) {
 				answers = append(answers, gnuTLSInImage(report, library, image.Layers))
 			}
 		}

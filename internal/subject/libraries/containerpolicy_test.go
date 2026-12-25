@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
@@ -137,12 +136,6 @@ func TestOpenSSLConfigWithoutThePolicy(t *testing.T) {
 	part := (Finder{}).Stacks(report)[0]
 	if got := inImages(part); got != "no: the crypto policy DEFAULT allows no post-quantum TLS group | yes: supports ML-KEM" || part.PostQuantum != hostreport.ReadyYes {
 		t.Errorf("OpenSSL is %s, and in the images %s", part.PostQuantum, got)
-	}
-	// The same where the file is there and the image has OpenSSL read another.
-	report.ReadinessFacts.Images[1].Hidden = nil
-	report.ContainerCryptoPolicies[0].NotFollowedIn = []containerpaths.Image{{Name: report.ReadinessFacts.Images[1].Name, Layers: report.ReadinessFacts.Images[1].Layers}}
-	if got := inImages((Finder{}).Stacks(report)[0]); got != "no: the crypto policy DEFAULT allows no post-quantum TLS group | yes: supports ML-KEM" {
-		t.Errorf("with another file named: %s", got)
 	}
 	report.Libraries[0].Name, report.Libraries[0].LookedFor = "GnuTLS", []string{catalogue.MLKEM}
 	if part := (Finder{}).Stacks(report)[0]; part.PostQuantum != hostreport.ReadyNo || len(part.InImages) != 0 {

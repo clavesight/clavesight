@@ -115,6 +115,7 @@ is kept once, by its machine ID and site, so a new scan replaces the old one.
 | --- | --- |
 | Library | `library`, with its package URL (`purl`, a standard package name), so one package on many machines is one component |
 | Crypto policy (Linux's system-wide setting) | TLS and SSH protocol components |
+| Crypto policy of a container image or container | TLS protocol components for what OpenSSL may use there, shared by images with the same policy; a machine property for each image |
 | Java installation | `framework`, with its settings and checks as properties |
 | Go program | `application` |
 | Library inside a Java archive | `library`, with its Maven package URL when known |
@@ -158,7 +159,8 @@ libssh the algorithms are `mlkem768x25519-sha256` and
 
 `provides` says what the software *can* do. To see whether a setting stops it,
 read the machine's `clavesight:fips-mode` and `clavesight:crypto-policy`
-properties.
+properties. For software in an image or a container, read
+`clavesight:container-crypto-policy`.
 
 ## Certificates and keys
 
