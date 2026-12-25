@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -365,8 +366,16 @@ func readBinary(path string) ([]byte, error) {
 	return data, nil
 }
 
+// companions begin the names of files that come with GnuTLS and are not GnuTLS itself:
+// they use it, and have no version of their own. The pattern for the copies that Python
+// packages ship ("libgnutls-1a2b.so.30") would match them.
+var companions = []string{"libgnutls-dane", "libgnutls-openssl"}
+
 // matchesAny says whether a file name matches one of the patterns.
 func matchesAny(name string, patterns []string) bool {
+	if slices.ContainsFunc(companions, func(start string) bool { return strings.HasPrefix(name, start) }) {
+		return false
+	}
 	for _, pattern := range patterns {
 		if matched, _ := filepath.Match(pattern, name); matched {
 			return true

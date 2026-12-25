@@ -59,6 +59,7 @@ func TestLibraryFileNames(t *testing.T) {
 		"libwolfssl.so.42": "wolfSSL", "libtfpsacrypto.so.1.1.2": "Mbed TLS", "libbotan-3.so.12": "Botan", "liboqs.so.9": "liboqs",
 		"libssl.so.3": "", "libssh2.so.1": "", "libgcrypt.so.20.hmac.txt": "Libgcrypt", // matched, and then left out as no program file
 		"libnssutil3.so": "", "libcrypto.a": "", "libcryptopp.so.8": "", "libcrypto.pc": "",
+		"libgnutls-dane.so.0.4.1": "", "libgnutls-openssl.so.27.0.2": "", "libgnutls-dane-0.dll": "",
 	} {
 		if got := MatchesName(file); got != (want != "") {
 			t.Errorf("%s: matched %v", file, got)
