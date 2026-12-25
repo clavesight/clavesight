@@ -1,28 +1,62 @@
 package servicesettings
 
-// Exim built with OpenSSL. Its one curve setting looks each name up as an
+// Exim. Built with OpenSSL, its one curve setting looks each name up as an
 // elliptic curve, so it can only take ML-KEM away: an ML-KEM name in it stops
-// every TLS connection (tried with 4.100).
+// every TLS connection (tried with 4.100). It is for the mail Exim takes: for the mail
+// it sends, OpenSSL's own groups are used.
+//
+// Built with GnuTLS, tls_require_ciphers decides the versions and groups as well. "transport"
+// comes before the name of one for the mail that Exim sends.
 
 import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/gnutlsrules"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 var exim = service{
 	names:       []string{servicereport.Exim},
 	restriction: eximRestriction,
-	// It only switches versions off.
-	versions: func(servicereport.Setting) []string { return nil },
+	ciphers: func(s servicereport.Setting) string {
+		if eximUnjudged(s.Value) {
+			return ""
+		}
+		return listIn("tls_require_ciphers", "transport tls_require_ciphers")(s)
+	},
+	versions: func(s servicereport.Setting) []string {
+		if isEximPriority(s) {
+			return priorityVersions(s.Value)
+		}
+		return nil // openssl_options only switches versions off
+	},
+}
+
+// eximUnjudged says whether a value is a macro's name ("MAIN_CURVE"), or one that Exim works
+// out for each connection ("${if ...}").
+func eximUnjudged(value string) bool {
+	macro := strings.Contains(value, "_") && value == strings.ToUpper(value) && !strings.ContainsAny(value, ": ")
+	return macro || strings.Contains(value, "$")
+}
+
+// isEximPriority says whether a setting is a GnuTLS priority string.
+func isEximPriority(s servicereport.Setting) bool {
+	return lastWord(s.Name) == "tls_require_ciphers" && !eximUnjudged(s.Value) && gnutlsrules.IsPriority(s.Value)
 }
 
 // eximRestriction is the restriction of Exim's settings.
 func eximRestriction(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
-	// A value that is a macro's name ("MAIN_CURVE"), or that Exim works out
-	// for each connection ("${if ...}"), is not judged.
-	if strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value) || strings.Contains(s.Value, "$") {
+	if eximUnjudged(s.Value) {
+		return "", ""
+	}
+	if isEximPriority(s) {
+		switch mlKEM, tls13 := gnutlsrules.Priority(s.Value); {
+		case !tls13:
+			return noTLS13, priorityTLS13
+		case !mlKEM:
+			return noMLKEM, "add `:+GROUP-X25519-MLKEM768` at its end, if its GnuTLS is 3.8.8 or later and built with ML-KEM (another does not know the name, and TLS then fails)"
+		}
 		return "", ""
 	}
 	switch s.Name {

@@ -1,6 +1,7 @@
 package servicesettings
 
-// Envoy: the TLS parameters of its listeners (see serviceconf/envoyoptions.go).
+// Envoy: the TLS parameters of its listeners, and of its clusters, which are the servers
+// behind it (see serviceconf/envoyoptions.go).
 //
 // Envoy has its version nowhere that can be told from other text. What its own lists have
 // is told by names in the program that came or went with a change: see envoyRelease.
@@ -25,7 +26,11 @@ const (
 	envoyOldHTTP3  = "X25519 P-256 P-384"
 )
 
-// readEnvoy gives the TLS settings of Envoy's listeners, and what its own lists of
+// envoyUpstreamMaximum is the highest version Envoy offers the servers behind it when none
+// is set (tried with 1.31 to 1.40).
+const envoyUpstreamMaximum = "TLSv1_2"
+
+// readEnvoy gives the TLS settings of Envoy's listeners and clusters, and what its own lists of
 // curves do where the settings name none, or are not followed.
 func readEnvoy(root string) []servicereport.Setting {
 	found := []servicereport.Setting{}
@@ -36,8 +41,10 @@ func readEnvoy(root string) []servicereport.Setting {
 	}
 	configs := serviceconf.EnvoyConfigs(root)
 	release := envoyAge{}
-	// The program is large, and is read only if a listener depends on its release.
-	if slices.ContainsFunc(configs, func(c serviceconf.EnvoyConfig) bool { return c.TCP.DefaultCurves || c.HTTP3.Used }) {
+	// The program is large, and is read only if something depends on its release.
+	if slices.ContainsFunc(configs, func(c serviceconf.EnvoyConfig) bool {
+		return c.TCP.DefaultCurves || c.HTTP3.Used || c.Upstream.DefaultCurves
+	}) {
 		release = envoyRelease(root, programs)
 	}
 	for _, config := range configs {
@@ -70,8 +77,29 @@ func readEnvoy(root string) []servicereport.Setting {
 				switched = switched || config.HTTP3.DefaultCurves
 			}
 		}
-		if switched && config.Switch != nil {
+		upstream := func(option serviceconf.EnvoyOption, isDefault bool) {
+			option.Name = servicereport.EnvoyUpstream + option.Name
+			add(option, isDefault)
+			found[len(found)-1].LocalOnly = config.UpstreamLocal
+		}
+		for _, option := range config.Upstream.Options {
+			upstream(option, false)
+		}
+		if config.Upstream.DefaultMaximum {
+			upstream(serviceconf.EnvoyOption{Name: servicereport.EnvoyMaxVersion, Values: []string{envoyUpstreamMaximum}}, true)
+		}
+		upstreamSwitched := false
+		if config.Upstream.DefaultCurves {
+			if release.known && !release.hybrid {
+				upstream(serviceconf.EnvoyOption{Name: servicereport.EnvoyCurves, Values: []string{envoyOldCurves}}, true)
+			} else {
+				upstreamSwitched = true
+			}
+		}
+		if (switched || upstreamSwitched) && config.Switch != nil {
 			add(*config.Switch, false)
+			local := &found[len(found)-1].LocalOnly
+			*local = (!switched || config.LocalOnly) && (!upstreamSwitched || config.UpstreamLocal)
 		}
 	}
 	return found

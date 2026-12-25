@@ -1,6 +1,6 @@
 package servicesettings
 
-// Envoy: the TLS parameters of its listeners.
+// Envoy: the TLS parameters of its listeners and clusters.
 //
 // Tried 2026-12-24 with the official images on Docker 29:
 //
@@ -20,6 +20,11 @@ package servicesettings
 //   - 1.41 follows ecdh_curves, compliance_policies and the runtime setting, unless
 //     envoy.reloadable_features.quic_apply_tls_params is false.
 //   - A highest version of TLS 1.2 changes nothing in any, as HTTP/3 has TLS 1.3 alone.
+//
+// The servers behind it (an UpstreamTlsContext), tried 2026-12-25 with 1.31, 1.33, 1.36, 1.39
+// and 1.40: TLS 1.2 is the highest version unless one is set, so there is no ML-KEM in any
+// release without tls_maximum_protocol_version TLSv1_3. The curves, the policies and
+// the runtime setting then do what they do for a listener.
 
 import (
 	"slices"
@@ -34,12 +39,12 @@ var envoyVersions = map[string]string{"TLSv1_0": "TLSv1.0", "TLSv1_1": "TLSv1.1"
 
 var envoy = service{
 	names:      []string{servicereport.Envoy},
-	ciphers:    listIn("cipher_suites"),
+	ciphers:    listIn("cipher_suites", servicereport.EnvoyUpstream+"cipher_suites"),
 	builtIn:    servicereport.EnvoyHTTP3Groups,
 	builtInFor: "HTTP/3",
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		const name = "add `X25519MLKEM768` to it if Envoy is 1.33 or later (an older one does not start with that name)"
-		switch s.Name {
+		switch strings.TrimPrefix(s.Name, servicereport.EnvoyUpstream) {
 		case servicereport.EnvoyCurves:
 			if s.Default {
 				return noMLKEM, "upgrade to Envoy 1.40 or later, or set `ecdh_curves: [X25519MLKEM768, X25519, P-256]` in `tls_params` if Envoy is 1.33 or later (an older one does not start with that name)"
@@ -51,6 +56,9 @@ var envoy = service{
 			return noMLKEM + ", and no setting changes it", "upgrade to Envoy 1.39 or later"
 		case servicereport.EnvoyMaxVersion:
 			if slices.Contains([]string{"TLSv1.0", "TLSv1.1", "TLSv1.2"}, envoyVersions[s.Value]) {
+				if strings.HasPrefix(s.Name, servicereport.EnvoyUpstream) {
+					return noTLS13, "set `tls_maximum_protocol_version: TLSv1_3` in the `tls_params` of the cluster's `UpstreamTlsContext`"
+				}
 				return noTLS13, "remove the setting"
 			}
 		case servicereport.EnvoyCompliance:
@@ -65,7 +73,7 @@ var envoy = service{
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == servicereport.EnvoyMinVersion {
+		if strings.TrimPrefix(s.Name, servicereport.EnvoyUpstream) == servicereport.EnvoyMinVersion {
 			return []string{envoyVersions[s.Value]}
 		}
 		return nil

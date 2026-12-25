@@ -26,6 +26,8 @@ func FuzzRead(f *testing.F) {
 	f.Add("net: {tls: {mode: x, disabledProtocols: [TLS1_3, ]}, bindIp: }\nlisteners.ssl. = :\nssl_options.versions.1 =\nssl_options.supported_groups. = x\n")
 	f.Add("ssl = { curveslist = { \"\", x }, protocol = \"\" }\nserver role = dc\ntls priority = :+:-\nSSLOptions Max\nListen :\n")
 	f.Add("smtp inet n - n - - smtpd -o { a = b\n  -o smtpd_tls_wrappermode=yes -o tls_eecdh_auto_curves= -o\n[::1]:1 inet n - n - - smtpd }{ -oa=\n")
+	f.Add("openssl_options = x\nbegin\nbegin routers\nr:\n transport =\n route_list = * ; $x\nbegin transports\n driver = smtp\n:\ns:\n driver = smtp\n tls_require_ciphers = :+\n")
+	f.Add("clusters:\n- type: EDS\n  a: {\"@type\": .UpstreamTlsContext, common_tls_context: {tls_params: {tls_maximum_protocol_version: }}}\n  b: {\"@type\": x}\n")
 	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
 		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/postfix/master.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
 		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf",

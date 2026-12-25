@@ -48,6 +48,8 @@ const (
 	EnvoyMaxVersion = "tls_maximum_protocol_version"
 	// EnvoyCompliance is a list of named sets of rules.
 	EnvoyCompliance = "compliance_policies"
+	// EnvoyUpstream starts the names of the same parameters for the servers behind Envoy.
+	EnvoyUpstream = "UpstreamTlsContext "
 	// EnvoySwitch is a runtime setting: false takes ML-KEM out of the default curves
 	// of Envoy 1.40 and later.
 	EnvoySwitch = "envoy.reloadable_features.pqc_default_ecdh_curves"
