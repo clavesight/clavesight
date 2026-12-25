@@ -147,3 +147,18 @@ func TestAuthorizedKeysFileInQuotes(t *testing.T) {
 func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
 }
+
+// An account whose home is a file, such as Alpine's /dev/null, has no keys: nothing was
+// left unread.
+func TestHomeThatIsAFile(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"etc/passwd": "cron:x:16:16::/etc/passwd:/sbin/nologin\n", "etc/ssh/sshd_config": ""} {
+		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := openssh.ReadAuthorizedKeys(root, "", "", true); got.NotRead != 0 || got.Keys != 0 {
+		t.Errorf("%+v", got)
+	}
+}

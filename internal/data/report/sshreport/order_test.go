@@ -33,10 +33,12 @@ func TestBestFirstHasEachNameOnce(t *testing.T) {
 }
 
 // TestMLDSAKeyType: the post-quantum host key type has its certificate name
-// (without "-v01@openssh.com") and its answer is the ML-DSA half's.
+// (without "-v01@openssh.com") and its answer is the ML-DSA half's. Go's own types have a
+// third form.
 func TestMLDSAKeyType(t *testing.T) {
-	for _, name := range []string{"ssh-mldsa44-ed25519", "ssh-mldsa44-ed25519-cert"} {
-		if got := HostKeyAlgorithmPrimitives(name); len(got) != 1 || got[0] != "ML-DSA-44" {
+	for name, want := range map[string]string{"ssh-mldsa44-ed25519": "ML-DSA-44", "ssh-mldsa44-ed25519-cert": "ML-DSA-44",
+		"ssh-mldsa-44": "ML-DSA-44", "ssh-mldsa-65": "ML-DSA-65", "ssh-mldsa-87-cert-v01@golang.org": "ML-DSA-87"} {
+		if got := HostKeyAlgorithmPrimitives(name); len(got) != 1 || got[0] != want {
 			t.Errorf("primitives of %q = %v", name, got)
 		}
 		if !slices.Contains(AllAlgorithmNames(), name) {

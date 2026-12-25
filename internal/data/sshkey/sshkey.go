@@ -6,6 +6,7 @@ package sshkey
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"math"
 	"time"
@@ -41,12 +42,12 @@ func ParseBlob(blob []byte) (report sshreport.HostKeyReport, ok bool) {
 
 // Describe fills in a report for one host key. For an OpenSSH
 // certificate it describes the key inside the certificate and adds the
-// certificate's details.
+// certificate's details. The fingerprint is always the key's own, as OpenSSH
+// shows it: a certificate and its key have the same one.
 func Describe(key ssh.PublicKey) sshreport.HostKeyReport {
 	report := sshreport.HostKeyReport{
-		KeyType:           key.Type(),
-		SHA256Fingerprint: ssh.FingerprintSHA256(key),
-		UsedFor:           []string{},
+		KeyType: key.Type(),
+		UsedFor: []string{},
 	}
 
 	inner := key
@@ -54,6 +55,7 @@ func Describe(key ssh.PublicKey) sshreport.HostKeyReport {
 		inner = certificate.Key
 		report.Certificate = describeCertificate(certificate)
 	}
+	report.SHA256Fingerprint = ssh.FingerprintSHA256(inner)
 	report.Algorithm, report.Bits, report.Curve = describePublicKey(inner)
 	return report
 }
@@ -106,6 +108,8 @@ func describePublicKey(key ssh.PublicKey) (algorithm string, bits scalar.Bits, c
 		return "ECDSA", scalar.Bits(params.BitSize), params.Name
 	case ed25519.PublicKey:
 		return "Ed25519", 256, ""
+	case *mldsa.PublicKey: // Go's ssh package has them; OpenSSH pairs ML-DSA with Ed25519
+		return k.Parameters().String(), 0, ""
 	}
 	// Anything else (for example DSA): report the SSH type name.
 	return key.Type(), 0, ""

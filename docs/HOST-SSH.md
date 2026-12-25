@@ -159,7 +159,7 @@ configuration file.
 A key that `HostKeyAlgorithms` cannot use is marked "not offered".
 
 OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in host
-keys, `authorized_keys` and the three settings above. It pairs
+keys, certificates, `authorized_keys` and the settings above. It pairs
 ML-DSA-44 with Ed25519, and the ML-DSA half decides the answer, so the policy
 calls it compliant, with a note that ML-DSA-44 is the smallest of the three
 ML-DSA sizes. Authority

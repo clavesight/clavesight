@@ -89,7 +89,7 @@ func TestDescribeCertificate(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := Describe(certificate)
-		if got.KeyType != ssh.CertAlgoED25519v01 || got.Algorithm != "Ed25519" || got.Bits != 256 {
+		if got.KeyType != ssh.CertAlgoED25519v01 || got.Algorithm != "Ed25519" || got.Bits != 256 || got.SHA256Fingerprint != ssh.FingerprintSHA256(host.PublicKey()) {
 			t.Errorf("%s: the key is described as %+v", c.name, got)
 		}
 		want := &sshreport.CertificateReport{KeyID: "web", Serial: 7, ValidPrincipals: c.wantPrincipals, ValidAfter: c.wantFrom, ValidBefore: c.wantTo,

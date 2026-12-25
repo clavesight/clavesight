@@ -257,7 +257,7 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 	for _, key := range ssh.HostKeys {
 		k := subject.Key{
 			Ref:       "key:" + key.SHA256Fingerprint,
-			Name:      "SSH host key (" + key.KeyType + ")",
+			Name:      "SSH host key (" + strings.TrimSuffix(strings.TrimSuffix(key.KeyType, "-cert"), "-cert-v01@openssh.com") + ")",
 			ID:        key.SHA256Fingerprint,
 			Algorithm: key.Algorithm,
 			Bits:      int(key.Bits),

@@ -2,6 +2,8 @@ package sshkey
 
 import (
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -19,6 +21,35 @@ func TestParseFileDescribesTheMLDSAKey(t *testing.T) {
 	}
 	if report.KeyType != MLDSA44Ed25519 || report.Algorithm != CompositeName || report.SHA256Fingerprint != testFingerprint {
 		t.Errorf("described as %+v", report)
+	}
+}
+
+// TestMLDSACertificates reads certificates that OpenSSH 10.6p2 made, with
+// post-quantum keys, post-quantum authorities and both (testdata). The fingerprints are
+// those that "ssh-keygen -L" printed.
+func TestMLDSACertificates(t *testing.T) {
+	const host, authority = "SHA256:bk3IBycFfzGsaJQsg4uwtHkFoBGxxW/TdS9HPqp04NA", "SHA256:mSH/AA84cW3hb0a8bzIQMetdJiphkfaWjmAlABRJwx8"
+	const ecdsaHost = "SHA256:vX8BTlAKQNWxUwHt/a80b0yZ1/Uq0JGcOb+HN/FBFik"
+	for file, want := range map[string]struct{ keyType, algorithm, fingerprint, id, signedBy, authority string }{
+		"mldsa-host.pub":               {MLDSA44Ed25519, CompositeName, host, "", "", ""},
+		"mldsa-host-cert.pub":          {MLDSA44Ed25519 + "-cert", CompositeName, host, "web", CompositeName, authority},
+		"mldsa-host-ecdsa-ca-cert.pub": {MLDSA44Ed25519 + "-cert", CompositeName, host, "mixed", "ECDSA", ""},
+		"ecdsa-host-mldsa-ca-cert.pub": {"ecdsa-sha2-nistp256-cert-v01@openssh.com", "ECDSA", ecdsaHost, "pqca", CompositeName, authority},
+	} {
+		data, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := ParseFile(data)
+		if !ok || got.KeyType != want.keyType || got.Algorithm != want.algorithm || got.SHA256Fingerprint != want.fingerprint {
+			t.Errorf("%s: %+v (%v)", file, got, ok)
+		}
+		switch c := got.Certificate; {
+		case (c == nil) != (want.id == ""):
+			t.Errorf("%s: certificate %+v", file, c)
+		case c != nil && (c.KeyID != want.id || c.SigningKeyAlgorithm != want.signedBy || want.authority != "" && c.SigningKeySHA256 != want.authority):
+			t.Errorf("%s: certificate %+v", file, c)
+		}
 	}
 }
 
