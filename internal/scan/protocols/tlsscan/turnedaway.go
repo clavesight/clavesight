@@ -36,6 +36,10 @@ var errTurnedAway = errors.New("the server began to hang up on every connection,
 var errCutOff = errors.New("no more connections to the server could be made, though earlier ones could. " +
 	"It, or a firewall in front of it, may be blocking this address for connecting too often: scan it again in a few minutes")
 
+// errGoneSilent is errCutOff over UDP, where there is no connection to be refused.
+var errGoneSilent = errors.New("the server stopped answering, even what it had answered before. " +
+	"It, or a firewall in front of it, may be ignoring this address for asking too often: scan it again in a few minutes")
+
 // errUnreachable means that no connection got any answer, from the first one on.
 var errUnreachable = errors.New("no connection to the server could be made. It may be switched off, or a firewall may be dropping connections to this port. " +
 	"If it answered a moment ago, it may be blocking this address for connecting too often: scan it again in a few minutes")
@@ -117,6 +121,24 @@ func (s *Scanner) redial(dial func() (net.Conn, error), err error) (net.Conn, er
 	s.blocked = errCutOff
 	s.addProblem("SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: " + errCutOff.Error() + " (" + err.Error() + ")")
 	return nil, errCutOff
+}
+
+// goneSilent finds out, over UDP, whether an offer that got no answer was refused in
+// that way or the server has stopped answering at all. It makes an offer that the server
+// has answered before, twice, as a packet can be lost. If neither is answered the
+// scan stops: what follows would otherwise be read as refusals.
+func (s *Scanner) goneSilent() bool {
+	if s.answeredOffer == nil || s.blocked != nil {
+		return false
+	}
+	for range 2 {
+		if _, err := s.probeOnce(*s.answeredOffer); !isSilence(err) {
+			return false
+		}
+	}
+	s.blocked = errGoneSilent
+	s.addProblem("SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: " + errGoneSilent.Error())
+	return true
 }
 
 // versionsAfterRest tries the versions again, after a rest, for a server that

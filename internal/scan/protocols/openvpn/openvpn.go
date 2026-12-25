@@ -159,7 +159,7 @@ func Connect(conn net.Conn, stream bool, timeout time.Duration, protect *Protect
 	for {
 		p, err := c.receive()
 		if err != nil {
-			return nil, fmt.Errorf("%w (%v)", ErrNoReply, err)
+			return nil, fmt.Errorf("%w (%w)", ErrNoReply, err) // so that a timeout can be told from a refusal
 		}
 		if p.opcode != opHardResetServer {
 			continue

@@ -9,10 +9,13 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 )
 
 // standIn is a small DTLS 1.2 server for the tests. It has no state: it asks
@@ -28,6 +31,9 @@ type standIn struct {
 	psk         bool   // a pre-shared-key server: TLS_PSK_WITH_AES_128_CCM_8, no certificate
 	ignoreFirst bool   // ignore every packet of the first client to talk to us (a lost-reply test)
 	ignore      string // who that is
+	limit       int    // answer only this many ClientHellos, then nothing at all (0: no limit)
+	answers     int    // how many have been answered
+	refuse      bool   // refuse an offer by saying nothing, not with an alert
 	ecdhe       bool   // with psk: TLS_ECDHE_PSK_WITH_AES_128_CBC_SHA256 instead, with a P-256 key exchange
 }
 
@@ -40,6 +46,13 @@ func startStandIn(t *testing.T) string { return startServer(t, false) }
 // ignoreFirstClient makes the stand-in servers started next ignore the first
 // client that talks to them (set by the one test that needs it).
 var ignoreFirstClient bool
+
+// answerLimit and refuseSilently are the limit and refuse of the stand-in servers
+// started next.
+var (
+	answerLimit    int
+	refuseSilently bool
+)
 
 func startServer(t *testing.T, psk bool) string { return startPSKServer(t, psk, false) }
 
@@ -57,7 +70,8 @@ func startPSKServer(t *testing.T, psk, ecdhe bool) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { socket.Close() })
-	server := &standIn{socket: socket, cert: der, pieces: map[string][]byte{}, started: map[string]bool{}, psk: psk, ecdhe: ecdhe, ignoreFirst: ignoreFirstClient}
+	server := &standIn{socket: socket, cert: der, pieces: map[string][]byte{}, started: map[string]bool{}, psk: psk, ecdhe: ecdhe, ignoreFirst: ignoreFirstClient,
+		limit: answerLimit, refuse: refuseSilently}
 	go server.serve()
 	return socket.LocalAddr().String()
 }
@@ -99,6 +113,9 @@ func (s *standIn) serve() {
 
 // answer replies to one whole ClientHello body.
 func (s *standIn) answer(to *net.UDPAddr, seq uint16, hello []byte) {
+	if s.answers++; s.limit > 0 && s.answers > s.limit {
+		return
+	}
 	sessionEnd := 35 + int(hello[34])
 	cookieLength := int(hello[sessionEnd])
 	given := string(hello[sessionEnd+1 : sessionEnd+1+cookieLength])
@@ -124,6 +141,9 @@ func (s *standIn) answer(to *net.UDPAddr, seq uint16, hello []byte) {
 		}
 	}
 	if !offered || hello[0] != 0xFE || hello[1] != 0xFD {
+		if s.refuse {
+			return
+		}
 		s.socket.WriteToUDP([]byte{recordAlert, 0xFE, 0xFD, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 40}, to)
 		return
 	}
@@ -459,6 +479,31 @@ func TestSilenceIsAskedAgain(t *testing.T) {
 	report := (&Scanner{Address: address, Host: "127.0.0.1", Timeout: 5 * time.Second}).Scan()
 	if len(report.CipherSuites) != 1 || len(report.CipherSuites[0].Suites) != 1 {
 		t.Errorf("cipher suites: %+v problems: %v", report.CipherSuites, report.Problems)
+	}
+}
+
+// A server that goes silent partway is not one that refuses everything asked after
+// that: the scan stops and says so. One that refuses by silence is scanned in full.
+func TestCutOff(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		limit    int // two ClientHellos make one answered offer: without the cookie, then with it
+		silently bool
+	}{{"after one answer", 2, false}, {"after two", 4, false}, {"halfway through an offer", 7, false}, {"never, but refuses silently", 0, true}} {
+		answerLimit, refuseSilently = c.limit, c.silently
+		address := startStandIn(t)
+		answerLimit, refuseSilently = 0, false
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel() // nearly all of it is waiting
+			report := (&Scanner{Address: address, Host: "127.0.0.1", Timeout: 5 * time.Second}).Scan()
+			stopped := slices.Contains(report.Incomplete, coverage.Blocked)
+			if said := strings.Contains(strings.Join(report.Problems, " "), "SCAN STOPPED EARLY"); stopped != (c.limit > 0) || said != stopped {
+				t.Errorf("incomplete %v, problems %v", report.Incomplete, report.Problems)
+			}
+			if c.limit == 0 && (len(report.CipherSuites) != 1 || len(report.KeyExchange.LegacyECDHECurves) != 1) {
+				t.Errorf("suites %+v, curves %+v", report.CipherSuites, report.KeyExchange.LegacyECDHECurves)
+			}
+		})
 	}
 }
 

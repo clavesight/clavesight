@@ -126,6 +126,26 @@ func startServer(t *testing.T, network string, protect *Protection) string {
 	return socket.LocalAddr().String()
 }
 
+// The TLS scan tells a server that has gone silent from one that refuses, so an
+// opening packet nobody answers has to be recognisable as a timeout.
+func TestSilenceIsATimeout(t *testing.T) {
+	silent, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	conn, err := net.Dial("udp", silent.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	_, err = Connect(conn, false, 50*time.Millisecond, nil)
+	var timeout net.Error
+	if !errors.Is(err, ErrNoReply) || !errors.As(err, &timeout) || !timeout.Timeout() {
+		t.Errorf("%v", err)
+	}
+}
+
 // TestServerFound: over UDP or TCP, and however the server uses its key, the
 // scan finds out how and then gives an ordinary TLS report.
 func TestServerFound(t *testing.T) {
