@@ -367,7 +367,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			", so more may be accepted than is listed (unless this server refuses an offer by saying nothing)")
 		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 	}
-	// DTLS 1.3 certificates are encrypted.
+	// DTLS 1.3 certificates are encrypted, and could not be read.
 	if s.Datagram && len(report.Certificates) == 0 && supported[tlsreport.VersionTLS13] {
 		s.incomplete = coverage.Add(s.incomplete, coverage.CertificateNotRead)
 	}
@@ -445,11 +445,7 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 	var err error
 	if s.Datagram {
 		// Certificates of DTLS 1.2 and older came with the cipher suite
-		// scan. DTLS 1.3's are encrypted, so they are not read.
-		if supported[tlsreport.VersionTLS13] {
-			report.Notes = append(report.Notes, "DTLS 1.3 certificates are encrypted and were not read; "+
-				"the certificate shown, if any, came from DTLS 1.2 or older.")
-		}
+		// scan. DTLS 1.3's are encrypted, and only our own handshake reads them.
 		err = errSkipped
 	} else {
 		standard, err = s.standardTLSTwice()
@@ -460,7 +456,14 @@ func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certi
 	} else if supported[tlsreport.VersionTLS13] && s.blocked == nil {
 		// Go's TLS client cannot get the certificate of a server that
 		// signs only with ML-DSA (see tls13fetch.go): try our own.
-		if own, ownErr := s.fetchCertificatesWithOwnTLS13(report.KeyExchange.TLS13Groups); ownErr == nil {
+		own, ownErr := s.fetchCertificatesWithOwnTLS13(report.KeyExchange.TLS13Groups)
+		switch {
+		case ownErr == nil && s.Datagram:
+			certificates.add(own, "DTLS 1.3 handshake read by Clavesight")
+		case s.Datagram:
+			report.Notes = append(report.Notes, "DTLS 1.3 certificates are encrypted and were not read; "+
+				"the certificate shown, if any, came from DTLS 1.2 or older.")
+		case ownErr == nil:
 			certificates.add(own, "TLS 1.3 handshake read by Clavesight")
 			report.Notes = append(report.Notes, "The certificate was read with Clavesight's own TLS 1.3 handshake, because "+
 				"Go's TLS client could not complete one with this server (its certificate chain may be signed with ML-DSA or Ed448, "+

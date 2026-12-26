@@ -47,7 +47,11 @@ func TestVersionsTranslated(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || binary.BigEndian.Uint16(before) != test.want || !bytes.Equal(before[34:], []byte{2, 0xAA, 0xBB}) {
+		session := []byte{2, 0xAA, 0xBB}
+		if name == "TLS 1.3" {
+			session = []byte{0} // DTLS 1.3 sends none
+		}
+		if err != nil || binary.BigEndian.Uint16(before) != test.want || !bytes.Equal(before[34:], session) {
 			t.Errorf("%s: %x, %v", name, before, err)
 		}
 		if has := bytes.Contains(after, []byte{0xFE, 0xFC}); has != (name == "TLS 1.3") {

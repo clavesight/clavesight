@@ -73,7 +73,11 @@ func (s *Scanner) fetchCertificatesWithOwnTLS13(accepted []tlsreport.GroupReport
 		return nil, err
 	}
 	defer conn.Close()
-	return readCertificatesTLS13(conn, s.ServerName, s.alpn, groupsForFetch(accepted), []uint16{suiteAES128GCM, suiteAES256GCM, suiteChaCha})
+	groups := groupsForFetch(accepted)
+	if s.Datagram {
+		groups = smallGroup(accepted, groups)
+	}
+	return readCertificatesTLS13(conn, s.ServerName, s.alpn, groups, []uint16{suiteAES128GCM, suiteAES256GCM, suiteChaCha})
 }
 
 // groupsForFetch chooses the groups to send keys for: X25519, by itself and with
@@ -100,6 +104,18 @@ func groupsForFetch(accepted []tlsreport.GroupReport) []uint16 {
 		return usual
 	}
 	return usable[:1]
+}
+
+// smallGroup chooses one ordinary group that the server accepts, if there is one, so that the
+// ClientHello fits in one UDP packet: a DTLS server may not put together one that comes in
+// several. The group has no effect on the certificate.
+func smallGroup(accepted []tlsreport.GroupReport, otherwise []uint16) []uint16 {
+	for _, group := range []uint16{tlsreport.GroupX25519, tlsreport.GroupSecp256r1, tlsreport.GroupSecp384r1} {
+		if slices.ContainsFunc(accepted, func(r tlsreport.GroupReport) bool { return r.ID == tlsreport.HexID(group) }) {
+			return []uint16{group}
+		}
+	}
+	return otherwise
 }
 
 // readCertificatesTLS13 does the handshake on a connection. alpn names the
@@ -167,63 +183,32 @@ func readCertificatesTLS13(conn net.Conn, serverName string, alpn []string, grou
 		return nil, err
 	}
 
-	// The server's handshake traffic key (RFC 8446 section 7.1).
-	newHash, keyLength := sha256.New, 16
-	switch suite {
-	case suiteAES256GCM:
-		newHash, keyLength = sha512.New384, 32
-	case suiteChaCha:
-		keyLength = 32
-	case suiteAES128GCM:
-	default:
-		return nil, fmt.Errorf("the server chose cipher suite 0x%04X, which was not offered", suite)
-	}
-	aead, iv, err := serverHandshakeCipher(newHash, keyLength, suite, secret, transcript)
-	if err != nil {
-		return nil, err
+	// Over UDP the connection does the rest itself, as DTLS encrypts in its own way.
+	var next func() (kind byte, content []byte, err error)
+	if own, is := conn.(ownDecryption); is {
+		if err := own.Decrypt(suite, secret); err != nil {
+			return nil, err
+		}
+		next = func() (byte, []byte, error) { return readRecord(conn) }
+	} else {
+		keys, err := serverHandshakeKeys(suite, secret, "tls13 ", func(newHash func() hash.Hash) []byte {
+			hasher := newHash()
+			hasher.Write(transcript)
+			return hasher.Sum(nil)
+		})
+		if err != nil {
+			return nil, err
+		}
+		next = (&encryptedRecords{conn: conn, keys: keys}).next
 	}
 
 	// Read the encrypted records until the Certificate message is in them.
 	var pending []byte // handshake bytes not yet made into whole messages
-	for sequence := uint64(0); sequence < maxRecordsRead; {
-		header := make([]byte, 5)
-		recordType, body, err := readRecordKeepingHeader(conn, header)
+	for range maxRecordsRead {
+		innerType, content, err := next()
 		if err != nil {
 			return nil, err
 		}
-		switch recordType {
-		case recordChangeCipherSpec:
-			continue // a compatibility record, not encrypted and not counted
-		case recordAlert:
-			return nil, fmt.Errorf("the server sent an alert: %s", alertText(body))
-		case recordApplicationData:
-		default:
-			return nil, fmt.Errorf("unexpected TLS record type %d", recordType)
-		}
-		if len(body) > maxEncryptedRecord {
-			return nil, errors.New("an encrypted record is longer than TLS allows")
-		}
-
-		// The nonce is the IV with the record number mixed into its end; the
-		// record header is the "additional data".
-		nonce := append([]byte{}, iv...)
-		for i := 0; i < 8; i++ {
-			nonce[len(nonce)-1-i] ^= byte(sequence >> (8 * i))
-		}
-		sequence++
-		plain, err := aead.Open(nil, nonce, body, header)
-		if err != nil {
-			return nil, errors.New("could not decrypt the server's handshake: the keys do not match")
-		}
-		// The real type is the last non-zero byte of the plaintext.
-		end := len(plain)
-		for end > 0 && plain[end-1] == 0 {
-			end--
-		}
-		if end == 0 {
-			continue
-		}
-		innerType, content := plain[end-1], plain[:end-1]
 		if innerType == recordAlert {
 			return nil, fmt.Errorf("the server sent an alert: %s", alertText(content))
 		}
@@ -250,6 +235,52 @@ func readCertificatesTLS13(conn net.Conn, serverName string, alpn []string, grou
 		}
 	}
 	return nil, errors.New("the server's Certificate message did not arrive")
+}
+
+// ownDecryption is a connection that decrypts what the server sends by itself, once it is
+// told the cipher suite and the shared secret. It then gives the handshake messages in
+// records that are not encrypted. DTLS 1.3's is one (package dtls).
+type ownDecryption interface {
+	Decrypt(suite uint16, secret []byte) error
+}
+
+// encryptedRecords reads the records that a TLS 1.3 server encrypts with its handshake key.
+type encryptedRecords struct {
+	conn     net.Conn
+	keys     *HandshakeKeys
+	sequence uint64 // the number of the next record
+}
+
+// next gives the content of the next record and its real type. Empty ones are passed over.
+func (r *encryptedRecords) next() (byte, []byte, error) {
+	for r.sequence < maxRecordsRead {
+		header := make([]byte, 5)
+		recordType, body, err := readRecordKeepingHeader(r.conn, header)
+		if err != nil {
+			return 0, nil, err
+		}
+		switch recordType {
+		case recordChangeCipherSpec:
+			continue // a compatibility record, not encrypted and not counted
+		case recordAlert:
+			return recordAlert, body, nil
+		case recordApplicationData:
+		default:
+			return 0, nil, fmt.Errorf("unexpected TLS record type %d", recordType)
+		}
+		if len(body) > maxEncryptedRecord {
+			return 0, nil, errors.New("an encrypted record is longer than TLS allows")
+		}
+		kind, content, err := r.keys.Open(r.sequence, header, body)
+		if err != nil {
+			return 0, nil, errors.New("could not decrypt the server's handshake: the keys do not match")
+		}
+		r.sequence++
+		if len(content) > 0 {
+			return kind, content, nil
+		}
+	}
+	return 0, nil, errors.New("the server's Certificate message did not arrive")
 }
 
 // readRecordKeepingHeader is readRecord, but also hands back the record's
@@ -300,58 +331,102 @@ func parseServerHelloShare(body []byte) (suite, group uint16, share []byte, retr
 	return suite, group, share, retry, nil
 }
 
-// serverHandshakeCipher works out the server's handshake traffic key (RFC
+// HandshakeKeys are what decrypts the records of a server's handshake.
+type HandshakeKeys struct {
+	aead cipher.AEAD
+	iv   []byte
+	// Numbers is the key that DTLS 1.3 hides the records' numbers with.
+	Numbers []byte
+}
+
+// Open decrypts a record, given its number and its header, and gives its content and real
+// type: the last byte of what is encrypted that is not zero.
+func (k *HandshakeKeys) Open(number uint64, header, body []byte) (kind byte, content []byte, err error) {
+	// The nonce is the IV with the record number mixed into its end; the
+	// record header is the "additional data".
+	nonce := append([]byte{}, k.iv...)
+	for i := 0; i < 8; i++ {
+		nonce[len(nonce)-1-i] ^= byte(number >> (8 * i))
+	}
+	plain, err := k.aead.Open(nil, nonce, body, header)
+	if err != nil {
+		return 0, nil, err
+	}
+	end := len(plain)
+	for end > 0 && plain[end-1] == 0 {
+		end--
+	}
+	if end == 0 {
+		return 0, nil, nil
+	}
+	return plain[end-1], plain[:end-1], nil
+}
+
+// serverHandshakeKeys works out the server's handshake traffic keys (RFC
 // 8446 section 7.1): from the shared secret and a hash of the ClientHello and
 // ServerHello, through HKDF, to the AEAD and IV that decrypt the records.
-func serverHandshakeCipher(newHash func() hash.Hash, keyLength int, suite uint16, secret, transcript []byte) (cipher.AEAD, []byte, error) {
+// labels is what every label starts with, "tls13 " or "dtls13", and transcript
+// gives the hash of the messages, with the hash of the cipher suite.
+func serverHandshakeKeys(suite uint16, secret []byte, labels string, transcript func(newHash func() hash.Hash) []byte) (*HandshakeKeys, error) {
+	newHash, keyLength := sha256.New, 16
+	switch suite {
+	case suiteAES256GCM:
+		newHash, keyLength = sha512.New384, 32
+	case suiteChaCha:
+		keyLength = 32
+	case suiteAES128GCM:
+	default:
+		return nil, fmt.Errorf("the server chose cipher suite 0x%04X, which was not offered", suite)
+	}
 	size := newHash().Size()
 	empty := newHash().Sum(nil)
 
-	early, err := hkdf.Extract(newHash, make([]byte, size), nil)
-	if err != nil {
-		return nil, nil, err
+	// Each step's error is kept, and the steps after it do nothing.
+	var failed error
+	extract := func(secret, salt []byte) []byte {
+		if failed != nil {
+			return nil
+		}
+		var key []byte
+		key, failed = hkdf.Extract(newHash, secret, salt)
+		return key
 	}
-	derived, err := expandLabel(newHash, early, "derived", empty, size)
-	if err != nil {
-		return nil, nil, err
+	expand := func(secret []byte, label string, context []byte, length int) []byte {
+		if failed != nil {
+			return nil
+		}
+		var key []byte
+		key, failed = expandLabel(newHash, secret, labels+label, context, length)
+		return key
 	}
-	handshake, err := hkdf.Extract(newHash, secret, derived)
-	if err != nil {
-		return nil, nil, err
-	}
-	hasher := newHash()
-	hasher.Write(transcript)
-	trafficSecret, err := expandLabel(newHash, handshake, "s hs traffic", hasher.Sum(nil), size)
-	if err != nil {
-		return nil, nil, err
-	}
-	key, err := expandLabel(newHash, trafficSecret, "key", nil, keyLength)
-	if err != nil {
-		return nil, nil, err
-	}
-	iv, err := expandLabel(newHash, trafficSecret, "iv", nil, 12)
-	if err != nil {
-		return nil, nil, err
+	early := extract(make([]byte, size), nil)
+	handshake := extract(secret, expand(early, "derived", empty, size))
+	traffic := expand(handshake, "s hs traffic", transcript(newHash), size)
+	key := expand(traffic, "key", nil, keyLength)
+	keys := &HandshakeKeys{iv: expand(traffic, "iv", nil, 12), Numbers: expand(traffic, "sn", nil, keyLength)}
+	if failed != nil {
+		return nil, failed
 	}
 
 	if suite == suiteChaCha {
 		aead, err := chacha20poly1305.New(key)
-		return aead, iv, err
+		keys.aead = aead
+		return keys, err
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	aead, err := cipher.NewGCM(block)
-	return aead, iv, err
+	keys.aead, err = cipher.NewGCM(block)
+	return keys, err
 }
 
 // expandLabel is HKDF-Expand-Label (RFC 8446 section 7.1): HKDF's expand with
-// the label "tls13 <label>" and a context.
+// a label ("tls13 key") and a context.
 func expandLabel(newHash func() hash.Hash, secret []byte, label string, context []byte, length int) ([]byte, error) {
 	info := binary.BigEndian.AppendUint16(nil, uint16(length))
-	info = append(info, byte(len("tls13 "+label)))
-	info = append(info, "tls13 "+label...)
+	info = append(info, byte(len(label)))
+	info = append(info, label...)
 	info = append(info, byte(len(context)))
 	info = append(info, context...)
 	return hkdf.Expand(newHash, secret, string(info), length)
