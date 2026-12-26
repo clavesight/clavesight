@@ -26,17 +26,7 @@ var dtlsOffers = strings.NewReplacer("the TLS 1.1 ", "the DTLS 1.0 ", "the TLS 1
 // connection, found: the versions, their building blocks and the cipher
 // suite groups. TLS 1.0, which has no DTLS twin, is left out.
 func ConvertToDTLS(report *tlsreport.Report) {
-	versions := []tlsreport.VersionReport{}
-	for _, version := range report.ProtocolVersions {
-		name, found := dtlsNames[version.Version]
-		if !found {
-			continue
-		}
-		version.Version = name
-		version.Primitives = []string{strings.ReplaceAll(name, " ", "-")}
-		versions = append(versions, version)
-	}
-	report.ProtocolVersions = versions
+	report.ProtocolVersions = dtlsVersions(report.ProtocolVersions)
 	if f := report.SessionFeatures; f != nil {
 		f.TestedWith = dtlsNames[f.TestedWith]
 		f.OCSPTestedWith = dtlsNames[f.OCSPTestedWith]
@@ -47,11 +37,7 @@ func ConvertToDTLS(report *tlsreport.Report) {
 		}
 		// The 1.3 suites point to the groups and signature schemes lists
 		// ("see TLS 1.3 groups"): those are DTLS lists here.
-		for j := range report.CipherSuites[i].Suites {
-			suite := &report.CipherSuites[i].Suites[j]
-			suite.KeyExchange = strings.ReplaceAll(suite.KeyExchange, "TLS 1.3", "DTLS 1.3")
-			suite.Authentication = strings.ReplaceAll(suite.Authentication, "TLS 1.3", "DTLS 1.3")
-		}
+		nameSuitesForDTLS(report.CipherSuites[i].Suites)
 	}
 	for i, note := range report.Notes {
 		if strings.HasPrefix(note, "TLS 1.3 signature schemes") {
@@ -64,5 +50,34 @@ func ConvertToDTLS(report *tlsreport.Report) {
 		} else {
 			report.Problems[i] = dtlsOffers.Replace(problem)
 		}
+	}
+}
+
+// ConvertClientToDTLS renames what was read of a DTLS client's offer, after its ClientHello
+// was translated to a TLS one. A version with no DTLS twin is left out.
+func ConvertClientToDTLS(report *tlsreport.ClientReport) {
+	report.ProtocolVersions = dtlsVersions(report.ProtocolVersions)
+	nameSuitesForDTLS(report.CipherSuites)
+}
+
+// dtlsVersions gives the DTLS twins of TLS versions.
+func dtlsVersions(versions []tlsreport.VersionReport) []tlsreport.VersionReport {
+	twins := []tlsreport.VersionReport{}
+	for _, version := range versions {
+		if name, found := dtlsNames[version.Version]; found {
+			version.Version = name
+			version.Primitives = []string{strings.ReplaceAll(name, " ", "-")}
+			twins = append(twins, version)
+		}
+	}
+	return twins
+}
+
+// nameSuitesForDTLS changes what the 1.3 suites say of their key exchange and
+// authentication, "see TLS 1.3 groups".
+func nameSuitesForDTLS(suites []tlsreport.CipherSuiteReport) {
+	for i := range suites {
+		suites[i].KeyExchange = strings.ReplaceAll(suites[i].KeyExchange, "TLS 1.3", "DTLS 1.3")
+		suites[i].Authentication = strings.ReplaceAll(suites[i].Authentication, "TLS 1.3", "DTLS 1.3")
 	}
 }

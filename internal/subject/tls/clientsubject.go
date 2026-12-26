@@ -93,9 +93,19 @@ func usableGroups(tls *tlsreport.ClientReport) []tlsreport.GroupReport {
 // or that it lists a group which it cannot use.
 func whyNone(tls *tlsreport.ClientReport, usual string) string {
 	if len(usableGroups(tls)) < len(tls.Groups) {
-		return "lists a post-quantum group, but does not offer TLS 1.3, which it needs"
+		return "lists a post-quantum group, but does not offer " + family(tls) + " 1.3, which it needs"
 	}
 	return usual
+}
+
+// family is "DTLS" for a client that offers DTLS, or else "TLS".
+func family(tls *tlsreport.ClientReport) string {
+	for _, version := range tls.ProtocolVersions {
+		if strings.HasPrefix(version.Version, "DTLS ") {
+			return "DTLS"
+		}
+	}
+	return "TLS"
 }
 
 // Summary works out the summary lines for a TLS client.
@@ -171,7 +181,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	}
 	d.NamedTable(4, []string{"NAME", "TYPE", "ID", d.VerdictColumn()}, rows)
 	d.Subheading("Key shares sent")
-	d.Note("The client sent these TLS 1.3 public keys up front, for the groups it expects the server to choose.")
+	d.Note("The client sent these " + family(tls) + " 1.3 public keys up front, for the groups it expects the server to choose.")
 	rows = [][]string{}
 	for _, share := range tls.KeyShares {
 		rows = append(rows, []string{share.Name, share.ID, fmt.Sprintf("%d bytes", share.KeyBytes)})
@@ -237,7 +247,7 @@ func drawTranscript(d subject.Drawing, report *netreport.Client) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
-	d.Section("CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")", "")
+	d.Section("CONVERSATION BEFORE TLS ("+report.BeforeTLS()+")", "")
 	for _, said := range report.StartTLSTranscript {
 		d.Line(2, said)
 	}

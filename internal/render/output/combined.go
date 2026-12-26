@@ -124,7 +124,7 @@ func writeCombined(text *document, parts []Part) {
 	var rows [][]string
 	for _, part := range withHTTP3(parts) {
 		name, kind, sum := partSummary(text.subjects, part)
-		certificate := "Not used"
+		certificate := sum.Proof()
 		if sum.Certificate.State != "" {
 			certificate = summaryValue(sum.Certificate)
 		}

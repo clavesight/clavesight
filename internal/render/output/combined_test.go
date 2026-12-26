@@ -134,7 +134,7 @@ func TestCombinedClientsPage(t *testing.T) {
 	}
 }
 
-// A certificate line with no answer says that none is used.
+// The certificate of a server that could not be read is unknown, not unused.
 func TestCombinedWithoutCertificate(t *testing.T) {
 	server := &netreport.Server{Target: netreport.Target{Host: "h", Port: 1}}
 	row := ""
@@ -143,9 +143,8 @@ func TestCombinedWithoutCertificate(t *testing.T) {
 			row = line
 		}
 	}
-	_, _, sum := partSummary(list.All(), Part{Server: server})
-	if (sum.Certificate.State == "") != strings.Contains(row, "| Not used |") {
-		t.Errorf("the certificate is %q, and the row %q", sum.Certificate.State, row)
+	if !strings.Contains(row, "| Unknown |") {
+		t.Errorf("the row is %q", row)
 	}
 	wantNone(t, combinedMarkdown(t, Part{Server: tlsExample()}), "Not used")
 }

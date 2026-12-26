@@ -76,7 +76,7 @@ func clientProtocol(report *netreport.Client) (name, detail string) {
 	case report.StartTLS != "":
 		return strings.ToUpper(report.StartTLS) + " STARTTLS", "TLS not reached"
 	}
-	return noneIfEmpty(strings.ToUpper(report.Protocol)), ""
+	return noneIfEmpty(netreport.ProtocolLabel(report.Protocol)), ""
 }
 
 // clientProtocolText is clientProtocol as one text: "TLS (after SMTP
@@ -101,7 +101,7 @@ func writeTranscript(text *document, report *netreport.Client) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
-	section(text, "CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")")
+	section(text, "CONVERSATION BEFORE TLS ("+report.BeforeTLS()+")")
 	for _, said := range report.StartTLSTranscript {
 		line(text, 2, said)
 	}

@@ -129,6 +129,7 @@ const (
 	ProtocolTLS  = "tls"  // a TLS server (also STARTTLS, and TLS inside OpenVPN)
 	ProtocolQUIC = "quic" // TLS 1.3 inside QUIC, the transport of HTTP/3
 	ProtocolDTLS = "dtls" // TLS over UDP
+	ProtocolVNC  = "vnc"  // remote desktop, with TLS inside it
 	ProtocolSSH  = "ssh"
 	ProtocolIKE  = "ike" // the key exchange of IPsec VPNs, over UDP
 )

@@ -1,6 +1,10 @@
 package listener
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+)
 
 // TestEveryClientIsRead: a client subject that nothing reads for would never be filled
 // in, and what is read must have a subject to judge and draw it. TLS is read by the
@@ -19,6 +23,9 @@ func TestEveryClientIsRead(t *testing.T) {
 		}
 		delete(read, client.Name())
 	}
+	delete(read, netreport.ProtocolDTLS) // their reports are TLS ones
+	delete(read, netreport.ProtocolVNC)
+	delete(read, "openvpn")
 	for name := range read {
 		t.Errorf("%s clients are read, but no subject judges them", name)
 	}

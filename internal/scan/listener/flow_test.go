@@ -15,6 +15,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/vnc"
 )
 
 // TestFirstBytes: what a client is taken for, by how its first message starts.
@@ -72,10 +73,15 @@ func TestPortsOfGreetings(t *testing.T) {
 			t.Errorf("port %s: %q, %v", port, got, found)
 		}
 	}
+	for port, want := range map[string]bool{"5900": true, "5909": true, "5910": false, "8443": false} {
+		if got := slices.Contains(vnc.Listening{}.SilentPorts(), port); got != want {
+			t.Errorf("a silent client on port %s is VNC: %v", port, got)
+		}
+	}
 	if got := ClientsName("smtp", "25"); got != "smtp" {
 		t.Errorf("a TCP protocol's clients are called %q", got)
 	}
-	if all := AllProtocols(); !slices.Contains(all, "ssh") || !slices.Contains(all, "ike") || slices.Contains(all, "vnc") {
+	if all := AllProtocols(); !slices.Contains(all, "ssh") || !slices.Contains(all, "ike") || !slices.Contains(all, "vnc") || slices.Contains(all, "quic") {
 		t.Errorf("protocols %q", all)
 	}
 }
@@ -183,9 +189,13 @@ func TestSTARTTLSClients(t *testing.T) {
 // faultyTCP is a protocol over TCP whose reader always panics.
 type faultyTCP struct{ faultyUDP }
 
-func (faultyTCP) Name() string                                           { return "faulty" }
-func (faultyTCP) ClientStart() (string, string)                          { return "FAULTY", "found by its start" }
+func (faultyTCP) Name() string { return "faulty" }
+
+func (faultyTCP) StartedBy(first []byte) (string, bool) {
+	return "found by its start", strings.HasPrefix(string(first), "FAULTY")
+}
 func (faultyTCP) SilentReason() string                                   { return "" }
+func (faultyTCP) SilentPorts() []string                                  { return nil }
 func (faultyTCP) ReadClient(*netreport.Client, *bufio.Reader, io.Writer) { panic("made up") }
 
 // TestFaultOverTCP: as TestFaultDoesNotStopListening, over TCP.

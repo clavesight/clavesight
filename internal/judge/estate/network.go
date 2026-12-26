@@ -4,15 +4,13 @@ package estate
 // client that connected in listening mode.
 
 import (
-	"strings"
-
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // clientItem answers for a client, from what it offered.
 func clientItem(subjects subject.Set, client *netreport.Client) Item {
-	item := Item{Service: strings.ToUpper(client.Protocol)}
+	item := Item{Service: netreport.ProtocolLabel(client.Protocol)}
 	item.Summary = subjects.ClientSummary(client)
 	answer, why := Unknown, "nothing it offered could be read"
 	// The protocols that are subjects answer for themselves.

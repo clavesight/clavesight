@@ -78,6 +78,19 @@ func UnknownSummary(reason string) Summary {
 	return Summary{KeyExchange: Line{Unknown, reason}, Status: Line{State: Unknown}}
 }
 
+// Proof is the word for the certificate line in a list of many reports, which all have the
+// column: "Not used" for a protocol with no certificates or keys, and Unknown for a report
+// that could not be read. It is "" for a summary with no answers at all.
+func (s Summary) Proof() string {
+	switch {
+	case s.Certificate.State != "" || s.Status.State == "":
+		return s.Certificate.State
+	case s.KeyExchange.State == Unknown:
+		return Unknown
+	}
+	return "Not used"
+}
+
 // Summarise makes a summary from its first two lines. The third follows from
 // them and from whether the policy allows a classical certificate
 // (Trust.AllowsClassicalCertificates), so it is worked out here and nowhere

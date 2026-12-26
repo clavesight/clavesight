@@ -16,6 +16,7 @@ package tlsscan
 // the same tables (registry.go) to put names to the numbers.
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -171,6 +172,13 @@ func readClientHello(reader io.Reader) ([]byte, error) {
 			}
 		}
 	}
+}
+
+// HelloIsWhole says whether TLS bytes hold a whole ClientHello, or can never hold one, so
+// that there is no more to wait for. It is for protocols that carry TLS in packets.
+func HelloIsWhole(data []byte) bool {
+	_, err := readClientHello(bytes.NewReader(data))
+	return !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // parseClientHello decodes a ClientHello body into the report.

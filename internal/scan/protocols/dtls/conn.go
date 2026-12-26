@@ -147,6 +147,42 @@ type message struct {
 	count  int    // how many bytes have arrived
 }
 
+// add puts one piece of the message in its place.
+func (m *message) add(offset int, data []byte) {
+	for i, b := range data {
+		if !m.have[offset+i] {
+			m.body[offset+i], m.have[offset+i] = b, true
+			m.count++
+		}
+	}
+}
+
+// fragment is one piece of a handshake message, as a DTLS record holds it.
+type fragment struct {
+	kind   byte
+	number uint16 // the message's number
+	length int    // of the whole message
+	offset int    // where this piece goes in it
+	data   []byte
+}
+
+// readFragment reads the piece at the start of a record's payload, which is at least a
+// header long. ok is false if it is damaged.
+func readFragment(payload []byte) (piece fragment, rest []byte, ok bool) {
+	piece = fragment{
+		kind:   payload[0],
+		length: int(payload[1])<<16 | int(payload[2])<<8 | int(payload[3]),
+		number: uint16(payload[4])<<8 | uint16(payload[5]),
+		offset: int(payload[6])<<16 | int(payload[7])<<8 | int(payload[8]),
+	}
+	end := dtlsHandshakeHeader + (int(payload[9])<<16 | int(payload[10])<<8 | int(payload[11]))
+	if len(payload) < end || piece.offset+end-dtlsHandshakeHeader > piece.length {
+		return fragment{}, nil, false
+	}
+	piece.data = payload[dtlsHandshakeHeader:end]
+	return piece, payload[end:], true
+}
+
 func newConn(udp net.Conn, answered *atomic.Bool, roundTrip *atomic.Int64) *conn {
 	c := &conn{Conn: udp, pieces: map[uint16]*message{}, answered: answered, roundTrip: roundTrip}
 	// Until a round trip has been measured, wait as long as for a far
@@ -405,16 +441,12 @@ func (c *conn) handlePacket(packet []byte) error {
 // handleHandshake reads the handshake fragments in one DTLS record.
 func (c *conn) handleHandshake(payload []byte) error {
 	for len(payload) >= dtlsHandshakeHeader {
-		kind := payload[0]
-		length := int(payload[1])<<16 | int(payload[2])<<8 | int(payload[3])
-		seq := uint16(payload[4])<<8 | uint16(payload[5])
-		offset := int(payload[6])<<16 | int(payload[7])<<8 | int(payload[8])
-		size := int(payload[9])<<16 | int(payload[10])<<8 | int(payload[11])
-		if len(payload) < dtlsHandshakeHeader+size || offset+size > length || length > maxMessage {
+		piece, rest, ok := readFragment(payload)
+		if !ok || piece.length > maxMessage {
 			return nil // damaged: ignore the rest of the record
 		}
-		data := payload[dtlsHandshakeHeader : dtlsHandshakeHeader+size]
-		payload = payload[dtlsHandshakeHeader+size:]
+		payload = rest
+		kind, length, seq, offset, data := piece.kind, piece.length, piece.number, piece.offset, piece.data
 
 		if kind == handshakeHelloVerifyRequest {
 			if err := c.answerCookie(data); err != nil {
@@ -434,12 +466,7 @@ func (c *conn) handleHandshake(payload []byte) error {
 		if m.kind != kind || m.length != length {
 			continue // contradicts the first piece: ignore
 		}
-		for i, b := range data {
-			if !m.have[offset+i] {
-				m.body[offset+i], m.have[offset+i] = b, true
-				m.count++
-			}
-		}
+		m.add(offset, data)
 		c.passOn()
 	}
 	return nil

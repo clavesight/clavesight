@@ -77,14 +77,8 @@ type Report struct {
 func (item Item) KeyExchange() string { return item.Summary.KeyExchange.State }
 func (item Item) Overall() string     { return item.Summary.Status.State }
 
-// Proof is "Not used" for a protocol with no certificates or keys, and "" for
-// a container image, which has no such line.
-func (item Item) Proof() string {
-	if item.Summary.Certificate.State == "" && item.Overall() != "" {
-		return "Not used"
-	}
-	return item.Summary.Certificate.State
-}
+// Proof is "" for a container image, which has no such line.
+func (item Item) Proof() string { return item.Summary.Proof() }
 
 // KeyExchangeReason is the reason the summary gives for KeyExchange.
 func (item Item) KeyExchangeReason() string { return item.Summary.KeyExchange.Reason }
