@@ -73,6 +73,10 @@ type SSHClientConfig struct {
 	// connection, to be split by SSHWords; "" if not set, for the usual ones.
 	GlobalKnownHosts string
 
+	// SomeKnownHosts are such lists for some connections, which take the place of
+	// the files above for those.
+	SomeKnownHosts []string
+
 	// HostSettings are KexAlgorithms lines in blocks for some connections.
 	HostSettings []SSHClientHostSetting
 
@@ -186,12 +190,16 @@ func (c *SSHClientConfig) read(files sshFiles, path string, outer sshBlock, dept
 			block = outer.inside("Match " + value)
 		case "globalknownhostsfile":
 			// The first word may be "none", for no file.
-			if names := sshList(SSHWords(value)); names != "" && block.everyone && c.Unreadable == "" {
-				if block.final {
-					setFirst(&c.final.knownHosts, new(string), names, path)
-				} else {
-					setFirst(&c.GlobalKnownHosts, new(string), names, path)
-				}
+			names := sshList(SSHWords(value))
+			switch {
+			case names == "" || c.GlobalKnownHosts != "": // the first wins
+			case !block.everyone:
+				c.SomeKnownHosts = append(c.SomeKnownHosts, names)
+			case c.Unreadable != "": // a file before it may have set this first
+			case block.final:
+				setFirst(&c.final.knownHosts, new(string), names, path)
+			default:
+				c.GlobalKnownHosts = names
 			}
 		case "kexalgorithms", "ciphers", "macs":
 			if value != "" {

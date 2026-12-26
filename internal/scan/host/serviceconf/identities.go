@@ -97,7 +97,11 @@ func isPKCS12(file string) bool {
 // namedFile gives the full path in a value, "" if it is something else: a relative name, a
 // key in a smart card ("pkcs11:...") or the certificate itself.
 func namedFile(value string) string {
-	value = strings.TrimPrefix(strings.Trim(strings.TrimSpace(value), `"`), "file://")
+	value = strings.TrimSpace(value)
+	if strings.HasPrefix(value, `"`) { // a note may follow (seen with wpa_supplicant 2.10)
+		value, _, _ = strings.Cut(value[1:], `"`)
+	}
+	value = strings.TrimPrefix(value, "file://")
 	if !path.IsAbs(value) || strings.Contains(value, "%{") {
 		return ""
 	}

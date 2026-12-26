@@ -14,7 +14,7 @@ func TestLoginCertificates(t *testing.T) {
 		"/etc/NetworkManager/system-connections/a.nmconnection":           "[connection]\nid=a\n\n[802-1x]\nca-cert=/ca.pem\nclient-cert=/pki/c 1.pem\neap=tls;\nphase2-client-cert=/pki/two.pem\nprivate-key=/pki/k.pem\nprivate-key-password=secret\n",
 		"/run/NetworkManager/system-connections/b.nmconnection":           "[802-1x]\nclient-cert=file:///pki/b.p12\nprivate-key=file:///pki/b.p12\n",
 		"/run/NetworkManager/system-connections/c.nmconnection":           "[802-1x]\nclient-cert=pkcs11:token=x\nprivate-key=pkcs11:token=x\n",
-		"/etc/wpa_supplicant/w.conf":                                      "ctrl_interface=/run\nnetwork={\n ssid=\"a\"\n client_cert=\"/w/a.pem\"\n private_key=\"/w/a.key\"\n}\nnetwork={\n #client_cert=\"/w/no.pem\"\n private_key=\"/w/b.pfx\"\n}\nnetwork={\n private_key=\"/w/c.key\"\n}\n",
+		"/etc/wpa_supplicant/w.conf":                                      "ctrl_interface=/run\nnetwork={\n ssid=\"a\"\n client_cert=\"/w/a.pem\" # mine\n private_key=\"/w/a.key\"\n}\nnetwork={\n #client_cert=\"/w/no.pem\"\n private_key=\"/w/b.pfx\"\n}\nnetwork={\n private_key=\"/w/c.key\"\n}\n",
 		"/etc/krb5.conf":                                                  "[libdefaults]\n pkinit_anchors = FILE:/etc/ca.crt\n pkinit_identities = FILE:/home/%{uid}/x.pem\n[realms]\n A = {\n  pkinit_identities = FILE:/k/me.pem,/k/me.key\n }\n",
 		"/etc/NetworkManager/system-connections/old.nmconnection.rpmsave": "[802-1x]\nclient-cert=/pki/old.pem\n",
 		"/run/NetworkManager/system-connections/no-ending":                "[802-1x]\nclient-cert=/pki/old.pem\n",
