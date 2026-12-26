@@ -335,7 +335,7 @@ Clavesight reads these:
 | --- | --- |
 | Go programs | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
 | Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
-| Programs that use OpenSSL | `OPENSSL_CONF` |
+| Programs that use OpenSSL | `OPENSSL_CONF`, `OPENSSL_CONF_INCLUDE` |
 | Programs that use GnuTLS | `GNUTLS_SYSTEM_PRIORITY_FILE` |
 | NetBird | `NB_ENABLE_PQ_MLKEM` |
 | Node.js | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, also in `NODE_OPTIONS` |

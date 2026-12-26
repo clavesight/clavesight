@@ -1281,7 +1281,7 @@ option: The option, as Node.js spells it.
 on_command_line: Whether the option was given on the command line, and not in NODE_OPTIONS.
 
 == opensslreport.RunningConfig: A configuration file that running programs were told to use, by OPENSSL_CONF or an option.
-named_by: What named it, if not OPENSSL_CONF: Node.js's --openssl-config.
+named_by: What named it, if not OPENSSL_CONF: Node.js's --openssl-config, or OPENSSL_CONF_INCLUDE where that decides which files OpenSSL's usual file includes.
 starts_from: The name whose part of the file is the only one that these programs read (nodejs_conf); absent if it is the usual one.
 path: The file.
 container: The running container the programs are in, where path is the file's place; absent if they are in none.

@@ -13,12 +13,17 @@ package sysconfig
 //     order that the file system gives them, which need not be that of their names.
 //     Folders in it are passed over, and so is a folder that one of its files
 //     includes;
-//   - a file or folder that does not exist is passed over.
+//   - a file or folder that does not exist is passed over;
+//   - a name that is not a full path starts from the folder in the program's
+//     OPENSSL_CONF_INCLUDE ("/" if that is empty), if not from the file's own
+//     ".pragma includedir:", and if not from the folder the program is in. That of the
+//     file itself plays no part.
 //
 // Ubuntu's openssl.cnf ends with two such folders, and Red Hat's has one, all for an
 // administrator's own files.
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"os"
@@ -55,6 +60,13 @@ func (machineFiles) Names(folder string) ([]string, error) {
 	return file.Readdirnames(-1)
 }
 
+// IncludesFrom is what a program's start says of included files whose names are not full
+// paths. Without it such a file is not read, unless the configuration says itself where it is.
+type IncludesFrom struct {
+	Variable string // OPENSSL_CONF_INCLUDE as a full path, "" if it is not set
+	Folder   string // the folder the program is in, "" if not known. It can have changed since
+}
+
 // maxIncluded is how many files are read for one configuration, in case files
 // include each other many times over.
 const maxIncluded = 200
@@ -62,6 +74,7 @@ const maxIncluded = 200
 // openSSLReader reads one configuration.
 type openSSLReader struct {
 	files    openSSLFiles
+	from     IncludesFrom
 	config   *OpenSSLConfig
 	sections map[string]map[string]openSSLValue // by the section's name, "" for the start
 
@@ -166,21 +179,34 @@ func (r *openSSLReader) include(name string, at place) {
 	if strings.Contains(name, "/crypto-policies/") {
 		r.config.UsesCryptoPolicy, at.policy = true, true
 	}
-	absolute := func(name string) bool { return path.IsAbs(name) || filepath.IsAbs(name) }
-	if !absolute(name) && r.includeDir != "" {
-		name = path.Join(r.includeDir, name)
-	}
-	switch {
-	case name == "":
+	if name == "" {
 		return
-	case strings.Contains(name, "$"):
+	}
+	if strings.Contains(name, "$") {
 		r.unread(name, at, "its name has a variable in it that the file does not set")
 		return
-	case !absolute(name):
-		r.unread(name, at, "its name is not a full path, and depends on the folder that a program is started in")
-		return
+	}
+	absolute := func(name string) bool { return path.IsAbs(name) || filepath.IsAbs(name) }
+	if !absolute(name) {
+		r.config.RelativeIncludes = true
+		if folder := cmp.Or(r.from.Variable, r.includeDir); folder != "" {
+			name = path.Join(filepath.ToSlash(folder), name)
+		}
+	}
+	const depends = "its name is not a full path, and depends on the folder that a program is started in"
+	short := "" // the name, if it is only likely where the file is
+	if !absolute(name) {
+		if r.from.Folder == "" {
+			r.unread(name, at, depends)
+			return
+		}
+		short, name = name, path.Join(filepath.ToSlash(r.from.Folder), name)
 	}
 	info, err := regularfile.Stat(r.files.Locate(name))
+	if short != "" && errors.Is(err, fs.ErrNotExist) {
+		r.unread(short, at, depends)
+		return
+	}
 	if err != nil {
 		r.failed(name, at, err)
 		return

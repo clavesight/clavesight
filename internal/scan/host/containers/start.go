@@ -1,7 +1,7 @@
 package containers
 
 // What an image or a container has set for the programs started in it. Of the
-// environment only OPENSSL_CONF is looked at: the other variables can hold passwords, and
+// environment only OPENSSL_CONF and OPENSSL_CONF_INCLUDE are looked at: the other variables can hold passwords, and
 // are dropped as the file is read.
 
 import (
@@ -13,8 +13,12 @@ import (
 	"strings"
 )
 
-// openSSLConf is the variable that names the file OpenSSL reads in place of its own.
-const openSSLConf = "OPENSSL_CONF"
+// openSSLConf is the variable that names the file OpenSSL reads in place of its own, and
+// openSSLInclude the one with the folder where short names in that file start.
+const (
+	openSSLConf    = "OPENSSL_CONF"
+	openSSLInclude = "OPENSSL_CONF_INCLUDE"
+)
 
 // Start is what an image or a container has set.
 type Start struct {
@@ -22,6 +26,9 @@ type Start struct {
 	// empty one counts too.
 	OpenSSLConf    string
 	HasOpenSSLConf bool
+	// OpenSSLInclude and HasOpenSSLInclude are the same for OPENSSL_CONF_INCLUDE.
+	OpenSSLInclude    string
+	HasOpenSSLInclude bool
 	// Folder is where programs start, "" for "/".
 	Folder string
 
@@ -45,21 +52,38 @@ func (s Start) OpenSSLConfig(usual string) (name string, sure bool) {
 	return path.Join("/", s.Folder, s.OpenSSLConf), false
 }
 
-// environment is a list of variables in a JSON file ("NAME=value"), of which only one is kept.
-type environment struct {
-	value string
-	set   bool
+// OpenSSLIncludes gives the folders where short names in OpenSSL's configuration start: that
+// of the variable, "" if it is not set, and the one that programs start in.
+func (s Start) OpenSSLIncludes() (variable, folder string) {
+	folder = path.Join("/", s.Folder)
+	switch {
+	case !s.HasOpenSSLInclude:
+	case s.OpenSSLInclude == "":
+		variable = "/"
+	case path.IsAbs(s.OpenSSLInclude):
+		variable = path.Clean(s.OpenSSLInclude)
+	default:
+		variable = path.Join(folder, s.OpenSSLInclude)
+	}
+	return variable, folder
 }
 
-// UnmarshalJSON picks the variable out. The last one counts.
+// environment is a list of variables in a JSON file ("NAME=value"), of which only two are
+// kept, by name.
+type environment map[string]string
+
+// UnmarshalJSON picks the variables out. The last one of a name counts.
 func (e *environment) UnmarshalJSON(data []byte) error {
 	var all []string
 	if json.Unmarshal(data, &all) != nil {
 		return nil // not a list: nothing is known, and the rest of the file still counts
 	}
 	for _, one := range all {
-		if value, is := strings.CutPrefix(one, openSSLConf+"="); is {
-			e.value, e.set = value, true
+		if name, value, is := strings.Cut(one, "="); is && (name == openSSLConf || name == openSSLInclude) {
+			if *e == nil {
+				*e = environment{}
+			}
+			(*e)[name] = value
 		}
 	}
 	return nil
@@ -72,7 +96,10 @@ type startConfig struct {
 }
 
 func (c startConfig) start() Start {
-	return Start{OpenSSLConf: c.Env.value, HasOpenSSLConf: c.Env.set, Folder: c.WorkingDir, known: true}
+	start := Start{Folder: c.WorkingDir, known: true}
+	start.OpenSSLConf, start.HasOpenSSLConf = c.Env[openSSLConf]
+	start.OpenSSLInclude, start.HasOpenSSLInclude = c.Env[openSSLInclude]
+	return start
 }
 
 // podmanImageStart reads what an image of Podman's or CRI-O's has set. The image's

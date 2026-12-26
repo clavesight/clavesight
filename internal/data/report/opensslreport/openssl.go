@@ -22,7 +22,9 @@ type RunningConfig struct {
 
 	Programs []string `json:"programs"`
 
-	// NamedBy is what named it, if not OPENSSL_CONF: Node.js's "--openssl-config".
+	// NamedBy is what named it, if not OPENSSL_CONF: Node.js's "--openssl-config". It is
+	// "OPENSSL_CONF_INCLUDE" for OpenSSL's usual file, which no one named, where that variable
+	// decides which files it includes.
 	NamedBy string `json:"named_by,omitempty"`
 
 	// StartsFrom is "nodejs_conf" for programs that read only the part of the file

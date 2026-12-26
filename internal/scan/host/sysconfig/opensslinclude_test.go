@@ -65,7 +65,7 @@ func TestOpenSSLIncludes(t *testing.T) {
 		for _, read := range []func() (*OpenSSLConfig, error){
 			func() (*OpenSSLConfig, error) { return ReadOpenSSLConfig(root, "/ssl") },
 			func() (*OpenSSLConfig, error) {
-				return ReadOpenSSLConfigIn(containers.Rooted(root), "/ssl/openssl.cnf")
+				return ReadOpenSSLConfigIn(containers.Rooted(root), "/ssl/openssl.cnf", IncludesFrom{})
 			},
 		} {
 			config, err := read()
@@ -99,7 +99,7 @@ func TestOpenSSLIncludesOnThisMachine(t *testing.T) {
 	root := filepath.ToSlash(t.TempDir())
 	write(t, root, "/openssl.cnf", opensslChain+".include "+root+"/more\n")
 	write(t, root, "/more/a.cnf", "Groups = X25519\n")
-	config, err := ReadNamedOpenSSLConfig("/", root+"/openssl.cnf")
+	config, err := ReadNamedOpenSSLConfig("/", root+"/openssl.cnf", IncludesFrom{})
 	if err != nil || config == nil || len(config.Defaults) != 1 || config.Defaults[0].File != root+"/more/a.cnf" {
 		t.Errorf("%+v, %v", config, err)
 	}
@@ -126,5 +126,49 @@ func TestOpenSSLManyIncludes(t *testing.T) {
 	config, err := ReadOpenSSLConfig(root, "/ssl")
 	if err != nil || len(config.Unread) != 1 || !strings.Contains(config.Unread[0], "too many files") {
 		t.Errorf("%q, %v", config.Unread, err)
+	}
+}
+
+// Where a name that is not full starts (tried with OpenSSL 3.5, 2026-12-26: a server with
+// each, and which group it then accepted).
+func TestOpenSSLRelativeIncludes(t *testing.T) {
+	const line, pragma = ".include more.cnf\n", ".pragma includedir:/pragma\n"
+	for name, test := range map[string]struct {
+		text   string
+		from   IncludesFrom
+		want   string // the file with the setting, "" for none
+		unread bool
+	}{
+		"the program's folder":     {opensslChain + line, IncludesFrom{Folder: "/cwd"}, "/cwd/more.cnf", false},
+		"the variable":             {opensslChain + line, IncludesFrom{Variable: "/env"}, "/env/more.cnf", false},
+		"the variable before it":   {opensslChain + line, IncludesFrom{Variable: "/env", Folder: "/cwd"}, "/env/more.cnf", false},
+		"an empty variable":        {opensslChain + line, IncludesFrom{Variable: "/", Folder: "/cwd"}, "", false},
+		"the pragma":               {pragma + opensslChain + line, IncludesFrom{Folder: "/cwd"}, "/pragma/more.cnf", false},
+		"the variable, pragma too": {pragma + opensslChain + line, IncludesFrom{Variable: "/env"}, "/env/more.cnf", false},
+		"a pragma from the folder": {".pragma includedir:in\n" + opensslChain + line, IncludesFrom{Folder: "/cwd"}, "/cwd/in/more.cnf", false},
+		"a folder":                 {opensslChain + ".include in\n", IncludesFrom{Folder: "/cwd"}, "/cwd/in/more.cnf", false},
+		"a dot":                    {opensslChain + ".include ./more.cnf\n", IncludesFrom{Variable: "/env"}, "/env/more.cnf", false},
+		"in an included file":      {".include /ssl/chain.cnf\n", IncludesFrom{Variable: "/env"}, "/env/more.cnf", false},
+		"not beside the file":      {opensslChain + ".include beside.cnf\n", IncludesFrom{Folder: "/cwd"}, "", true}, // the program can have moved
+		"nothing known":            {opensslChain + line, IncludesFrom{}, "", true},
+		"no such file":             {opensslChain + line, IncludesFrom{Variable: "/none"}, "", false},
+	} {
+		root := t.TempDir()
+		write(t, root, "/ssl/openssl.cnf", test.text)
+		write(t, root, "/ssl/chain.cnf", opensslChain+line)
+		for _, file := range []string{"/ssl/beside.cnf", "/cwd/more.cnf", "/cwd/in/more.cnf", "/env/more.cnf", "/pragma/more.cnf"} {
+			write(t, root, file, "Groups = X25519\n")
+		}
+		config, err := ReadOpenSSLConfigIn(containers.Rooted(root), "/ssl/openssl.cnf", test.from)
+		if err != nil || config == nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := ""
+		for _, setting := range config.Defaults {
+			got += filepath.ToSlash(setting.File)
+		}
+		if got != test.want || (len(config.Unread) > 0) != test.unread || !config.RelativeIncludes {
+			t.Errorf("%s: %q, unread %q, relative %t", name, got, config.Unread, config.RelativeIncludes)
+		}
 	}
 }

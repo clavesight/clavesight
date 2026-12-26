@@ -315,6 +315,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"OPENSSL_CONF from OPENSSL_CONF",
 		"--openssl-config from the command line, NODE_OPTIONS", // this and the next two are Node.js's
 		"--openssl-shared-config from the command line, NODE_OPTIONS",
+		"folder with OPENSSL_CONF from OPENSSL_CONF",
+		"OPENSSL_CONF_INCLUDE from OPENSSL_CONF_INCLUDE",
 		"GNUTLS_SYSTEM_PRIORITY_FILE from GNUTLS_SYSTEM_PRIORITY_FILE",
 		"--tls-max-v1.2 from the command line, NODE_OPTIONS",
 	}

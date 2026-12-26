@@ -34,6 +34,10 @@ type OpenSSLConfig struct {
 	Includes         []string
 	UsesCryptoPolicy bool
 
+	// RelativeIncludes says that one of the names is not a full path, so that two programs
+	// can read different files by it.
+	RelativeIncludes bool
+
 	// Unread says which included files could not be read, and why, each as a
 	// sentence without its full stop. One that does not exist is not among
 	// them: OpenSSL passes over it, and so does this.
@@ -99,26 +103,27 @@ var tlsSettingNames = map[string]bool{
 // The files it includes are read too (opensslinclude.go). The crypto policy's
 // settings are left out: they are read separately (ReadCryptoPolicy).
 func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
-	return ReadNamedOpenSSLConfig(root, filepath.Join(openSSLDir, "openssl.cnf"))
+	return ReadNamedOpenSSLConfig(root, filepath.Join(openSSLDir, "openssl.cnf"), IncludesFrom{})
 }
 
 // ReadNamedOpenSSLConfig is ReadOpenSSLConfig for a file named in full, as
 // OPENSSL_CONF does. root is "/", or the folder a running container's files are
-// seen under: links are then followed as the container would.
-func ReadNamedOpenSSLConfig(root, path string) (*OpenSSLConfig, error) {
+// seen under: links are then followed as the container would. from is of the program that
+// reads the file.
+func ReadNamedOpenSSLConfig(root, path string, from IncludesFrom) (*OpenSSLConfig, error) {
 	if rootfs.OwnMachine(root) {
-		return readOpenSSLConfig(machineFiles{}, path)
+		return readOpenSSLConfig(machineFiles{}, path, from)
 	}
-	return readOpenSSLConfig(containers.Rooted(root), path)
+	return readOpenSSLConfig(containers.Rooted(root), path, from)
 }
 
 // ReadOpenSSLConfigIn is ReadNamedOpenSSLConfig for a file of a container or an
 // image. The files named in the answer are the container's.
-func ReadOpenSSLConfigIn(view *containers.View, path string) (*OpenSSLConfig, error) {
-	return readOpenSSLConfig(view, path)
+func ReadOpenSSLConfigIn(view *containers.View, path string, from IncludesFrom) (*OpenSSLConfig, error) {
+	return readOpenSSLConfig(view, path, from)
 }
 
-func readOpenSSLConfig(files openSSLFiles, path string) (*OpenSSLConfig, error) {
+func readOpenSSLConfig(files openSSLFiles, path string, from IncludesFrom) (*OpenSSLConfig, error) {
 	data, err := regularfile.Read(files.Locate(path))
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -126,7 +131,7 @@ func readOpenSSLConfig(files openSSLFiles, path string) (*OpenSSLConfig, error) 
 	if err != nil {
 		return nil, err
 	}
-	reader := &openSSLReader{files: files, sections: map[string]map[string]openSSLValue{},
+	reader := &openSSLReader{files: files, from: from, sections: map[string]map[string]openSSLValue{},
 		config: &OpenSSLConfig{Path: path, Includes: []string{}, Providers: []string{}, Settings: []OpenSSLSetting{}}}
 	reader.read(path, string(data), place{})
 

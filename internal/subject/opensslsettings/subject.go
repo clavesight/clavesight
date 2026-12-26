@@ -25,6 +25,10 @@ const Name = "openssl-settings"
 // what its value is kept under when a program's settings are read.
 const ConfigVariable = "OPENSSL_CONF"
 
+// IncludeVariable is the one that says where the files are that a configuration includes by
+// a short name. It is in RunningConfig.NamedBy for a program that reads OpenSSL's usual file.
+const IncludeVariable = "OPENSSL_CONF_INCLUDE"
+
 // Subject holds nothing.
 type Subject struct{}
 
@@ -63,9 +67,12 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if restriction, found := opensslrules.Restricts(c.DefaultSettings); found {
-			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), "named by `"+namedBy(c)+"`: "
+			file, how := fileWith(restriction.Setting, c.Path, c.IncludedSettings), howRead(c)+": "
 			if file != c.Path {
 				how = "included by `" + c.Path + "`, which `" + namedBy(c) + "` names: "
+				if c.NamedBy == IncludeVariable {
+					how = "included by `" + c.Path + "`, by way of `" + IncludeVariable + "`: "
+				}
 			}
 			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: file, Item: c.Container,
 				PostQuantum: hostreport.ReadyNo, Why: how + restriction.Why})
@@ -107,10 +114,10 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 		if restricts(c.DefaultSettings) {
 			continue
 		}
-		reason := "named by `" + namedBy(c) + "`: nothing seen that holds it back"
+		reason := howRead(c) + ": nothing seen that holds it back"
 		switch {
 		case !c.Read:
-			reason = "named by `" + namedBy(c) + "`, and could not be read"
+			reason = howRead(c) + ", and could not be read"
 		case len(c.Settings) > 0:
 			reason += " (" + strings.Join(c.Settings, "; ") + ")"
 			if c.StartsFrom != "" {
@@ -131,6 +138,14 @@ func rowName(c opensslreport.RunningConfig) string { return configOf(c.Programs,
 
 // namedBy is what told the programs to use the file.
 func namedBy(c opensslreport.RunningConfig) string { return cmp.Or(c.NamedBy, ConfigVariable) }
+
+// howRead starts the reason of a row.
+func howRead(c opensslreport.RunningConfig) string {
+	if c.NamedBy == IncludeVariable {
+		return "read with the files that `" + IncludeVariable + "` leads to"
+	}
+	return "named by `" + namedBy(c) + "`"
+}
 
 // configOf is rowName for these programs in a container, "" for none.
 func configOf(names []string, container string) string {
