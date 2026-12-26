@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// Manager is a package manager clavesight can ask: rpm, dpkg, apk or
-// FreeBSD's pkg so far.
+// Manager is a package manager clavesight can ask: rpm, dpkg, apk,
+// pacman or FreeBSD's pkg so far.
 // (Windows has no package manager; its installed programs are read
 // separately, see windows.go.)
 type Manager interface {
-	// Name names the package manager: "rpm", "dpkg", "apk", "pkg".
+	// Name names the package manager: "rpm", "dpkg", "apk", "pacman", "pkg".
 	Name() string
 	// Installed lists every installed package.
 	Installed() ([]Package, error)
@@ -63,6 +63,9 @@ func FindManager(osID string) (manager Manager, installed []Package, problems []
 	if apk := FindAPK(osID); apk != nil {
 		candidates = append(candidates, apk)
 	}
+	if pacman := FindPacman(osID); pacman != nil {
+		candidates = append(candidates, pacman)
+	}
 	if pkg := FindPkg(); pkg != nil {
 		candidates = append(candidates, pkg)
 	}
@@ -84,7 +87,7 @@ func FindManager(osID string) (manager Manager, installed []Package, problems []
 }
 
 // purlType gives the purl type for a package manager: purls name the
-// package format ("deb"), not the program ("dpkg"). FreeBSD packages have
+// package format ("deb"), not the program ("dpkg"), and Arch's after its library ("alpm"). FreeBSD packages have
 // no official purl type yet (2026-12: still under discussion in the purl
 // specification); "freebsd" is the one tools such as ScanCode use.
 func purlType(manager string) string {
@@ -93,6 +96,8 @@ func purlType(manager string) string {
 		return "deb"
 	case ManagerPkg:
 		return "freebsd"
+	case ManagerPacman:
+		return "alpm"
 	}
 	return manager
 }
@@ -107,5 +112,5 @@ func purlVersion(version string) string {
 // SupportedNote says which package managers are read, for a report on a
 // system where none was found.
 func SupportedNote() string {
-	return "No supported package manager found (rpm for the Red Hat family, dpkg for Debian and Ubuntu, apk for Alpine and pkg for FreeBSD are read so far), so library versions come from the files alone."
+	return "No supported package manager found (rpm for the Red Hat family, dpkg for Debian and Ubuntu, apk for Alpine, pacman for Arch Linux and pkg for FreeBSD are read so far), so library versions come from the files alone."
 }

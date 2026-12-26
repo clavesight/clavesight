@@ -398,7 +398,8 @@ A version that cannot be trusted is shown as "not known".
 | RHEL family | `rpm` | `openssl-libs 1:3.5.9-1.el9_9` |
 | Debian, Ubuntu | `dpkg` | `libssl3t64 3.5.10-1~deb13u1` |
 | Alpine | `apk` | `libcrypto3 3.5.10-r0` |
-| FreeBSD | `pkg` | software from ports only; the base system is not packaged |
+| Arch Linux | `pacman` | `openssl 4.1.1-1` |
+| FreeBSD | `pkg` | ports only; the base system is not packaged |
 | Windows | registry | installed programs only |
 
 Other cryptography packages are listed in the JSON report and the CBOM, and

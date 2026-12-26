@@ -44,6 +44,9 @@ var cryptoPackages = map[string]bool{
 	// FreeBSD ports (the base system's own OpenSSL and OpenSSH are not
 	// packages). Other OpenSSL versions are "openssl35" and so on.
 	"openssl-quictls": true, "openssh-portable": true, "krb5": true, "openssl-oqsprovider": true,
+
+	// Arch Linux, whose other names are those above. "openssl" is OpenSSL 4 there.
+	"openssl-3": true, "openssl-1.1": true,
 }
 
 // IsCrypto says whether a package is one of the cryptography packages a

@@ -137,7 +137,7 @@ while it runs is not seen.
 The machine's own package manager (`rpm`, `dpkg-query`, `apk` or `pkg`) is
 asked which package owns each file found, and which cryptography packages
 are installed. On Windows, the registry's list of installed programs is
-used. No package database is read directly. Both versions are kept: the
+used. Only pacman's records (Arch Linux) are read directly. Both versions are kept: the
 **upstream version** in the file says what the library can do, and the
 **package version** identifies the build. Distributions such as Red Hat
 backport fixes without changing the upstream version, and security

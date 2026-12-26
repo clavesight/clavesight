@@ -91,7 +91,7 @@ type LibraryEvidence struct {
 // Package is an installed package, as the system's package manager names
 // it.
 type Package struct {
-	// Manager is the package manager: "rpm", "dpkg", "apk" and so on.
+	// Manager is the package manager: "rpm", "dpkg", "apk", "pacman" and so on.
 	Manager string `json:"manager"`
 	Name    string `json:"name"`
 

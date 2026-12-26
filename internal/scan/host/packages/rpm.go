@@ -59,7 +59,7 @@ func (p Package) Upstream() string {
 // "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1" or
 // "pkg:deb/debian/openssh-server@1:10.0p1-7%2Bdeb13u4?arch=amd64". The
 // purl rules differ in one point: an rpm's epoch is a qualifier, while a
-// Debian package's is part of the version, as Debian writes it.
+// Debian or Arch package's is part of the version, as they write it.
 //
 // Windows programs have no package URL: there is no package repository to
 // point at, so PURL gives "" for them.
@@ -75,7 +75,8 @@ func (p Package) PURL() string {
 	if p.Release != "" {
 		version += "-" + p.Release
 	}
-	if p.Manager == ManagerDpkg {
+	epochInVersion := p.Manager == ManagerDpkg || p.Manager == ManagerPacman
+	if epochInVersion {
 		version = p.FullVersion()
 	}
 	purl += url.PathEscape(p.Name) + "@" + purlVersion(version)
@@ -83,7 +84,7 @@ func (p Package) PURL() string {
 	if p.Arch != "" {
 		qualifiers = append(qualifiers, "arch="+url.QueryEscape(p.Arch))
 	}
-	if p.Epoch != "" && p.Manager != ManagerDpkg {
+	if p.Epoch != "" && !epochInVersion {
 		qualifiers = append(qualifiers, "epoch="+url.QueryEscape(p.Epoch))
 	}
 	if len(qualifiers) > 0 {
