@@ -20,7 +20,7 @@ import (
 // For a STARTTLS client, Protocol is "tls", StartTLS names the plain-text
 // protocol (such as "smtp"), and StartTLSTranscript shows what each side
 // said before TLS started. A VNC client's Protocol is "vnc"; it has a transcript too, and a
-// TLS part.
+// TLS part. A DTLS or OpenVPN client has a TLS part.
 type Client struct {
 	// Mode is always "client", so JSON readers can tell these reports
 	// from server scans.
@@ -59,9 +59,17 @@ type Client struct {
 // ("SMTP"), for the heading of StartTLSTranscript.
 func (c *Client) BeforeTLS() string {
 	if c.StartTLS != "" {
-		return strings.ToUpper(c.StartTLS)
+		return ProtocolLabel(c.StartTLS)
 	}
-	return strings.ToUpper(c.Protocol)
+	return ProtocolLabel(c.Protocol)
+}
+
+// ProtocolLabel is a protocol's name as people write it: "SMTP", "OpenVPN".
+func ProtocolLabel(name string) string {
+	if name == "openvpn" {
+		return "OpenVPN"
+	}
+	return strings.ToUpper(name)
 }
 
 // ClientAddress says where a connection came from.

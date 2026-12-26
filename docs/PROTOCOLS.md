@@ -142,9 +142,10 @@ tested TLS scan.
 | RDP | FreeRDP, Windows |
 | IKEv2, IKEv1 | strongSwan, Windows |
 | DTLS | OpenSSL, GnuTLS, wolfSSL |
+| OpenVPN | OpenVPN 2.7 |
 | VNC with TLS (VeNCrypt) | TigerVNC, GTK's viewer |
 
-QUIC and OpenVPN clients are not read.
+QUIC clients are not read, nor OpenVPN ones that use `tls-crypt-v2`.
 
 ## Not scanned
 

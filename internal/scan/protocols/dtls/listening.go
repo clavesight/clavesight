@@ -5,7 +5,7 @@ package dtls
 // a TLS one, and read by the TLS scanner (tlsscan.ScanClient).
 //
 // A ClientHello with a post-quantum key share does not fit in one UDP packet, so the
-// listener gathers a client's packets until Gathered says that the message is whole.
+// listener gathers a client's packets until Gather says that the message is whole.
 // Each record says how long it is, so the packets are simply put one after another.
 //
 // A DTLS server may first ask a client for a cookie. That is not done here: the first
@@ -46,17 +46,19 @@ var (
 	errNoHello  = errors.New("the packets hold no ClientHello")
 )
 
-// Gathered says whether a client's packets hold its whole ClientHello.
-func (Listening) Gathered(datagrams []byte) protocol.Gathered {
-	_, err := gatherHello(datagrams)
+// Gather puts the client's packets one after another, and says whether they hold its whole
+// ClientHello.
+func (Listening) Gather(datagrams [][]byte) (message []byte, state protocol.Gathered, reply []byte) {
+	message = bytes.Join(datagrams, nil)
+	_, err := gatherHello(message)
 	switch {
 	case errors.Is(err, errCutShort):
-		return protocol.GatheredPart
+		return message, protocol.GatheredPart, nil
 	case errors.Is(err, errNoHello):
 		// DTLS, but nothing to report: such as the "goodbye" of a client that was refused.
-		return protocol.GatheredNothing
+		return nil, protocol.GatheredNothing, nil
 	}
-	return protocol.GatheredWhole // or it never will be: ReadDatagram says why
+	return message, protocol.GatheredWhole, nil // or it never will be: ReadDatagram says why
 }
 
 // Conversation is the ClientHello's random number, which a client keeps when it sends the

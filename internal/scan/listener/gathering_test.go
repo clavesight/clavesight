@@ -1,6 +1,7 @@
 package listener
 
 import (
+	"bytes"
 	"net"
 	"strings"
 	"testing"
@@ -47,14 +48,15 @@ type halves struct{ madeUpUDP }
 
 func (halves) Conversation(string []byte) string { return "" }
 func (halves) PortReason() string                { return "" }
-func (halves) Gathered(data []byte) protocol.Gathered {
+func (halves) Gather(datagrams [][]byte) ([]byte, protocol.Gathered, []byte) {
+	data := bytes.Join(datagrams, nil)
 	switch {
 	case string(data) == "bye":
-		return protocol.GatheredNothing
+		return nil, protocol.GatheredNothing, nil
 	case strings.HasSuffix(string(data), ")"):
-		return protocol.GatheredWhole
+		return data, protocol.GatheredWhole, nil
 	}
-	return protocol.GatheredPart
+	return data, protocol.GatheredPart, []byte("go on")
 }
 func (halves) ReadDatagram(report *netreport.Client, data []byte) []byte {
 	report.Introduced = string(data)
@@ -83,6 +85,11 @@ func TestDatagramsAreGathered(t *testing.T) {
 	// The second never ends: it is reported as it is when the time is up.
 	if want := "(one more)|(two more"; err != nil || strings.Join(got, "|") != want {
 		t.Errorf("%q, %v", got, err)
+	}
+	answer := make([]byte, 10)
+	_ = a.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if n, _, err := a.ReadFrom(answer); err != nil || string(answer[:n]) != "go on" {
+		t.Errorf("the first part was answered %q, %v", answer[:n], err)
 	}
 }
 

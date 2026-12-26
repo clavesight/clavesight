@@ -76,7 +76,7 @@ func clientProtocol(report *netreport.Client) (name, detail string) {
 	case report.StartTLS != "":
 		return strings.ToUpper(report.StartTLS) + " STARTTLS", "TLS not reached"
 	}
-	return noneIfEmpty(strings.ToUpper(report.Protocol)), ""
+	return noneIfEmpty(netreport.ProtocolLabel(report.Protocol)), ""
 }
 
 // clientProtocolText is clientProtocol as one text: "TLS (after SMTP

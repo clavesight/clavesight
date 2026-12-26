@@ -28,9 +28,9 @@ var _ protocol.StreamListener = Listening{}
 
 func (Listening) Name() string { return netreport.ProtocolVNC }
 
-// ClientStart: a VNC client waits for the server, so nothing tells it by what it sends.
-func (Listening) ClientStart() (start, detected string) { return "", "" }
-func (Listening) SilentReason() string                  { return "" }
+// StartedBy: a VNC client waits for the server, so nothing tells it by what it sends.
+func (Listening) StartedBy([]byte) (detected string, yes bool) { return "", false }
+func (Listening) SilentReason() string                         { return "" }
 
 // SilentPorts are those of the first ten displays.
 func (Listening) SilentPorts() []string {

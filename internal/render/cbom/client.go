@@ -76,8 +76,8 @@ func (b *builder) DescribeClient(description string, properties []subject.Proper
 func (b *builder) AddTLSClient(report *netreport.Client) {
 	description := "TLS client"
 	switch report.Protocol {
-	case netreport.ProtocolDTLS, netreport.ProtocolVNC:
-		description = strings.ToUpper(report.Protocol) + " client"
+	case netreport.ProtocolDTLS, netreport.ProtocolVNC, "openvpn":
+		description = netreport.ProtocolLabel(report.Protocol) + " client"
 	}
 	if report.StartTLS != "" {
 		description = strings.ToUpper(report.StartTLS) + " client (STARTTLS)"

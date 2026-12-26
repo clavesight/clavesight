@@ -189,8 +189,11 @@ func TestSTARTTLSClients(t *testing.T) {
 // faultyTCP is a protocol over TCP whose reader always panics.
 type faultyTCP struct{ faultyUDP }
 
-func (faultyTCP) Name() string                                           { return "faulty" }
-func (faultyTCP) ClientStart() (string, string)                          { return "FAULTY", "found by its start" }
+func (faultyTCP) Name() string { return "faulty" }
+
+func (faultyTCP) StartedBy(first []byte) (string, bool) {
+	return "found by its start", strings.HasPrefix(string(first), "FAULTY")
+}
 func (faultyTCP) SilentReason() string                                   { return "" }
 func (faultyTCP) SilentPorts() []string                                  { return nil }
 func (faultyTCP) ReadClient(*netreport.Client, *bufio.Reader, io.Writer) { panic("made up") }

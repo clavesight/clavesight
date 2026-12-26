@@ -24,6 +24,7 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
+	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/util/crash"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -36,6 +37,8 @@ type listenOptions struct {
 	protocol string
 	timeout  time.Duration
 	count    int
+
+	openVPNKeyFile string
 }
 
 // listenCommand makes "clavesight listen".
@@ -44,7 +47,8 @@ func listenCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:   "listen [ADDRESS]:PORT",
 		Short: "Report what connecting clients offer",
-		Long: "Wait for clients (TLS, SSH, STARTTLS, VNC, DTLS or IKE) on this address, and report the\n" +
+		Long: "Wait for clients (TLS, SSH, STARTTLS, VNC, OpenVPN,\n" +
+			"DTLS or IKE) on this address, and report the\n" +
 			"cryptography each one offers.",
 		Example: "  clavesight listen :8443\n" +
 			"  clavesight listen :2525 --protocol smtp --count 0",
@@ -58,6 +62,7 @@ func listenCommand() *cobra.Command {
 		"save this `NAME` for the listening machine, not its own")
 	flags.IntVar(&o.count, "count", 1, "how many clients to report on before stopping; 0: until Ctrl-C")
 	flags.StringVar(&o.protocol, "protocol", listener.ProtocolAuto, "what the clients speak: "+strings.Join(listener.AllProtocols(), ", "))
+	flags.StringVar(&o.openVPNKeyFile, "openvpn-key", "", "OpenVPN: the clients' tls-auth or tls-crypt key `FILE`")
 	flags.DurationVar(&o.timeout, "timeout", 5*time.Second, "how long to wait for each client's messages")
 	return command
 }
@@ -78,6 +83,14 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 	if o.count < 0 {
 		return errors.New("--count cannot be negative")
 	}
+	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout}
+	if o.openVPNKeyFile != "" {
+		key, err := openvpn.LoadKey(o.openVPNKeyFile)
+		if err != nil {
+			return fmt.Errorf("--openvpn-key: %w", err)
+		}
+		options.Key = key
+	}
 	if err := o.printOptions.check("listening", scanFormats); err != nil {
 		return err
 	}
@@ -89,7 +102,6 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 	if err != nil {
 		return err
 	}
-	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout}
 	origin := machineid.ThisMachine(o.machine)
 	if err := listen(address, options, securityPolicy, o.format, o.compact, o.wanted(), dest, origin, o.site); err != nil {
 		return failure{err}

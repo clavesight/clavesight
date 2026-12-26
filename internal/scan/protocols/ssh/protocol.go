@@ -4,6 +4,7 @@ package ssh
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -29,10 +30,9 @@ var _ protocol.StreamListener = Listening{}
 
 func (Listening) Name() string { return netreport.ProtocolSSH }
 
-// ClientStart: an SSH client usually sends its banner at once
-// (protocol.StreamListener).
-func (Listening) ClientStart() (start, detected string) {
-	return "SSH-", "detected from the client's banner (SSH)"
+// StartedBy: an SSH client usually sends its banner at once (protocol.StreamListener).
+func (Listening) StartedBy(first []byte) (detected string, yes bool) {
+	return "detected from the client's banner (SSH)", bytes.HasPrefix(first, []byte("SSH-"))
 }
 
 // SilentPorts: none, as a silent client is taken to speak SSH on any port.

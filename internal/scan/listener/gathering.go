@@ -21,9 +21,11 @@ const (
 
 // held is what one address has sent so far.
 type held struct {
-	client net.Addr
-	data   []byte
-	since  time.Time
+	client    net.Addr
+	datagrams [][]byte
+	size      int    // of all of them
+	message   []byte // what they amount to
+	since     time.Time
 }
 
 // gathering keeps the datagrams of messages that are not whole yet.
@@ -49,7 +51,7 @@ func (g *gathering) next(conn net.PacketConn, buffer []byte) (message []byte, cl
 	n, client, err := conn.ReadFrom(buffer)
 	if oldest != nil && errors.Is(err, os.ErrDeadlineExceeded) {
 		delete(g.held, oldest.client.String())
-		return oldest.data, oldest.client, nil
+		return oldest.message, oldest.client, nil
 	}
 	if err != nil {
 		return nil, nil, err
@@ -68,18 +70,23 @@ func (g *gathering) next(conn net.PacketConn, buffer []byte) (message []byte, cl
 		h = &held{client: client, since: time.Now()}
 		g.held[address] = h
 	}
-	h.data = append(h.data, datagram...)
-	switch g.gatherer.Gathered(h.data) {
+	h.datagrams, h.size = append(h.datagrams, datagram), h.size+len(datagram)
+	message, state, reply := g.gatherer.Gather(h.datagrams)
+	h.message = message
+	if reply != nil {
+		_, _ = conn.WriteTo(reply, client)
+	}
+	switch state {
 	case protocol.GatheredNothing:
 		delete(g.held, address)
 		return nil, nil, nil
 	case protocol.GatheredPart:
-		if len(h.data) < maxHeldBytes {
+		if h.size < maxHeldBytes {
 			return nil, nil, nil
 		}
 	}
 	delete(g.held, address)
-	return h.data, client, nil
+	return message, client, nil
 }
 
 // oldest is the message that has waited longest, or nil.

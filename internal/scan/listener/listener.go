@@ -42,6 +42,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocol"
 	"github.com/clavesight/clavesight/internal/scan/protocols/dtls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ike"
+	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ssh"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
@@ -64,12 +65,12 @@ var subjects = list.All()
 // streams are what reads clients over TCP, beside TLS, and datagrams what reads them over
 // UDP. (They are variables so that a test can add a made-up one.)
 var (
-	streams   = []protocol.StreamListener{ssh.Listening{}, vnc.Listening{}}
-	datagrams = []protocol.DatagramListener{ike.Listening{}, dtls.Listening{}}
+	streams   = []protocol.StreamListener{ssh.Listening{}, vnc.Listening{}, openvpn.Listening{}}
+	datagrams = []protocol.DatagramListener{ike.Listening{}, dtls.Listening{}, openvpn.Listening{}}
 )
 
 // AllProtocols lists every value Options.Protocol accepts, for help text
-// and checking the command line: auto, tls, those of the tables above (ssh, vnc, ike, dtls)
+// and checking the command line: auto, tls, those of the tables above (ssh, vnc, openvpn, ike, dtls)
 // and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
 	all := []string{ProtocolAuto, ProtocolTLS}
@@ -77,7 +78,9 @@ func AllProtocols() []string {
 		all = append(all, stream.Name())
 	}
 	for _, datagram := range datagrams {
-		all = append(all, datagram.Name())
+		if !slices.Contains(all, datagram.Name()) { // OpenVPN is in both
+			all = append(all, datagram.Name())
+		}
 	}
 	for _, protocol := range starttls.Protocols() {
 		all = append(all, protocol.Name)
@@ -139,6 +142,14 @@ func greetsOnPort(port string) (string, bool) {
 	return protocol.Name, found && protocol.Greets != nil
 }
 
+// withKey gives the listener the clients' key, if it is of a kind that can use one.
+func withKey[L any](listener L, key any) L {
+	if keyed, ok := any(listener).(protocol.Keyed); ok && key != nil {
+		return keyed.WithKey(key).(L)
+	}
+	return listener
+}
+
 // guessedFromPort is the sentence the report gives for such a client.
 func guessedFromPort(port, protocol string) string {
 	return fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
@@ -164,6 +175,10 @@ type Options struct {
 
 	// Timeout is how long to wait for each client's messages.
 	Timeout time.Duration
+
+	// Key is the shared key of the clients, for a protocol that is protocol.Keyed: an
+	// *openvpn.Key, or nil.
+	Key any
 }
 
 // How listening mode treats a failed Accept: wait acceptRetryWait and try
@@ -292,6 +307,7 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 		for _, listener := range streams {
 			if listener.Name() == protocol {
 				report.Protocol = protocol
+				listener = withKey(listener, options.Key)
 				listener.ReadClient(report, reader, conn)
 			}
 		}
@@ -361,7 +377,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	start, _ := reader.Peek(8)
 	text := string(start)
 	for _, listener := range streams {
-		if prefix, detected := listener.ClientStart(); prefix != "" && strings.HasPrefix(text, prefix) {
+		if detected, yes := listener.StartedBy(start); yes {
 			return listener.Name(), detected, nil
 		}
 	}
@@ -415,6 +431,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		how = listener.PortReason()
 	}
 
+	listener = withKey(listener, options.Key)
 	answered := map[string][]byte{} // conversation -> the reply sent
 	parts := gathering{timeout: options.Timeout, held: map[string]*held{}}
 	parts.gatherer, _ = listener.(protocol.DatagramGatherer)

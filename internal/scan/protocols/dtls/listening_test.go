@@ -42,6 +42,12 @@ func inPieces(packet []byte, size int) (pieces [][]byte) {
 	return pieces
 }
 
+// gathered is what packets amount to, given as one.
+func gathered(data []byte) protocol.Gathered {
+	_, state, _ := Listening{}.Gather([][]byte{data})
+	return state
+}
+
 func TestListeningReadsRealClients(t *testing.T) {
 	for name, test := range map[string]struct {
 		hello    string
@@ -57,7 +63,7 @@ func TestListeningReadsRealClients(t *testing.T) {
 		pieces := inPieces(packet, 50)
 		slices.Reverse(pieces)
 		for how, data := range map[string][]byte{"whole": packet, "in pieces, last first": slices.Concat(pieces...), "sent twice": slices.Concat(packet, packet)} {
-			if got := (Listening{}).Gathered(data); got != protocol.GatheredWhole {
+			if got := gathered(data); got != protocol.GatheredWhole {
 				t.Errorf("%s, %s: gathered %d", name, how, got)
 			}
 			var report netreport.Client
@@ -82,7 +88,7 @@ func TestListeningReadsRealClients(t *testing.T) {
 				t.Errorf("%s, %s: conversation %x", name, how, got)
 			}
 		}
-		if got := (Listening{}).Gathered(slices.Concat(pieces[1:]...)); got != protocol.GatheredPart {
+		if got := gathered(slices.Concat(pieces[1:]...)); got != protocol.GatheredPart {
 			t.Errorf("%s with a piece missing: gathered %d", name, got)
 		}
 	}
@@ -109,7 +115,7 @@ func TestListeningRefusesOtherData(t *testing.T) {
 		"a cookie too long":     {changed(25+35, 0xFF), protocol.GatheredWhole, "ClientHello"},
 		"suites too long":       {changed(25+36, 0xFF), protocol.GatheredWhole, "ClientHello"},
 	} {
-		if got := (Listening{}).Gathered(test.data); got != test.want {
+		if got := gathered(test.data); got != test.want {
 			t.Errorf("%s: gathered %d, want %d", name, got, test.want)
 		}
 		var report netreport.Client
@@ -129,7 +135,7 @@ func FuzzListening(f *testing.F) {
 		f.Add(slices.Concat(inPieces(unhex(f, hello), 40)...))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		Listening{}.Gathered(data)
+		gathered(data)
 		Listening{}.Conversation(data)
 		var report netreport.Client
 		reply := Listening{}.ReadDatagram(&report, data)

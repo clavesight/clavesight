@@ -17,10 +17,9 @@ type StreamListener interface {
 	// TLS one, which the TLS subject judges).
 	Name() string
 
-	// ClientStart is how the client's first message starts ("SSH-"), at
-	// most 8 bytes, and the sentence the report gives when a client was
-	// recognised by it.
-	ClientStart() (start, detected string)
+	// StartedBy says whether the client's first bytes, eight at most, are this protocol's,
+	// and gives the sentence that the report then gives.
+	StartedBy(first []byte) (detected string, yes bool)
 
 	// SilentReason is the sentence the report gives when a client that
 	// sends nothing is taken to speak this protocol; "" if it never is.
@@ -63,13 +62,25 @@ type DatagramListener interface {
 }
 
 // DatagramGatherer is a DatagramListener whose clients' first message can take several
-// datagrams. The listener keeps those from one address, one after another, until Gathered
-// says that they are enough, and gives them to Conversation and ReadDatagram as one.
+// datagrams. The listener keeps those from one address, and gives all of them to Gather each
+// time one comes.
 type DatagramGatherer interface {
 	DatagramListener
 
-	// Gathered says what the datagrams so far amount to.
-	Gathered(datagrams []byte) Gathered
+	// Gather puts the message together, for Conversation and ReadDatagram, and says what the
+	// datagrams so far amount to. If the message is not whole when the time is up, it is read
+	// as it is. reply answers the last datagram, where the protocol needs that (or nil).
+	Gather(datagrams [][]byte) (message []byte, state Gathered, reply []byte)
+}
+
+// Keyed is a protocol that clients speak over UDP and over TCP, and which can need a key to
+// be read.
+type Keyed interface {
+	DatagramGatherer
+	StreamListener
+
+	// WithKey gives a reader that uses the key, of the protocol's own type.
+	WithKey(key any) Keyed
 }
 
 // Gathered is what a client's datagrams so far amount to.
