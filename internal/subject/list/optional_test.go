@@ -287,7 +287,10 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
 		"serversTransport from the command line", // its settings about TLS
-		"nginx -c from the command line",         // this and the next nine name settings files, agreed 2026-12-26
+		// The folders where Traefik looks for a settings file (any variable that can hold no
+		// secret may be read, 2026-12-24).
+		"traefik folders from XDG_CONFIG_HOME, HOME",
+		"nginx -c from the command line", // this and the next nine name settings files, agreed 2026-12-26
 		"haproxy -f from the command line",
 		"envoy -c from the command line",
 		"caddy --config from the command line",

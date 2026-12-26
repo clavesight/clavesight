@@ -42,9 +42,18 @@ func EnvoyCertificates(root string, layout Layout) []NamedCertificate {
 // TraefikCertificates gives those of Traefik's dynamic files: a list of them, and the
 // default of each store.
 func TraefikCertificates(root string) []NamedCertificate {
-	found := []NamedCertificate{}
 	static, dynamic := traefikTexts(root)
-	for _, file := range append(static, dynamic...) {
+	return traefikCertificatesIn(append(static, dynamic...))
+}
+
+// Certificates is TraefikCertificates for what a running Traefik uses.
+func (r TraefikRead) Certificates() []NamedCertificate {
+	return traefikCertificatesIn(append(slices.Clone(r.static), r.dynamic...))
+}
+
+func traefikCertificatesIn(files []textFile) []NamedCertificate {
+	found := []NamedCertificate{}
+	for _, file := range files {
 		settings := []keyedSetting{}
 		switch strings.ToLower(path.Ext(file.path)) {
 		case ".toml":

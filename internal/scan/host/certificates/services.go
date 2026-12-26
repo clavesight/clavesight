@@ -278,6 +278,9 @@ func readNamed(root string, named serviceconf.Named) []ServiceUse {
 	for _, layout := range named.Layouts(root, serviceconf.Envoy) {
 		uses = append(uses, usesOf(layout, serviceconf.EnvoyCertificates(root, layout))...)
 	}
+	for _, start := range named.Traefiks() {
+		uses = append(uses, usesOf(serviceconf.Traefik, start.Read(root).Certificates())...)
+	}
 	return uses
 }
 

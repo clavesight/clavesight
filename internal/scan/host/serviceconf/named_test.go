@@ -50,8 +50,14 @@ func TestNamedOnCommandLine(t *testing.T) {
 		{"caddy run -c/a/site", "/a/site"},
 		{"caddy run -c /no --config /a/site", "/a/site"},
 		{"caddy run --config -", ""},
-		{"caddy run --config", ""},
-		{"caddy run", ""},
+		{"caddy run --config", "/srv/Caddyfile"},
+		{"caddy run", "/srv/Caddyfile"},
+		{"caddy run --config= --watch", "/srv/Caddyfile"},
+		{"caddy run --pingback 127.0.0.1:1", "/srv/Caddyfile"}, // what "caddy start" runs
+		{"caddy run --resume", ""},                             // what it saved
+		{"caddy run --resume --config /a/site", "/a/site"},
+		{"caddy file-server --listen :80", ""},
+		{"caddy", ""},
 		{"redis-server /a/r.conf --requirepass secret", "/a/r.conf"},
 		{"redis-server r.conf", "/srv/r.conf"},
 		{"redis-server --requirepass secret", ""},
@@ -235,4 +241,26 @@ func FuzzNamed(f *testing.F) {
 			}
 		}
 	})
+}
+
+// The certificates and site names of a running Traefik, from the settings file it found.
+func TestNamedTraefik(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write(t, root, "/traefik.yml", "entryPoints:\n  s:\n    address: :8443\nproviders:\n  file:\n    filename: dyn.yml\n")
+	write(t, root, "/srv/dyn.yml", "http:\n  routers:\n    a:\n      rule: Host(`a.example`)\ntls:\n  certificates:\n    - certFile: /c/a.pem\n      keyFile: /c/a.key\n")
+	run := processreport.Process{Program: "/traefik", Settings: map[string]string{TraefikFolders: `{"look":["/"],"started":"/srv"}`}}
+	named := NamedIn([]processreport.Process{run, run, {Program: "/bin/sh"}})
+	if len(named.Traefiks()) != 1 {
+		t.Fatalf("%d copies, want one", len(named.Traefiks()))
+	}
+	if got, want := named.Traefiks()[0].Read(root).Certificates(), []NamedCertificate{{"/srv/dyn.yml", "/c/a.pem", "/c/a.key"}}; !slices.Equal(got, want) {
+		t.Errorf("certificates: got %v, want %v", got, want)
+	}
+	if got, want := WebHosts(root, named), []WebPort{{Port: 8443, Names: []string{"a.example"}, Skipped: []string{}}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("sites: got %+v, want %+v", got, want)
+	}
+	if got := WebHosts(root, nil); len(got) != 0 {
+		t.Errorf("sites with nothing running: %+v", got)
+	}
 }
