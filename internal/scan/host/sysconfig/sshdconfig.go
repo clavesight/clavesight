@@ -112,17 +112,22 @@ const maxIncludes = 16
 // ReadSSHDConfig reads the sshd_config at path. It returns nil if there is
 // no such file.
 func ReadSSHDConfig(root, path string) *SSHDConfig {
-	return ReadNamedSSHDConfig(root, path, filepath.Dir(path))
+	return ReadNamedSSHDConfig(root, path, filepath.Dir(path), nil)
 }
 
 // ReadNamedSSHDConfig is the same for a file that sshd was told of with -f. folder is where
-// sshd's own files are, in which it still looks for what the file includes.
-func ReadNamedSSHDConfig(root, path, folder string) *SSHDConfig {
-	return readSSHDConfig(filesUnder(root), path, folder)
+// sshd's own files are, in which it still looks for what the file includes. given are the
+// lines that were given on its command line, which count before those of the file.
+func ReadNamedSSHDConfig(root, path, folder string, given []string) *SSHDConfig {
+	return readSSHDConfig(filesUnder(root), path, folder, given)
 }
 
-func readSSHDConfig(files sshFiles, path, folder string) *SSHDConfig {
+// SSHDCommandLine stands for the file of a setting that sshd was given when it was started.
+const SSHDCommandLine = "the command line"
+
+func readSSHDConfig(files sshFiles, path, folder string, given []string) *SSHDConfig {
 	config := &SSHDConfig{Path: path, Files: []string{}, folder: folder}
+	config.readLines(files, given, SSHDCommandLine, maxIncludes) // it can include nothing
 	err := config.read(files, path, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -156,9 +161,14 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 		return err
 	}
 	c.Files = append(c.Files, path)
+	c.readLines(files, strings.Split(string(data), "\n"), path, depth)
+	return nil
+}
 
+// readLines takes in the lines of one file, or those of the command line.
+func (c *SSHDConfig) readLines(files sshFiles, lines []string, path string, depth int) {
 	matched := false
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range lines {
 		keyword, value := sshdLine(line)
 		if matched {
 			c.Signatures.afterMatch(keyword, value)
@@ -242,7 +252,6 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 			}
 		}
 	}
-	return nil
 }
 
 // include reads the files an Include line names, in name order.

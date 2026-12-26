@@ -1,5 +1,5 @@
 // Package nodejs is the subject (see package subject) of the options that running
-// Node.js programs were given in NODE_OPTIONS. Node.js's own TLS library is one of the
+// Node.js programs were given, in NODE_OPTIONS or on their command line. Node.js's own TLS library is one of the
 // libraries, and a configuration file for it one of OpenSSL's settings; here is the
 // option that switches TLS 1.3 off, and ML-KEM with it, for a program that does not
 // choose its own versions.
@@ -12,7 +12,7 @@
 //   - a value changes nothing: "--tls-max-v1.2=false" is the same;
 //   - "--tls-cipher-list" changes nothing here, even without a TLS 1.3 suite.
 //
-// The same options on the command line are not read.
+// The command line has the same options, which count after those of NODE_OPTIONS.
 package nodejs
 
 import (
@@ -39,16 +39,25 @@ var (
 	_ subject.Described = Subject{}
 )
 
-// onlyTLS12 is the option, and what it is kept under in a process's settings.
-const onlyTLS12 = "--tls-max-v1.2"
+// onlyTLS12 is the option, and what it is kept under in a process's settings. onCommandLine
+// is added to it there if the command line has it.
+const (
+	onlyTLS12     = "--tls-max-v1.2"
+	onCommandLine = " on the command line"
+)
 
-// StartSettings asks Node.js programs for NODE_OPTIONS. Of its options, which can name
+// StartSettings asks Node.js programs for their options. Of those, which can name
 // files and more, only that one is kept.
 func (Subject) StartSettings() []processreport.StartSetting {
-	return []processreport.StartSetting{{Name: onlyTLS12, Variables: []string{processreport.NodeOptionsVariable}, InContainers: true,
+	return []processreport.StartSetting{{Name: onlyTLS12, Variables: []string{processreport.NodeOptionsVariable}, Arguments: true, InContainers: true,
 		UsedBy: processreport.Program.IsNode,
 		Value: func(start processreport.Start) string {
-			return versionOption(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable]))
+			variable := processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable])
+			option := versionOption(append(slices.Clone(variable), processreport.NodeArguments(start.Arguments)...))
+			if option != "" && versionOption(variable) == "" {
+				option += onCommandLine
+			}
+			return option
 		}}}
 }
 
@@ -79,8 +88,8 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 	unread := false
 	add := func(container string, processes []processreport.Process) {
 		for _, process := range processes {
-			option := process.Settings[onlyTLS12]
-			found := nodereport.Program{Path: process.Program, Container: container, Option: option}
+			option, commandLine := strings.CutSuffix(process.Settings[onlyTLS12], onCommandLine)
+			found := nodereport.Program{Path: process.Program, Container: container, Option: option, OnCommandLine: commandLine}
 			if option != "" && !slices.Contains(report.NodePrograms, found) {
 				report.NodePrograms = append(report.NodePrograms, found)
 			}
@@ -115,9 +124,13 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if p.Container != "" {
 			what += " in " + p.Container
 		}
+		where := "in `NODE_OPTIONS`"
+		if p.OnCommandLine {
+			where = "on its command line"
+		}
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "Node.js options", What: what, Path: p.Path, Item: p.Container,
 			PostQuantum: hostreport.ReadyNo,
-			Why: "started with `" + p.Option + "` in `NODE_OPTIONS`, which switches TLS 1.3 off, which post-quantum key exchange needs, for programs that do not set their own" +
+			Why: "started with `" + p.Option + "` " + where + ", which switches TLS 1.3 off, which post-quantum key exchange needs, for programs that do not set their own" +
 				subject.ToFix(report.Trust, "take it out")})
 	}
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))

@@ -11,4 +11,7 @@ type Program struct {
 
 	// Option is the option, as Node.js spells it ("--tls-max-v1.2").
 	Option string `json:"option"`
+
+	// OnCommandLine says that it was given on the command line, and not in NODE_OPTIONS.
+	OnCommandLine bool `json:"on_command_line"`
 }

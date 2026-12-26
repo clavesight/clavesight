@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
@@ -76,5 +77,20 @@ func TestAdviceForMySQLXCom(t *testing.T) {
 		if why == "" || !strings.Contains(fix, "`group_replication_communication_stack = MYSQL`") || strings.Contains(fix, "upgrade") != upgrade {
 			t.Errorf("%q: %q, %q", version, why, fix)
 		}
+	}
+}
+
+// A setting from a command line is in no file, and has no line to name or to remove.
+func TestWordsForTheCommandLine(t *testing.T) {
+	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{{Service: "PostgreSQL", File: "the command line", Name: "ssl_max_protocol_version", Value: "TLSv1.2"}}}
+	parts := Subject{}.Stacks(report)
+	if len(parts) != 1 {
+		t.Fatalf("got %+v", parts)
+	}
+	if why := parts[0].Why; !strings.Contains(strings.ToLower(why), "the setting (`ssl_max_protocol_version tlsv1.2`)") || strings.Contains(why, "ine 0") || strings.Contains(why, "remove the line") {
+		t.Errorf("got %s", why)
+	}
+	if where := Where(report.ServiceSettings[0]); where != "the command line" {
+		t.Errorf("where: %s", where)
 	}
 }

@@ -4371,6 +4371,10 @@
           "description": "The running container that it is in; absent if it is in none.",
           "type": "string"
         },
+        "on_command_line": {
+          "description": "Whether the option was given on the command line, and not in NODE_OPTIONS.",
+          "type": "boolean"
+        },
         "option": {
           "description": "The option, as Node.js spells it.",
           "type": "string"
@@ -4381,6 +4385,7 @@
         }
       },
       "required": [
+        "on_command_line",
         "option",
         "path"
       ],

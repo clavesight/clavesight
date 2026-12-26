@@ -35,13 +35,12 @@ const (
 
 // readExim gives the TLS settings of an Exim, for the mail it takes if it offers TLS, and
 // for the mail it sends to other servers.
-func readExim(root string) []servicereport.Setting {
+func readExim(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	layout := serviceconf.Exim
-	if !installed(root, layout.Programs) {
+	programs := programFilesOf(root, layout)
+	if len(programs) == 0 {
 		return found
 	}
-	programs := programFiles(root, layout.Programs)
 	gnuTLS := usesGnuTLS(root, programs)
 	if gnuTLS || usesLibrary(root, programs, "libssl") {
 		// The configuration that comes with Exim has a cipher list for each library.

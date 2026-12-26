@@ -43,6 +43,11 @@ type Layout struct {
 	named   []string
 	// namedBase is the folder that names in those files start from, "" for that of the first.
 	namedBase string
+	// given are the settings of that program's command line, which win over the files, and
+	// defined the names it defines for conditions (nil: not known). envoy is Envoy's.
+	given   []Given
+	defined []string
+	envoy   *EnvoyConfig
 	// Include are the words (lower case) that start a line naming more
 	// files to read.
 	Include []string
@@ -200,6 +205,12 @@ func newConfig(root string, layout Layout, main, base string) *Config {
 		seen: map[inclusion]bool{}, files: map[string]bool{}, reading: map[string]bool{}, expanded: map[string][]string{}}
 	if len(layout.Conditions) > 0 {
 		config.conditions = newConditions(root, main, layout.Conditions)
+		if layout.defined != nil {
+			config.conditions = &conditions{names: map[string]defined{}, others: no}
+			for _, name := range layout.defined {
+				config.conditions.names[name] = yes
+			}
+		}
 	}
 	return config
 }
@@ -220,6 +231,9 @@ const (
 	// more has its deeper blocks counted as the one at this depth.
 	maxBlockDepth = 32
 )
+
+// Overrides says whether the program was given settings that win over its files.
+func (l Layout) Overrides() bool { return len(l.given) > 0 || l.defined != nil }
 
 // Open finds the service's configurations under root: one for each main
 // file there. Files that it was told of when it was started are one together.
@@ -245,6 +259,9 @@ func (l Layout) Open(root string) []*Config {
 			configs = append(configs, newConfig(root, l, path, base))
 		}
 	}
+	if len(configs) == 0 && len(l.given) > 0 { // these are all there is
+		configs = append(configs, newConfig(root, l, CommandLine, "/"))
+	}
 	return configs
 }
 
@@ -268,12 +285,28 @@ func (c *Config) Read(visit func(path string, lines []Line)) {
 	})
 }
 
-// readAll reads the main file and any that belong with it, one after another.
+// readAll reads the main file and any that belong with it, one after another. What was given
+// on the command line comes last, as if it stood in a file of its own.
 func (c *Config) readAll(visit func(string, []Line)) {
-	c.read(c.Main, 0, nil, visit)
+	if c.Main != CommandLine {
+		c.read(c.Main, 0, nil, visit)
+	}
 	for _, file := range c.more {
 		c.read(file, 0, nil, visit)
 	}
+	if len(c.layout.given) == 0 {
+		return
+	}
+	lines := []Line{}
+	for _, given := range c.layout.given {
+		c.lines++
+		line := Line{Word: given.Name, place: c.lines}
+		if given.Value != "" {
+			line.Values = []string{given.Value}
+		}
+		lines = append(lines, line)
+	}
+	visit(CommandLine, lines)
 }
 
 // PlacedLine is a line and the file it is in.

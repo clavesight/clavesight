@@ -107,6 +107,9 @@ func EnvoyConfigs(root string, layout Layout) []EnvoyConfig {
 			found = append(found, config)
 		}
 	}
+	if layout.envoy != nil {
+		found = append(found, *layout.envoy)
+	}
 	return found
 }
 

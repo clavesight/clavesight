@@ -329,23 +329,25 @@ that switches this privilege on, which is why Clavesight waits for you to ask.
 ## Settings given to running programs
 
 A program can be started with settings that override the files on disk.
-Clavesight reads these from running programs:
+Clavesight reads these:
 
 | Software | Setting |
 | --- | --- |
-| Go programs, in containers too | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
-| Java, in containers too | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
-| Programs that use OpenSSL, in containers too | `OPENSSL_CONF` |
-| Programs that use GnuTLS, in containers too | `GNUTLS_SYSTEM_PRIORITY_FILE` |
-| Node.js, in containers too | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, in `NODE_OPTIONS` |
-| Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |
-| nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server, in containers too | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
-| Redis, Valkey and stunnel, in containers too | the settings file named first, as in `redis-server FILE` |
+| Go programs | `GODEBUG`, and `GOLANG_FIPS` for those built with Red Hat's Go |
+| Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
+| Programs that use OpenSSL | `OPENSSL_CONF` |
+| Programs that use GnuTLS | `GNUTLS_SYSTEM_PRIORITY_FILE` |
+| Node.js | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, also in `NODE_OPTIONS` |
+| Traefik | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables; `--serversTransport` options about TLS |
+| nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
+| Redis, Valkey and stunnel | the settings file, as in `redis-server FILE` |
+| PostgreSQL, MySQL, MariaDB, Redis, Valkey, Envoy and the OpenSSH server | TLS or SSH options, such as `postgres -c` and `sshd -o` |
+| Apache and Exim | the names defined with `-D` |
 
-It keeps nothing else from a program's environment or command line. Run as
-root or administrator to read the programs of other users. A program that is
-not running is not covered, and nor are Java options kept in a file
-(`java @options.txt`) or Node.js options on its command line.
+Running containers are covered too. Clavesight keeps nothing else from a program's
+environment or command line. Run as root or administrator to read other users'
+programs. A program that is not running is not covered, and nor are Java options
+kept in a file (`java @options.txt`).
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`

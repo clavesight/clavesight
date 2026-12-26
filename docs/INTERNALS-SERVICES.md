@@ -35,7 +35,8 @@ The running programs are listed, with the files each has loaded and the
 TCP ports it listens on and the UDP ports it receives on (a UDP socket
 connected to nothing, outside the range a client sends from). On Linux this comes from `/proc`, on FreeBSD
 from `procstat` and `sockstat`, and on Windows from the system's process
-and connection tables. Command lines (`procstat -ac` on FreeBSD) are read only for Java programs (below). Windows protects some
+and connection tables. Command lines (`procstat -ac` on FreeBSD) are read for Java programs (below) and for the few options that
+[the guide lists](HOST.md), of which only settings about TLS or SSH are kept. Windows protects some
 processes even from an administrator: the files they have loaded are not
 known, but their names and ports are. A scan without root still lists every
 listening port. FreeBSD names the program of each; Linux does not say which
@@ -143,6 +144,10 @@ Windows the host name of each HTTP.sys SNI binding is added too.
 
 A web server or proxy that was told of its settings file when it started, as with
 `nginx -c`, has the names in that file tried as well.
+
+Settings given on a service's command line, as with `postgres -c`, are read as if they
+were the last lines of its settings files, since the last value wins. In MySQL, those
+saved with `SET PERSIST` still win over them.
 
 A Java program's command line says whether it is Tomcat, Jetty or WildFly (only the
 name and home folder are kept), and (on Windows too, through the process's command line, or the service wrapper's settings for Tomcat) Tomcat's server.xml gives its TLS ports and

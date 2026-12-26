@@ -50,6 +50,12 @@ they do for `sshd` itself.
 
 The server has to be running, and Clavesight needs root to see it.
 
+### Settings given when `sshd` starts
+
+A running `sshd` can have been given settings on its command line, with `-o`, `-h` (a host
+key), `-c` (a host certificate) or `-p` (a port). They win over `sshd_config`, and the
+report says that they were set in "the command line".
+
 ### Does a key change the answer?
 
 Keys never change the key exchange answer. They have their own, in the summary's
@@ -242,8 +248,9 @@ no post-quantum key exchange, and the answer is "not ready".
 
 - **A settings file mounted into a stopped container** is seen for Docker and Podman
   only, and for Podman once the container has been started.
-- **Options given when `sshd` starts**, such as `-o` or `SSHD_OPTS`, are not read. The
-  exception is the `-f` of [a second server](#a-second-server).
+- **Options given when `sshd` starts**, such as `-o`, are read from a running server only,
+  as root. If two servers share a settings file and were given different options, those
+  options are not counted, and a note says so.
 - **RHEL lets only root read `sshd_config`.** Without it, the answer comes from
   the crypto policy or the version, and says "sshd_config not read".
 - **Users' own `~/.ssh/config` and `known_hosts` files** are not read.

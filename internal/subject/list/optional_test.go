@@ -284,7 +284,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"configFile from the command line", // this and the next two are Traefik's
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
-		"nginx -c from the command line", // this and the next nine name settings files, agreed 2026-12-26
+		"serversTransport from the command line", // its settings about TLS
+		"nginx -c from the command line",         // this and the next nine name settings files, agreed 2026-12-26
 		"haproxy -f from the command line",
 		"envoy -c from the command line",
 		"caddy --config from the command line",
@@ -294,11 +295,23 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"mosquitto -c from the command line",
 		"stunnel FILE from the command line",
 		"sshd -f from the command line",
+		"postgres -D from the command line",
+		"mysqld --defaults-file from the command line",
+		// These keep settings about TLS and SSH from the command line itself, agreed
+		// 2026-12-26: of the names listed in serviceconf/given.go and no others.
+		"postgres -c from the command line",
+		"mysqld --tls from the command line",
+		"redis-server --tls from the command line",
+		"valkey-server --tls from the command line",
+		"httpd -D from the command line",
+		"exim -D from the command line",
+		"envoy --config-yaml from the command line",
+		"sshd -o from the command line",
 		"OPENSSL_CONF from OPENSSL_CONF",
-		"--openssl-config from NODE_OPTIONS", // this and the next two are Node.js's
-		"--openssl-shared-config from NODE_OPTIONS",
+		"--openssl-config from the command line, NODE_OPTIONS", // this and the next two are Node.js's
+		"--openssl-shared-config from the command line, NODE_OPTIONS",
 		"GNUTLS_SYSTEM_PRIORITY_FILE from GNUTLS_SYSTEM_PRIORITY_FILE",
-		"--tls-max-v1.2 from NODE_OPTIONS",
+		"--tls-max-v1.2 from the command line, NODE_OPTIONS",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("settings read:\n%s\nagreed:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

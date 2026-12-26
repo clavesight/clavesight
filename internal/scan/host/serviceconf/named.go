@@ -11,17 +11,19 @@ package serviceconf
 //	mosquitto -c FILE, or --config-file FILE
 //	stunnel FILE
 //	sshd -f FILE
+//	postgres -D FOLDER, or -c config_file=FILE
+//	mysqld --defaults-file=FILE, and mariadbd
 //
 // Only the names of these files are taken from a command line, which can hold passwords.
-// Settings given there themselves (nginx's -g, Envoy's --config-yaml, Redis's options,
-// Apache's -c, sshd's -o) are not kept.
+// Settings that are given there themselves are in given.go.
 //
 // How each program reads its options was tried 2026-12-26 with nginx 1.31, HAProxy 3.5,
 // Envoy 1.36, Caddy 2.11, Redis 8 and Valkey 9:
 //
 //   - nginx writes its command line anew, as one text ("nginx: master process nginx -c
 //     /srv/n.conf"), so a name with a space in it is not found. It takes a name that is not
-//     full from a folder it was built with, which is not known: such a name is left out;
+//     full from the folder that -p names, or without one from a folder it was built with,
+//     which is not known: such a name is left out;
 //   - HAProxy reads all it is given as one configuration, and of a folder the files that
 //     end in ".cfg", by name, without those that start with a dot;
 //   - Envoy takes no "=" and refuses the option twice. Caddy uses the last one;
@@ -41,6 +43,7 @@ package serviceconf
 import (
 	"encoding/json"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -76,9 +79,12 @@ var namedOptions = []namedOption{
 	{service: Mosquitto.Name, programs: Mosquitto.Programs, setting: "mosquitto -c", files: mosquittoNamed},
 	{service: Stunnel.Name, programs: Stunnel.Programs, setting: "stunnel FILE", files: firstNamed},
 	{service: OpenSSH, programs: []string{"sshd"}, setting: "sshd -f", files: sshdNamed},
+	{service: PostgreSQL.Name, programs: PostgreSQL.Programs, setting: "postgres -D", files: postgresNamed, fullOnly: true},
+	{service: MariaDB.Name, programs: MariaDB.Programs, setting: "mysqld --defaults-file", files: mysqlNamed},
 }
 
-// NamedSettings asks for the names of the files, of the services above.
+// NamedSettings asks for the names of the files, of the services above, and for the settings
+// of given.go.
 func NamedSettings() []processreport.StartSetting {
 	settings := []processreport.StartSetting{}
 	for _, option := range namedOptions {
@@ -86,7 +92,7 @@ func NamedSettings() []processreport.StartSetting {
 			UsedBy: func(program processreport.Program) bool { return slices.Contains(option.programs, program.Name) },
 			Value:  option.value})
 	}
-	return settings
+	return append(settings, givenSettings()...)
 }
 
 // value gives the names in full, as a JSON list, "" for none.
@@ -118,7 +124,26 @@ func (o namedOption) value(start processreport.Start) string {
 // valued are the letters that take a value, so that no value is read as an option.
 func lastValue(arguments []string, letter byte, valued string) []string {
 	found := ""
-	for i := 1; i < len(arguments); i++ {
+	options(arguments, valued, func(is byte, value string, _ func() string) {
+		if is == letter {
+			found = value
+		}
+	})
+	return []string{found}
+}
+
+// options calls visit with each one-letter option that takes a value. next gives the argument
+// after that value, for a value that is in two parts.
+func options(arguments []string, valued string, visit func(letter byte, value string, next func() string)) {
+	i := 0
+	next := func() string {
+		if i+1 >= len(arguments) {
+			return ""
+		}
+		i++
+		return arguments[i]
+	}
+	for i = 1; i < len(arguments); i++ {
 		letters, isOption := strings.CutPrefix(arguments[i], "-")
 		if !isOption {
 			continue
@@ -128,15 +153,11 @@ func lastValue(arguments []string, letter byte, valued string) []string {
 			continue
 		}
 		value := letters[at+1:]
-		if value == "" && i+1 < len(arguments) {
-			i++
-			value = arguments[i]
+		if value == "" {
+			value = next()
 		}
-		if letters[at] == letter {
-			found = value
-		}
+		visit(letters[at], value, next)
 	}
-	return []string{found}
 }
 
 // rewritten gives the arguments of a program that has written its command line anew as one
@@ -150,13 +171,22 @@ func rewritten(arguments []string, title string) []string {
 }
 
 func nginxNamed(arguments []string) []string {
-	return lastValue(rewritten(arguments, "nginx: master process "), 'c', "cegps")
+	const valued = "cegps"
+	arguments = rewritten(arguments, "nginx: master process ")
+	file, folder := lastValue(arguments, 'c', valued)[0], lastValue(arguments, 'p', valued)[0]
+	if file != "" && path.IsAbs(folder) && !path.IsAbs(file) {
+		file = path.Join(folder, file)
+	}
+	return []string{file}
 }
 
 func apacheNamed(arguments []string) []string { return lastValue(arguments, 'f', "CDEcdefk") }
 
+// sshdValued are the options of sshd that take a value.
+const sshdValued = "CEbcfghkopu"
+
 func sshdNamed(arguments []string) []string {
-	return lastValue(rewritten(arguments, "sshd: "), 'f', "CEbcfghkopu")
+	return lastValue(rewritten(arguments, "sshd: "), 'f', sshdValued)
 }
 
 // mosquittoNamed: Mosquitto takes neither "-cFILE" nor "--config-file=FILE".
@@ -230,6 +260,16 @@ type Named map[string][]NamedStart
 type NamedStart struct {
 	Program string   // the program's file
 	Files   []string // files and folders, in full
+	// Given are the settings from the command line itself (given.go), in their order.
+	Given []Given
+	// Defined are the names it defines for conditions, nil if that is not known.
+	Defined []string
+	envoy   *EnvoyConfig // what Envoy's --config-yaml says
+}
+
+// overrides says whether the command line changes what the files say.
+func (s NamedStart) overrides() bool {
+	return len(s.Given) > 0 || s.Defined != nil || s.envoy != nil
 }
 
 // NamedIn gives what the running programs were told of. They are the machine's own, or those
@@ -237,16 +277,30 @@ type NamedStart struct {
 func NamedIn(processes []processreport.Process) Named {
 	named := Named{}
 	for _, process := range processes {
-		for _, option := range namedOptions {
-			start := NamedStart{Program: process.Program}
-			if text := process.Settings[option.setting]; text == "" || json.Unmarshal([]byte(text), &start.Files) != nil {
-				continue
+		started := map[string]*NamedStart{} // by service; a program is of one or none
+		take := func(service, setting string, into func(*NamedStart, []byte) error) {
+			text := process.Settings[setting]
+			if text == "" {
+				return
 			}
+			start := NamedStart{Program: process.Program}
+			if have := started[service]; have != nil {
+				start = *have
+			}
+			if into(&start, []byte(text)) == nil {
+				started[service] = &start
+			}
+		}
+		for _, option := range namedOptions {
+			take(option.service, option.setting, func(start *NamedStart, text []byte) error { return json.Unmarshal(text, &start.Files) })
+		}
+		for _, option := range givenOptions {
+			take(option.service, option.setting, option.take)
+		}
+		for service, start := range started {
 			// A service often runs as several processes with one command line.
-			if !slices.ContainsFunc(named[option.service], func(have NamedStart) bool {
-				return have.Program == start.Program && slices.Equal(have.Files, start.Files)
-			}) {
-				named[option.service] = append(named[option.service], start)
+			if !slices.ContainsFunc(named[service], func(have NamedStart) bool { return reflect.DeepEqual(have, *start) }) {
+				named[service] = append(named[service], *start)
 			}
 		}
 	}
@@ -254,8 +308,8 @@ func NamedIn(processes []processreport.Process) Named {
 }
 
 // Layouts gives the service's layout once for each way it was started, to read the files
-// named there and not those in the usual places. A way whose files cannot be read is left
-// out: they are gone, or were never seen from here.
+// named there and not those in the usual places, with the settings given there. A way whose
+// files cannot be read is left out: they are gone, or were never seen from here.
 func (n Named) Layouts(root string, layout Layout) []Layout {
 	found := []Layout{}
 	for _, start := range n[layout.Name] {
@@ -263,17 +317,24 @@ func (n Named) Layouts(root string, layout Layout) []Layout {
 		for _, name := range start.Files {
 			files = append(files, layout.namedFiles(root, name)...)
 		}
-		if len(files) > 0 {
-			named := layout
-			named.Program, named.named, named.Files = start.Program, files, nil
+		named := layout
+		named.Program, named.given, named.defined, named.envoy = start.Program, start.Given, start.Defined, start.envoy
+		switch {
+		case len(files) > 0:
+			named.named, named.Files = files, nil
 			if layout.Name == Apache.Name {
 				named.namedBase = layout.apacheBase(root, files[0])
-				// How the unit starts it says nothing of this start, and its "-D" options
-				// are not read. A part with a condition counts then.
+				// How the unit starts it says nothing of this start.
 				named.Conditions = []Start{{}}
 			}
-			found = append(found, named)
+		case len(start.Files) > 0 || !start.overrides():
+			continue
+		case !slices.Contains(readsUsual, layout.Name):
+			named.Files = nil
+		case !strings.HasPrefix(start.Program, "/usr/"):
+			continue // a copy with its files in a place that is not known
 		}
+		found = append(found, named)
 	}
 	return found
 }

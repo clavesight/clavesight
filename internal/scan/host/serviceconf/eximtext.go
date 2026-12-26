@@ -22,13 +22,14 @@ package serviceconf
 //     how it was built: Layout.Own has those that are known, and of another both ".ifdef" and
 //     ".ifndef" count.
 //
-// A macro can also be defined with "-D" where Exim is started. That is not seen, and the name
-// counts as not defined: Exim's own later steps would not have it either, unless each is
-// started with it.
+// A macro can also be defined with "-D" where Exim is started, which is seen of one that runs
+// (given.go). Otherwise the name counts as not defined: Exim's own later steps would not have it
+// either, unless each is started with it.
 
 import (
 	"iter"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -45,6 +46,9 @@ type eximMacros struct {
 	values map[string]string
 	unsure map[string]bool // defined in a part that may be off
 	own    map[string]bool // Layout.Own
+	// given are the names from the command line (-D). They count as defined, and no line of
+	// the files can change them. Their values are not kept, so the names stay in the text.
+	given []string
 }
 
 var (
@@ -58,6 +62,9 @@ var (
 
 // define takes in a definition. again says that it may replace one ("==").
 func (m *eximMacros) define(name, value string, again bool, state defined) {
+	if slices.Contains(m.given, name) {
+		return
+	}
 	_, known := m.values[name]
 	switch {
 	case !known && len(m.names) < maxMacros:
@@ -85,6 +92,9 @@ func (m *eximMacros) replace(text string) string {
 // is says whether the text of an ".ifdef" holds the name of a macro.
 func (m *eximMacros) is(text string) defined {
 	found := no
+	if slices.ContainsFunc(m.given, func(name string) bool { return strings.Contains(text, name) }) {
+		return yes
+	}
 	for _, name := range m.names {
 		if strings.Contains(text, name) {
 			if !m.unsure[name] {
@@ -164,7 +174,7 @@ func (p *eximParts) follow(line string, macros *eximMacros) bool {
 // worked out only when it is asked for, as a file included before it can define macros.
 func (c *Config) eximSettings(lines []string) iter.Seq[setting] {
 	if c.exim == nil {
-		c.exim = &eximMacros{values: map[string]string{}, unsure: map[string]bool{}, own: c.layout.Own}
+		c.exim = &eximMacros{values: map[string]string{}, unsure: map[string]bool{}, own: c.layout.Own, given: c.layout.defined}
 	}
 	return func(yield func(setting) bool) {
 		var open eximParts

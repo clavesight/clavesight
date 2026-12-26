@@ -22,11 +22,11 @@ import (
 // sharedOption makes any Node.js start from the usual name.
 const sharedOption = "--openssl-shared-config"
 
-// sharedSetting asks for it. It is read from NODE_OPTIONS only.
-var sharedSetting = processreport.StartSetting{Name: sharedOption, Variables: []string{processreport.NodeOptionsVariable}, InContainers: true,
+// sharedSetting asks for it. It can be in NODE_OPTIONS or on the command line.
+var sharedSetting = processreport.StartSetting{Name: sharedOption, Variables: []string{processreport.NodeOptionsVariable}, Arguments: true, InContainers: true,
 	UsedBy: processreport.Program.IsNode,
 	Value: func(start processreport.Start) string {
-		if slices.Contains(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable]), sharedOption) {
+		if slices.Contains(nodeOptions(start), sharedOption) {
 			return sharedOption
 		}
 		return ""

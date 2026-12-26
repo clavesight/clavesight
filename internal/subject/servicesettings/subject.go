@@ -54,7 +54,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File, Item: Key(r.Setting),
-			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + subject.ToFix(report.Trust, r.Fix)})
+			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + subject.ToFix(report.Trust, fixFor(r))})
 	}
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }
@@ -137,6 +137,14 @@ func builtInFor(s servicereport.Setting) string {
 	return ""
 }
 
+// fixFor is the advice, which for a setting from a command line is not about a line in a file.
+func fixFor(r Restriction) string {
+	if r.Setting.Line == 0 && !r.Setting.Default {
+		return strings.ReplaceAll(r.Fix, "remove the line", "remove the option")
+	}
+	return r.Fix
+}
+
 // settingWhere says where a setting is, and what it says, as the start of
 // a sentence about it.
 func settingWhere(s servicereport.Setting) string {
@@ -145,6 +153,9 @@ func settingWhere(s servicereport.Setting) string {
 		return "its own list" + builtInFor(s) + " (`" + s.Value + "`)"
 	case s.Default:
 		return "`" + s.Name + "` is not set, and its default (`" + shownValue(s) + "`)"
+	}
+	if s.Line == 0 {
+		return "the setting (`" + s.Name + " " + shownValue(s) + "`)" // from a command line
 	}
 	return "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
 }
@@ -218,7 +229,7 @@ func shownValue(s servicereport.Setting) string {
 // file is in one.
 func Where(s servicereport.Setting) string {
 	where := s.File
-	if !s.Default {
+	if !s.Default && s.Line > 0 { // one from a command line has none
 		where += " line " + strconv.Itoa(s.Line)
 	}
 	return where + inContainer(s)
