@@ -17,8 +17,8 @@ import (
 
 func testKey() *Key {
 	var key Key
-	for i := range key {
-		key[i] = byte(i * 7)
+	for i := range key.shared {
+		key.shared[i] = byte(i * 7)
 	}
 	return &key
 }
@@ -31,7 +31,17 @@ func TestListeningOverTCP(t *testing.T) {
 	for _, p := range Protections(key)[:7] { // the rest: TestListeningTriesBothDirections
 		ways = append(ways, &p)
 	}
-	for _, way := range ways {
+	// A client with a key of its own (tls-crypt-v2) is read with that key, or its server's.
+	own := newClientKey(testServerKey())
+	ways = append(ways, &Protections(own)[0], &Protections(testServerKey())[0])
+	for i, way := range ways {
+		key := key
+		if way != nil && way.sealed != nil {
+			key = testServerKey()
+			if i == len(ways)-2 {
+				key = own
+			}
+		}
 		name, says := "none", ""
 		if way != nil {
 			name, says = way.Name, "; the client uses "+way.Name
@@ -156,8 +166,8 @@ func TestListeningProblems(t *testing.T) {
 	protections := Protections(testKey())
 	protected := protections[0].wrap(packets()[0])
 	other := testKey()
-	other[70]++
-	other[200]++
+	other.shared[70]++
+	other.shared[200]++
 	v3 := bytes.Clone(protected)
 	v3[0] = opHardResetClientV3 << 3
 	for name, test := range map[string]struct {
@@ -165,11 +175,16 @@ func TestListeningProblems(t *testing.T) {
 		data []byte
 		says string
 	}{
-		"no key given":  {nil, protected, "--openvpn-key FILE"},
-		"another key":   {other, protected, "do not match the key"},
-		"tls-crypt-v2":  {nil, v3, "tls-crypt-v2"},
-		"other data":    {nil, []byte("GET / HTTP/1.1\r\n"), "OpenVPN's opening packet"},
-		"a short thing": {nil, []byte("x"), "OpenVPN's opening packet"},
+		"no key given":              {nil, protected, "--openvpn-key FILE"},
+		"another key":               {other, protected, "do not match the key"},
+		"tls-crypt-v2":              {nil, v3, "tls-crypt-v2"},
+		"with a tls-crypt key":      {testKey(), v3, "tls-crypt-v2"},
+		"with nothing sealed":       {testServerKey(), v3, "do not match the key"},
+		"with another server's key": {&Key{server: make([]byte, serverKeySize)}, Protections(testServerKey())[0].first(), "do not match the key"},
+		"with another client's key": {newClientKey(testServerKey()), Protections(testServerKey())[0].first(), "do not match the key"},
+		"tls-crypt, a server's key": {testServerKey(), protected, "tls-auth or tls-crypt key"},
+		"other data":                {nil, []byte("GET / HTTP/1.1\r\n"), "OpenVPN's opening packet"},
+		"a short thing":             {nil, []byte("x"), "OpenVPN's opening packet"},
 	} {
 		listening := Listening{Key: test.key}
 		message, state, reply := listening.Gather([][]byte{test.data})
@@ -205,7 +220,7 @@ func TestListeningOverTCPProblems(t *testing.T) {
 }
 
 func TestStartedBy(t *testing.T) {
-	for first, want := range map[string]bool{"\x00\x0e\x38abcde": true, "\x00\x2a\x38abcde": true, "\x00\x50\x50abcde": true,
+	for first, want := range map[string]bool{"\x00\x0e\x38abcde": true, "\x00\x2a\x38abcde": true, "\x01\x8a\x50abcde": true, "\x00\x50\x50abcde": false, "\x16\x03\x50abcde": false,
 		"\x00\x05\x38abcde": false, "\x01\x0e\x38abcde": false, "\x00\x0e\x20abcde": false, "\x00\x0e": false, "": false} {
 		if _, got := (Listening{}).StartedBy([]byte(first)); got != want {
 			t.Errorf("% x: %v", first, got)

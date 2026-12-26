@@ -140,12 +140,12 @@ func TestKeyFilesThatCannotBeUsed(t *testing.T) {
 	whole := hex.EncodeToString(make([]byte, 256))
 	path := filepath.Join(t.TempDir(), "ta.key")
 	for name, test := range map[string]struct{ text, want string }{
-		"good":         {begin + whole + end, ""},
-		"no end":       {begin + whole, "not an OpenVPN static key file"},
-		"no beginning": {whole + end, "not an OpenVPN static key file"},
-		"tls-crypt-v2": {"-----BEGIN OpenVPN tls-crypt-v2 client key-----", "tls-crypt-v2 key is not supported"},
-		"too short":    {begin + whole[2:] + end, "damaged"},
-		"not hex":      {begin + "zz" + whole[2:] + end, "damaged"},
+		"good":                  {begin + whole + end, ""},
+		"no end":                {begin + whole, "not an OpenVPN key file"},
+		"no beginning":          {whole + end, "not an OpenVPN key file"},
+		"tls-crypt-v2, cut off": {"-----BEGIN OpenVPN tls-crypt-v2 client key-----", "not an OpenVPN key file"},
+		"too short":             {begin + whole[2:] + end, "damaged"},
+		"not hex":               {begin + "zz" + whole[2:] + end, "damaged"},
 	} {
 		if err := os.WriteFile(path, []byte(test.text), 0o600); err != nil {
 			t.Fatal(err)
@@ -160,7 +160,7 @@ func TestKeyFilesThatCannotBeUsed(t *testing.T) {
 // TestProtectedPacketCutShort: a packet too short to hold what the key adds is
 // turned away, and every packet sent has a new number.
 func TestProtectedPacketCutShort(t *testing.T) {
-	for _, protection := range Protections(&Key{1, 2, 3}) {
+	for _, protection := range Protections(&Key{shared: [sharedSize]byte{1, 2, 3}}) {
 		plain := packet{opcode: opControl, payload: []byte("hello")}.bytes()
 		// Without a direction, one key serves both ways; otherwise read as
 		// the server would.

@@ -150,8 +150,8 @@ func TestSilenceIsATimeout(t *testing.T) {
 // scan finds out how and then gives an ordinary TLS report.
 func TestServerFound(t *testing.T) {
 	key := &Key{}
-	for i := range key {
-		key[i] = byte(i) // so its four parts differ
+	for i := range key.shared {
+		key.shared[i] = byte(i) // so its four parts differ
 	}
 	ways := Protections(key)
 	for _, c := range []struct {

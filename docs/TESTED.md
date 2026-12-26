@@ -347,6 +347,7 @@ PPTP is detected automatically on port 1723, or scanned with `--protocol pptp`. 
 - A Debian server (2026-12-25) that stopped answering after 3 to 50 packets: *Unknown* each time, in 6 to 12 seconds.
 - With 5% to 20% of packets lost in both directions (2026-12-25), 13 scans: no wrong key exchange verdict. Nine found less than a scan without loss. Every report of this server, with loss or without, says that some offers got no answer.
 - `tls-auth` (SHA1, SHA256, SHA512) and `tls-crypt` servers, with `--openvpn-key FILE`.
+- `tls-crypt-v2` servers (OpenVPN 2.7.10, 2026-12-26) over UDP and TCP, with a client's key and with the server's, and with `force-cookie` and `allow-noncookie`.
 
 ## QUIC and DTLS
 
@@ -409,7 +410,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 ## Listening mode
 - DTLS clients (2026-12-26): wolfSSL 5.9.6's example client offering DTLS 1.3 with SecP256r1MLKEM768 alone (*PQ only*), and with its usual groups (*PQ with fallback*). OpenSSL 3.5.10 and GnuTLS's `gnutls-cli --udp` on AlmaLinux 10 offer DTLS 1.2 only, so they are *No PQ*, although GnuTLS lists three ML-KEM groups. Each stops at once when it is refused.
 - VNC viewers (2026-12-26), Ubuntu 26.04 on port 5901: TigerVNC 1.15.0 takes VeNCrypt's `X509None` and offers TLS 1.2 and 1.3 with classical groups only (*No PQ*), and so does its anonymous kind (`TLSNone`). With `-SecurityTypes VncAuth` it leaves, as it should. GTK's `gvncviewer` 1.5.0 asks its user for certificates before it starts TLS; without them it left.
-- OpenVPN 2.7.10 with OpenSSL 3.5.10 on AlmaLinux 10 (2026-12-26): over UDP and TCP, with no key, with `tls-crypt`, and over UDP with `tls-auth` (SHA-1 with a direction, SHA-512 without). It offers three ML-KEM groups first (*PQ with fallback*), and logs Clavesight's refusal as a handshake failure. With `tls-crypt-v2` it cannot be read, and the report says so.
+- OpenVPN 2.7.10 with OpenSSL 3.5.10 on AlmaLinux 10 (2026-12-26): over UDP and TCP, with no key, with `tls-crypt`, and over UDP with `tls-auth` (SHA-1 with a direction, SHA-512 without). It offers three ML-KEM groups first (*PQ with fallback*), and logs Clavesight's refusal as a handshake failure. With `tls-crypt-v2`, the client's key or the server's reads it, over UDP and TCP.
 
 ### TLS clients (protocol detected from the first byte of the ClientHello)
 

@@ -20,8 +20,8 @@ func TestKey(t *testing.T) {
 	if _, err := LoadKey(path); err == nil {
 		t.Error("a file without a key was accepted")
 	}
-	for i := range key {
-		key[i] = byte(i) // so the two halves differ
+	for i := range key.shared {
+		key.shared[i] = byte(i) // so the two halves differ
 	}
 
 	plain := packet{opcode: opControl, session: [8]byte{1}, id: 3, payload: []byte("hello")}.bytes()

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -149,13 +150,17 @@ func TestLoadTargetKeys(t *testing.T) {
 	if targets[0].OpenVPNKey != targets[2].OpenVPNKey {
 		t.Error("the same file was read twice")
 	}
-	if targets[0].OpenVPNKey[0] != 0x11 || targets[1].OpenVPNKey[0] != 0x22 {
-		t.Error("a line got the wrong key")
+	for i := range 2 {
+		if want, err := openvpn.LoadKey(targets[i].OpenVPNKeyFile); err != nil || !reflect.DeepEqual(targets[i].OpenVPNKey, want) {
+			t.Errorf("line %d got the wrong key", i+1)
+		}
+	}
+	if reflect.DeepEqual(targets[0].OpenVPNKey, targets[1].OpenVPNKey) {
+		t.Error("two files gave the same key")
 	}
 
 	// A line's own key is used, and the command-line key for the others.
 	global := &openvpn.Key{}
-	global[0] = 0x99
 	template := scanner.Options{OpenVPNKey: global, Protocol: "auto"}
 	if got := targetOptions(template, targets[1]).OpenVPNKey; got != targets[1].OpenVPNKey {
 		t.Error("the line's own key was not used")

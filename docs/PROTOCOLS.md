@@ -145,7 +145,7 @@ tested TLS scan.
 | OpenVPN | OpenVPN 2.7 |
 | VNC with TLS (VeNCrypt) | TigerVNC, GTK's viewer |
 
-QUIC clients are not read, nor OpenVPN ones that use `tls-crypt-v2`.
+QUIC clients are not read.
 
 ## Not scanned
 

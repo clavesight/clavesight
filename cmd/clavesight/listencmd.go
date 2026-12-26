@@ -62,7 +62,7 @@ func listenCommand() *cobra.Command {
 		"save this `NAME` for the listening machine, not its own")
 	flags.IntVar(&o.count, "count", 1, "how many clients to report on before stopping; 0: until Ctrl-C")
 	flags.StringVar(&o.protocol, "protocol", listener.ProtocolAuto, "what the clients speak: "+strings.Join(listener.AllProtocols(), ", "))
-	flags.StringVar(&o.openVPNKeyFile, "openvpn-key", "", "OpenVPN: the clients' tls-auth or tls-crypt key `FILE`")
+	flags.StringVar(&o.openVPNKeyFile, "openvpn-key", "", "OpenVPN: the clients' tls-auth or tls-crypt key `FILE`, or their server's tls-crypt-v2 key")
 	flags.DurationVar(&o.timeout, "timeout", 5*time.Second, "how long to wait for each client's messages")
 	return command
 }

@@ -67,7 +67,7 @@ func scanCommand(use string) *cobra.Command {
 	flags.BoolVar(&o.followRedirects, "follow-redirects", false, "TLS: also scan a server in the same domain that HTTPS redirects to (up to 3)")
 	flags.StringVar(&o.redirectCheck, "redirect-check", "auto", "TLS: make the web request that finds redirects: auto (usual web ports), on or off")
 	flags.StringVar(&o.quicCheck, "quic-check", "on", "TLS: scan HTTP/3 (QUIC) too where the server advertises it: on or off")
-	flags.StringVar(&o.openVPNKeyFile, "openvpn-key", "", "OpenVPN: the server's tls-auth or tls-crypt key `FILE`")
+	flags.StringVar(&o.openVPNKeyFile, "openvpn-key", "", "OpenVPN: the server's tls-auth or tls-crypt key `FILE`, or a client's tls-crypt-v2 key")
 	return command
 }
 
