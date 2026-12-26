@@ -25,6 +25,9 @@ type Volume struct {
 	Primitives []string       `json:"primitives"`
 	Unlock     []UnlockMethod `json:"unlock"`
 	Unread     string         `json:"unread,omitempty"`
+
+	// SameKey are other datasets of ZFS with the same key and cipher, by name.
+	SameKey []string `json:"same_key,omitempty"`
 }
 
 // UnlockMethod is one way to open a volume.

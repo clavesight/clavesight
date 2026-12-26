@@ -98,8 +98,8 @@ loaded: one with `auto=ignore`, or one with no `auto=` that others copy with
 
 ## Disk encryption
 
-The report lists each encrypted volume (LUKS on Linux, BitLocker on Windows, GELI on FreeBSD),
-its cipher and the ways it can be unlocked. The **data at rest** answer asks:
+The report lists each encrypted volume (LUKS on Linux, BitLocker on Windows, GELI on FreeBSD,
+and the encryption built into ZFS on Linux and FreeBSD), its cipher and the ways it can be unlocked. The **data at rest** answer asks:
 could someone with a copy of the disk open it one day with a quantum computer?
 
 | Unlocked by | Uses public-key cryptography? |
@@ -129,7 +129,11 @@ one looks like random data and is not found.
 On FreeBSD, any user sees the GELI volumes that are open. Closed ones, and whether a volume
 opens with a passphrase, need root. GELI does not record that a key file is needed
 *besides* the passphrase, so the report cannot say so. A volume with the cipher `NULL` is
-not ready, as nothing in it is encrypted. The encryption that ZFS has built in is not read.
+not ready, as nothing in it is encrypted.
+
+ZFS encrypts each dataset (a file system or a volume) with a key of its own, or that of a
+dataset above it. The report lists each key once, with the other datasets that use it.
+Pools that are not imported are not seen.
 
 Only the cipher and the kinds of unlock are recorded: no keys, passwords or
 server addresses.

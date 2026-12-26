@@ -1,6 +1,7 @@
 package diskreport
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,16 @@ func TestGELICipherName(t *testing.T) {
 		name, primitives := GELICipherName(test.cipher, test.check, test.bits)
 		if name != test.name || strings.Join(primitives, ",") != test.primitives {
 			t.Errorf("%s, %s with %d bits: %q %q", test.cipher, test.check, test.bits, name, primitives)
+		}
+	}
+}
+
+func TestZFSCipherName(t *testing.T) {
+	for cipher, want := range map[string]string{"aes-256-gcm": "AES-256-GCM AES-256,GCM 256", "aes-128-ccm": "AES-128-CCM AES-128,CCM 128",
+		"aes-512-gcm": "aes-512-gcm aes-512-gcm 0", "new": "new new 0"} {
+		name, primitives, bits := ZFSCipherName(cipher)
+		if got := fmt.Sprint(name, " ", strings.Join(primitives, ","), " ", int(bits)); got != want {
+			t.Errorf("%s: got %s, want %s", cipher, got, want)
 		}
 	}
 }

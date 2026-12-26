@@ -3,6 +3,7 @@ package disk
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"reflect"
 	"testing"
 
@@ -62,5 +63,20 @@ func TestNotARealMachine(t *testing.T) {
 	Collector{}.Collect(report, t.TempDir(), nil)
 	if report.DiskEncryption != nil {
 		t.Errorf("got %+v", report.DiskEncryption)
+	}
+}
+
+func TestAddZFS(t *testing.T) {
+	report, result := &hostreport.Report{}, diskcrypt.Result{Unreadable: 1}
+	addZFS(report, &result, []diskcrypt.Volume{{Device: "tank/a", Format: "ZFS", Cipher: "aes-256-gcm", SameKey: []string{"tank/a/b"}}}, nil)
+	addZFS(report, &result, nil, fs.ErrPermission)
+	addZFS(report, &result, nil, errors.New("internal error"))
+	record(report, result, nil)
+	disks := report.DiskEncryption
+	if disks.DisksNotReadable != 2 || len(report.Problems) != 1 || len(disks.Volumes) != 1 {
+		t.Fatalf("got %+v, problems %q", disks, report.Problems)
+	}
+	if v := disks.Volumes[0]; v.Algorithm != "AES-256-GCM" || v.KeyBits != 256 || len(v.SameKey) != 1 {
+		t.Errorf("got %+v", v)
 	}
 }
