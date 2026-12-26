@@ -339,6 +339,7 @@ The disk search looks for software that does not use the system's libraries:
 | Rust programs (rustls) | ready depends on how it was built |
 | Chrome, Edge and Electron apps | BoringSSL |
 | Erlang's TLS (RabbitMQ, CouchDB) | ready depends on its version and the OpenSSL it was built with |
+| SSH libraries for Python, Node.js and Ruby | Paramiko, AsyncSSH, ssh2, Net::SSH |
 | Go programs | version, whether they use TLS, and their TLS defaults |
 | SSH clients | PuTTY, WinSCP, FileZilla, MobaXterm, Windows' `ssh.exe` and others |
 | Java archives | Bouncy Castle, Conscrypt, Tink and others |
@@ -350,18 +351,16 @@ not counted, as Python's own TLS uses the system's OpenSSL.
 **A new Go can keep old defaults, and `GODEBUG` can change them.** Docker built
 with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
 `GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
-[Go's own settings](HOST.md#settings-given-to-running-programs) from a running Go program's environment, which can hold
-passwords. A Go program is compliant if it offers ML-KEM.
+[Go's own settings](HOST.md#settings-given-to-running-programs) from a running Go program's environment. A Go program is compliant if it offers ML-KEM.
 
-The search for code built into programs reads every program of 1 MB or more,
+The search for code built into programs reads every program over 1 MB,
 so it is slow.
 
 ## Limits
 
 - **Other software with its own TLS or SSH may be missed.** The scan judges the
-  software listed on this page. Most programs, whatever language they are
-  written in, leave TLS to a library listed here or to Windows. A few do it in
-  their own code, and the report may then miss them. To find out,
+  software listed on this page. Most programs leave TLS to a library listed here or to Windows. A few do it in
+  their own code, and may be missed. To find out,
   [scan the server over the network](SERVERS.md), or use
   [listening mode](LISTENING.md) for a client.
 - **Settings a program sets for itself are not seen:** Java's `-D` options,

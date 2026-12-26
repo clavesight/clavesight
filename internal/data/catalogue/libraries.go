@@ -223,6 +223,9 @@ func Of(seen Evidence) Abilities {
 	case ErlangTLS:
 		return erlangTLS(seen)
 	}
+	if IsSSHLibrary(seen.Name) {
+		return sshLibrary(seen)
+	}
 	return byTable(seen)
 }
 

@@ -253,7 +253,7 @@ func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 		switch l.Name {
 		case "OpenSSL", "LibreSSL", "GnuTLS", "NSS", "AWS-LC", catalogue.ErlangTLS:
 			b.ProvidesPostQuantumTLS(ref(l))
-		case "libssh":
+		case "libssh", catalogue.Paramiko, catalogue.AsyncSSH:
 			b.ProvidesPostQuantumSSH(ref(l))
 		}
 	}
