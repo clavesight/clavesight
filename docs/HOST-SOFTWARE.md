@@ -350,7 +350,8 @@ not counted, as Python's own TLS uses the system's OpenSSL.
 
 **A new Go can keep old defaults, and `GODEBUG` can change them.** Docker built
 with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
-`GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
+`GODEBUG=tlsmlkem=1` turns it back on. `tlskex=pq` (Go 1.26.12, 1.27.5 and later) accepts
+nothing classical. Run as root, Clavesight reads only
 [Go's own settings](HOST.md#settings-given-to-running-programs) from a running Go program's environment. A Go program is compliant if it offers ML-KEM.
 
 The search for code built into programs reads every program over 1 MB,
@@ -359,8 +360,7 @@ so it is slow.
 ## Limits
 
 - **Other software with its own TLS or SSH may be missed.** The scan judges the
-  software listed on this page. Most programs leave TLS to a library listed here or to Windows. A few do it in
-  their own code, and may be missed. To find out,
+  software listed on this page. Most programs leave TLS to one of these or to Windows; a few do not. To find out,
   [scan the server over the network](SERVERS.md), or use
   [listening mode](LISTENING.md) for a client.
 - **Settings a program sets for itself are not seen:** Java's `-D` options,

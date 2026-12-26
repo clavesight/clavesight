@@ -71,7 +71,11 @@ func answer(g *goreport.Program, fipsMode bool) {
 		if openSSLInFIPS(g, fipsMode) {
 			can, is = "", catalogue.GoWithout
 		}
-		found := checks(version, godebug)
+		noOldTLS := catalogue.GoOnlyTLS13(g.GoVersion, godebug)
+		if noOldTLS == "" {
+			noOldTLS = catalogue.GoFIPSMode(version, godebug)
+		}
+		found := checks(version, godebug, noOldTLS)
 		if i == 0 {
 			capability, primitive, g.Checks = can, is, found
 			continue
@@ -88,7 +92,30 @@ func answer(g *goreport.Program, fipsMode bool) {
 	if capability != "" {
 		g.Capabilities = append(g.Capabilities, capability+when)
 	}
+	if setting := onlyPostQuantum(g); setting != "" && primitive == catalogue.GoMLKEM {
+		g.Capabilities = append(g.Capabilities, "nothing but post-quantum key exchange ("+setting+")")
+	}
 	g.Primitives = append(g.Primitives, primitive)
+}
+
+// onlyPostQuantum gives the setting that leaves a program nothing but post-quantum key
+// exchange, "" if any of the ways it runs has none.
+func onlyPostQuantum(g *goreport.Program) (setting string) {
+	for _, godebug := range waysRun(g) {
+		if setting = catalogue.GoOnlyPostQuantum(g.GoVersion, godebug); setting == "" {
+			return ""
+		}
+	}
+	return setting
+}
+
+// cannotConnect says whether a program allows post-quantum key exchange alone while it has
+// ML-KEM switched off, in any of the ways it runs. That leaves TLS nothing to use, unless
+// (from Go 1.27) the program lists its key exchanges itself.
+func cannotConnect(g *goreport.Program) bool {
+	return slices.ContainsFunc(waysRun(g), func(godebug map[string]string) bool {
+		return catalogue.GoOnlyPostQuantum(g.GoVersion, godebug) != "" && godebug["tlsmlkem"] == "0"
+	})
 }
 
 // openSSLInFIPS says whether a program is one that Red Hat's Go built to use

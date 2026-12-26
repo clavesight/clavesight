@@ -15,7 +15,7 @@ func FuzzBuildSettings(f *testing.F) {
 	f.Fuzz(func(t *testing.T, goVersion, godebug string) {
 		values := parseGODEBUG(godebug)
 		if version, ok := catalogue.GoVersion(goVersion); ok {
-			checks(version, values)
+			checks(version, values, "")
 		}
 	})
 }
