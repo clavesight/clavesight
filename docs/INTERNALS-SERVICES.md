@@ -188,6 +188,8 @@ ML-KEM from version 1.40, which its program shows by the name of the switch that
 with it. Its HTTP/3 has ML-KEM from 1.39 and follows no settings, except that from clients from 1.41 on: other names
 in the program show both. RabbitMQ uses the TLS library of Erlang, whose folder has its version in its name.
 Whether that Erlang was built with ML-KEM is read from its `crypto` library.
+RabbitMQ's `advanced.config`, written in Erlang, is read too: a setting there replaces everything
+`rabbitmq.conf` says under the same name. An old `rabbitmq.config` hides both.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no
 ML-KEM, and counts for a domain controller only: a file server does not use TLS.
 An Exim built with GnuTLS asks for the same kind of set by name unless told otherwise, which its

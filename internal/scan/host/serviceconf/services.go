@@ -123,7 +123,8 @@ var (
 		},
 		Include: []string{"include", "include_if_exists", "include_dir"}, FolderFiles: ".conf",
 	}
-	// RabbitMQ's files are one configuration, read in this order. It runs in
+	// RabbitMQ's files are one configuration, read in this order; RabbitMQLines reads them, and
+	// two more that are not made of lines (rabbitmq.go). It runs in
 	// Erlang's own program, which other programs written in Erlang use too.
 	RabbitMQ = Layout{
 		Name: servicereport.RabbitMQ, Programs: []string{"beam.smp"},

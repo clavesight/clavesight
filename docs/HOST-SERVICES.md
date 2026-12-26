@@ -216,7 +216,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files. For the servers behind it, the same in `serversTransports` |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners and clusters; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
-| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `ssl.versions` of `management`, `web_mqtt`, `web_stomp` |
+| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `ssl.versions` of `management`, `prometheus`, `web_mqtt`, `web_stomp` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
 | ejabberd | `c2s_protocol_options`, `s2s_protocol_options`, `c2s_ciphers`, `s2s_ciphers`, `protocol_options` and `ciphers` of its listeners |
 | Samba, as a domain controller | `tls priority` |

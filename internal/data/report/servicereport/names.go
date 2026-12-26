@@ -68,6 +68,8 @@ const (
 	RabbitGroups       = "ssl_options.supported_groups"
 	RabbitVersions     = "ssl_options.versions"
 	RabbitPageVersions = "management.ssl.versions"
+	// RabbitPrometheusVersions is for the page of measurements.
+	RabbitPrometheusVersions = "prometheus.ssl.versions"
 	// RabbitWebMQTTVersions and RabbitWebSTOMPVersions are for messages over WebSocket, in two protocols.
 	RabbitWebMQTTVersions  = "web_mqtt.ssl.versions"
 	RabbitWebSTOMPVersions = "web_stomp.ssl.versions"

@@ -3,8 +3,6 @@ package servicesettings
 // RabbitMQ. Its TLS is that of Erlang, the language it is written in, so the Erlang it
 // runs on is looked at too. Erlang's TLS library has its version in the name of its
 // folder ("ssl-11.8").
-//
-// Not read: advanced.config, which is written in Erlang.
 
 import (
 	"net"
@@ -37,13 +35,11 @@ func readRabbitMQ(root string) []servicereport.Setting {
 	}
 	// Its files are read one after the other, and the last value counts.
 	values, order := effective{}, []string{}
-	for _, config := range layout.Open(root) {
-		for _, line := range config.InOrder() {
-			if _, again := values[line.Word]; !again {
-				order = append(order, line.Word)
-			}
-			values[line.Word] = settingOf(line)
+	for _, line := range serviceconf.RabbitMQLines(root) {
+		if _, again := values[line.Word]; !again {
+			order = append(order, line.Word)
 		}
+		values[line.Word] = settingOf(line)
 	}
 	messages, local := rabbitListens(values, order)
 	add := func(s servicereport.Setting, local bool) {
@@ -107,6 +103,7 @@ var rabbitPorts = []string{"listeners.ssl.", "mqtt.listeners.ssl.", "stomp.liste
 // take none from "ssl_options" (tried as above).
 var rabbitPages = []struct{ name, versions string }{
 	{"management", servicereport.RabbitPageVersions},
+	{"prometheus", servicereport.RabbitPrometheusVersions},
 	{"web_mqtt", servicereport.RabbitWebMQTTVersions},
 	{"web_stomp", servicereport.RabbitWebSTOMPVersions},
 }
