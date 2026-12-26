@@ -99,3 +99,28 @@ func TestRefusesGroupsWithoutKeys(t *testing.T) {
 		})
 	}
 }
+
+// Over UDP too, a server that refuses with an alert is asked about the other groups. (The
+// scanner of protocols/dtls hands over what it reads as TLS, so a TLS server can stand in.)
+func TestPostQuantumOnlyServerOverUDP(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := startTestServer(t, &tls.Config{
+		Certificates:     []tls.Certificate{makeCertificate(t, key, "pq.example")},
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
+	})
+	report := (&Scanner{Address: "127.0.0.1:" + port, Host: "127.0.0.1", Timeout: 2 * time.Second, Datagram: true}).Scan()
+	checkNames(t, "groups", groupNames(report.KeyExchange.TLS13Groups), []string{"X25519MLKEM768"}, []string{"x25519"})
+	if len(report.SignatureSchemes.TLS13) == 0 {
+		t.Error("no signature schemes found")
+	}
+
+	// Silence says nothing about the reason, so nothing more is sent.
+	silent := &Scanner{Address: "127.0.0.1:" + port, Host: "127.0.0.1", Timeout: 2 * time.Second, Datagram: true}
+	if answer := silent.tryOtherGroups(&transportError{errGoneSilent}); answer != nil || silent.answered {
+		t.Error("a silent server was asked again")
+	}
+}

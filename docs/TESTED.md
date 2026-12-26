@@ -395,6 +395,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 - The example server serves one client at a time, so it was run behind a small relay that starts one per client.
 - Cut off after 3 to 50 packets (2026-12-25), wolfSSL 5.9.4 and OpenSSL's `s_server -dtls`: never *No PQ* any more. Before, wolfSSL was wrongly *No PQ* when cut off after 6, 10 or 16 packets.
 - DTLS 1.3 certificates (2026-12-26): read from OpenSSL 4.1.1's `s_server` (RSA and ML-DSA-65 certificates, with AES-256 and ChaCha20) and wolfSSL 5.9.6's example server (AES and ChaCha20), each behind the relay. Nine groups were found for OpenSSL with its usual settings.
+- DTLS 1.3 servers with one key exchange group (OpenSSL 4.1.1, 2026-12-26): P-384, P-521, X25519, MLKEM1024 and SecP384r1MLKEM1024 each scanned in full. For X448 alone, the signature schemes and the certificate are not read.
 - Not tried: VPN data channels other than ocserv.
 - With this server's ECDSA P-256 certificate the curve scan first missed P-384 and P-521 (it also did over TCP); fixed 2026-12-10, see [TLS 1.2 curves](#tls-12-curves-with-an-ecdsa-certificate)
 
