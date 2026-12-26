@@ -43,6 +43,16 @@ func dockerContainer(root, base, id string) (name string, mounts []Mount, start 
 	return strings.TrimPrefix(config.Name, "/"), usable(mounts), config.Config.start()
 }
 
+// anyDockerContainer is dockerContainer for a container in whichever of Docker's folders.
+func anyDockerContainer(root, id string) (name string, mounts []Mount, start Start) {
+	for _, base := range dockerBases(root) {
+		if name, mounts, start = dockerContainer(root, base, id); name != "" {
+			break
+		}
+	}
+	return name, mounts, start
+}
+
 // podmanContainer gives what was mounted in a Podman container, and set there, when it last
 // started.
 func podmanContainer(root, base, id string) ([]Mount, Start) {

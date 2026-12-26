@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -57,7 +58,9 @@ func ApplyUse(subjects subject.Set, report *hostreport.Report, parts []subject.S
 			}
 		default:
 			lower := strings.ToLower(part.File)
-			if !slices.ContainsFunc(containerStorage, func(folder string) bool { return strings.Contains(lower, folder) }) {
+			inStorage := func(folder string) bool { return strings.Contains(lower, folder) }
+			// Top knows the layers in a folder of any other name.
+			if containerpaths.Top(part.File) == "" && !slices.ContainsFunc(containerStorage, inStorage) {
 				part.Use = hostreport.UseNotSeen
 			}
 		}

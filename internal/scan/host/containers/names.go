@@ -91,8 +91,10 @@ func (n *Names) ImagesWith(paths []string) []Image {
 // Read collects the layer folders. root is "/" except in tests.
 func Read(root string) *Names {
 	n := &Names{folders: map[string][]string{}}
-	n.docker(root, dockerBase)
-	for _, base := range containerdBases {
+	for _, base := range dockerBases(root) { // places.go
+		n.docker(root, base)
+	}
+	for _, base := range containerdBases(root) {
 		n.containerd(root, base) // containerd.go
 	}
 	for _, base := range storageBases(root) {
@@ -100,19 +102,6 @@ func Read(root string) *Names {
 	}
 	n.inherit()
 	return n
-}
-
-// storageBases are the places Podman and CRI-O keep their files: the
-// machine's own first, then each user's.
-func storageBases(root string) []string {
-	bases := []string{"/var/lib/containers/storage", "/root/.local/share/containers/storage"}
-	users, _ := filepath.Glob(filepath.Join(root, "home/*/.local/share/containers/storage"))
-	for _, folder := range users {
-		if relative, err := filepath.Rel(root, folder); err == nil {
-			bases = append(bases, "/"+filepath.ToSlash(relative))
-		}
-	}
-	return bases
 }
 
 // containerdPath is a snapshot of containerd: Kubernetes' node runtime, with
@@ -328,6 +317,6 @@ func (n *Names) storage(root, base string) {
 
 // dockerContainerName reads a Docker container's name, "" if it is not known.
 func dockerContainerName(root, id string) string {
-	name, _, _ := dockerContainer(root, "/var/lib/docker", id)
+	name, _, _ := anyDockerContainer(root, id)
 	return name
 }
