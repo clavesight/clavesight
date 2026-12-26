@@ -6,8 +6,8 @@ package serviceconf
 // for TLS.)
 //
 // A name is defined by a "Define" line before the part, or by "-D" where the service is
-// started. That is known only of one that systemd starts as the distribution has it. Where
-// something is not known the part counts.
+// started. That is known only of one that systemd starts as the distribution has it, and of
+// FreeBSD's packages (rcstart.go). Where something is not known the part counts.
 //
 // Tried 2026-12-25 with Apache 2.4.63 and 2.4.66 and ProFTPD 1.3.9f, which agree: names have
 // capitals, "!" turns the condition round, a line in an included file or a virtual host
@@ -73,6 +73,9 @@ type conditions struct {
 
 // newConditions reads what is defined outside a configuration, whose main file is given.
 func newConditions(root, main string, starts []Start) *conditions {
+	if given, known := rcStart(root, main); known {
+		return given
+	}
 	// A copy that was built by hand has its files elsewhere, and is started in another way.
 	if strings.HasPrefix(main, "/etc/") && bootedWithSystemd(root) {
 		for _, start := range starts {

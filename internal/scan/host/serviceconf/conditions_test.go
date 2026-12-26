@@ -208,3 +208,37 @@ func FuzzConditions(f *testing.F) {
 		}
 	})
 }
+
+// FreeBSD's packages take their options from rc.conf.
+func TestConditionsFromRcConf(t *testing.T) {
+	const text = "<IfDefine X>\nKept a\n</IfDefine>\n<IfDefine NOHTTPACCEPT>\nKept b\n</IfDefine>\n<IfDefine !X>\nKept_not c\n</IfDefine>\n"
+	const script, own = "/usr/local/etc/rc.d/", "/etc/rc.conf.d/apache24"
+	type files = map[string]string
+	for name, test := range map[string]struct {
+		files files
+		want  string // Apache's; ProFTPD has no NOHTTPACCEPT
+	}{
+		"no options":          {files{"/etc/rc.conf": "apache24_enable=YES\n"}, "kept kept_not"},
+		"defined":             {files{"/etc/rc.conf": "apache24_flags=\"-D X\"\n"}, "kept kept"},
+		"a file of its own":   {files{"/etc/rc.conf": "apache24_flags=\"-DX\"\n", own: "apache24_flags=\"\"\n"}, "kept kept_not"},
+		"that says something": {files{"/etc/rc.conf": "apache24_flags=\"-DX\"\n", own: "apache24_enable=YES\n"}, "kept kept"},
+		"a variable":          {files{"/etc/rc.conf": "apache24_flags=\"$more\"\n"}, "kept kept kept_not"},
+		"profiles":            {files{"/etc/rc.conf": "apache24_profiles=\"a b\"\n"}, "kept kept kept_not"},
+		"no rc.conf":          {nil, "kept kept kept_not"},
+	} {
+		all := files{"/usr/local/etc/apache24/httpd.conf": text, script + "apache24": ""}
+		for file, text := range test.files {
+			all[file] = text
+		}
+		if got := strings.Join(keptWords(t, Apache, all), " "); got != test.want {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
+	}
+	got := keptWords(t, ProFTPD, files{"/usr/local/etc/proftpd.conf": text, script + "proftpd": "", "/etc/rc.conf": "proftpd_enable=YES\n"})
+	if !slices.Equal(got, []string{"kept_not"}) {
+		t.Errorf("ProFTPD: %q", got)
+	}
+	if got := keptWords(t, ProFTPD, files{"/usr/local/etc/proftpd.conf": text, "/etc/rc.conf": ""}); len(got) != 3 {
+		t.Errorf("without the package's script: %q", got)
+	}
+}

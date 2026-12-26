@@ -88,6 +88,8 @@ type javaLibrary struct {
 	bundles   []string
 	files     []string
 	classes   string
+	// notClasses is a folder in classes that is of something else.
+	notClasses string
 
 	// capabilities are given when a class name contains the key.
 	capabilities map[string]string
@@ -115,6 +117,15 @@ var javaLibraries = []javaLibrary{
 	{name: "Amazon Corretto Crypto Provider (contains AWS-LC)", groups: []string{"software.amazon.cryptools"}, files: []string{"AmazonCorrettoCryptoProvider-*.jar"}, classes: "com/amazon/corretto/crypto/provider/"},
 	// Tink: Google's cryptography library.
 	{name: "Tink", groups: []string{"com.google.crypto.tink"}, files: []string{"tink-*.jar"}, classes: "com/google/crypto/tink/", capabilities: pqCapabilities},
+	// SSH libraries (catalogue/javassh.go). MINA SSHD is several archives, and the client and
+	// the server are in this one.
+	{name: catalogue.JSch, groups: []string{"com.jcraft", "com.github.mwiede"}, artifacts: []string{"jsch"}, bundles: []string{"com.jcraft.jsch", "com.github.mwiede.jsch"},
+		files: []string{"jsch-[0-9]*.jar", "jsch.jar"}, classes: "com/jcraft/jsch/", notClasses: "com/jcraft/jsch/agentproxy/", capabilities: pqCapabilities},
+	{name: catalogue.MinaSSH, groups: []string{"org.apache.sshd"}, artifacts: []string{"sshd-core"}, files: []string{"sshd-core-*.jar"}, classes: "org/apache/sshd/client/"},
+	{name: catalogue.SSHJ, groups: []string{"com.hierynomus"}, artifacts: []string{"sshj"}, bundles: []string{"com.hierynomus.sshj"}, files: []string{"sshj-*.jar"},
+		classes: "net/schmizz/sshj/", capabilities: pqCapabilities},
+	{name: catalogue.Trilead, groups: []string{"com.trilead", "org.jenkins-ci"}, artifacts: []string{"trilead-ssh2"}, files: []string{"trilead-ssh2-*.jar"}, classes: "com/trilead/ssh2/"},
+	{name: catalogue.Ganymed, groups: []string{"ch.ethz.ganymed"}, artifacts: []string{"ganymed-ssh2"}, files: []string{"ganymed-ssh2-*.jar"}, classes: "ch/ethz/ssh2/"},
 }
 
 // IsArchive says whether a file name is a Java archive.
@@ -180,7 +191,7 @@ func scanZip(r *zip.Reader, budget *unpackBudget, archivePath, inside, fileName 
 		case strings.HasSuffix(name, ".class"):
 			readBCTLSClass(f, budget, name, &facts.bcTLS) // only two of Bouncy Castle's classes are read
 			for i, library := range javaLibraries {
-				if strings.Contains(name, library.classes) {
+				if strings.Contains(name, library.classes) && (library.notClasses == "" || !strings.Contains(name, library.notClasses)) {
 					facts.classFolders[javaLibraries[i].name] = true
 					// Java 9 "multi-release" jars repeat classes under
 					// META-INF/versions/<n>/; those are still top level.
@@ -239,6 +250,8 @@ func identify(facts archiveFacts, archivePath, inside, fileName string) []Archiv
 		case matchesAnyName(fileName, library.files):
 			result.IdentifiedBy = "file name"
 			result.Artifact, result.Version = nameAndVersion(fileName)
+		case isSibling(facts.poms, library):
+			continue // it has some of the same package names
 		case facts.topLevel[library.name]:
 			result.IdentifiedBy = "class files"
 		case facts.classFolders[library.name]:
@@ -285,6 +298,17 @@ func matchPom(poms []map[string]string, library javaLibrary, result *ArchiveLibr
 		if contains(library.groups, pom["groupId"]) && startsWithAny(pom["artifactId"], library.artifacts) {
 			result.Group, result.MavenArtifact, result.Version = pom["groupId"], pom["artifactId"], pom["version"]
 			result.Artifact = pom["groupId"] + ":" + pom["artifactId"]
+			return true
+		}
+	}
+	return false
+}
+
+// isSibling says whether an archive's pom.properties name another part of a library that
+// has several, only some of which count (artifacts).
+func isSibling(poms []map[string]string, library javaLibrary) bool {
+	for _, pom := range poms {
+		if len(library.artifacts) > 0 && contains(library.groups, pom["groupId"]) {
 			return true
 		}
 	}
@@ -353,14 +377,14 @@ func contains(list []string, value string) bool {
 	return false
 }
 
-// startsWithAny is true if value starts with one of the prefixes, or if
-// there are none.
+// startsWithAny is true if value is one of the prefixes, or one and a "-" with
+// more, or if there are none.
 func startsWithAny(value string, prefixes []string) bool {
 	if len(prefixes) == 0 {
 		return true
 	}
 	for _, prefix := range prefixes {
-		if strings.HasPrefix(value, prefix) {
+		if value == prefix || strings.HasPrefix(value, prefix+"-") {
 			return true
 		}
 	}

@@ -78,7 +78,8 @@ type openSSLReader struct {
 	config   *OpenSSLConfig
 	sections map[string]map[string]openSSLValue // by the section's name, "" for the start
 
-	section string // the one being read
+	section  string // the one being read
+	settings int    // how many so far
 	// dollarInNames is ".pragma dollarid:on": "$" is then part of a name, and only ${...} and
 	// $(...) are variables.
 	dollarInNames bool
@@ -167,7 +168,8 @@ func (r *openSSLReader) set(name, value, file string, policy bool) {
 	if r.sections[section] == nil {
 		r.sections[section] = map[string]openSSLValue{}
 	}
-	r.sections[section][name] = openSSLValue{text: value, file: file, policy: policy}
+	r.settings++
+	r.sections[section][name] = openSSLValue{text: value, file: file, policy: policy, order: r.settings}
 	if tlsSettingNames[opensslrules.SettingName(name)] && !policy {
 		r.config.Settings = append(r.config.Settings, OpenSSLSetting{Text: name + " = " + value, File: file})
 	}

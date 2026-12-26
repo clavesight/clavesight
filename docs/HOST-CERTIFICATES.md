@@ -271,7 +271,8 @@ only the publisher can replace the key:
 | pkg (FreeBSD) | each enabled repository's trusted keys |
 | apk (Alpine) | the files in `/etc/apk/keys` and `/lib/apk/keys` |
 | pacman (Arch Linux) | the keys in its keyring that GnuPG marks as valid |
-| Flatpak | each remote's keys, for programs installed for all users |
+| Flatpak | each remote's keys, for programs of all users and of single ones |
+| OSTree (Fedora Silverblue and similar) | each remote's keys |
 
 Keys named by web address are not fetched, and signatures are not verified.
 Expired and revoked keys are listed and not judged.
@@ -293,7 +294,7 @@ table:
 | pkg (FreeBSD) | no `signature_type`, or `none` |
 | apk (Alpine) | `allow-untrusted` in `/etc/apk/config` |
 | pacman (Arch Linux) | `SigLevel` with `Never` or `Optional` |
-| Flatpak | `gpg-verify=false` (added with `--no-gpg-verify`) |
+| Flatpak, OSTree | `gpg-verify=false` (added with `--no-gpg-verify`) |
 
 If a repository's address holds a user name, a password or a key, the report leaves it out.
 

@@ -71,7 +71,7 @@ finds:
   which the names in Erlang's `crypto` library show. Erlang's SSH is listed but not
   judged, as it comes with every Erlang and few programs use it;
 - **SSH libraries** for Python (Paramiko, AsyncSSH), Node.js (ssh2), Ruby (Net::SSH), PHP
-  (phpseclib) and .NET (SSH.NET), by a file of their own. Python's take ML-KEM from the
+  (phpseclib), .NET (SSH.NET) and Java (JSch, SSHJ, Apache MINA SSHD), by a file of their own. Python's take ML-KEM from the
   package `cryptography`, whose version and OpenSSL are read too. ssh2 and Net::SSH take it
   from what runs them, so new versions are *Unknown*;
 - **Go programs**, from the build information every Go program carries: the

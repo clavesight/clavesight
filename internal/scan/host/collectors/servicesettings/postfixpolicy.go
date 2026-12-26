@@ -11,6 +11,8 @@ package servicesettings
 //   - a destination's level replaces the general one, even where that is "none" or not set;
 //   - its "protocols" replace both settings of main.cf; without them the setting for its
 //     level counts ("smtp_tls_mandatory_protocols" for "encrypt");
+//   - its "ciphers" replace the grade for its level, and its "exclude" everything that
+//     main.cf leaves out, of either level (tried 2026-12-26 with 3.10.13);
 //   - a line can go on in the next, and commas separate words as spaces do.
 
 import (
@@ -24,9 +26,14 @@ import (
 
 // postfixPolicy is what a table says for one destination.
 type postfixPolicy struct {
-	level     string                 // "encrypt"
-	protocols *servicereport.Setting // its own TLS versions, nil if it names none
+	level string // "encrypt"
+	// Its own TLS versions, grade of cipher suites and suites left out, each nil if it has
+	// none.
+	protocols, ciphers, exclude *servicereport.Setting
 }
+
+// ownSuites says whether it changes which cipher suites are used.
+func (p postfixPolicy) ownSuites() bool { return p.ciphers != nil || p.exclude != nil }
 
 // maxPostfixTable is the largest table read. A table is a file that a person wrote.
 const maxPostfixTable = 4 << 20
@@ -44,8 +51,15 @@ func postfixPolicies(root string, maps servicereport.Setting) []postfixPolicy {
 		}
 		policy := postfixPolicy{level: strings.ToLower(words[0])}
 		for _, word := range words[1:] {
-			if name, value, _ := strings.Cut(word, "="); strings.EqualFold(name, "protocols") {
-				policy.protocols = &servicereport.Setting{File: file, Line: line, Name: servicereport.PostfixPolicyProtocols, Value: value}
+			name, value, _ := strings.Cut(word, "=")
+			own := &servicereport.Setting{File: file, Line: line, Name: strings.ToLower(name), Value: value}
+			switch own.Name {
+			case servicereport.PostfixPolicyProtocols:
+				policy.protocols = own
+			case servicereport.PostfixPolicyCiphers:
+				policy.ciphers = own
+			case servicereport.PostfixPolicyExclude:
+				policy.exclude = own
 			}
 		}
 		found = append(found, policy)

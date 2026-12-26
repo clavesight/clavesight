@@ -252,6 +252,11 @@ type CipherSuite struct {
 	// Algorithms are the bom-refs of the suite's cipher, MAC or key
 	// derivation, and RSA key transport if it uses it (see suites.go).
 	Algorithms []string `json:"algorithms,omitempty"`
+
+	// TLSGroups and TLSSignatureSchemes are the names of the groups and signature schemes
+	// that go with the suite, for a suite that leaves the choice open.
+	TLSGroups           []string `json:"tlsGroups,omitempty"`
+	TLSSignatureSchemes []string `json:"tlsSignatureSchemes,omitempty"`
 }
 
 // IKEv2TransformTypes lists the IKEv2 algorithms by transform type. In

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/kerberosreport"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
@@ -54,10 +55,35 @@ type Value struct {
 
 // Read gives the settings about encryption types that are set under root: those of everything
 // that uses Kerberos, then those of its servers.
-func Read(root string) []Value {
+func Read(root string) []Value { return ReadFrom(rooted(root)) }
+
+// Files is where the files are read from, by the names that Kerberos knows them by.
+type Files interface {
+	// Locate gives where on this machine to read a file.
+	Locate(name string) string
+	// Names lists what is in a folder, in any order.
+	Names(folder string) ([]string, error)
+}
+
+// rooted are the files under a root (see package rootfs).
+type rooted string
+
+func (r rooted) Locate(name string) string { return rootfs.Locate(string(r), name) }
+
+func (r rooted) Names(folder string) ([]string, error) {
+	entries, err := rootfs.ReadDir(string(r), folder)
+	names := []string{}
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names, err
+}
+
+// ReadFrom is Read for files that are seen in another way, such as an image's.
+func ReadFrom(files Files) []Value {
 	found := []Value{}
 	for _, file := range ClientFiles {
-		lines := linesOf(root, file)
+		lines := linesOf(files, file)
 		for _, name := range []string{kerberosreport.Permitted, kerberosreport.Login, kerberosreport.Service} {
 			if l := firstOf(lines, name); l != nil {
 				found = append(found, Value{Name: name, File: l.file, Text: l.value})
@@ -65,7 +91,7 @@ func Read(root string) []Value {
 		}
 	}
 	for _, file := range ServerFiles {
-		found = append(found, readServer(root, file)...)
+		found = append(found, readServer(files, file)...)
 	}
 	return found
 }
@@ -76,8 +102,8 @@ func Read(root string) []Value {
 // A server reads its own file and then krb5.conf, as if they were one. The first value in
 // [libdefaults] is thus its own file's, but a realm's last is krb5.conf's (tried 2026-12-26
 // with 1.21 on Debian 13 and AlmaLinux 9).
-func readServer(root, file string) []Value {
-	own := linesOf(root, file)
+func readServer(files Files, file string) []Value {
+	own := linesOf(files, file)
 	if len(own) == 0 {
 		return nil
 	}
@@ -85,9 +111,9 @@ func readServer(root, file string) []Value {
 	if l := firstOf(own, kerberosreport.Permitted); l != nil {
 		found = append(found, Value{Name: l.name, File: l.file, Server: true, Text: l.value})
 	}
-	shared := linesOf(root, ClientFiles[0])
+	shared := linesOf(files, ClientFiles[0])
 	if strings.HasPrefix(file, "/usr/local/") { // only FreeBSD's package reads the second
-		shared = append(shared, linesOf(root, ClientFiles[1])...)
+		shared = append(shared, linesOf(files, ClientFiles[1])...)
 	}
 	// The realms it serves: those in its file, and the default one. krb5.conf can name others.
 	serves := map[string]bool{}
@@ -164,14 +190,14 @@ func firstOf(lines []line, name string) *line {
 }
 
 // linesOf gives the settings of a file, with those of the files it brings in at their place.
-func linesOf(root, file string) []line {
-	r := &reader{root: root}
+func linesOf(files Files, file string) []line {
+	r := &reader{from: files}
 	r.read(file, 0)
 	return r.lines
 }
 
 type reader struct {
-	root  string
+	from  Files
 	files int
 	lines []line
 }
@@ -182,7 +208,7 @@ func (r *reader) read(file string, depth int) {
 		return
 	}
 	r.files++
-	data, err := rootfs.ReadFile(r.root, file, maxFile)
+	data, err := regularfile.ReadLimit(r.from.Locate(file), maxFile)
 	if err != nil {
 		return
 	}
@@ -228,13 +254,14 @@ func (r *reader) read(file string, depth int) {
 
 // readFolder reads the files of a folder that count, by name.
 func (r *reader) readFolder(folder string, depth int) {
-	entries, err := rootfs.ReadDir(r.root, folder) // sorted by name
+	names, err := r.from.Names(folder)
 	if err != nil {
 		return
 	}
-	for _, entry := range entries {
-		if Reads(entry.Name()) {
-			r.read(path.Join(folder, entry.Name()), depth)
+	slices.Sort(names)
+	for _, name := range names {
+		if Reads(name) {
+			r.read(path.Join(folder, name), depth)
 		}
 	}
 }

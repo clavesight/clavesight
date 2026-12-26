@@ -65,7 +65,7 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 		keyrings = append(keyrings, pkg.Keyrings...)
 		report.UnsignedRepositories = append(report.UnsignedRepositories, pkg.Unsigned...)
 	}
-	for _, read := range []func(string) ([]Keyring, []string){ApkKeyrings, PacmanKeyrings, FlatpakKeyrings} {
+	for _, read := range []func(string) ([]Keyring, []string){ApkKeyrings, PacmanKeyrings, FlatpakKeyrings, OSTreeKeyrings} {
 		found, unsigned := read(root)
 		keyrings = append(keyrings, found...)
 		report.UnsignedRepositories = append(report.UnsignedRepositories, unsigned...)

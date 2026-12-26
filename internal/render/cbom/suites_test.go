@@ -65,3 +65,25 @@ func TestSuiteAlgorithms(t *testing.T) {
 		t.Errorf("AES-128-CBC mode %q and parameter set %q, want cbc and 128", p.Mode, p.ParameterSetIdentifier)
 	}
 }
+
+// The groups and signature schemes of a suite are those that it can be used with.
+func TestNegotiated(t *testing.T) {
+	groups := []tlsreport.GroupReport{{Name: "x25519"}, {Name: "secp256r1 (P-256)"}}
+	schemes := []tlsreport.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}, {Name: "ecdsa_sha1 (legacy)", Primitives: []string{"ECDSA", "SHA-1"}},
+		{Name: "rsa_pss_rsae_sha256", Primitives: []string{"RSA", "RSA-PSS", "SHA-256"}}, {Name: "dsa_sha1 (legacy)", Primitives: []string{"DSA", "SHA-1"}}}
+	for name, want := range map[string][2]string{
+		"TLS_AES_128_GCM_SHA256":                  {"x25519 secp256r1", "ed25519 ecdsa_sha1 rsa_pss_rsae_sha256 dsa_sha1"},
+		"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256": {"x25519 secp256r1", "ed25519 ecdsa_sha1"},
+		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256":   {"x25519 secp256r1", "rsa_pss_rsae_sha256"},
+		"TLS_DHE_RSA_WITH_AES_128_CBC_SHA":        {"", "rsa_pss_rsae_sha256"},
+		"TLS_DHE_DSS_WITH_AES_128_CBC_SHA":        {"", "dsa_sha1"},
+		"TLS_RSA_WITH_AES_128_CBC_SHA":            {"", ""},
+		"TLS_ECDH_anon_WITH_AES_128_CBC_SHA":      {"x25519 secp256r1", ""},
+	} {
+		suite := CipherSuite{Name: name}
+		suite.addNegotiated(groups, schemes)
+		if got := [2]string{strings.Join(suite.TLSGroups, " "), strings.Join(suite.TLSSignatureSchemes, " ")}; got != want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}

@@ -18,7 +18,6 @@ package dotnetprog
 
 import (
 	"bytes"
-	"cmp"
 	"debug/pe"
 	"encoding/binary"
 	"os"
@@ -172,8 +171,8 @@ func configSwitches(config []byte) (systemDefault, strongCrypto string) {
 }
 
 // StaysBelowTLS13 says whether the program will not use TLS 1.3 with the
-// machine's .NET Framework (nil if it is not known), and why. The program's own
-// .config goes before the machine's settings. Those can differ for 64-bit and
+// machine's .NET Framework (nil if it is not known), and why. The machine's
+// settings can differ for 64-bit and
 // 32-bit programs; which of them this one is is not known, so either counts.
 //
 // Where the machine's settings keep every program below, only the old ones are
@@ -192,8 +191,10 @@ func (p Program) StaysBelowTLS13(machine *dotnetreport.Framework) (bool, string)
 		settings = []dotnetreport.Setting{{}}
 	}
 	for _, s := range settings {
-		machines := dotnetrules.LimitOf(installed, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
-		limit := dotnetrules.LimitOf(installed, cmp.Or(p.SystemDefault, s.SystemDefaultTLSVersions), cmp.Or(p.StrongCrypto, s.SchUseStrongCrypto))
+		systemDefault, strong := s.InForce("", "")
+		machines := dotnetrules.LimitOf(installed, systemDefault, strong)
+		systemDefault, strong = s.InForce(p.SystemDefault, p.StrongCrypto)
+		limit := dotnetrules.LimitOf(installed, systemDefault, strong)
 		switch {
 		case !limit.Covers(p.Target):
 		case !machines.Covers(p.Target):

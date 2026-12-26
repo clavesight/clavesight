@@ -28,7 +28,7 @@ import (
 
 // Keyring is a place a package manager takes trusted signing keys from.
 type Keyring struct {
-	// Manager is "apt", "rpm", "pkg", "apk", "pacman" or "flatpak".
+	// Manager is "apt", "rpm", "pkg", "apk", "pacman", "flatpak" or "ostree".
 	Manager string
 	// Path is the keyring file as the machine names it, "rpm database"
 	// for rpm's imported keys, or for an apt key written out in a source

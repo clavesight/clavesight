@@ -43,9 +43,10 @@ func dotNetNotes(d *dotnetreport.Framework) []string {
 		if s.Runtime != "v4.0.30319" {
 			continue
 		}
-		limit := dotnetrules.LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		systemDefault, strong := s.InForce("", "")
+		limit := dotnetrules.LimitOf(d.Version, systemDefault, strong)
 		below[limit] = append(below[limit], s.Programs)
-		if s.SchUseStrongCrypto == "0" {
+		if strong == "0" {
 			weak = append(weak, s.Programs)
 		}
 	}

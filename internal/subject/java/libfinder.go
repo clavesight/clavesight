@@ -3,7 +3,8 @@ package java
 // The libraries inside Java archives as a finder (see subject.Finder): each
 // cryptography library found in one (Bouncy Castle and the like) is an item of the
 // machine's inventory. Bouncy Castle's TLS part is a row of the TLS AND SSH
-// SOFTWARE table, with a readiness answer; every other library is a row of
+// SOFTWARE table, with a readiness answer, and so are the SSH libraries; every other
+// library is a row of
 // the table of other libraries.
 
 import (
@@ -14,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // LibraryName is the finder's name.
@@ -56,11 +58,14 @@ func (LibraryFinder) Judge(report *hostreport.Report, c subject.Classifier, f su
 	}
 }
 
-// Stacks gives a part for each copy of Bouncy Castle's TLS code: whether it
-// offers the post-quantum key exchange by default.
+// Stacks gives a part for each copy of Bouncy Castle's TLS code and each SSH library:
+// whether it offers the post-quantum key exchange by default.
 func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, l := range report.JavaLibraries {
+		if catalogue.IsJavaSSH(l.Name) {
+			parts = append(parts, sshPart(report, l))
+		}
 		if !javareport.IsBouncyCastleTLS(l) {
 			continue
 		}
@@ -81,6 +86,42 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	return parts
 }
+
+// sshPart gives the readiness part of an SSH library. Whether a running program uses it
+// cannot be seen: it is Java that has the archive open.
+func sshPart(report *hostreport.Report, l javareport.Library) subject.StackPart {
+	part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: l.Name, Version: l.Version,
+		What: strings.TrimSpace(l.Name + " " + l.Version), Path: javareport.LibraryPath(l)}, File: l.Archive, Idle: subject.IdleNotKnown}
+	switch offer, why := catalogue.JavaSSHOffer(l.Name, l.Version, l.FoundInFile, bouncyCastleBeside(report, l)); offer {
+	case catalogue.OfferYes:
+		part.Ready(why)
+	case catalogue.OfferNo:
+		part.NotReady(why)
+	default:
+		part.NotKnown(why)
+	}
+	return part
+}
+
+// bouncyCastleBeside gives the version of the Bouncy Castle that a library most likely runs
+// with, the newest if there are several: one in the same archive, or in the same folder.
+func bouncyCastleBeside(report *hostreport.Report, l javareport.Library) string {
+	newest := ""
+	for _, other := range report.JavaLibraries {
+		near := other.Archive == l.Archive || other.Inside == "" && l.Inside == "" && folderOf(other.Archive) == folderOf(l.Archive)
+		// The FIPS edition (bc-fips) has neither ML-KEM nor sntrup761.
+		if other.Name != catalogue.BouncyCastle || javareport.LibraryPart(other) != "bcprov" || !near {
+			continue
+		}
+		if numbers, ok := vercmp.Parse(other.Version); ok && (newest == "" || vercmp.AtLeast(other.Version, numbers...) && !vercmp.AtLeast(newest, numbers...)) {
+			newest = other.Version
+		}
+	}
+	return newest
+}
+
+// folderOf gives the folder a file is in, on any system.
+func folderOf(file string) string { return file[:strings.LastIndexAny(file, `/\\`)+1] }
 
 // Rows is what the libraries in Java archives add to the software tables.
 func (f LibraryFinder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {

@@ -104,6 +104,7 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 	// and TLS 1.0 and 1.1 have no signature scheme negotiation.
 	allGroups := []string{}
 	classicalGroups := []string{}
+	olderGroups := []tlsreport.GroupReport{}
 	for _, g := range report.Groups {
 		ref := b.addAlgorithm(algorithm{
 			name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
@@ -112,6 +113,9 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 		allGroups = append(allGroups, ref)
 		if g.Type == "elliptic curve" || g.Type == "finite-field Diffie-Hellman" {
 			classicalGroups = append(classicalGroups, ref)
+		}
+		if g.Type == "elliptic curve" {
+			olderGroups = append(olderGroups, g)
 		}
 	}
 	schemes := []string{}
@@ -148,10 +152,19 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 			if suite.IsTLS13() != isTLS13 {
 				continue
 			}
-			suites = append(suites, CipherSuite{
+			entry := CipherSuite{
 				Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
 				Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
-			})
+			}
+			switch {
+			case isTLS13:
+				entry.addNegotiated(report.Groups, report.SignatureSchemes)
+			case strings.HasSuffix(version.Version, "TLS 1.2"):
+				entry.addNegotiated(olderGroups, report.SignatureSchemes)
+			default:
+				entry.addNegotiated(olderGroups, nil)
+			}
+			suites = append(suites, entry)
 		}
 
 		// CycloneDX's protocol types include "tls" but not SSL 3.0 or

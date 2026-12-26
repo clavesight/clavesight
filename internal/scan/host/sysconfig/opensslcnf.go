@@ -148,6 +148,7 @@ type openSSLValue struct {
 	text   string
 	file   string
 	policy bool // it is the crypto policy's
+	order  int  // when it was set: a program takes the settings of a section in this order
 }
 
 // providers gives the providers that are switched on. A "providers" line names the
@@ -173,12 +174,18 @@ const (
 	NodeConf  = "nodejs_conf"
 )
 
+// namesGroups says whether a setting is the list of groups, by either of its names.
+func namesGroups(name string) bool {
+	return slices.Contains([]string{"groups", "curves"}, opensslrules.SettingName(name))
+}
+
 // systemDefaults gives the TLS settings OpenSSL applies to every connection
 // of a program that reads the file and starts from one of these names. They are
 // found by a chain of names: the line "openssl_conf = A" before any section,
 // then "ssl_conf = B" in [A], "system_default = C" in [B], and the settings
 // in [C]. A setting in a section nothing leads to does nothing, and nor does one
-// that the crypto policy sets again further on.
+// that the crypto policy sets again further on, or that is set again under its other name
+// ("Groups" and "Curves": the last of them counts, tried with OpenSSL 3.5.5).
 func systemDefaults(sections map[string]map[string]openSSLValue, applications ...string) []OpenSSLSetting {
 	defaults := []OpenSSLSetting{}
 	for _, application := range applications {
@@ -186,7 +193,17 @@ func systemDefaults(sections map[string]map[string]openSSLValue, applications ..
 		if top == "" {
 			top = sections["default"][application].text
 		}
-		for name, value := range sections[sections[sections[top]["ssl_conf"].text]["system_default"].text] {
+		settings := sections[sections[sections[top]["ssl_conf"].text]["system_default"].text]
+		lastGroups := 0
+		for name, value := range settings {
+			if namesGroups(name) {
+				lastGroups = max(lastGroups, value.order)
+			}
+		}
+		for name, value := range settings {
+			if namesGroups(name) && value.order < lastGroups {
+				continue
+			}
 			setting := OpenSSLSetting{Text: name + " = " + value.text, File: value.file}
 			if tlsSettingNames[opensslrules.SettingName(name)] && !value.policy && !slices.Contains(defaults, setting) {
 				defaults = append(defaults, setting)

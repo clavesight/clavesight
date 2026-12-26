@@ -257,3 +257,57 @@ func TestAddressesWithoutLogin(t *testing.T) {
 		t.Errorf("%q", unsigned)
 	}
 }
+
+// Flatpak programs of users, and in further places.
+func TestFlatpakFolders(t *testing.T) {
+	root := t.TempDir()
+	const on, off = "[remote \"hub\"]\nurl=https://hub.example\n", "[remote \"own\"]\nurl=https://own.example\ngpg-verify=false\n"
+	write(t, root, "etc/flatpak/installations.d/x.conf", "[Installation \"extra\"]\nPath=/srv/flat/\n[Other]\nPath=/srv/other\n[Installation \"bad\"]\nPath=../x\n")
+	write(t, root, "srv/flat/repo/config", on)
+	write(t, root, "srv/flat/repo/hub.trustedkeys.gpg", "x")
+	write(t, root, "srv/other/repo/config", off)
+	write(t, root, "home/pat/.local/share/flatpak/repo/config", on+off)
+	write(t, root, "home/pat/.local/share/flatpak/repo/hub.trustedkeys.gpg", "x")
+	keyrings, unsigned := FlatpakKeyrings(root)
+	const pat = "/home/pat/.local/share/flatpak"
+	want := "/srv/flat/repo/hub.trustedkeys.gpg: hub in /srv/flat\n" + pat + "/repo/hub.trustedkeys.gpg: hub in " + pat
+	if got := keyringLines(keyrings); got != want || strings.Join(unsigned, ", ") != "own in "+pat {
+		t.Errorf("keyrings\n%s\nnot checked %q", got, unsigned)
+	}
+}
+
+// The remotes that a whole system comes from. The first file is Fedora 45's own.
+func TestOSTreeSettings(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "etc/ostree/remotes.d/fedora.conf", "[remote \"fedora\"]\nurl=https://ostree.fedoraproject.org\ngpg-verify=true\ngpgkeypath=/usr/share/pki/rpm-gpg/\ncontenturl=mirrorlist=https://ostree.fedoraproject.org/mirrorlist\n")
+	write(t, root, "usr/share/pki/rpm-gpg/KEY-1", "x")
+	write(t, root, "usr/share/pki/rpm-gpg/KEY-2", "x")
+	if keyrings, unsigned := OSTreeKeyrings(root); keyrings != nil || unsigned != nil {
+		t.Errorf("without a repository: %v %v", keyrings, unsigned)
+	}
+	write(t, root, "ostree/repo/config", `[core]
+repo_version=1
+[remote "own"]
+url=https://own.example
+[remote "one"]
+url=https://one.example
+gpgkeypath=/usr/share/pki/rpm-gpg/KEY-1;/not/there;relative
+[remote "global"]
+url=https://global.example
+[remote "off"]
+url=https://off.example
+gpg-verify=false
+[remote "ed"]
+url=https://ed.example
+gpg-verify=false
+sign-verify=true
+`)
+	write(t, root, "ostree/repo/own.trustedkeys.gpg", "x")
+	write(t, root, "usr/share/ostree/trusted.gpg.d/g.gpg", "x")
+	write(t, root, "usr/share/ostree/trusted.gpg.d/README-gpg", "x")
+	keyrings, unsigned := OSTreeKeyrings(root)
+	const want = "/ostree/repo/own.trustedkeys.gpg: own\n/usr/share/pki/rpm-gpg/KEY-1: one, fedora\n/usr/share/ostree/trusted.gpg.d/g.gpg: global\n/usr/share/pki/rpm-gpg/KEY-2: fedora"
+	if got := keyringLines(keyrings); got != want || strings.Join(unsigned, ", ") != "off" {
+		t.Errorf("keyrings\n%s\nnot checked %q", got, unsigned)
+	}
+}

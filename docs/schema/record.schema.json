@@ -1312,6 +1312,14 @@
     "dotnetreport.Setting": {
       "description": "A .NET Framework TLS setting.",
       "properties": {
+        "app_context_strong_crypto": {
+          "description": "The same for the second.",
+          "type": "string"
+        },
+        "app_context_system_default": {
+          "description": "The machine's AppContext switch for the first, which counts where that is not set. 1 is on; empty if not set.",
+          "type": "string"
+        },
         "programs": {
           "description": "The programs it applies to, 64-bit or 32-bit.",
           "type": "string"
@@ -1330,6 +1338,8 @@
         }
       },
       "required": [
+        "app_context_strong_crypto",
+        "app_context_system_default",
         "programs",
         "runtime",
         "sch_use_strong_crypto",
@@ -4006,7 +4016,7 @@
       "description": "A setting of Kerberos that names encryption types.",
       "properties": {
         "container": {
-          "description": "The running container whose setting it is. Not there for the machine's own.",
+          "description": "The container or image whose setting it is. Not there for the machine's own.",
           "type": "string"
         },
         "file": {
@@ -6118,7 +6128,8 @@
             "pkg",
             "apk",
             "pacman",
-            "flatpak"
+            "flatpak",
+            "ostree"
           ],
           "type": "string"
         },

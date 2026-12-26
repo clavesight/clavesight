@@ -412,10 +412,19 @@ func (b *builder) addTLS(report *tlsreport.Report, mode tlsMode) {
 				continue
 			}
 			for _, suite := range listing.Suites {
-				suites = append(suites, CipherSuite{
+				entry := CipherSuite{
 					Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
 					Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
-				})
+				}
+				switch {
+				case strings.HasSuffix(version.Version, "TLS 1.3"):
+					entry.addNegotiated(report.KeyExchange.TLS13Groups, report.SignatureSchemes.TLS13)
+				case strings.HasSuffix(version.Version, "TLS 1.2"):
+					entry.addNegotiated(report.KeyExchange.LegacyECDHECurves, report.SignatureSchemes.TLS12)
+				default: // these versions have no signature schemes to choose from
+					entry.addNegotiated(report.KeyExchange.LegacyECDHECurves, nil)
+				}
+				suites = append(suites, entry)
 			}
 		}
 

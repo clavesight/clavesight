@@ -130,3 +130,30 @@ func TestBouncyCastleTLS(t *testing.T) {
 		}
 	}
 }
+
+// The SSH libraries, as Maven Central has them, and not what only looks like one.
+func TestSSHArchives(t *testing.T) {
+	pom := func(group, artifact, version string) []byte {
+		return []byte("groupId=" + group + "\nartifactId=" + artifact + "\nversion=" + version + "\n")
+	}
+	for want, files := range map[string]map[string][]byte{
+		"JSch 2.28.10 ML-KEM": {"META-INF/maven/com.github.mwiede/jsch/pom.properties": pom("com.github.mwiede", "jsch", "2.28.10"),
+			"com/jcraft/jsch/Session.class": nil, "META-INF/versions/24/com/jcraft/jsch/jce/MLKEM768.class": nil},
+		"SSHJ 0.50.0 ": {"META-INF/MANIFEST.MF": []byte("Bundle-SymbolicName: com.hierynomus.sshj\r\nBundle-Version: 0.50.0\r\n\r\n"), "net/schmizz/sshj/SSHClient.class": nil},
+		"Apache MINA SSHD 2.21.0 ": {"META-INF/maven/org.apache.sshd/sshd-core/pom.properties": pom("org.apache.sshd", "sshd-core", "2.21.0"),
+			"org/apache/sshd/client/SshClient.class": nil},
+		"": {"META-INF/maven/com.jcraft/jsch.agentproxy.core/pom.properties": pom("com.jcraft", "jsch.agentproxy.core", "0.0.9"),
+			"com/jcraft/jsch/agentproxy/Connector.class": nil, "META-INF/maven/org.apache.sshd/sshd-common/pom.properties": pom("org.apache.sshd", "sshd-common", "2.21.0"), "org/apache/sshd/client/Common.class": nil},
+	} {
+		path := filepath.Join(t.TempDir(), "x.jar")
+		os.WriteFile(path, makeZip(t, files), 0o644)
+		found, err := ScanArchive(path, path)
+		got := ""
+		for _, l := range found {
+			got += l.Name + " " + l.Version + " " + strings.Join(l.FoundInFile, ",")
+		}
+		if err != nil || got != want {
+			t.Errorf("got %q, want %q (%v)", got, want, err)
+		}
+	}
+}

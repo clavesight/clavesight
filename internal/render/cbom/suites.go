@@ -18,10 +18,16 @@ package cbom
 //     keys: "HKDF-SHA-256" in TLS 1.3, "TLS-PRF-SHA-256" before it;
 //   - for RSA key transport suites, "RSA key transport".
 //
-// The key exchange groups and signature schemes are not repeated here:
-// the protocol component already points at them.
+// The key exchange groups and signature schemes have no components here, as
+// the protocol component already points at theirs. Their names are given
+// (addNegotiated).
 
-import "strings"
+import (
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+)
 
 // suiteCiphers are the cipher primitives a suite can name.
 var suiteCiphers = []string{
@@ -109,6 +115,48 @@ func (b *builder) addSuiteAlgorithms(name string, primitives []string) []string 
 		}))
 	}
 	return refs
+}
+
+// addNegotiated names the groups and signature schemes that can go with a suite. These are
+// the ones that its TLS version has, as far as the suite leaves the choice open: a TLS 1.3
+// suite says nothing of either, and an older one says which kind of each it needs.
+func (s *CipherSuite) addNegotiated(groups []tlsreport.GroupReport, schemes []tlsreport.SchemeReport) {
+	if isTLS13Suite(s.Name) || strings.Contains(s.Name, "_ECDHE_") || strings.Contains(s.Name, "_ECDH_anon_") {
+		for _, group := range groups {
+			s.TLSGroups = append(s.TLSGroups, registeredName(group.Name))
+		}
+	}
+	for _, scheme := range schemes {
+		if signsFor(s.Name, scheme.Primitives) {
+			s.TLSSignatureSchemes = append(s.TLSSignatureSchemes, registeredName(scheme.Name))
+		}
+	}
+}
+
+// signsFor says whether a server can sign with a scheme made of these primitives when it uses
+// the suite. The "ECDSA" suites stand for the Edwards curves too (RFC 8422).
+func signsFor(suite string, scheme []string) bool {
+	has := func(names ...string) bool {
+		return slices.ContainsFunc(names, func(name string) bool { return slices.Contains(scheme, name) })
+	}
+	switch {
+	case isTLS13Suite(suite):
+		return true
+	case strings.Contains(suite, "_ECDSA_"):
+		return has("ECDSA", "Ed25519", "Ed448")
+	case strings.Contains(suite, "DHE_RSA_"):
+		return has("RSA")
+	case strings.Contains(suite, "DHE_DSS_"):
+		return has("DSA")
+	}
+	return false // nothing is signed
+}
+
+// registeredName is the name of a group or scheme without what Clavesight adds to it:
+// "secp256r1 (P-256)", "ecdsa_sha1 (legacy)".
+func registeredName(name string) string {
+	name, _, _ = strings.Cut(name, " (")
+	return name
 }
 
 // isTLS13Suite says whether a suite belongs to TLS 1.3, whose names have

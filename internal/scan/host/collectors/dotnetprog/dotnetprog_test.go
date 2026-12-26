@@ -93,17 +93,20 @@ func TestMachineSettings(t *testing.T) {
 		settings  []dotnetreport.Setting
 		want      string
 	}{
-		"not set":                   {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "")}, "built for .NET Framework 4.5" + neither},
-		"no .NET read":              {Program{Target: "4.6"}, "", nil, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
-		"before 4.8":                {Program{Target: "4.6"}, "4.7.2", []dotnetreport.Setting{setting("", "1")}, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
-		"Windows chooses":           {Program{Target: "3.5 or older"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("1", "")}, ""},
-		"strong":                    {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "1")}, ""},
-		"only for 64-bit":           {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("", "")}, "built for .NET Framework 4.5" + neither},
-		"both off":                  {Program{Target: "4.6"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, "built for .NET Framework 4.6" + neither},
-		"both off, a new program":   {Program{Target: "4.8"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, ""}, // the framework's own part says so
-		"switched off by .config":   {Program{Target: "4.8", SystemDefault: "0"}, "4.8", []dotnetreport.Setting{setting("", "0")}, "its .config switches TLS 1.3 off"},
-		".config against a machine": {Program{Target: "4.5", SystemDefault: "1"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, ""},
-		"a version not read":        {Program{Target: "x"}, "4.8", nil, ""},
+		"not set":                      {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "")}, "built for .NET Framework 4.5" + neither},
+		"no .NET read":                 {Program{Target: "4.6"}, "", nil, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
+		"before 4.8":                   {Program{Target: "4.6"}, "4.7.2", []dotnetreport.Setting{setting("", "1")}, "built for .NET Framework 4.6, and `SystemDefaultTlsVersions` is not 1"},
+		"Windows chooses":              {Program{Target: "3.5 or older"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("1", "")}, ""},
+		"strong":                       {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("", "1")}, ""},
+		"only for 64-bit":              {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{setting("1", ""), setting("", "")}, "built for .NET Framework 4.5" + neither},
+		"both off":                     {Program{Target: "4.6"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, "built for .NET Framework 4.6" + neither},
+		"both off, a new program":      {Program{Target: "4.8"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, ""}, // the framework's own part says so
+		"switched off by .config":      {Program{Target: "4.8", SystemDefault: "0"}, "4.8", []dotnetreport.Setting{setting("", "0")}, "its .config switches TLS 1.3 off"},
+		".config where nothing is set": {Program{Target: "4.5", SystemDefault: "1"}, "4.8", []dotnetreport.Setting{setting("", "0")}, ""},
+		".config against a machine":    {Program{Target: "4.5", SystemDefault: "1"}, "4.8", []dotnetreport.Setting{setting("0", "0")}, "built for .NET Framework 4.5" + neither},
+		"a switch for every program":   {Program{Target: "4.5"}, "4.8", []dotnetreport.Setting{{Runtime: "v4.0.30319", AppContextSystemDefault: "1"}}, ""},
+		".config against that":         {Program{Target: "4.5", SystemDefault: "0"}, "4.8", []dotnetreport.Setting{{Runtime: "v4.0.30319", AppContextSystemDefault: "1"}}, "its .config switches TLS 1.3 off"},
+		"a version not read":           {Program{Target: "x"}, "4.8", nil, ""},
 	} {
 		machine := &dotnetreport.Framework{Version: test.installed, Settings: test.settings}
 		if test.installed == "" {

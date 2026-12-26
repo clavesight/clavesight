@@ -41,3 +41,28 @@ func TestStacksAndOthers(t *testing.T) {
 		t.Errorf("others %+v", others)
 	}
 }
+
+// An SSH library is a part, which goes by the Bouncy Castle that it runs with.
+func TestSSHLibraries(t *testing.T) {
+	bouncyCastle := func(version, archive, inside string) javareport.Library {
+		return javareport.Library{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcprov-jdk18on", Version: version, Archive: archive, Inside: inside}
+	}
+	mina := func(archive, inside string) javareport.Library {
+		return javareport.Library{Name: "Apache MINA SSHD", Artifact: "org.apache.sshd:sshd-core", Version: "2.21.0", Archive: archive, Inside: inside}
+	}
+	report := &hostreport.Report{JavaLibraries: []javareport.Library{
+		mina("/opt/a/sshd-core.jar", ""), bouncyCastle("1.9", "/opt/a/old.jar", ""), bouncyCastle("1.84", "/opt/a/bcprov.jar", ""),
+		mina("/opt/b/app.war", "WEB-INF/lib/sshd-core.jar"), bouncyCastle("1.70", "/opt/b/app.war", "WEB-INF/lib/bcprov.jar"), bouncyCastle("1.84", "/opt/b/bcprov.jar", ""),
+		mina(`C:\c\sshd-core.jar`, ""), bouncyCastle("1.84", `C:\d\bcprov.jar`, ""),
+	}}
+	want := []string{hostreport.ReadyYes, hostreport.ReadyNo, hostreport.ReadyUnknown}
+	parts := java.LibraryFinder{}.Stacks(report)
+	if len(parts) != len(want) {
+		t.Fatalf("%+v", parts)
+	}
+	for i, part := range parts {
+		if part.PostQuantum != want[i] || part.Protocol != hostreport.AnswerSSH || part.What != "Apache MINA SSHD 2.21.0" {
+			t.Errorf("%d: %+v", i, part.PQPart)
+		}
+	}
+}
