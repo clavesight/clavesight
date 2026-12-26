@@ -81,8 +81,10 @@ var (
 		Files:   []File{{Glob: "/etc/lighttpd/lighttpd.conf"}, {Glob: "/usr/local/etc/lighttpd/lighttpd.conf"}},
 		Include: []string{"include"}, Lighttpd: true,
 	}
+	// Redis's server is a link to its checking tool in Debian and Ubuntu, and what runs has
+	// that name then. Valkey's is the same.
 	Redis = Layout{
-		Name: servicereport.Redis, Programs: []string{"redis-server"},
+		Name: servicereport.Redis, Programs: []string{"redis-server", "redis-check-rdb"},
 		Files: []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"},
 			{Glob: "/usr/local/etc/redis/*.conf"},        // as the official image's page says to
 			{Glob: "/opt/bitnami/redis/etc/redis.conf"}}, // Bitnami's images
@@ -90,7 +92,7 @@ var (
 	}
 	// Valkey is the open fork of Redis, with the same settings and more.
 	Valkey = Layout{
-		Name: servicereport.Valkey, Programs: []string{"valkey-server"},
+		Name: servicereport.Valkey, Programs: []string{"valkey-server", "valkey-check-rdb"},
 		Files: []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"},
 			{Glob: "/usr/local/etc/valkey/*.conf"},         // as the official image's page says to
 			{Glob: "/opt/bitnami/valkey/etc/valkey.conf"}}, // Bitnami's images

@@ -27,8 +27,9 @@ package serviceconf
 //   - HAProxy reads all it is given as one configuration, and of a folder the files that
 //     end in ".cfg", by name, without those that start with a dot;
 //   - Envoy takes no "=" and refuses the option twice. Caddy uses the last one;
-//   - Redis and Valkey put their address where their command line was, so the file is seen
-//     only if they are told not to ("set-proc-title no").
+//   - Redis and Valkey put their address where their command line was, unless they are told
+//     not to ("set-proc-title no"). On Linux, package running finds what they were started
+//     with elsewhere.
 //
 // And with Apache 2.4.72, Mosquitto 2.0.21, stunnel 5.74 and OpenSSH 10.0:
 //
@@ -73,8 +74,8 @@ var namedOptions = []namedOption{
 	{service: HAProxy.Name, programs: []string{"haproxy"}, setting: "haproxy -f", files: haproxyNamed},
 	{service: Envoy.Name, programs: []string{"envoy"}, setting: "envoy -c", files: envoyNamed},
 	{service: Caddy.Name, programs: []string{"caddy"}, setting: "caddy --config", files: caddyNamed},
-	{service: Redis.Name, programs: []string{"redis-server"}, setting: "redis-server FILE", files: firstNamed},
-	{service: Valkey.Name, programs: []string{"valkey-server"}, setting: "valkey-server FILE", files: firstNamed},
+	{service: Redis.Name, programs: Redis.Programs, setting: "redis-server FILE", files: redisNamed},
+	{service: Valkey.Name, programs: Valkey.Programs, setting: "valkey-server FILE", files: redisNamed},
 	{service: Apache.Name, programs: Apache.Programs, setting: "httpd -f", files: apacheNamed, fullOnly: true},
 	{service: Mosquitto.Name, programs: Mosquitto.Programs, setting: "mosquitto -c", files: mosquittoNamed},
 	{service: Stunnel.Name, programs: Stunnel.Programs, setting: "stunnel FILE", files: firstNamed},
@@ -250,6 +251,15 @@ func firstNamed(arguments []string) []string {
 		return nil
 	}
 	return arguments[1:2]
+}
+
+// redisNamed is firstNamed for the server, and not for the tool that can be the same file:
+// what that is given is a database to check.
+func redisNamed(arguments []string) []string {
+	if len(arguments) > 0 && strings.Contains(path.Base(arguments[0]), "-check-") {
+		return nil
+	}
+	return firstNamed(arguments)
 }
 
 // Named are the settings files that running services were told of, by Layout.Name. The files
