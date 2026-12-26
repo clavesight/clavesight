@@ -156,6 +156,7 @@ func traefikStart(process processreport.Process) *TraefikStart {
 type TraefikRead struct {
 	static, dynamic []textFile
 	given           []Given
+	names           namesFrom // where names in the files start
 	// Alone says that a settings file outside the usual places was used, so nothing in
 	// those places counts.
 	Alone bool
@@ -163,6 +164,13 @@ type TraefikRead struct {
 
 // Read finds the settings. root is where the process's files are seen.
 func (s *TraefikStart) Read(root string) TraefikRead {
+	read := s.find(root)
+	read.names = namesFrom{root, s.folders.Started}
+	return read
+}
+
+// find is Read without the names.
+func (s *TraefikStart) find(root string) TraefikRead {
 	if s.config != "" {
 		if !path.IsAbs(s.config) {
 			return TraefikRead{} // nor is it known whether the file is there

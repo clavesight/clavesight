@@ -302,6 +302,9 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"sshd -f from the command line",
 		"postgres -D from the command line",
 		"mysqld --defaults-file from the command line",
+		// The folder it is in: names in its settings start there.
+		"envoy folder from ",
+		"caddy folder from ",
 		// These keep settings about TLS and SSH from the command line itself, agreed
 		// 2026-12-26: of the names listed in serviceconf/given.go and no others.
 		"postgres -c from the command line",

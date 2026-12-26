@@ -115,7 +115,7 @@ func TestGivenToEnvoy(t *testing.T) {
 	if len(configs) != 1 || configs[0].Path != CommandLine || !reflect.DeepEqual(configs[0].TCP.Options, []EnvoyOption{{Name: "ecdh_curves", Values: []string{"X25519"}}}) {
 		t.Errorf("got %+v", configs)
 	}
-	if _, kept := started("envoy", []string{"envoy", "--config-yaml", "admin: {}"}); kept != "" {
+	if _, kept := started("envoy", []string{"envoy", "--config-yaml", "admin: {}"}); strings.TrimSpace(kept) != "/srv" { // only its folder
 		t.Errorf("no TLS, and kept %s", kept)
 	}
 }
