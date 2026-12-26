@@ -4006,7 +4006,7 @@
       "description": "A setting of Kerberos that names encryption types.",
       "properties": {
         "container": {
-          "description": "The running container whose setting it is. Not there for the machine's own.",
+          "description": "The container or image whose setting it is. Not there for the machine's own.",
           "type": "string"
         },
         "file": {

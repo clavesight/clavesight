@@ -21,7 +21,7 @@ type Setting struct {
 	Realm string `json:"realm,omitempty"`
 	// Server is true for a setting that only a server goes by, not the rest of the machine.
 	Server bool `json:"server"`
-	// Container is the running container whose setting it is, "" for the machine's own.
+	// Container is the container or image whose setting it is, "" for the machine's own.
 	Container string                    `json:"container,omitempty"`
 	Types     []settingreport.Algorithm `json:"types"`
 }

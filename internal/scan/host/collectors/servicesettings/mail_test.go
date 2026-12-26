@@ -2,11 +2,11 @@ package servicesettings
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
@@ -275,7 +275,7 @@ func TestPostfixPolicies(t *testing.T) {
 		want        []string
 	}{
 		"its own versions": {"smtp_tls_security_level = may\nsmtp_tls_policy_maps = hash:/etc/postfix/policy", "# old\nexample.com  may protocols=!TLSv1.3 ciphers=high\nexample.net none protocols=TLSv1.2\n",
-			[]string{curves, "protocols !TLSv1.3 restricts"}},
+			[]string{curves, "protocols !TLSv1.3 restricts", "ciphers high"}},
 		"continued, with commas, in a second table": {"smtp_tls_policy_maps = mysql:/etc/postfix/sql.cf, texthash:/etc/postfix/policy", "example.com\n\tencrypt,\n# between\n  protocols=TLSv1.2:TLSv1.1\n",
 			[]string{curves, "protocols TLSv1.2:TLSv1.1 restricts"}},
 		"the versions of its level": {"smtp_tls_security_level = none\nsmtp_tls_mandatory_protocols = TLSv1.2\nsmtp_tls_protocols = TLSv1.1\nsmtp_tls_policy_maps = hash:/etc/postfix/policy", "example.com encrypt\n",
@@ -296,11 +296,37 @@ func TestPostfixPolicies(t *testing.T) {
 			t.Errorf("%s:\ngot  %q\nwant %q", name, got, test.want)
 		}
 	}
-	// A destination's own suites are not read, which "PQ only" has to know.
-	policy := &servicereport.Setting{Value: "TLSv1.2"}
-	newer := &servicereport.Setting{Value: "TLSv1.3"}
-	got := postfixPolicySettings([]postfixPolicy{{level: "encrypt", protocols: policy}, {level: "encrypt", protocols: newer}, {level: "may"}})
-	if len(got) != 2 || !reflect.DeepEqual(got[0].CipherLists, []string{""}) || got[1].CipherLists != nil {
-		t.Errorf("%+v", got)
+}
+
+// A destination's own suites, tried with 3.10.13.
+func TestPostfixPolicySuites(t *testing.T) {
+	const high, medium = "aNULL:-aNULL:HIGH:@STRENGTH", "aNULL:-aNULL:HIGH:MEDIUM:+RC4:@STRENGTH"
+	const main = "smtp_tls_security_level = encrypt\nsmtp_tls_mandatory_exclude_ciphers = AES256\nsmtp_tls_exclude_ciphers = CAMELLIA\nsmtp_tls_policy_maps = hash:/etc/postfix/policy\n"
+	for policy, want := range map[string][]string{
+		"encrypt ciphers=high":                   {"ciphers " + high + ":!AES256:!CAMELLIA:@SECLEVEL=0"},
+		"encrypt exclude=ARIA:SEED":              {"exclude " + medium + ":!ARIA:!SEED:@SECLEVEL=0"},
+		"encrypt ciphers=high exclude=ARIA":      {"exclude " + high + ":!ARIA:@SECLEVEL=0", "ciphers "},
+		"verify exclude=ARIA":                    {"exclude " + medium + ":!ARIA:!aNULL"},
+		"may ciphers=high":                       {"ciphers " + high + ":!CAMELLIA:@SECLEVEL=0"},
+		"encrypt protocols=TLSv1.2":              {"protocols "},
+		"encrypt protocols=TLSv1.3 ciphers=high": {"protocols "},
+		"none ciphers=high":                      {},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/libexec/postfix/master", "")
+		write(t, root, "/usr/lib64/postfix/libpostfix-global.so", "\x003.10.6\x00")
+		write(t, root, "/usr/lib64/postfix/libpostfix-tls.so", "\x00?X25519MLKEM768:DEFAULT\x00"+high+"\x00"+medium+"\x00")
+		write(t, root, "/etc/postfix/main.cf", main)
+		write(t, root, "/etc/postfix/policy", "example.com "+policy+"\n")
+		got := []string{}
+		for _, s := range read(root) {
+			if s.File == "/etc/postfix/policy" || slices.ContainsFunc(s.CipherLists, func(list string) bool { return !strings.Contains(list, "AES256") }) {
+				lists := slices.DeleteFunc(slices.Clone(s.CipherLists), func(list string) bool { return s.File != "/etc/postfix/policy" && strings.Contains(list, "AES256") })
+				got = append(got, s.Name+" "+strings.Join(lists, "|"))
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", policy, got, want)
+		}
 	}
 }

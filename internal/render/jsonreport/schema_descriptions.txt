@@ -949,7 +949,7 @@ name: Its name in the file, such as permitted_enctypes.
 file: The file it is in.
 realm: The realm it is for, in a server's settings.
 server: Whether only a Kerberos server goes by it, and not the rest of the machine.
-container: The running container whose setting it is. Not there for the machine's own.
+container: The container or image whose setting it is. Not there for the machine's own.
 types: The encryption types, by their usual names.
 
 == windowsreport.WinHTTPSetting: WinHTTP's protocol setting.

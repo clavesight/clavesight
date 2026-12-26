@@ -65,6 +65,10 @@ const (
 	PostfixFFDHE  = "tls_ffdhe_auto_groups"
 	// PostfixPolicyProtocols is the TLS versions of one destination, in a policy table.
 	PostfixPolicyProtocols = "protocols"
+	// PostfixPolicyCiphers and PostfixPolicyExclude are its grade of cipher suites, and
+	// those left out.
+	PostfixPolicyCiphers = "ciphers"
+	PostfixPolicyExclude = "exclude"
 
 	// RabbitGroups and RabbitVersions are for messages, and RabbitPageVersions for the
 	// management pages, which have settings of their own.
