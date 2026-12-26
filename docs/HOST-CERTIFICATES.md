@@ -261,6 +261,9 @@ only the publisher can replace the key:
 | apt | those each repository names, and the global keyrings |
 | rpm | imported keys, and key files the enabled repositories name |
 | pkg (FreeBSD) | each enabled repository's trusted keys |
+| apk (Alpine) | the files in `/etc/apk/keys` and `/lib/apk/keys` |
+| pacman (Arch Linux) | the keys in its keyring that GnuPG marks as valid |
+| Flatpak | each remote's keys, for programs installed for all users |
 
 Keys named by web address are not fetched, and signatures are not verified.
 Expired and revoked keys are listed and not judged.
@@ -272,7 +275,7 @@ one line for each package manager, and the table lists each key.
 FreeBSD's own repositories keep only a fingerprint of their key, so its kind
 cannot be told.
 
-Repositories whose packages are **not checked at all** are named above the
+Repositories whose packages are **accepted without a signature** are named above the
 table:
 
 | Package manager | Setting that turns the check off |
@@ -280,6 +283,11 @@ table:
 | apt | `trusted=yes` (`Trusted: yes` in a `.sources` file) |
 | rpm | `gpgcheck=0`, unless `repo_gpgcheck=1` has the list of packages checked |
 | pkg (FreeBSD) | no `signature_type`, or `none` |
+| apk (Alpine) | `allow-untrusted` in `/etc/apk/config` |
+| pacman (Arch Linux) | `SigLevel` with `Never` or `Optional` |
+| Flatpak | `gpg-verify=false` (added with `--no-gpg-verify`) |
+
+If a repository's address holds a user name, a password or a key, the report leaves it out.
 
 ### Secure Boot
 

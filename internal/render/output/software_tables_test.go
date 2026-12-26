@@ -292,7 +292,7 @@ func TestNotesComeBeforeTheirTables(t *testing.T) {
 	text := out.String()
 	for _, c := range []struct{ note, table string }{
 		{"Certificate and key files left out:", "SUBJECT"},
-		{"Repositories whose packages are not checked at all", "MANAGER"},
+		{"Repositories whose packages are accepted without a signature", "MANAGER"},
 	} {
 		note, table := strings.Index(text, c.note), strings.Index(text, c.table)
 		if note < 0 || table < 0 || note > table {

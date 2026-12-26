@@ -520,8 +520,8 @@ CERTIFICATES AND KEYS
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
-    Repositories whose packages are not checked at all (their settings turn the check off, or do not ask
-    for it): /etc/yum.repos.d/local.repo: local.
+    Repositories whose packages are accepted without a signature (their settings turn the check off, or
+    do not ask for it): /etc/yum.repos.d/local.repo: local.
     MANAGER  KEY ID            EXPIRES               POLICY COMPLIANCE
     rpm      89ABCDEF01234567  2029-06-01            non-compliant
         Key:                RSA 4096 bits

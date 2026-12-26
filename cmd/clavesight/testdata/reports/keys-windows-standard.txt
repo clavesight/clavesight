@@ -92,8 +92,8 @@ CERTIFICATES AND KEYS
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
-    Repositories whose packages are not checked at all (their settings turn the check off, or do not ask
-    for it): example.
+    Repositories whose packages are accepted without a signature (their settings turn the check off, or
+    do not ask for it): example.
     (none found)
 
 DISK AND BOOT

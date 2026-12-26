@@ -28,7 +28,7 @@ import (
 
 // Keyring is a place a package manager takes trusted signing keys from.
 type Keyring struct {
-	// Manager is "apt", "rpm" or "pkg".
+	// Manager is "apt", "rpm", "pkg", "apk", "pacman" or "flatpak".
 	Manager string
 	// Path is the keyring file as the machine names it, "rpm database"
 	// for rpm's imported keys, or for an apt key written out in a source
@@ -46,6 +46,11 @@ type Keyring struct {
 	// Fingerprint is set for FreeBSD pkg's trusted keys (pkg.go): their
 	// files hold no key, only its SHA-256 fingerprint.
 	Fingerprint string
+	// Trusted are the fingerprints of the keys in the file that count, for a manager that
+	// does not trust all of them (pacman). nil if every one counts.
+	Trusted map[string]bool
+	// Problem says why the file's keys cannot be given, "" if they can.
+	Problem string
 }
 
 // aptSource is one repository line or stanza.
@@ -185,7 +190,7 @@ func readOneLineSources(root, path string) []aptSource {
 		if len(fields) < 2 {
 			continue
 		}
-		source.name = fields[0] + " " + fields[1]
+		source.name = withoutLogin(fields[0]) + " " + fields[1]
 		sources = append(sources, source)
 	}
 	return sources
@@ -222,7 +227,7 @@ func readStanzaSources(root, path string) []aptSource {
 		if (on || !known) && fields["uris"] != "" {
 			suites := strings.Fields(fields["suites"])
 			for _, uri := range strings.Fields(fields["uris"]) {
-				source := aptSource{file: path, name: uri}
+				source := aptSource{file: path, name: withoutLogin(uri)}
 				source.trusted, _ = aptSwitch(fields["trusted"])
 				if len(suites) > 0 {
 					source.name += " " + suites[0]
@@ -282,6 +287,25 @@ func machinePath(root, path string) string {
 		return path
 	}
 	return "/" + filepath.ToSlash(relative)
+}
+
+// withoutLogin takes the user name and password out of a repository's address, and what
+// follows a "?", which can hold a key. Private repositories have such addresses, and a
+// report is passed on.
+func withoutLogin(address string) string {
+	scheme, rest, found := strings.Cut(address, "://")
+	if !found {
+		return address
+	}
+	rest, _, _ = strings.Cut(rest, "?")
+	host, path, slash := strings.Cut(rest, "/")
+	if at := strings.LastIndex(host, "@"); at >= 0 {
+		host = host[at+1:]
+	}
+	if slash {
+		path = "/" + path
+	}
+	return scheme + "://" + host + path
 }
 
 // exists says whether a file is there.
