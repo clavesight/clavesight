@@ -131,6 +131,9 @@ func realStarts(root string, starts []string) []string {
 	result := []string{}
 	seen := map[string]bool{}
 	for _, start := range starts {
+		// Windows takes "C:/x" too. The walk compares the start with the paths it finds,
+		// which have the system's own separator.
+		start = filepath.FromSlash(start)
 		if real, err := filepath.EvalSymlinks(inRoot(root, start)); err == nil {
 			// Not if it leads out of the folder of samples of a test.
 			if path := systemPath(root, real); inRoot(root, path) == real {
