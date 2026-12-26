@@ -41,6 +41,42 @@ func Priority(value string) (mlKEM, tls13 bool) {
 	return len(start.groups) > 0, start.tls13
 }
 
+// OnlyMLKEM says whether a priority string leaves no key exchange groups on but those with
+// ML-KEM, and then whether nothing else classical is left either: TLS 1.2 and older can
+// take RSA, which has no groups, and DHE, if the program gives it numbers of its own.
+//
+// Tried 2026-12-25 by connecting to gnutls-serv 3.8.14: with
+// "NORMAL:-GROUP-ALL:+GROUP-X25519-MLKEM768" TLS 1.2 still took RSA, and nothing classical
+// with TLS 1.3 alone or with "-RSA". "GROUP-ALL" and "CURVE-ALL" are the same.
+func OnlyMLKEM(value string) (groups, everything bool) {
+	words := split(value)
+	s, known := selected(value)
+	if mlKEM, tls13 := Priority(value); !known || !mlKEM || !tls13 {
+		return false, false
+	}
+	classical := words[0] != "NONE"
+	for _, word := range words[1:] {
+		if word == "-GROUP-ALL" || word == "!GROUP-ALL" || word == "-CURVE-ALL" || word == "!CURVE-ALL" {
+			classical = false
+			continue
+		}
+		name, on := strings.CutPrefix(word, "+")
+		_, isSet := startingAt(name) // which brings its groups with it
+		isGroup := strings.HasPrefix(name, "GROUP-") || strings.HasPrefix(name, "CURVE-")
+		classical = classical || on && (isSet || isGroup && !strings.Contains(name, "MLKEM"))
+	}
+	if classical {
+		return false, false
+	}
+	older := slices.ContainsFunc(oldVersions, func(version string) bool { return s.versions[version] })
+	for exchange := range s.exchanges {
+		if older && !strings.HasPrefix(exchange, "ECDHE-") {
+			return true, false
+		}
+	}
+	return true, true
+}
+
 // split gives the words of a priority string, in capitals; there is always one.
 func split(value string) []string {
 	return strings.Split(strings.ToUpper(strings.TrimSpace(value)), ":")

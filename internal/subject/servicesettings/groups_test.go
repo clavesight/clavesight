@@ -54,6 +54,11 @@ func TestOnlyMLKEM(t *testing.T) {
 		{"Envoy with an RSA suite", "Envoy", []setting{{"ecdh_curves", kem, 1, nil}, {"cipher_suites", "AES128-GCM-SHA256", 2, nil}}, "TLS 1.3"},
 		{"Erlang's TLS 1.2", "RabbitMQ", []setting{{servicereport.RabbitGroups, "x25519mlkem768", 1, nil}}, "TLS 1.3"},
 		{"Prosody", "Prosody", []setting{{"ssl.curveslist", kem, 1, nil}}, "TLS 1.3"},
+		{"GnuTLS", "Samba", []setting{{"tls priority", "NORMAL:-GROUP-ALL:+GROUP-X25519-MLKEM768", 1, nil}}, "TLS 1.3"},
+		{"GnuTLS with TLS 1.3 alone", "Samba", []setting{{"tls priority", "NORMAL:-VERS-ALL:+VERS-TLS1.3:-GROUP-ALL:+GROUP-X25519-MLKEM768", 1, nil}}, "only"},
+		{"Samba's own", "Samba", []setting{{"tls priority", servicereport.SambaDefault, 1, nil}}, ""},
+		{"Exim with GnuTLS", "Exim", []setting{{"transport tls_require_ciphers", "SECURE128:-KX-ALL:+ECDHE-RSA:-GROUP-ALL:+GROUP-X25519-MLKEM768", 1, nil}}, "only"},
+		{"Exim with OpenSSL", "Exim", []setting{{"tls_require_ciphers", "ECDHE+AESGCM", 1, nil}}, ""},
 		{"another setting", "PostgreSQL", []setting{{"ssl_min_protocol_version", "TLSv1.3", 1, nil}, {"ssl_groups", kem, 2, nil}}, ""},
 	} {
 		all := []servicereport.Setting{}

@@ -25,6 +25,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
+// rabbitVersions are the settings that list TLS versions.
+var rabbitVersions = []string{servicereport.RabbitVersions, servicereport.RabbitPageVersions, servicereport.RabbitWebMQTTVersions, servicereport.RabbitWebSTOMPVersions}
+
 var rabbitMQ = service{
 	names:   []string{servicereport.RabbitMQ},
 	groups:  groupsIn(servicereport.RabbitGroups),
@@ -37,15 +40,15 @@ var rabbitMQ = service{
 			if !opensslrules.AllowsMLKEM(s.Value) {
 				return noMLKEM, "add `x25519mlkem768` to the list, or remove it, with Erlang 29 or later (an older one may not have that group)"
 			}
-		case servicereport.RabbitVersions, servicereport.RabbitPageVersions:
-			if !slices.Contains(strings.Fields(s.Value), "tlsv1.3") {
+		default: // rabbitVersions
+			if slices.Contains(rabbitVersions, s.Name) && !slices.Contains(strings.Fields(s.Value), "tlsv1.3") {
 				return noTLS13, "add `tlsv1.3` to the list, or remove it"
 			}
 		}
 		return "", ""
 	},
 	versions: func(s servicereport.Setting) []string {
-		if s.Name == servicereport.RabbitVersions || s.Name == servicereport.RabbitPageVersions {
+		if slices.Contains(rabbitVersions, s.Name) {
 			return strings.Fields(s.Value)
 		}
 		return nil
