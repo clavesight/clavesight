@@ -1,6 +1,6 @@
 package vpn
 
-// This file is the VPN software: whether each IPsec program the machine has can
+// This file is the VPN software: whether each VPN program the machine has can
 // do ML-KEM at all. It is the second source of the "VPN" answer beside the
 // settings (answers.go), as an SSH client's version is for the SSH answer beside
 // its ssh_config.
@@ -14,7 +14,11 @@ package vpn
 //   - Libreswan has it from 5.4, but 5.4 and 5.4.1 let a peer skip an
 //     additional key exchange (CVE-2026-115846, fixed in 5.4.2), and in FIPS
 //     mode it refuses ML-KEM altogether.
-//   - WireGuard has no such software to judge: it is X25519 always, and
+//   - Tailscale and NetBird build WireGuard's tunnels themselves, and have added
+//     ML-KEM to it: Tailscale from 1.106, by itself between two devices that
+//     have it, and NetBird from 0.85, if NB_ENABLE_PQ_MLKEM is set. NetBird's settings
+//     are not read: its file holds the machine's private keys too.
+//   - WireGuard alone has no such software to judge: it is X25519 always, and
 //     what matters is each tunnel's pre-shared key (the settings).
 
 import (
@@ -51,7 +55,7 @@ func PackageVersion(report *hostreport.Report, name string) (string, bool) {
 	return "", false
 }
 
-// hasMLKEM says whether a version of the IPsec software has ML-KEM.
+// hasMLKEM says whether a version of the VPN software has ML-KEM.
 func hasMLKEM(name, version string) bool {
 	return catalogue.Of(catalogue.Evidence{Name: name, Version: version}).Can(catalogue.MLKEM)
 }
@@ -73,6 +77,10 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 			part.NotReady("this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)")
 		case program.Name == "Libreswan" && fips:
 			part.NotReady("in FIPS mode Libreswan refuses ML-KEM")
+		case program.Name == "NetBird":
+			part.NotKnown("its ML-KEM is off unless NB_ENABLE_PQ_MLKEM is set to true, which is not looked at")
+		case program.Name == "Tailscale":
+			part.Ready("uses ML-KEM with every device that has Tailscale " + catalogue.Since(program.Name, catalogue.MLKEM) + " or later")
 		default:
 			part.Ready("supports ML-KEM")
 		}

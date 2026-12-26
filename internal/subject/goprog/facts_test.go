@@ -2,6 +2,7 @@ package goprog
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -153,6 +154,35 @@ func TestStackWords(t *testing.T) {
 		goreport.UncheckedUnread: "some running programs could not be read", "a-later-word": "a later word"} {
 		if got := uncheckedText(why); got != want {
 			t.Errorf("%s: %q", why, got)
+		}
+	}
+}
+
+// A program that accepts post-quantum key exchange alone says so, if every copy does; and one
+// that has ML-KEM switched off as well can use no TLS at all.
+func TestOnlyPostQuantum(t *testing.T) {
+	for _, test := range []struct {
+		version, defaults string
+		running           []string
+		want              string
+	}{
+		{"go1.28.0", "", []string{"tlskex=pq"}, "yes: offers X25519MLKEM768 when run (GODEBUG tlskex=pq), and accepts nothing classical (tlskex=pq)"},
+		{"go1.27.5", "tlskex=pq", nil, "yes: offers X25519MLKEM768 by default, and accepts nothing classical (tlskex=pq)"},
+		{"go1.28.0", "", []string{"tlskex=pq", "tlskex=all"}, "yes: offers X25519MLKEM768 when run (GODEBUG tlskex=pq or tlskex=all)"},
+		{"go1.27.4", "tlskex=pq", nil, "yes: offers X25519MLKEM768 by default"},
+		{"go1.28.0", "tlsmlkem=0", []string{"tlskex=pq"}, "no: by default it can make no TLS connection: tlskex=pq allows only post-quantum key exchange, and ML-KEM is switched off; add tlsmlkem=1 to its GODEBUG"},
+		{"go1.28.0", "tlsmlkem=0", []string{"tlskex=pq,tlsmlkem=1"}, "yes: offers X25519MLKEM768 when run (GODEBUG tlskex=pq,tlsmlkem=1), and accepts nothing classical (tlskex=pq)"},
+		{"go1.26.4", "tlsmlkem=0,tlskex=pq", nil, "no: built with ML-KEM switched off"},
+	} {
+		report := &hostreport.Report{GoPrograms: []goreport.Program{{Path: "/a", UsesTLS: true, GoVersion: test.version, DefaultGODEBUG: test.defaults, RunningGODEBUG: test.running}}}
+		Finder{}.AnswerEntries(report)
+		part := Finder{}.Stacks(report)[0]
+		if got := string(part.PostQuantum) + ": " + part.Why; got != test.want {
+			t.Errorf("%+v\n got %s", test, got)
+		}
+		says := slices.ContainsFunc(report.GoPrograms[0].Capabilities, func(c string) bool { return strings.HasPrefix(c, "nothing but") })
+		if says != strings.Contains(test.want, "nothing classical") {
+			t.Errorf("%+v: capabilities %q", test, report.GoPrograms[0].Capabilities)
 		}
 	}
 }

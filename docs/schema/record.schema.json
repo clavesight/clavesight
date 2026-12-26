@@ -7858,7 +7858,9 @@
           "description": "The software.",
           "examples": [
             "strongSwan",
-            "Libreswan"
+            "Libreswan",
+            "Tailscale",
+            "NetBird"
           ],
           "type": "string"
         },

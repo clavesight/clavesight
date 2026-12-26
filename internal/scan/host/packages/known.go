@@ -19,7 +19,7 @@ var cryptoPackages = map[string]bool{
 	"crypto-policies": true, "crypto-policies-scripts": true,
 	// SSH and VPN software.
 	"openssh": true, "openssh-server": true, "openssh-clients": true,
-	"libreswan": true, "strongswan": true, "openvpn": true, "wireguard-tools": true,
+	"libreswan": true, "strongswan": true, "openvpn": true, "wireguard-tools": true, "tailscale": true, "netbird": true,
 	// Java's Bouncy Castle, when packaged by the distribution.
 	"bouncycastle": true,
 

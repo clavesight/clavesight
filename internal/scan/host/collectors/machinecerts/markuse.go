@@ -38,6 +38,9 @@ func (Collector) MarkUse(report *hostreport.Report, work *subject.Workspace, hos
 		}
 		for j := range report.Certificates[i].UsedBy {
 			service, sign := &report.Certificates[i].UsedBy[j], signs[i][j]
+			if len(sign.programs) == 0 && sign.port == 0 {
+				continue // nothing to know it by, such as whoever logs in with Kerberos
+			}
 			ports := map[int]bool{}
 			seen := false
 			for _, process := range processes.Processes {

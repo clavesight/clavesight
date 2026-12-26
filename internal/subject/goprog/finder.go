@@ -100,6 +100,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			part.NotReady("offers only the pre-standard Kyber draft")
 		case fipsReason(&g, report.FIPSMode.IsYes()) != "":
 			part.NotReadyBySettings(fipsReason(&g, report.FIPSMode.IsYes()))
+		case cannotConnect(&g):
+			part.NotReadyBySettings("by default it can make no TLS connection: tlskex=pq allows only post-quantum key exchange, and ML-KEM is switched off; add tlsmlkem=1 to its GODEBUG")
 		case runs:
 			if _, bySettings := noPostQuantum(g.GoVersion); bySettings {
 				part.NotReadyBySettings("ML-KEM switched off when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
@@ -112,6 +114,9 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			} else {
 				part.NotReady(reason)
 			}
+		}
+		if slices.Contains(g.Primitives, catalogue.GoMLKEM) && onlyPostQuantum(&g) != "" {
+			part.Why += ", and accepts nothing classical (" + onlyPostQuantum(&g) + ")"
 		}
 		part.Why += weakContainers(&g, report.FIPSMode.IsYes())
 		if g.RunningUnchecked != "" {

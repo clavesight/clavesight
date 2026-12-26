@@ -313,6 +313,16 @@ vsftpd, ProFTPD, Samba, Squid, stunnel, lighttpd, Redis, Valkey, MongoDB,
 RabbitMQ, Caddy, Traefik and Envoy. For Caddy, that includes the certificates it gets by itself. On Windows, it reads
 those of Remote Desktop, IIS and other users of HTTP.sys.
 
+Certificates that a machine or its users log in with are found too:
+
+| Used for | Read from |
+| --- | --- |
+| 802.1X, to join a wired or wireless network | the connections of NetworkManager, and `/etc/wpa_supplicant/*.conf` |
+| Kerberos logins with a certificate (PKINIT) | `krb5.conf` and the server's `kdc.conf` |
+
+The report does not say whether the Kerberos client is running, as it is whoever logs in.
+Certificates on smart cards, and those named by a folder, are not found.
+
 ### Folders
 
 | What | Folders |

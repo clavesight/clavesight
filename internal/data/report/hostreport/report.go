@@ -73,7 +73,7 @@ type Report struct {
 	// Libreswan and WireGuard. nil where none were found, and on Windows.
 	VPN *vpnreport.Settings `json:"vpn"`
 
-	// VPNSoftware is the IPsec software found (strongSwan, Libreswan),
+	// VPNSoftware is the VPN software found (strongSwan, Libreswan, Tailscale, NetBird),
 	// whether or not any connection is set up. Empty on Windows.
 	VPNSoftware []vpnreport.Program `json:"vpn_software"`
 

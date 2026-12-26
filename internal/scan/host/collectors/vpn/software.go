@@ -10,7 +10,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
-// software is one IPsec program: its name, the package it comes in, and
+// software is one VPN program: its name, the package it comes in, and
 // the files whose presence says it is installed. The first that exists is
 // the one a running program is looked for by.
 type software struct {
@@ -31,6 +31,12 @@ var (
 			"/usr/sbin/charon-systemd"}}
 )
 
+// The mesh VPNs that agree their keys by themselves.
+var (
+	tailscale = software{"Tailscale", "tailscale", []string{"/usr/sbin/tailscaled", "/usr/bin/tailscaled", "/usr/local/bin/tailscaled"}}
+	netBird   = software{"NetBird", "netbird", []string{"/usr/bin/netbird", "/usr/local/bin/netbird"}}
+)
+
 // program gives the first of the software's files that exists under root,
 // "" if none does.
 func (s software) program(root string) string {
@@ -42,13 +48,13 @@ func (s software) program(root string) string {
 	return ""
 }
 
-// collectSoftware records each IPsec program found, by its file or its
+// collectSoftware records each VPN program found, by its file or its
 // package. Nothing is recorded on Windows, where neither is looked for.
 func collectSoftware(report *hostreport.Report, root string) {
 	if runtime.GOOS == "windows" {
 		return
 	}
-	for _, s := range []software{libreswan, strongSwan} {
+	for _, s := range []software{libreswan, strongSwan, tailscale, netBird} {
 		program := s.program(root)
 		version, installed := vpn.PackageVersion(report, s.pkg)
 		if program == "" && !installed {

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // The primitives for a Go program's post-quantum key exchange.
@@ -51,6 +53,60 @@ func GoFIPSWithoutMLKEM(minor int, godebug map[string]string) bool {
 		return minor == 24 || minor == 25
 	}
 	return false
+}
+
+// GoOnlyPostQuantum gives the setting ("tlskex=pq") that has a version of Go accept nothing
+// but post-quantum key exchange, and GoOnlyTLS13 one that switches TLS 1.2 and older off: that
+// one, or "tlsauth=pq", for post-quantum certificates alone. "" if there is none.
+//
+// Go 1.28 brought both, and so did 1.26.12 and 1.27.5; to an older one they mean nothing.
+// Tried with 1.24.4, 1.26.4, 1.26.12 and 1.27.5 on 2026-12-26. A program that also has ML-KEM
+// switched off ("tlsmlkem=0", the default where go.mod names an old Go) then accepts nothing.
+func GoOnlyPostQuantum(goVersion string, godebug map[string]string) string {
+	if godebug["tlskex"] == "pq" && goHasPolicies(goVersion) {
+		return "tlskex=pq"
+	}
+	return ""
+}
+
+// GoOnlyTLS13: see GoOnlyPostQuantum.
+func GoOnlyTLS13(goVersion string, godebug map[string]string) string {
+	if setting := GoOnlyPostQuantum(goVersion, godebug); setting != "" {
+		return setting
+	}
+	if godebug["tlsauth"] == "pq" && goHasPolicies(goVersion) {
+		return "tlsauth=pq"
+	}
+	return ""
+}
+
+// goHasPolicies says whether a version of Go knows "tlskex" and "tlsauth".
+func goHasPolicies(goVersion string) bool {
+	minor, known := GoVersion(goVersion)
+	if !known {
+		return false
+	}
+	number := strings.TrimPrefix(strings.Fields(goVersion)[0], "go")
+	switch minor {
+	case 26:
+		return vercmp.AtLeast(number, 1, 26, 12)
+	case 27:
+		return vercmp.AtLeast(number, 1, 27, 5)
+	}
+	return minor >= 28
+}
+
+// GoFIPSMode gives the setting ("fips140=on") that puts a version of Go in its FIPS 140-3
+// mode, "" if none does. Its TLS then has no version before 1.2, no RSA key exchange, no 3DES
+// and no SHA-1.
+func GoFIPSMode(minor int, godebug map[string]string) string {
+	switch mode := godebug["fips140"]; mode {
+	case "on", "only", "debug":
+		if minor >= 24 {
+			return "fips140=" + mode
+		}
+	}
+	return ""
 }
 
 // GoTLS says what post-quantum key exchange crypto/tls offers in a program
