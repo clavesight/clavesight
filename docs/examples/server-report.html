@@ -216,8 +216,8 @@ nav.contents a { color: inherit; }
 <tr><th scope="row"><span class="unknown">Not checked</span></th><td>the scan cannot see it, as with an IPsec VPN</td></tr>
 <tr><th scope="row"><span class="unknown">Unknown</span></th><td>the scan could not tell</td></tr>
 </table>
-<p class="label"><strong>Overall</strong></p>
-<p>Overall puts the two together, judged by the policy named at the top of the report.</p>
+<p class="label"><strong>PQ readiness</strong></p>
+<p>PQ readiness puts the two together, judged by the policy named at the top of the report.</p>
 <table>
 <tr><th scope="row"><span class="good">Ready</span></th><td>there is nothing to do under that policy</td></tr>
 <tr><th scope="row"><span class="fair">Certificate not ready</span></th><td>the key exchange is ready, but the policy asks for post-quantum certificates and SSH keys too</td></tr>
@@ -234,7 +234,7 @@ nav.contents a { color: inherit; }
 <div class="boxes">
 <div class="box"><div class="what">Key exchange</div><div class="says"><span class="good">PQ with fallback</span> (X25519MLKEM768; also accepts classical key exchange)</div></div>
 <div class="box"><div class="what">Certificate</div><div class="says"><span class="fair">Classical</span></div></div>
-<div class="box"><div class="what">Overall</div><div class="says"><span class="good">Ready</span></div></div>
+<div class="box"><div class="what">PQ readiness</div><div class="says"><span class="good">Ready</span></div></div>
 </div>
 <div class="toolbar">
 <input id="page-search" type="search" placeholder="Search this report" aria-label="Search this report">

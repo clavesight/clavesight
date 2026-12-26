@@ -46,14 +46,14 @@ func TestReadinessTextOfEverything(t *testing.T) {
 		"\n\nMachines with no TLS or SSH software found: 1.\n",
 		"KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL", "\nServers       1 ", "\nClients       0 ",
 		"KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE", "\nMachines      0      1                    1        0                   2\n"+
-			"Images        1      0                    0        0                   1\n\nOVERALL",
+			"Images        1      0                    0        0                   1\n\nPQ READINESS",
 		"SERVERS\n-------", "not known: no machine has its address\n",
 		"MACHINES\n--------", "  box (Debian 13)\n",
-		"    Key exchange:               PQ in some software\n    Certificates and SSH keys:  Classical\n    Overall:                    Key exchange not ready\n    TLS:                        not ready\n    SSH:                        ready\n"+
+		"    Key exchange:               PQ in some software\n    Certificates and SSH keys:  Classical\n    PQ readiness:               Key exchange not ready\n    TLS:                        not ready\n    SSH:                        ready\n"+
 			"    VPN:                        partly\n    Data at rest:               unknown\n    Later check:                ready\n    TPM:                        2.0 (Intel)\n    Serves:                     old.example:443\n    Why:\n",
-		"  bare\n    Key exchange:               Unknown\n    Certificates and SSH keys:  None found\n    Overall:                    Unknown\n\nCONTAINER IMAGES\n----------------",
+		"  bare\n    Key exchange:               Unknown\n    Certificates and SSH keys:  None found\n    PQ readiness:               Unknown\n\nCONTAINER IMAGES\n----------------",
 		"web:1  box      No PQ         TLS: OpenSSL 1.1.1; SSH: old\n",
-		"CLIENTS\n-------", "client 192.0.2.7  TLS       PQ only       Classical              Ready    X25519MLKEM768  box (PQ in some software)\n",
+		"CLIENTS\n-------", "client 192.0.2.7  TLS       PQ only       Classical              Ready         X25519MLKEM768  box (PQ in some software)\n",
 		"NOT SCANNED\n-----------")
 	wantNone(t, text, "(none found)", notTrustedLabel)
 
@@ -118,9 +118,9 @@ func TestReadinessCSVOfEverything(t *testing.T) {
 		2: {"kind": "machine", "answer": "partly", "name": "box", "site": "paris", "service": "Debian 13", "tls": "not ready", "ssh": "ready", "data_at_rest": "unknown",
 			"reasons": "TLS: OpenSSL 1.1.1 too old", "serves": "old.example:443", "checked": "0001-01-01T00:00:00Z", "tpm": "TPM 2.0 (Intel)", "certificates": "not ready",
 			"certificate_lines": "web.example: RSA 2048 [used by nginx, running]", "vpn": "partly", "key_exchange": "PQ in some software", "certificate_or_host_key": "Classical",
-			"overall": "Key exchange not ready", "later_check": "ready"},
+			"pq_readiness": "Key exchange not ready", "later_check": "ready"},
 		4: {"kind": "client", "answer": "ready", "name": "client 192.0.2.7", "site": "london", "service": "TLS", "runs_on": "box", "runs_on_answer": "partly",
-			"checked": "2026-12-01T09:00:00Z", "key_exchange": "PQ only", "certificate_or_host_key": "Classical", "overall": "Ready"},
+			"checked": "2026-12-01T09:00:00Z", "key_exchange": "PQ only", "certificate_or_host_key": "Classical", "pq_readiness": "Ready"},
 		6: {"kind": "not scanned", "answer": "unknown", "name": "gone.example port 443: refused"},
 	} {
 		for name, value := range want {
@@ -156,7 +156,7 @@ func TestReadinessPageOfEverything(t *testing.T) {
 	// The answers are in the words of every readable report.
 	wantInOrder(t, page, `<div>TLS: <span class="no">not ready</span>, SSH: <span class="yes">ready</span>, VPN: <span class="partly">partly</span>, data at rest: <span class="unknown">unknown</span>, later check: <span class="yes">ready</span></div><div>TPM 2.0 (Intel)</div>`)
 	images := page[strings.Index(page, "<b>Container images"):strings.Index(page, "<b>Clients")]
-	wantNone(t, images, "Overall:")
+	wantNone(t, images, "PQ readiness:")
 	wantNone(t, page, "The reports (")
 
 	// With no sites there is no menu of them.

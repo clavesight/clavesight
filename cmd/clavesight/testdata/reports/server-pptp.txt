@@ -10,7 +10,7 @@ Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
 Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  No PQ (PPTP has no post-quantum key exchange)
-Overall:       Key exchange not ready
+PQ readiness:  Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------

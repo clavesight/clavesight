@@ -102,7 +102,7 @@ func TestOneServer(t *testing.T) {
 		t.Errorf("exit code %d, message %q", o.code, o.message)
 	}
 	// The summary in full, for the web server and its HTTP/3 service.
-	wantAll(t, "the summary", o.out, "web.example port 443 (HTTPS (TLS)", "  Key exchange:  ", "  Certificate:  ", "  Overall:  ",
+	wantAll(t, "the summary", o.out, "web.example port 443 (HTTPS (TLS)", "  Key exchange:  ", "  Certificate:  ", "  PQ readiness:  ",
 		"To read the full report:\n", ` report --site "R&D" --name web.example:443`+"\n")
 	if strings.Count(o.out, "  Key exchange:") != 2 {
 		t.Errorf("want the HTTP/3 service too:\n%s", o.out)
@@ -163,7 +163,7 @@ func TestListOfServers(t *testing.T) {
 		t.Errorf("exit code %d, though one failed", o.code)
 	}
 	wantAll(t, "the notes", o.message, "Scanning 3 targets, 1 at a time...", "error: bad.example port 8443: made-up failure", "Finished: 2 scanned, 1 failed.")
-	wantAll(t, "a line for each", o.out, "web.example port 443 (HTTPS (TLS)", ": key exchange: ", "; overall: ", "plain.example port 443",
+	wantAll(t, "a line for each", o.out, "web.example port 443 (HTTPS (TLS)", ": key exchange: ", "; PQ readiness: ", "plain.example port 443",
 		"Saved to all.jsonl. To compare them:\n", " report all.jsonl --site london\n")
 	if n := strings.Count(o.out, "key exchange: "); n != 3 { // one for HTTP/3
 		t.Errorf("%d lines, want 3:\n%s", n, o.out)

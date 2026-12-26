@@ -12,7 +12,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 VNC protocol version:  RFB 3.8
 
 Key exchange:  Unknown (it offers TLS, but the TLS handshake failed)
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------

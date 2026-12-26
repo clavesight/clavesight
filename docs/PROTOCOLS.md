@@ -77,7 +77,7 @@ A server can have other settings for callers that it knows, such as another
 office. The scan sees only those for an unknown caller.
 
 The certificate is *Not checked*, as the scan does not see the key that the server
-signs in with. Under the strict policy, the overall answer is then *Unknown*.
+signs in with. Under the strict policy, the PQ readiness is then *Unknown*.
 Results saved by earlier versions did not record what the server chooses, so scan
 again if `clavesight report` says *Unknown*.
 

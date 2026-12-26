@@ -11,7 +11,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  Unknown (it answered, but accepted nothing offered over IKEv2)
 Certificate:   Not checked
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------

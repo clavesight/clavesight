@@ -64,13 +64,13 @@ func checkGuideTable(t *testing.T, name string, answers guideTable, want []strin
 func TestHowToReadLayout(t *testing.T) {
 	page := drawn(document{html: true}, func(d *document) { writeHowToRead(d, guideFor{servers: true}) })
 	wantInOrder(t, page, "<strong>Key exchange</strong>", `<th scope="row"><span class="good">PQ only</span></th><td>nothing but`,
-		"</table>", "<strong>Certificate or host key</strong>", `<span class="fair">Classical</span></th>`, "<strong>Overall</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Search</strong>", "</details>")
+		"</table>", "<strong>Certificate or host key</strong>", `<span class="fair">Classical</span></th>`, "<strong>PQ readiness</strong>", "<strong>Policy</strong>", "<strong>Colours</strong>", "<strong>Search</strong>", "</details>")
 	if strings.Contains(page, judgement.PQInSome) {
 		t.Error("a server's page explains a machine's answers")
 	}
 	for name, d := range map[string]document{"text": {}, "Markdown": {markdown: true}} {
 		got := drawn(d, func(d *document) { writePlainHowToRead(d, guideFor{servers: true, machines: true}) })
-		wantInOrder(t, got, "Key exchange", "A server or client", "PQ only", "A machine or container image", "PQ in some software", "Overall", "Ready", "Policy")
+		wantInOrder(t, got, "Key exchange", "A server or client", "PQ only", "A machine or container image", "PQ in some software", "PQ readiness", "Ready", "Policy")
 		if strings.Contains(got, "search box") {
 			t.Errorf("%s speaks of a search box", name)
 		}

@@ -27,7 +27,7 @@ clavesight example.com 443
 example.com port 443 (TLS)
   Key exchange:          No PQ (no post-quantum key exchange)
   Certificate:           Classical
-  Overall:               Key exchange not ready
+  PQ readiness:          Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name example.com:443
@@ -109,7 +109,7 @@ whether traffic recorded today can be decrypted by a future quantum computer
 *Classical*, *PQ with fallback* if it has both, *Unknown*, or *Not checked* for
 VPN (IKE) servers.
 
-**Overall** puts the two together, under your [security policy](POLICIES.md):
+**PQ readiness** puts the two together, under your [security policy](POLICIES.md):
 
 | Answer | Meaning |
 | --- | --- |

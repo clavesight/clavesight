@@ -16,7 +16,7 @@ Policy:         Clavesight standard policy, version (date) (built-in)
 
 Key exchange:               PQ in some software (TLS partly, SSH ready, VPN partly)
 Certificates and SSH keys:  Classical
-Overall:                    Key exchange not ready
+PQ readiness:               Key exchange not ready
 
 TLS
 ---
@@ -28,10 +28,10 @@ TLS
     Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers all 40 processes that were running during the scan. Software that
           nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
-          towards the overall answer at the top of the report. The exception is software that programs on
-          the disk need ("installed software links to it"): they can start at any time, so it counts.
-          Libraries inside container images are marked with their image in the PATH column, and always
-          count.
+          towards the PQ readiness answer at the top of the report. The exception is software that
+          programs on the disk need ("installed software links to it"): they can start at any time, so it
+          counts. Libraries inside container images are marked with their image in the PATH column, and
+          always count.
 
     Libraries (1 of 4 ready)
       NAME            FOR  POST-QUANTUM  POLICY COMPLIANCE

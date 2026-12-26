@@ -30,7 +30,7 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 		}
 		out.Write(cells) // any error is returned by out.Error below
 	}
-	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn", "key_exchange", "certificate_or_host_key", "overall"}
+	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn", "key_exchange", "certificate_or_host_key", "pq_readiness"}
 	// A check added later gets a column of its own at the end, so that the
 	// columns programs already read stay where they are.
 	added := []string{}

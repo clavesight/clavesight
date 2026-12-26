@@ -15,7 +15,7 @@ Policy:         Clavesight strict policy, version (date) (built-in)
 
 Key exchange:               Unknown (no TLS, SSH or VPN software found)
 Certificates and SSH keys:  Classical
-Overall:                    Unknown
+PQ readiness:               Unknown
 
 PLATFORMS
 ---------

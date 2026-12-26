@@ -14,7 +14,7 @@ Client banner:  SSH-2.0-OpenSSH_10.2
 
 Key exchange:        PQ with fallback (mlkem768x25519-sha256; also accepts classical key exchange)
 Host keys accepted:  Classical
-Overall:             Ready
+PQ readiness:        Ready
 
 COMPLIANT FINDINGS
 ------------------

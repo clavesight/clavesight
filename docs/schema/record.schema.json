@@ -3965,7 +3965,7 @@
             "Unknown"
           ]
         },
-        "overall": {
+        "pq_readiness": {
           "$ref": "#/$defs/judgement.Line",
           "description": "The two together, under the policy, which says whether a classical certificate is allowed.",
           "examples": [
@@ -3980,7 +3980,7 @@
         "certificate",
         "certificate_label",
         "key_exchange",
-        "overall"
+        "pq_readiness"
       ],
       "type": "object"
     },

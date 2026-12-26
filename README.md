@@ -33,7 +33,7 @@ else:
 ```text
 Key exchange:  PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
 Certificate:   Classical
-Overall:       Ready
+PQ readiness:  Ready
 ...
 COMPLIANT FINDINGS
 ------------------
@@ -54,7 +54,7 @@ NON-COMPLIANT FINDINGS
 
 "Key exchange" says whether a client that prefers post-quantum cryptography
 gets it. If not, traffic recorded today can be decrypted by a future quantum
-computer. "Certificate" is what proves who the server is, and "Overall" takes
+computer. "Certificate" is what proves who the server is, and "PQ readiness" takes
 both into account.
 
 Each finding is **compliant** or **non-compliant** with a
@@ -78,8 +78,8 @@ it in a browser.
 
 Each scan adds its results to a file. From that file, Clavesight produces a
 single report showing whether the key exchange of each system is ready for
-quantum computers, and why. It also shows the certificate or host key, and an
-overall answer.
+quantum computers, and why. It also shows the certificate or host key, and
+whether the system is ready for post-quantum cryptography as a whole.
 
 To scan many servers at once, give Clavesight a list of them. It can prepare
 the list from `nmap` results.

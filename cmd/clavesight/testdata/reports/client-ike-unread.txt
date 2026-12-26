@@ -14,7 +14,7 @@ IKE version:  (none)
 
 Key exchange:  Unknown (no proposals were read)
 Certificate:   Not checked
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------

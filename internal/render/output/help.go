@@ -49,7 +49,7 @@ var helpEntries = []helpEntry{
 		shown: ", but installed software links to it",
 		atEnd: true,
 		help: "No running program had loaded this library when the scan ran, but programs installed on this machine are built to load it (they \u201clink\u201d to it) and will do so whenever they start. " +
-			"A library like that still counts towards the overall answer at the top of the report, because those programs can start at any time. " +
+			"A library like that still counts towards the PQ readiness answer at the top of the report, because those programs can start at any time. " +
 			"The cell names them, behind a button when the list is long.",
 	},
 	{
@@ -59,13 +59,13 @@ var helpEntries = []helpEntry{
 		atEnd: true,
 		help: "No running program was seen to have loaded this library, and the scan found no installed program built to load it at runtime. " +
 			"Clavesight was not run as root or administrator, however, so a program it could not look into may be using the library. " +
-			"To be safe, the library counts towards the overall answer at the top of the report.",
+			"To be safe, the library counts towards the PQ readiness answer at the top of the report.",
 	},
 	{
 		shown: ", and no installed software was found that links to it",
 		atEnd: true,
 		help: "No running program had loaded this library, and the scan found no installed program built to load it at runtime. " +
-			"This report assumes that the library is unused, and does not count it towards the overall answer at the top of the report. " +
+			"This report assumes that the library is unused, and does not count it towards the PQ readiness answer at the top of the report. " +
 			"The exception is a machine where no such software is in use at all: everything found there counts.",
 	},
 	{
@@ -80,7 +80,7 @@ var helpEntries = []helpEntry{
 		atEnd: true,
 		help: "Clavesight was not run as root or administrator, so it could look into only some of the running programs. " +
 			"A program it could not look into may be using this, so \u201cnot seen\u201d does not mean \u201cnot used\u201d. " +
-			"To be safe, everything listed then counts towards the overall answer at the top of the report. Scan as root or administrator to see every process.",
+			"To be safe, everything listed then counts towards the PQ readiness answer at the top of the report. Scan as root or administrator to see every process.",
 	},
 	{
 		shown: notFromPackageMark,

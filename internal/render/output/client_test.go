@@ -69,7 +69,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 		"client's order of preference",
 		"Key exchange:           PQ only (X25519MLKEM768)",
 		"Certificates accepted:  Classical",
-		"Overall:                Ready",
+		"PQ readiness:           Ready",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output lacks %q:\n%s", want, output)

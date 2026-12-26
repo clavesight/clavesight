@@ -5,7 +5,7 @@
   <div class="total"><b>{{.Title}}: {{len .Items}}</b>
     <div>Key exchange:{{range .KeyExchange}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>
     {{- if .Overall}}
-    <div>Overall:{{range .Overall}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>{{end}}
+    <div>PQ readiness:{{range .Overall}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>{{end}}
     {{- if .NoSoftware}}
     <div class="none">{{.NoSoftware}} with no TLS or SSH software</div>{{end}}
   </div>
@@ -23,9 +23,9 @@
     <option value="">Key exchange: any</option>
     {{- range .KeyExchange}}<option value="{{.}}">Key exchange: {{.}}</option>{{end}}
   </select>
-  <select id="overall" aria-label="Overall">
-    <option value="">Overall: any</option>
-    {{- range .Overall}}<option value="{{.}}">Overall: {{.}}</option>{{end}}
+  <select id="overall" aria-label="PQ readiness">
+    <option value="">PQ readiness: any</option>
+    {{- range .Overall}}<option value="{{.}}">PQ readiness: {{.}}</option>{{end}}
   </select>
   {{- if .Sites}}
   <select id="site" aria-label="Site">
@@ -56,7 +56,7 @@
 <summary><h2>{{.Title}} ({{len .Items}})</h2></summary>
 <div class="section-body" id="overview-{{.Prefix}}">
 {{- if eq .Prefix "I"}}
-<p class="note">Each container image is judged on the key exchange of its own software. Clavesight does not judge an image's certificates, so an image has no overall answer.</p>
+<p class="note">Each container image is judged on the key exchange of its own software. Clavesight does not judge an image's certificates, so an image has no PQ readiness answer.</p>
 {{- end}}
 {{- if .Items}}
 <div class="scroll"><table>
@@ -74,7 +74,7 @@
   <th><button type="button">Key exchange</button></th>
   {{- if .Certificates}}
   <th><button type="button">Certificate or host key</button></th>
-  <th><button type="button">Overall</button></th>
+  <th><button type="button">PQ readiness</button></th>
   {{- end}}
   <th><button type="button">Why</button></th>
   {{- if .Links}}

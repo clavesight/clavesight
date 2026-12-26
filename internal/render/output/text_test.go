@@ -454,7 +454,7 @@ func TestHostReportLayout(t *testing.T) {
 	text := out.String()
 	order := []string{"Policy:", "Key exchange:               PQ in some software (TLS ready, SSH not ready, VPN none found)",
 		"Certificates and SSH keys:  Classical",
-		"Overall:                    Key exchange not ready",
+		"PQ readiness:               Key exchange not ready",
 		"PROBLEMS\n--------\n  This section lists what the scan could not do. The report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
@@ -576,7 +576,7 @@ func TestHostCryptographyFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
+	order := []string{"Policy:", "PQ readiness:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "compliant", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
 		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  These are not used for TLS or SSH, and are therefore not part of the \"Key exchange\" answer.\n", "NAME", "WHAT IT IS",

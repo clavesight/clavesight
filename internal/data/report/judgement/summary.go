@@ -28,7 +28,7 @@ const (
 	ProofNotChecked  = "Not checked"
 	ProofNoneFound   = "None found"
 
-	// Overall: the two together, under the policy.
+	// PQ readiness: the two together, under the policy.
 	KeyExchangeNotReady = "Key exchange not ready"
 	CertificateNotReady = "Certificate not ready"
 	Ready               = "Ready"
@@ -36,6 +36,9 @@ const (
 	// Unknown can be the state of any of the three.
 	Unknown = "Unknown"
 )
+
+// StatusLabel names the last summary line, Summary.Status, in every report.
+const StatusLabel = "PQ readiness"
 
 // Line is one summary line: a state, which is one of the fixed words above,
 // and the reason for it, for people to read ("" if there is none to give).
@@ -69,8 +72,9 @@ type Summary struct {
 	CertificateLabel string `json:"certificate_label"`
 
 	// Status is KeyExchangeNotReady, CertificateNotReady, Ready or Unknown.
-	// The two lines above give the reason.
-	Status Line `json:"overall"`
+	// The two lines above give the reason. Reports call it StatusLabel; the
+	// code also calls it the overall answer.
+	Status Line `json:"pq_readiness"`
 }
 
 // UnknownSummary is the summary of a report that nothing can be said about.

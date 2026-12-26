@@ -15,7 +15,7 @@ Policy:         Clavesight standard policy, version (date) (built-in)
 
 Key exchange:               PQ in some software (TLS partly, SSH none found, VPN none found)
 Certificates and SSH keys:  None found
-Overall:                    Key exchange not ready
+PQ readiness:               Key exchange not ready
 
 TLS
 ---
@@ -28,7 +28,8 @@ TLS
     Note: the IN USE BY column covers only 0 of the 0 processes that were running during the scan.
           Clavesight could not look into the other 0, because it was not run as root or administrator, so
           it cannot tell which software is unused. To be safe, all the software listed counts towards the
-          overall answer at the top of the report. Scan as root or administrator to see every process.
+          PQ readiness answer at the top of the report. Scan as root or administrator to see every
+          process.
     Note: where "(not from a package)" is shown after a path, that file was not installed by the system's
           package manager, so system updates will not change it. It may have come with another program or
           from another installer (such as pip or a vendor's setup program), or been installed manually.

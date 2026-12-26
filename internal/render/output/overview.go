@@ -10,7 +10,7 @@ package output
 //     classical one does not affect traffic recorded today: it can only be
 //     attacked by a quantum computer that exists while the connection is
 //     being made. So certificates come later in a migration.
-//   - "Overall" is the two together, under the policy, which decides whether a
+//   - "PQ readiness" is the two together, under the policy, which decides whether a
 //     classical certificate will do for now.
 
 import (

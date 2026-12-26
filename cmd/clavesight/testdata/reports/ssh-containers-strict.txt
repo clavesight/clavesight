@@ -15,7 +15,7 @@ Policy:         Clavesight strict policy, version (date) (built-in)
 
 Key exchange:               PQ in some software (TLS none found, SSH partly, VPN none found)
 Certificates and SSH keys:  None found
-Overall:                    Key exchange not ready
+PQ readiness:               Key exchange not ready
 
 SSH
 ---

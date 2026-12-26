@@ -15,7 +15,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  No PQ (no post-quantum key exchange)
 Certificate:   Unknown
-Overall:       Key exchange not ready
+PQ readiness:  Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------
@@ -86,7 +86,7 @@ PROBLEMS
 
 Key exchange:  Unknown (TLS 1.3 accepted, but its key exchange groups could not be listed)
 Certificate:   Unknown
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------

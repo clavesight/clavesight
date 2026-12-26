@@ -67,7 +67,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 
 	heading(text, "SERVERS")
 	explain(text, "This section lists every server in the results file, with the answers of its own summary.")
-	rows = [][]string{{"SERVER", "SERVICE", "KEY EXCHANGE", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
+	rows = [][]string{{"SERVER", "SERVICE", "KEY EXCHANGE", "CERTIFICATE OR HOST KEY", strings.ToUpper(judgement.StatusLabel), "REASON", "MACHINE"}}
 	for _, item := range report.Servers {
 		keyExchange, proof, overall := itemAnswers(item)
 		rows = append(rows, []string{item.Name, item.Service, keyExchange, proof, overall, keyExchangeReason(item), machineText(item)})
@@ -98,7 +98,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	if len(report.Clients) > 0 {
 		heading(text, "CLIENTS")
 		explain(text, "This section lists the clients recorded in listening mode, with the answers of their own summaries.")
-		rows = [][]string{{"CLIENT", "PROTOCOL", "KEY EXCHANGE", "CERTIFICATES ACCEPTED", "OVERALL", "REASON", "MACHINE"}}
+		rows = [][]string{{"CLIENT", "PROTOCOL", "KEY EXCHANGE", "CERTIFICATES ACCEPTED", strings.ToUpper(judgement.StatusLabel), "REASON", "MACHINE"}}
 		for _, item := range report.Clients {
 			keyExchange, proof, overall := itemAnswers(item)
 			rows = append(rows, []string{item.Name, item.Service, keyExchange, proof, overall, keyExchangeReason(item), machineText(item)})
@@ -148,7 +148,7 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 	fmt.Fprintln(text)
 	counts("KEY EXCHANGE", estate.MachineWords, estate.KeyExchangeOf, software)
 	fmt.Fprintln(text)
-	counts("OVERALL", estate.OverallWords, estate.OverallOf, groups)
+	counts(strings.ToUpper(judgement.StatusLabel), estate.OverallWords, estate.OverallOf, groups)
 }
 
 // itemAnswers gives an item's three answers, each marked with its level as
@@ -212,7 +212,7 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 	}
 	subheading(text, name)
 	keyExchange, proof, overall := itemAnswers(item)
-	rows := [][]string{{"Key exchange:", keyExchange}, {hostanswer.ProofLabel + ":", proof}, {"Overall:", overall}}
+	rows := [][]string{{"Key exchange:", keyExchange}, {hostanswer.ProofLabel + ":", proof}, {judgement.StatusLabel + ":", overall}}
 	if item.AnswerFor(hostreport.AnswerTLS) != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.AnswerFor(hostreport.AnswerTLS))}, []string{"SSH:", answerText(item.AnswerFor(hostreport.AnswerSSH))})
 	}

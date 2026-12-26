@@ -15,7 +15,7 @@ IKEv1 exchange:  aggressive [non-compliant (IKEv1: deprecated by RFC 9395)]
 
 Key exchange:  No PQ (IKEv1 has no post-quantum key exchange)
 Certificate:   Not checked
-Overall:       Key exchange not ready
+PQ readiness:  Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------

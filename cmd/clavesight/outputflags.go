@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/util/privatefile"
@@ -84,7 +85,7 @@ func briefLine(name string, b output.Brief) string {
 	if b.Protocol != "" {
 		what += " (" + b.Service() + ")"
 	}
-	return fmt.Sprintf("%s: key exchange: %s; overall: %s", what, b.KeyExchange.State, b.Status.State)
+	return fmt.Sprintf("%s: key exchange: %s; PQ readiness: %s", what, b.KeyExchange.State, b.Status.State)
 }
 
 // writeBrief writes the summary of one scan: its name, and the summary lines
@@ -103,7 +104,7 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 	if b.Certificate.State != "" {
 		line(b.CertificateLabel, b.Certificate.String())
 	}
-	line("Overall", b.Status.String())
+	line(judgement.StatusLabel, b.Status.String())
 	if b.NotTrusted != "" {
 		line("Not trusted", b.NotTrusted)
 	}

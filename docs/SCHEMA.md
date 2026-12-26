@@ -126,7 +126,7 @@ of the version you run.
 | --- | --- |
 | `clavesight_version` | the version whose rules these are, which can be newer than the one that scanned |
 | `policy` | the security policy used, and in `do_not_trust` the algorithms it [does not trust](POLICIES.md#stop-trusting-an-algorithm) |
-| `summary` | the three lines at the top of a report: `key_exchange`, `certificate` and `overall`, each with a `state` (a fixed word) and a `reason` (a sentence) |
+| `summary` | the three lines at the top of a report: `key_exchange`, `certificate` and `pq_readiness`, each with a `state` (a fixed word) and a `reason` (a sentence) |
 | `verdicts` | the policy's verdicts, by protocol for a server or client (`tls`, `ssh`) and by topic for a machine (`library`, `openssh-server`, `machine-certificates`) |
 | `readiness` | for a machine: an answer on each topic, and the parts they come from |
 | `software` | for a machine: what each library, Java, Go program and so on can do |
