@@ -51,6 +51,7 @@ func TestLowestVersionIsAFallback(t *testing.T) {
 		{"Redis", "tls-protocols", "TLSv1.2", false},
 		{"Caddy", "protocols", "tls1.2", true},
 		{"Caddy", "protocols", "tls1.2 tls1.2", false},
+		{"Caddy", "srv0.tls_connection_policies.protocol_min", "tls1.2", true},
 		{"Traefik", "minVersion", "VersionTLS12", true},
 		{"Traefik", "serversTransport.minVersion", "VersionTLS12", true},
 	} {

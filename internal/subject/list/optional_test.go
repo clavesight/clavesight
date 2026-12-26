@@ -293,7 +293,7 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"nginx -c from the command line", // this and the next nine name settings files, agreed 2026-12-26
 		"haproxy -f from the command line",
 		"envoy -c from the command line",
-		"caddy --config from the command line",
+		"caddy --config from the command line, XDG_CONFIG_HOME, HOME",
 		"redis-server FILE from the command line",
 		"valkey-server FILE from the command line",
 		"httpd -f from the command line",

@@ -264,7 +264,7 @@ func TestNamedFiles(t *testing.T) {
 		named("/opt/redis-server", "redis-server FILE", put("r.conf", "tls-port 6379\ntls-protocols TLSv1.2\n")),
 		named("/opt/valkey-server", "valkey-server FILE", put("v.conf", "tls-port 6379\ntls-protocols TLSv1.2\n")),
 		named("/opt/caddy", "caddy --config", put("site", "https://a.example {\n  tls {\n    curves x25519\n  }\n}\n")),
-		named("/opt/caddy", "caddy --config", put("caddy.json", `{"apps": {}}`)),
+		named("/opt/caddy", "caddy --config", put("caddy.json", caddyAsJSON)),
 		named("/opt/envoy", "envoy -c", put("e.yaml", weakEnvoy)),
 		named("/opt/httpd", "httpd -f", put("a.conf", "<VirtualHost *:443>\nSSLEngine on\nSSLProtocol TLSv1.2\n</VirtualHost>\n")),
 		named("/opt/stunnel", "stunnel FILE", put("s.conf", "[x]\naccept = 444\nconnect = 80\ncert = /c.pem\ncurves = X25519\n")),
@@ -279,6 +279,7 @@ func TestNamedFiles(t *testing.T) {
 		"tls-protocols TLSv1.2 " + folder + "/r.conf line 2",
 		"tls-protocols TLSv1.2 " + folder + "/v.conf line 2",
 		"curves x25519 " + folder + "/site line 3",
+		"srv0.tls_connection_policies[a.example].curves x25519 " + folder + "/caddy.json line 3",
 		"ecdh_curves X25519 " + folder + "/e.yaml line 7",
 	}
 	got := []string{}
@@ -296,6 +297,12 @@ func TestNamedFiles(t *testing.T) {
 		}
 	}
 }
+
+const caddyAsJSON = `{"apps": {"http": {"servers": {"srv0": {
+  "listen": [":443"],
+  "tls_connection_policies": [{"match": {"sni": ["a.example"]}, "curves": ["x25519"]}]
+}}}}}
+`
 
 const weakEnvoy = `static_resources:
   listeners:

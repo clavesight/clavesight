@@ -90,6 +90,7 @@ func TestCipherSettings(t *testing.T) {
 		{"Valkey", "tls-ciphers", list, bad},
 		{"coturn", "cipher-list", list, bad},
 		{"Caddy", "ciphers", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
+		{"Caddy", "s.tls_connection_policies.cipher_suites", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_RSA_WITH_AES_128_GCM_SHA256", bad},
 		{"Samba", "tls priority", "NONE:+VERS-ALL:+VERS-TLS1.3:+RSA:+AES-128-GCM:+AEAD", "allows cipher suite TLS_RSA_WITH_AES_128_GCM_SHA256 (RSA-key-transport: bad)"}, // TLS 1.2 is on too
 		{"Exim", "tls_require_ciphers", "AES128-GCM-SHA256", bad},
 		{"Exim", "transport tls_require_ciphers", "AES128-GCM-SHA256", bad},

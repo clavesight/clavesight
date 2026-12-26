@@ -240,8 +240,8 @@ func (l Layout) Overrides() bool { return len(l.given) > 0 || l.defined != nil }
 func (l Layout) Open(root string) []*Config {
 	configs := []*Config{}
 	if len(l.named) > 0 {
-		if l.Name == Caddy.Name && notCaddyfile(root, l.named[0]) {
-			return configs
+		if l.caddyJSON(root) != nil {
+			return configs // read by caddyjson.go
 		}
 		config := l.File(root, l.named[0])
 		config.more = l.named[1:]

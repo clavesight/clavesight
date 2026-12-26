@@ -115,17 +115,28 @@ func CaddyCertificates(root string, layout Layout) []NamedCertificate {
 			}
 		}
 		// Read again: a Config can be gone through once.
-		for _, site := range caddySites(Caddy.File(root, config.Main)) {
-			for _, name := range site.names {
-				// Caddy's name for "*.example.com" in files.
-				name = strings.ReplaceAll(strings.ToLower(name), "*", "wildcard_")
-				if strings.ContainsAny(name, `/\?[]`) {
-					continue
-				}
-				for _, store := range caddyStores {
-					for _, file := range rootfs.Glob(root, store+"/certificates/*/"+name+"/"+name+".crt") {
-						found = append(found, NamedCertificate{Config: config.Main, Certificate: file, Key: strings.TrimSuffix(file, ".crt") + ".key"})
-					}
+		found = append(found, caddyOwn(root, config.Main, caddySites(Caddy.File(root, config.Main)))...)
+	}
+	if file := layout.caddyJSON(root); file != nil {
+		found = append(found, pairs(file.path, file.settings, []string{"load_files", "certificate"}, []string{"load_files", "key"})...)
+		found = append(found, caddyOwn(root, file.path, file.sites())...)
+	}
+	return found
+}
+
+// caddyOwn gives the certificates that Caddy got by itself for these sites.
+func caddyOwn(root, config string, sites []site) []NamedCertificate {
+	found := []NamedCertificate{}
+	for _, site := range sites {
+		for _, name := range site.names {
+			// Caddy's name for "*.example.com" in files.
+			name = strings.ReplaceAll(strings.ToLower(name), "*", "wildcard_")
+			if strings.ContainsAny(name, `/\?[]`) {
+				continue
+			}
+			for _, store := range caddyStores {
+				for _, file := range rootfs.Glob(root, store+"/certificates/*/"+name+"/"+name+".crt") {
+					found = append(found, NamedCertificate{Config: config, Certificate: file, Key: strings.TrimSuffix(file, ".crt") + ".key"})
 				}
 			}
 		}

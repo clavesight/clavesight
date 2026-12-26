@@ -340,14 +340,14 @@ Clavesight reads these:
 | NetBird | `NB_ENABLE_PQ_MLKEM` |
 | Node.js | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, also in `NODE_OPTIONS` |
 | Traefik | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables; `--serversTransport` options about TLS; `XDG_CONFIG_HOME` and `HOME`, to find its settings file |
-| nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
+| nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f`; `XDG_CONFIG_HOME` and `HOME`, for `caddy --resume` |
 | Redis, Valkey and stunnel | the settings file, as in `redis-server FILE` |
 | PostgreSQL, MySQL, MariaDB, Redis, Valkey, Envoy and the OpenSSH server | TLS or SSH options, such as `postgres -c` and `sshd -o` |
 | Apache and Exim | the names defined with `-D` |
 
-Running containers are covered too, except for NetBird. Nothing else is kept. Run as root or administrator to read other users'
-programs. Programs that are not running are not covered, nor Java options
-in a file (`java @options.txt`).
+Running containers are covered too, except for NetBird. Nothing else is kept. Reading other users'
+programs needs root or administrator. Programs that are not running are left out, as are Java's
+`@options.txt` files.
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`
