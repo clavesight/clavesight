@@ -9,7 +9,7 @@ func TestProof(t *testing.T) {
 	}{
 		{Summary{}, ""}, // a container image
 		{UnknownSummary("no answer"), Unknown},
-		{Trust{}.Summarise(Line{State: PQWithFallback}, "Certificate", Line{State: Classical}), Classical},
+		{Trust{}.Summarise(Line{State: PQWithFallback}, "Certificate", Line{State: "Classical"}), "Classical"},
 		{Trust{}.Summarise(Line{State: NoPQ}, "", Line{}), "Not used"}, // PPTP
 	} {
 		if got := c.summary.Proof(); got != c.want {
