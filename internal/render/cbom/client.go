@@ -75,6 +75,9 @@ func (b *builder) DescribeClient(description string, properties []subject.Proper
 // adds a protocol component for each TLS version it offered.
 func (b *builder) AddTLSClient(report *netreport.Client) {
 	description := "TLS client"
+	if report.Protocol == netreport.ProtocolDTLS {
+		description = "DTLS client"
+	}
 	if report.StartTLS != "" {
 		description = strings.ToUpper(report.StartTLS) + " client (STARTTLS)"
 	}
@@ -124,13 +127,13 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 	}
 
 	for _, version := range report.ProtocolVersions {
-		isTLS13 := version.Version == "TLS 1.3"
+		isTLS13 := strings.HasSuffix(version.Version, "TLS 1.3") // or DTLS 1.3
 
 		refs := []string{}
 		switch {
 		case isTLS13:
 			refs = append(append(refs, allGroups...), schemes...)
-		case version.Version == "TLS 1.2":
+		case strings.HasSuffix(version.Version, "TLS 1.2"):
 			refs = append(append(refs, classicalGroups...), schemes...)
 		default:
 			refs = append(refs, classicalGroups...)
@@ -155,6 +158,8 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 		protocolType, protocolVersion := "other", version.Version
 		if strings.HasPrefix(version.Version, "TLS ") {
 			protocolType, protocolVersion = "tls", strings.TrimPrefix(version.Version, "TLS ")
+		} else if strings.HasPrefix(version.Version, "DTLS ") {
+			protocolType, protocolVersion = "dtls", strings.TrimPrefix(version.Version, "DTLS ")
 		}
 		b.add(Component{
 			Type:   "cryptographic-asset",

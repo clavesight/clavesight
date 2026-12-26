@@ -141,8 +141,9 @@ tested TLS scan.
 | NNTP | Perl's Net::NNTP, OpenSSL |
 | RDP | FreeRDP, Windows |
 | IKEv2, IKEv1 | strongSwan, Windows |
+| DTLS | OpenSSL, GnuTLS, wolfSSL |
 
-QUIC, DTLS, OpenVPN and VNC clients are not read.
+QUIC, OpenVPN and VNC clients are not read.
 
 ## Not scanned
 

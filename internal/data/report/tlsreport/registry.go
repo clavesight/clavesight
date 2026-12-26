@@ -322,6 +322,9 @@ func FindLegacyCipherSuite(id uint16) (CipherSuiteInfo, bool) {
 const (
 	TLS13KeyExchangeLabel    = "see TLS 1.3 groups"
 	TLS13AuthenticationLabel = "see TLS 1.3 signature schemes"
+
+	// dtls13KeyExchangeLabel is the first one in a DTLS report.
+	dtls13KeyExchangeLabel = "see DTLS 1.3 groups"
 )
 
 // TLS13CipherSuites are the five TLS 1.3 suites.

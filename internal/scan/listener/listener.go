@@ -40,6 +40,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/protocol"
+	"github.com/clavesight/clavesight/internal/scan/protocols/dtls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ike"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ssh"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
@@ -63,11 +64,11 @@ var subjects = list.All()
 // UDP. (They are variables so that a test can add a made-up one.)
 var (
 	streams   = []protocol.StreamListener{ssh.Listening{}}
-	datagrams = []protocol.DatagramListener{ike.Listening{}}
+	datagrams = []protocol.DatagramListener{ike.Listening{}, dtls.Listening{}}
 )
 
 // AllProtocols lists every value Options.Protocol accepts, for help text
-// and checking the command line: auto, tls, those of the tables above (ssh, ike)
+// and checking the command line: auto, tls, those of the tables above (ssh, ike, dtls)
 // and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
 	all := []string{ProtocolAuto, ProtocolTLS}
@@ -384,6 +385,9 @@ func isPostgresRequest(code uint32) bool {
 // answer comes. A repeat (same conversation) is answered again but not
 // reported again.
 func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
+	if options.Timeout == 0 {
+		options.Timeout = 5 * time.Second
+	}
 	_, port, _ := net.SplitHostPort(conn.LocalAddr().String())
 	listener, found := udpListener(options.Protocol, port)
 	how := "chosen by user"
@@ -401,13 +405,17 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 	}
 
 	answered := map[string][]byte{} // conversation -> the reply sent
+	parts := gathering{timeout: options.Timeout, held: map[string]*held{}}
+	parts.gatherer, _ = listener.(protocol.DatagramGatherer)
 	buffer := make([]byte, 65536)
 	for handled := 0; options.Count == 0 || handled < options.Count; {
-		n, client, err := conn.ReadFrom(buffer)
+		datagram, client, err := parts.next(conn, buffer)
 		if err != nil {
 			return err
 		}
-		datagram := append([]byte{}, buffer[:n]...)
+		if datagram == nil {
+			continue
+		}
 
 		// A repeat of a message already answered?
 		conversation := listener.Conversation(datagram)

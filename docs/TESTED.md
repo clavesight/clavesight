@@ -407,6 +407,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
   scan again.
 
 ## Listening mode
+- DTLS clients (2026-12-26): wolfSSL 5.9.6's example client offering DTLS 1.3 with SecP256r1MLKEM768 alone (*PQ only*), and with its usual groups (*PQ with fallback*). OpenSSL 3.5.10 and GnuTLS's `gnutls-cli --udp` on AlmaLinux 10 offer DTLS 1.2 only, so they are *No PQ*, although GnuTLS lists three ML-KEM groups. Each stops at once when it is refused.
 
 ### TLS clients (protocol detected from the first byte of the ClientHello)
 

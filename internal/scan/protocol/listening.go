@@ -34,7 +34,8 @@ type StreamListener interface {
 // DatagramListener reads the clients of a protocol over UDP in listening mode.
 // Its Name is what --protocol takes and the report's Protocol says.
 type DatagramListener interface {
-	// Name is the name of the client subject that judges what is read.
+	// Name is the name of the client subject that judges what is read (DTLS's report is a
+	// TLS one, which the TLS subject judges).
 	Name() string
 
 	// ClientsName is what the program calls the clients it waits for
@@ -55,3 +56,22 @@ type DatagramListener interface {
 	// report, and gives the reply to send (nil for none).
 	ReadDatagram(report *netreport.Client, datagram []byte) (reply []byte)
 }
+
+// DatagramGatherer is a DatagramListener whose clients' first message can take several
+// datagrams. The listener keeps those from one address, one after another, until Gathered
+// says that they are enough, and gives them to Conversation and ReadDatagram as one.
+type DatagramGatherer interface {
+	DatagramListener
+
+	// Gathered says what the datagrams so far amount to.
+	Gathered(datagrams []byte) Gathered
+}
+
+// Gathered is what a client's datagrams so far amount to.
+type Gathered int
+
+const (
+	GatheredWhole   Gathered = iota // all there is to read, or nothing that can be read
+	GatheredPart                    // more must come
+	GatheredNothing                 // nothing to report: forget them
+)
