@@ -86,14 +86,30 @@ func (Collector) Collect(report *hostreport.Report, root string, work *subject.W
 	for _, j := range report.Java {
 		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
 	}
-	read.AddBundles(root, work.Notes(BundleTopic)) // found by the disk search
-	read.AddNodeLists(root, work.Notes(rootfinds.NodeLists))
+	// Found by the disk search. Those in images and containers go in a list of their own.
+	bundles, bundlesThere := split(work.Notes(BundleTopic))
+	nodes, nodesThere := split(work.Notes(rootfinds.NodeLists))
+	read.AddBundles(root, bundles)
+	read.AddNodeLists(root, nodes)
 	read.AddGoLists(root, work.Notes(rootfinds.GoLists))
 	read.AddChromiumLists(root, work.Notes(rootfinds.ChromiumLists))
 	read.AddRubyGems(root, work.Notes(RubyGemsTopic))
 	read.MarkLinks(root) // which other names are links, which copies
 	AddToReport(report, read, folders, users, report.ScanStarted)
+	newContainerReader(report).carried(root, bundlesThere, nodesThere)
 	poolSlot.Keep(work, read)
+}
+
+// split parts the files of this machine from those in images and containers.
+func split(paths []string) (own, there []string) {
+	for _, path := range paths {
+		if containerpaths.Top(path) == "" {
+			own = append(own, path)
+		} else {
+			there = append(there, path)
+		}
+	}
+	return own, there
 }
 
 // inContainer gives how to read files for something at path inside a

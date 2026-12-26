@@ -5,6 +5,7 @@ package truststore
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -42,7 +43,7 @@ func containerStores(report *hostreport.Report) []containerStore {
 			continue
 		}
 		at := slices.IndexFunc(stores, func(known containerStore) bool {
-			return slices.Equal(known.store.Roots, store.Roots) && slices.Equal(known.store.AddedLocally, store.AddedLocally) &&
+			return carriedBy(known.store) == carriedBy(store) && slices.Equal(known.store.Roots, store.Roots) && slices.Equal(known.store.AddedLocally, store.AddedLocally) &&
 				known.store.ExpiredLeftOut == store.ExpiredLeftOut && known.store.NotSelfSignedLeftOut == store.NotSelfSignedLeftOut
 		})
 		if at < 0 {
@@ -98,8 +99,15 @@ func allStores(report *hostreport.Report) []trustreport.Store {
 		for _, a := range in.store.AddedLocally {
 			added[a.SHA256Fingerprint] = a.AddedFrom
 		}
-		store := trustreport.Store{Path: containerpaths.ListNames(slices.Clone(in.names)), AddedLocally: len(added),
+		where := containerpaths.ListNames(slices.Clone(in.names))
+		if by := carriedBy(in.store); by != "" {
+			where = by + " in " + where
+		}
+		store := trustreport.Store{Path: where, Kind: trustreport.StoreSystem, AddedLocally: len(added),
 			ExpiredLeftOut: in.store.ExpiredLeftOut, NotSelfSignedLeftOut: in.store.NotSelfSignedLeftOut}
+		if in.store.CarriedByProgram {
+			store.Kind = trustreport.StoreApplication
+		}
 		for _, fingerprint := range in.store.Roots {
 			root, known := described[fingerprint]
 			if !known {
@@ -115,6 +123,25 @@ func allStores(report *hostreport.Report) []trustreport.Store {
 		stores = append(stores, store)
 	}
 	return stores
+}
+
+// carriedBy says whose list it is, for one that a program carries: "" for the system's. One
+// that is not known goes by its name in the container.
+func carriedBy(store trustreport.InContainers) string {
+	inside := strings.TrimPrefix(store.Path, containerpaths.Top(store.Path))
+	switch {
+	case !store.CarriedByProgram:
+		return ""
+	case strings.Contains(inside, "/pip/_vendor/certifi/"):
+		return "pip's own list"
+	case strings.Contains(inside, "/certifi/"):
+		return "Python's certifi package"
+	case strings.HasSuffix(inside, "/roots.pem") && strings.Contains(inside, "/grpc"):
+		return "gRPC's own list"
+	case path.Base(inside) == "node":
+		return "Node.js's own list"
+	}
+	return inside
 }
 
 // drawContainers writes the table of the stores in images and containers. stores are those

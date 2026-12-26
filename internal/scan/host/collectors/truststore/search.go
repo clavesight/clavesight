@@ -5,6 +5,9 @@ package truststore
 
 import (
 	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/containerpaths"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -21,8 +24,7 @@ const (
 )
 
 // Search notes the CA bundles and RubyGems certificates the disk search
-// passes, for Collect to read (those in containers' folders
-// are not read).
+// passes, for Collect to read.
 func (Collector) Search(_ *hostreport.Report, _ string, found subject.Found) subject.Search {
 	return &search{found: found}
 }
@@ -34,10 +36,16 @@ type search struct{ found subject.Found }
 func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subject.Continue }
 
 // Inspect notes CA bundles that programs carry, and RubyGems' own
-// certificates for rubygems.org, one file each. Those in containers are not
-// read.
+// certificates for rubygems.org, one file each. RubyGems' in containers are not
+// noted, nor are the system's own stores there, which MarkStarted reads.
 func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() || containerpaths.Top(path) != "" {
+	if !entry.Type().IsRegular() {
+		return
+	}
+	if top := containerpaths.Top(path); top != "" {
+		if MayBeBundle(path) && !isSystems(strings.TrimPrefix(filepath.ToSlash(path), top)) {
+			s.found.Note(BundleTopic, path)
+		}
 		return
 	}
 	if MayBeBundle(path) {
@@ -46,6 +54,15 @@ func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
 	if IsRubyGemsCertificate(path) {
 		s.found.Note(RubyGemsTopic, path)
 	}
+}
+
+// systemFolders are where distributions keep their own list, its sources and its copies.
+var systemFolders = []string{"/etc/ssl/", "/etc/pki/", "/usr/share/pki/", "/usr/lib/ssl/", "/usr/share/ca-certificates/",
+	"/usr/local/share/certs/", "/var/lib/ca-certificates/"}
+
+// isSystems says whether a file in a container belongs to its system's own store.
+func isSystems(inside string) bool {
+	return slices.ContainsFunc(systemFolders, func(folder string) bool { return strings.HasPrefix(inside, folder) })
 }
 
 // Finish has nothing to do.

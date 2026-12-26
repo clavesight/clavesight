@@ -11,7 +11,7 @@ import "github.com/clavesight/clavesight/internal/subject"
 // The topics that the disk search notes programs under (subject.Found), each a
 // kind of program that carries a list of root certificates of its own.
 const (
-	NodeLists     subject.Topic = "node-list"     // Node.js programs
+	NodeLists     subject.Topic = "node-list"     // Node.js programs, those in containers too
 	ChromiumLists subject.Topic = "chromium-list" // programs with Chromium's list in them
 	GoLists       subject.Topic = "go-root-list"  // Go programs with Go's fallback list
 )

@@ -406,7 +406,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	for i, store := range allStores(report) {
 		name, kind := "clavesight:trust-store", store.Kind
 		if i >= len(report.TrustStores) {
-			name, kind = "clavesight:container-trust-store", trustreport.StoreSystem
+			name = "clavesight:container-trust-store"
 		}
 		text := fmt.Sprintf("%s (%s): %d roots, %d added locally, %d expired and %d not self-signed left out",
 			store.Path, kind, len(store.Roots), store.AddedLocally, store.ExpiredLeftOut, store.NotSelfSignedLeftOut)

@@ -119,3 +119,41 @@ func TestNoListInContainer(t *testing.T) {
 		t.Errorf("%+v %q", report.ContainerTrustStores, report.Problems)
 	}
 }
+
+// The lists that programs in images carry are read, and are never taken for the system's.
+func TestCarriedLists(t *testing.T) {
+	const layer = "/srv/pods/overlay/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/diff"
+	const certifi, node = layer + "/usr/lib/python3/site-packages/certifi/cacert.pem", layer + "/usr/local/bin/node"
+	root := t.TempDir()
+	list := asPEM("CERTIFICATE", newRoot(t, "One"), newRoot(t, "Two"), newRoot(t, "Three"))
+	put(t, root, certifi, list)
+	put(t, root, layer+"/app/cert.pem", asPEM("CERTIFICATE", newRoot(t, "Alone"))) // a certificate, no list
+	put(t, root, node, "\x7fELF\x00"+list+"\x00")
+	report := &hostreport.Report{ScanStarted: time.Now()}
+	newContainerReader(report).carried(root, []string{certifi, layer + "/app/cert.pem", layer + "/gone/cacert.pem"}, []string{node})
+	if len(report.ContainerTrustStores) != 2 || len(report.ContainerRoots) != 3 || len(report.Problems) != 1 {
+		t.Fatalf("%+v, %d roots, %q", report.ContainerTrustStores, len(report.ContainerRoots), report.Problems)
+	}
+	for i, path := range []string{certifi, node} {
+		if s := report.ContainerTrustStores[i]; s.Path != path || !s.CarriedByProgram || len(s.Roots) != 3 {
+			t.Errorf("%+v", s)
+		}
+	}
+	// A container with a system's store beside them.
+	put(t, root, "/etc/ssl/cert.pem", asPEM("CERTIFICATE", newRoot(t, "System")))
+	newContainerReader(report).running(subject.StartedContainer{Name: "container web", Root: root, Layer: layer, Is: func(string, string) bool { return true }})
+	if len(report.ContainerTrustStores) != 3 || report.ContainerTrustStores[2].CarriedByProgram || len(report.ContainerRoots) != 4 {
+		t.Errorf("with the system's: %+v, %d roots", report.ContainerTrustStores, len(report.ContainerRoots))
+	}
+}
+
+func TestSystemsOwnFiles(t *testing.T) {
+	for file, want := range map[string]bool{
+		"/etc/ssl/certs/ca-certificates.crt": true, "/etc/pki/tls/certs/ca-bundle.crt": true,
+		"/usr/lib/python3/site-packages/certifi/cacert.pem": false, "/app/roots.pem": false,
+	} {
+		if isSystems(file) != want {
+			t.Errorf("%s: want %v", file, want)
+		}
+	}
+}

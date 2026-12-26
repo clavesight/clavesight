@@ -1100,9 +1100,10 @@ not_self_signed_left_out: Certificates that are not self-signed, not listed.
 not_in_system_store: Roots trusted here that the system store does not trust.
 missing_added_locally: Locally added authorities that this Java list does not have.
 
-== trustreport.InContainers: The system's trust store of images or a container.
+== trustreport.InContainers: A trust store of images or a container.
 path: The file: its place on the machine for one in images or a container's own files, and in the container for one that `container` names.
 container: The container, if something is mounted over the store there; absent otherwise.
+carried_by_program: Whether a program or package there carries the list for itself, and it is not the system's.
 roots: The trusted roots, by SHA-256 fingerprint. Each is described in `trust_stores` or `container_roots`.
 added_locally: The roots among them that were added to the distribution's list.
 expired_left_out: How many expired certificates are left out.

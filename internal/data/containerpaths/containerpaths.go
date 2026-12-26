@@ -14,6 +14,7 @@ import (
 var tops = []*regexp.Regexp{
 	regexp.MustCompile(`^.*?/overlay2/[^/]+/diff`),                                            // Docker
 	regexp.MustCompile(`^.*?/storage/overlay/[^/]+/diff`),                                     // Podman, CRI-O
+	regexp.MustCompile(`^.*?/overlay/[0-9a-f]{64}/diff`),                                      // the same, moved to a folder of another name
 	regexp.MustCompile(`^.*?/storage-pools/[^/]+/containers(-snapshots/[^/]+)?/[^/]+/rootfs`), // Incus
 	regexp.MustCompile(`^.*?/snapshots/[0-9]+/fs`),                                            // containerd
 	regexp.MustCompile(`^/run/clavesight-mount-[^/]+(/[^/]+)*?/rootfs`),                       // mounted by us (zfs.go)

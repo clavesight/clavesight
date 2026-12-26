@@ -47,3 +47,21 @@ func TestStoresInContainers(t *testing.T) {
 		}
 	}
 }
+
+func TestCarriedBy(t *testing.T) {
+	const layer = "/var/lib/docker/overlay2/x/diff"
+	for file, want := range map[string]string{
+		"/usr/lib/python3/site-packages/certifi/cacert.pem":             "Python's certifi package",
+		"/usr/lib/python3/site-packages/pip/_vendor/certifi/cacert.pem": "pip's own list",
+		"/usr/lib/python3/site-packages/grpc/_cython/roots.pem":         "gRPC's own list",
+		"/usr/local/bin/node": "Node.js's own list",
+		"/app/cacert.pem":     "/app/cacert.pem",
+	} {
+		if got := carriedBy(trustreport.InContainers{Path: layer + file, CarriedByProgram: true}); got != want {
+			t.Errorf("%s: %q", file, got)
+		}
+	}
+	if got := carriedBy(trustreport.InContainers{Path: layer + "/etc/ssl/cert.pem"}); got != "" {
+		t.Errorf("the system's: %q", got)
+	}
+}

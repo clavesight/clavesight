@@ -49,7 +49,7 @@ const (
 	// carries for itself, such as Python's certifi: found by the disk
 	// search, so it may be one the program does not use, or one that
 	// differs from the system's list.
-	KindApplicationBundle = "application CA bundle"
+	KindApplicationBundle = trustreport.StoreApplication
 )
 
 // bundleNames are the file names (lower case) under which programs keep a
