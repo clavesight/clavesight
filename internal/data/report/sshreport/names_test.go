@@ -57,6 +57,9 @@ func TestDescribeHostKeys(t *testing.T) {
 	if got := DescribeMAC("made-up"); got != "unknown" {
 		t.Errorf("MAC: %q", got)
 	}
+	if _, is := ExtensionMarker("kexguess2@matt.ucc.asn.au"); !is {
+		t.Error("Dropbear's kexguess2 is a marker")
+	}
 	if text, is := ExtensionMarker("ext-info-c"); !is || text == "" {
 		t.Error("ext-info-c is a marker")
 	}

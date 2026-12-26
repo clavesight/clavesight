@@ -159,7 +159,7 @@ type KeyFile struct {
 	Owner string `json:"owner"`
 
 	// Format: "PKCS #8", "PKCS #1", "SEC1", "OpenSSL DSA", "OpenSSH",
-	// "PuTTY", "PEM (OpenSSL's older encrypted form)", or "SSH" for a key
+	// "PuTTY", "Dropbear", "PEM (OpenSSL's older encrypted form)", or "SSH" for a key
 	// described from its .pub file (DescribedFrom).
 	Format string `json:"format"`
 

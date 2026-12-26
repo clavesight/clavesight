@@ -107,6 +107,18 @@ one command starts it. If nobody needs a server, remove it.
 **Starts** is read from systemd, FreeBSD's `rc.conf`, macOS's list of services or
 Windows' services. It is left out where that is not known.
 
+### Dropbear
+
+Dropbear is a small SSH server and client. You meet it on Alpine Linux, on routers, and
+where a disk is unlocked over SSH while the machine starts.
+
+Clavesight reads which key exchange methods each copy has from the program itself, and
+lists it in the **Software** table. No setting can change them: to make an old copy
+ready, upgrade it. Version 2022.83 has no post-quantum method, and 2026.95 has.
+
+Its host keys, such as `/etc/dropbear/dropbear_rsa_host_key`, are listed under
+**Private key files**.
+
 ### Which kinds of key are accepted
 
 Four settings list the signature algorithms that OpenSSH accepts, and so the kinds of key:
@@ -256,6 +268,7 @@ no post-quantum key exchange, and the answer is "not ready".
   the crypto policy or the version, and says "sshd_config not read".
 - **Users' own `~/.ssh/config` and `known_hosts` files** are not read.
 - **A copy of `ssh.exe` installed for one user** is judged by version alone.
+- **A Dropbear inside the start-up image** (initramfs) is not seen.
 - **Keys are not checked by connecting.** To see what a server offers others,
   [scan it over the network](SERVERS.md).
 

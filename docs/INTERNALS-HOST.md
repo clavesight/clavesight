@@ -110,7 +110,7 @@ finds:
   on how much is unpacked from each archive on disk). Bouncy
   Castle's TLS part counts as a TLS stack: two of its class files say
   whether it offers `X25519MLKEM768`, and whether first;
-- **SSH clients** with their own cryptography, such as PuTTY and WinSCP;
+- **SSH programs** with their own cryptography, such as PuTTY and Dropbear;
 - **.NET programs** whose target framework or settings keep them below
   TLS 1.3.
 

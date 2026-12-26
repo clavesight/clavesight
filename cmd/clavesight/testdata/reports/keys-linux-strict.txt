@@ -34,8 +34,8 @@ PLATFORMS
 CERTIFICATES AND KEYS
 ---------------------
   This section covers the certificates, keys and signing keys on this machine, and the trust stores that
-  decide which certificates it believes. A key that only one program uses is shown with that program: an
-  SSH server's host keys are under SSH.
+  decide which certificates it believes. A key that only one program uses is shown with that program:
+  OpenSSH's host keys are under SSH.
 
   TRUST STORES
     This section lists the trust stores on this machine: the root certificate authorities that its
@@ -208,7 +208,7 @@ CERTIFICATES AND KEYS
   PRIVATE KEY FILES
     The disk search found these private keys in files. They are described from their public part only:
     the secret part is never read. A key with its certificate beside it is shown with the certificate
-    (CERTIFICATE FILES); SSH servers' host keys are shown with the server.
+    (CERTIFICATE FILES); OpenSSH's host keys are shown with its server.
     PATH                   OWNER     KEY            FORMAT   PASSWORD  POLICY COMPLIANCE
     /srv/leaf.key          machine   ECDSA P-256    PEM      no        non-compliant (quantum-vulnerable)
     /home/ann/.ssh/id_rsa  user ann  RSA 4096 bits  OpenSSH  yes       non-compliant (quantum-vulnerable)

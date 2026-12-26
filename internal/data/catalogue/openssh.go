@@ -28,6 +28,13 @@ const (
 	OpenSSHForWindows = "OpenSSH for Windows"
 )
 
+// Dropbear is a small SSH server, met on routers, on Alpine Linux and where a disk is
+// unlocked over SSH, and DropbearClient the client that comes with it.
+const (
+	Dropbear       = "Dropbear"
+	DropbearClient = "Dropbear client"
+)
+
 // KeyExchange is a key exchange, and the first version whose default list has
 // it.
 type KeyExchange struct {

@@ -57,6 +57,8 @@ func TestLibrariesByFile(t *testing.T) {
 		{"wolfSSL", MLKEM, "wolfSSL-without-ML-KEM", "wolfSSL-with-ML-KEM"},
 		{"BoringSSL", MLKEM, "BoringSSL-without-ML-KEM", "BoringSSL-with-ML-KEM"},
 		{"PuTTY", SNTRUP761, SSHClientNoPQ, SSHClientPQ},
+		{Dropbear, MLKEM, SSHServerNoPQ, SSHServerPQ},
+		{DropbearClient, MLKEM, SSHClientNoPQ, SSHClientPQ},
 	} {
 		if !ByFile(test.name) || !slices.Contains(InFile(test.name), test.found) {
 			t.Errorf("%s is not judged by %s in its file", test.name, test.found)

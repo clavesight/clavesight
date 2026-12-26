@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // TestStacks has a library in each of the situations that change its answer:
@@ -115,6 +116,7 @@ func TestStacks(t *testing.T) {
 		{"libssh, no list of its own", system("libssh", "0.12.0", catalogue.MLKEM), hostreport.Report{CryptoPolicy: allows}, yes, "has mlkem768x25519", ""},
 
 		{"an SSH client of its own", described(softwarereport.Library{Name: "PuTTY", UpstreamVersion: "0.78", Path: "/opt/putty"}, softwarereport.InsideSSHClient), hostreport.Report{}, no, "no post-quantum key exchange", ""},
+		{"an SSH server of its own", described(softwarereport.Library{Name: catalogue.Dropbear, UpstreamVersion: "2022.83", Path: "/usr/sbin/dropbear"}, softwarereport.InsideSSHServer), hostreport.Report{}, no, "this server has no post-quantum key exchange", ""},
 		{"rustls", softwarereport.Library{Name: catalogue.Rustls, UpstreamVersion: "0.23.40", Path: "/opt/tool", Description: softwarereport.InsideRust + ", with aws-lc-rs 1.17.1", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM, through aws-lc-rs 1.17.1", ""},
 		{"rustls, no word of what with", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Capabilities: []string{catalogue.MLKEM}}, hostreport.Report{}, yes, "supports ML-KEM", ""},
 		{"rustls, without", softwarereport.Library{Name: catalogue.Rustls, Path: "/opt/tool", Primitives: []string{"X25519"}}, hostreport.Report{}, no, "no ML-KEM", ""},
@@ -141,6 +143,9 @@ func TestStacks(t *testing.T) {
 		}
 		if c.restsOn != "" && !slices.Contains(part.RestsOn, c.restsOn) {
 			t.Errorf("%s: rests on %q, want %s", c.name, part.RestsOn, c.restsOn)
+		}
+		if server := c.library.Description == softwarereport.InsideSSHServer; server && part.Idle != subject.IdleNotKnown {
+			t.Errorf("%s: an SSH server counts, running or not: %q", c.name, part.Idle)
 		}
 		if part.Bundled != (c.library.FoundBy == "disk search") {
 			t.Errorf("%s: bundled = %v", c.name, part.Bundled)

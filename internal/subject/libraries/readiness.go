@@ -130,16 +130,28 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		parts = append(parts, part)
 	}
 
-	// SSH clients with their own cryptography (libfiles/sshclients.go).
+	// SSH clients and servers with their own cryptography (libfiles/sshclients.go).
 	for _, library := range report.Libraries {
 		names := append([]string{library.Path}, library.OtherPaths...)
 		judged := slices.ContainsFunc(names, func(path string) bool { return openssh.JudgedByConfig(report, path) })
-		if library.Description != softwarereport.InsideSSHClient || judged {
+		server := library.Description == softwarereport.InsideSSHServer
+		if (library.Description != softwarereport.InsideSSHClient && !server) || judged {
 			continue
 		}
+		kind := "client"
+		if server {
+			kind = "server"
+		}
+		what := softwarereport.VersionText(library.Name, library.UpstreamVersion)
+		if !strings.HasSuffix(library.Name, " "+kind) { // "Dropbear client" says it already
+			what += " " + kind
+		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
-			What: softwarereport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
-			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
+			What: what + " (" + filepath.Base(library.Path) + ")",
+			Why:  "this " + kind + " has no post-quantum key exchange"}, File: library.Path}
+		if server {
+			part.Idle = subject.IdleNotKnown // every installed SSH server counts: one command starts it
+		}
 		if len(library.Capabilities) > 0 {
 			part.Ready("has " + strings.Join(library.Capabilities, " and ") + " key exchange")
 			part.RestsOn = catalogue.SSHKeyExchangesOf(library.Capabilities)

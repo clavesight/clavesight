@@ -16,6 +16,7 @@ const (
 	WithoutLibssl      = "without TLS: no libssl.dll beside it"
 	InsideChromium     = "built into Chromium"
 	InsideSSHClient    = "SSH client with its own cryptography"
+	InsideSSHServer    = "SSH server with its own cryptography"
 
 	// InsideRust and InsideElectron begin a description: ", with ring 0.17.14" and
 	// " 45.6.1" (Electron's version) follow.

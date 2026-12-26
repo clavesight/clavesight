@@ -1,7 +1,7 @@
 // Package libraries is the cryptography libraries as a finder (see
 // subject.Finder): OpenSSL, LibreSSL, GnuTLS, NSS, libssh, wolfSSL and the
 // rest, whether found in the system's library folders or by the disk search
-// (in a bundled copy, built into a program, or an SSH client with its own
+// (in a bundled copy, built into a program, or an SSH program with its own
 // cryptography).
 //
 // This package works only from the report, so a saved one is judged in the same way:
@@ -79,8 +79,8 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			continue
 		}
 		primitives := library.Primitives
-		if slices.Contains(primitives, catalogue.SSHClientPQ) {
-			// The rule for SSH clients goes by what they have in general. One
+		if slices.Contains(primitives, catalogue.SSHClientPQ) || slices.Contains(primitives, catalogue.SSHServerPQ) {
+			// The rule for SSH programs goes by what they have in general. One
 			// that has only a key exchange the policy file does not trust is
 			// judged by that instead.
 			if own := catalogue.SSHKeyExchangesOf(library.Capabilities); !report.Trust.HasKEM(own) {

@@ -342,7 +342,7 @@ The disk search looks for software that does not use the system's libraries:
 | Erlang's TLS (RabbitMQ, CouchDB) | ready depends on its version and the OpenSSL it was built with |
 | SSH libraries for Python, Node.js and Ruby | Paramiko, AsyncSSH, ssh2, Net::SSH |
 | Go programs | version, whether they use TLS, and their TLS defaults |
-| SSH clients | PuTTY, WinSCP, FileZilla, MobaXterm, Windows' `ssh.exe` and others |
+| SSH programs | PuTTY, WinSCP, FileZilla, MobaXterm, Dropbear, Windows' `ssh.exe` |
 | Java archives | Bouncy Castle, Conscrypt, Tink and others |
 
 **Count an old bundled copy as a real problem.** An old Node.js has no ML-KEM

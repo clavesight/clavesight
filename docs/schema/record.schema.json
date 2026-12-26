@@ -374,6 +374,7 @@
             "OpenSSL DSA",
             "OpenSSH",
             "PuTTY",
+            "Dropbear",
             "PEM (OpenSSL's older encrypted form)",
             "SSH"
           ],
