@@ -1,8 +1,8 @@
 package openssh
 
 // Reading OpenSSH in images and containers: the sshd and ssh programs that the disk
-// search finds there, and what KexAlgorithms is set to beside them. In images of the
-// Red Hat family that is the image's own crypto policy, which its sshd_config and
+// search finds there, and what KexAlgorithms, Ciphers and MACs are set to beside them. In
+// images of the Red Hat family that is the image's own crypto policy, which its sshd_config and
 // ssh_config include.
 //
 // One program file can be in several images, made from one another, whose settings
@@ -166,17 +166,19 @@ func shows(view *containers.View, root, program string) bool {
 	return filepath.ToSlash(place) == filepath.ToSlash(filepath.Join(root, program))
 }
 
-// readSetting reads what is set for a program's key exchange. program is its path in
-// the container.
+// readSetting reads what is set for a program's algorithms. program is its path in the
+// container.
 func readSetting(view *containers.View, program string, server bool) opensshreport.ContainerSetting {
 	if server {
 		return readServerSetting(view, program, sshFolder(program)+"/sshd_config", nil)
 	}
 	config := sysconfig.ReadSSHClientConfigIn(view, sshFolder(program)+"/ssh_config")
 	if config == nil {
-		return containerSetting("", "", "")
+		return opensshreport.ContainerSetting{Layers: []string{}}
 	}
-	return containerSetting(config.KexAlgorithms, config.KexFile, config.Unreadable)
+	return opensshreport.ContainerSetting{Layers: []string{}, KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
+		CiphersSetting: config.Ciphers, CiphersSetIn: config.CiphersFile, MACsSetting: config.MACs, MACsSetIn: config.MACsFile,
+		NotRead: couldNotRead(config.Unreadable)}
 }
 
 // readServerSetting is readSetting for an sshd that reads this settings file, and was given
@@ -184,18 +186,19 @@ func readSetting(view *containers.View, program string, server bool) opensshrepo
 func readServerSetting(view *containers.View, program, file string, given []string) opensshreport.ContainerSetting {
 	config := sysconfig.ReadSSHDConfigIn(view, file, sshFolder(program), given)
 	if config == nil {
-		return containerSetting("", "", "")
+		return opensshreport.ContainerSetting{Layers: []string{}}
 	}
-	return containerSetting(config.KexAlgorithms, config.KexFile, config.Unreadable)
+	return opensshreport.ContainerSetting{Layers: []string{}, KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
+		CiphersSetting: config.Ciphers, CiphersSetIn: config.CiphersFile, MACsSetting: config.MACs, MACsSetIn: config.MACsFile,
+		NotRead: couldNotRead(config.Unreadable)}
 }
 
-// containerSetting is what was read. unreadable is a file that could not be, "" for none.
-func containerSetting(setting, file, unreadable string) opensshreport.ContainerSetting {
-	found := opensshreport.ContainerSetting{Layers: []string{}, KexSetting: setting, KexSetIn: file}
-	if unreadable != "" {
-		found.NotRead = "could not read " + unreadable
+// couldNotRead is why settings are not known, for a file that could not be read, "" for none.
+func couldNotRead(file string) string {
+	if file == "" {
+		return ""
 	}
-	return found
+	return "could not read " + file
 }
 
 // addRunningServer reads the settings of an sshd that runs in a container, and adds
@@ -238,10 +241,12 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 		for j := range known.Settings {
 			of := &known.Settings[j]
 			if own || of.NotRead == ownFilesUnread || of.NotRead == layerUnread { // here is the whole of it
-				of.KexSetting, of.KexSetIn, of.NotRead = setting.KexSetting, setting.KexSetIn, setting.NotRead
+				layers := of.Layers
+				*of = setting
+				of.Layers = layers
 				return
 			}
-			if of.KexSetting == setting.KexSetting && of.NotRead == setting.NotRead && sameFile(container, of.Layers, of.KexSetIn, setting.KexSetIn) {
+			if sameSettings(container, *of, setting) {
 				return
 			}
 		}
@@ -254,7 +259,17 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 		Container: container.Name, Settings: []opensshreport.ContainerSetting{setting}})
 }
 
-// sameFile says whether the file that sets a running container's key exchange is the
+// sameSettings says whether what a running container has set is what an image has, from
+// the same files.
+func sameSettings(container subject.StartedContainer, inImage, inContainer opensshreport.ContainerSetting) bool {
+	return inImage.KexSetting == inContainer.KexSetting && inImage.CiphersSetting == inContainer.CiphersSetting &&
+		inImage.MACsSetting == inContainer.MACsSetting && inImage.NotRead == inContainer.NotRead &&
+		sameFile(container, inImage.Layers, inImage.KexSetIn, inContainer.KexSetIn) &&
+		sameFile(container, inImage.Layers, inImage.CiphersSetIn, inContainer.CiphersSetIn) &&
+		sameFile(container, inImage.Layers, inImage.MACsSetIn, inContainer.MACsSetIn)
+}
+
+// sameFile says whether the file that sets something in a running container is the
 // one that does in an image: another image can have the same setting, and that does
 // not make it the container's own image. With no setting in either there is no file
 // to compare, and the two are taken to be the same.

@@ -43,24 +43,6 @@ func allowedNames(setting, setIn string, primitives func(string) []string) []set
 	return names
 }
 
-// listedNames lists the names in a setting such as Ciphers, leaving out
-// a leading "+" or "^" (names added to the default, or put first). A "-"
-// setting removes names from the default, so it lists none. Unlike the
-// key exchange names, those from the crypto policy are listed here too, as
-// the crypto policy section does not show such settings.
-func listedNames(setting string, primitives func(string) []string) []settingreport.Algorithm {
-	names := []settingreport.Algorithm{}
-	if strings.HasPrefix(setting, "-") {
-		return names
-	}
-	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, settingreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
-		}
-	}
-	return names
-}
-
 // signatureSettings gives the settings about keys that are written, in a fixed
 // order. Those about logging in with a machine's key are left out while that is off, as
 // Red Hat's crypto policy writes the list on every machine.
@@ -74,7 +56,7 @@ func signatureSettings(set sysconfig.SSHSignatures) []opensshreport.SignatureSet
 		if list, found := set[name]; found {
 			algorithms := []settingreport.Algorithm{}
 			if name != sysconfig.HostbasedAuthentication && name != sysconfig.RequiredRSASize { // these two are no lists
-				algorithms = listedNames(list.Value, sshreport.HostKeyAlgorithmPrimitives)
+				algorithms = opensshreport.ListedNames(list.Value, sshreport.HostKeyAlgorithmPrimitives)
 			}
 			settings = append(settings, opensshreport.SignatureSetting{Name: name, Setting: list.Value, SetIn: list.File, ForSome: list.ForSome,
 				Algorithms: algorithms})

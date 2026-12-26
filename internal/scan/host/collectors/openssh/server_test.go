@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"golang.org/x/crypto/ssh"
 )
 
 // TestReadSSHDConfig: the first value wins, includes are read where they
@@ -54,11 +54,11 @@ func TestSSHDCiphersAndMACs(t *testing.T) {
 		t.Errorf("MACs: %q in %q", config.MACs, config.MACsFile)
 	}
 
-	ciphers := listedNames(config.Ciphers, sshreport.CipherPrimitives)
+	ciphers := opensshreport.ListedNames(config.Ciphers, sshreport.CipherPrimitives)
 	if len(ciphers) != 2 || ciphers[0].Name != "aes256-gcm@openssh.com" || strings.Join(ciphers[0].Primitives, ",") != "AES-256,GCM" {
 		t.Errorf("ciphers listed: %+v", ciphers)
 	}
-	if macs := listedNames(config.MACs, sshreport.MACPrimitives); len(macs) != 0 {
+	if macs := opensshreport.ListedNames(config.MACs, sshreport.MACPrimitives); len(macs) != 0 {
 		t.Errorf("a removal list should list nothing: %+v", macs)
 	}
 }

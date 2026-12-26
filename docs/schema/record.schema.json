@@ -4737,8 +4737,16 @@
       "type": "object"
     },
     "opensshreport.ContainerSetting": {
-      "description": "The key exchange setting of OpenSSH in one image or container.",
+      "description": "What OpenSSH is set to use in one image or container.",
       "properties": {
+        "ciphers_set_in": {
+          "description": "The file that sets it, as the container sees it.",
+          "type": "string"
+        },
+        "ciphers_setting": {
+          "description": "Ciphers as written; absent if not set.",
+          "type": "string"
+        },
         "kex_algorithms_setting": {
           "description": "KexAlgorithms as written; absent if not set, and OpenSSH's default applies.",
           "type": "string"
@@ -4750,8 +4758,16 @@
           },
           "type": "array"
         },
+        "macs_set_in": {
+          "description": "The file that sets it, as the container sees it.",
+          "type": "string"
+        },
+        "macs_setting": {
+          "description": "MACs as written; absent if not set.",
+          "type": "string"
+        },
         "not_read": {
-          "description": "Why the setting is not known; absent if it is.",
+          "description": "Why the settings are not known; absent if they are.",
           "type": "string"
         },
         "set_in": {
@@ -4929,7 +4945,7 @@
           "type": "boolean"
         },
         "settings": {
-          "description": "What is set for its key exchange, for each image that holds the program.",
+          "description": "What is set for its key exchange, ciphers and MACs, for each image that holds the program.",
           "items": {
             "$ref": "#/$defs/opensshreport.ContainerSetting"
           },

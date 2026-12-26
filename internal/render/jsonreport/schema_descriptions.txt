@@ -755,13 +755,17 @@ path: The program: its place on the machine for one in images, and in the contai
 server: Whether it is the server, sshd, and not the client, ssh.
 version: The OpenSSH version.
 container: The container whose settings are not its image's; absent for one in images.
-settings: What is set for its key exchange, for each image that holds the program.
+settings: What is set for its key exchange, ciphers and MACs, for each image that holds the program.
 
-== opensshreport.ContainerSetting: The key exchange setting of OpenSSH in one image or container.
+== opensshreport.ContainerSetting: What OpenSSH is set to use in one image or container.
 layers: The folders of the image's layers, the bottom one first; empty for a container.
 kex_algorithms_setting: KexAlgorithms as written; absent if not set, and OpenSSH's default applies.
 set_in: The file that sets it, as the container sees it.
-not_read: Why the setting is not known; absent if it is.
+ciphers_setting: Ciphers as written; absent if not set.
+ciphers_set_in: The file that sets it, as the container sees it.
+macs_setting: MACs as written; absent if not set.
+macs_set_in: The file that sets it, as the container sees it.
+not_read: Why the settings are not known; absent if they are.
 
 == opensshreport.Client: An SSH client's settings.
 software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}

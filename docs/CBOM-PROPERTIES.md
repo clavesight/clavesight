@@ -159,6 +159,7 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `running-golang-fips` | what `GOLANG_FIPS` does to a running copy: `on`, `off` or `not-set` |
 | `running-in` | the containers seen running the program |
 | `ssh-kex-algorithms` | the `KexAlgorithms` setting of an OpenSSH in an image or container, and the file it is in |
+| `ssh-ciphers`, `ssh-macs` | its `Ciphers` and `MACs` settings in the same way, if they are set |
 | `running-godebug-unchecked` | running copies whose settings could not be read |
 | `image-type` | whether a Java is a full JDK or only runs programs |
 | `artifact` | the name a Java library is published under |
