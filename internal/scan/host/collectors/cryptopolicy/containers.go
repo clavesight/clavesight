@@ -142,7 +142,7 @@ func bringsIn(view *containers.View, file string) bool {
 	if file == "" {
 		return false
 	}
-	config, err := sysconfig.ReadOpenSSLConfigIn(view, file)
+	config, err := sysconfig.ReadOpenSSLConfigIn(view, file, sysconfig.IncludesFrom{})
 	return err == nil && config != nil && config.UsesCryptoPolicy
 }
 

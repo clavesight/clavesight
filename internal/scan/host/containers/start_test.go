@@ -30,11 +30,11 @@ func TestOpenSSLConfig(t *testing.T) {
 // One variable is kept, the last of that name, and nothing of the others.
 func TestEnvironment(t *testing.T) {
 	for text, want := range map[string]string{
-		`{"Env":["PASSWORD=secret","OPENSSL_CONF=/a","OPENSSL_CONF=/b=c","OPENSSL_CONF_INCLUDE=/x"],"WorkingDir":"/w"}`: `{/b=c true /w true}`,
-		`{"Env":null}`:                 `{ false  true}`,
-		`{"Env":{"a":1}}`:              `{ false  true}`,
-		`{"Env":["OPENSSL_CONF"]}`:     `{ false  true}`,
-		`{"Env":["XOPENSSL_CONF=/a"]}`: `{ false  true}`,
+		`{"Env":["PASSWORD=secret","OPENSSL_CONF=/a","OPENSSL_CONF=/b=c","OPENSSL_CONF_INCLUDE=/x"],"WorkingDir":"/w"}`: `{/b=c true /x true /w true}`,
+		`{"Env":null}`:                 `{ false  false  true}`,
+		`{"Env":{"a":1}}`:              `{ false  false  true}`,
+		`{"Env":["OPENSSL_CONF"]}`:     `{ false  false  true}`,
+		`{"Env":["XOPENSSL_CONF=/a"]}`: `{ false  false  true}`,
 	} {
 		var config startConfig
 		if err := json.Unmarshal([]byte(text), &config); err != nil {
@@ -73,5 +73,23 @@ func TestStartOfDocker(t *testing.T) {
 		"Docker container known" + ownFiles: "/own", "Docker container unknown" + ownFiles: "/six", "Docker container doubtful" + ownFiles: ""}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+// Where the short names in OpenSSL's configuration start.
+func TestOpenSSLIncludes(t *testing.T) {
+	for _, test := range []struct {
+		start            Start
+		variable, folder string
+	}{
+		{Start{}, "", "/"},
+		{Start{Folder: "/w"}, "", "/w"},
+		{Start{HasOpenSSLInclude: true, Folder: "/w"}, "/", "/w"},
+		{Start{HasOpenSSLInclude: true, OpenSSLInclude: "/a/", Folder: "/w"}, "/a", "/w"},
+		{Start{HasOpenSSLInclude: true, OpenSSLInclude: "a", Folder: "/w"}, "/w/a", "/w"},
+	} {
+		if variable, folder := test.start.OpenSSLIncludes(); variable != test.variable || folder != test.folder {
+			t.Errorf("%+v: %q, %q", test.start, variable, folder)
+		}
 	}
 }

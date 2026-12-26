@@ -5421,7 +5421,7 @@
           "type": "array"
         },
         "named_by": {
-          "description": "What named it, if not OPENSSL_CONF: Node.js's --openssl-config.",
+          "description": "What named it, if not OPENSSL_CONF: Node.js's --openssl-config, or OPENSSL_CONF_INCLUDE where that decides which files OpenSSL's usual file includes.",
           "type": "string"
         },
         "path": {

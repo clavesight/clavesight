@@ -35,6 +35,7 @@ func TestExtraRows(t *testing.T) {
 	}{
 		"not read":            {opensslreport.RunningConfig{}, true, start + ", and could not be read"},
 		"nothing in it":       {opensslreport.RunningConfig{Read: true}, false, start + ": nothing seen that holds it back"},
+		"the usual file":      {opensslreport.RunningConfig{Read: true, NamedBy: IncludeVariable}, false, "read with the files that `OPENSSL_CONF_INCLUDE` leads to: nothing seen that holds it back"},
 		"settings":            {opensslreport.RunningConfig{Read: true, Settings: []string{"a", "b"}}, false, start + ": nothing seen that holds it back (a; b)"},
 		"without the policy":  {opensslreport.RunningConfig{Read: true}, true, start + ": nothing seen that holds it back. It does not bring in the system's crypto policy"},
 		"with the policy":     {opensslreport.RunningConfig{Read: true, UsesCryptoPolicy: true}, true, start + ": nothing seen that holds it back"},
@@ -60,14 +61,16 @@ func TestIncludedSettingIsPlaced(t *testing.T) {
 	included := []opensslreport.IncludedSetting{{Setting: "Groups = X25519", Path: "/etc/ssl/openssl.conf.d/a.cnf"}, {Setting: "MinProtocol = TLSv1.2", Path: "/other.cnf"}}
 	bad := []string{"Groups = X25519"}
 	report := &hostreport.Report{
-		OpenSSLConfigs:        []opensslreport.Config{{Path: "/etc/ssl/openssl.cnf", DefaultSettings: bad, IncludedSettings: included}},
-		RunningOpenSSLConfigs: []opensslreport.RunningConfig{{Path: "/srv/run.cnf", Programs: []string{"app"}, Read: true, DefaultSettings: bad, IncludedSettings: included}},
+		OpenSSLConfigs: []opensslreport.Config{{Path: "/etc/ssl/openssl.cnf", DefaultSettings: bad, IncludedSettings: included}},
+		RunningOpenSSLConfigs: []opensslreport.RunningConfig{{Path: "/srv/run.cnf", Programs: []string{"app"}, Read: true, DefaultSettings: bad, IncludedSettings: included},
+			{Path: "/etc/ssl/openssl.cnf", Programs: []string{"web"}, Read: true, NamedBy: IncludeVariable, DefaultSettings: bad, IncludedSettings: included}},
 	}
 	parts := Subject{}.Stacks(report)
-	if len(parts) != 2 {
+	if len(parts) != 3 {
 		t.Fatalf("parts: %+v", parts)
 	}
-	for i, want := range []string{"included by `/etc/ssl/openssl.cnf`: `Groups = X25519` allows no", "included by `/srv/run.cnf`, which `OPENSSL_CONF` names: `Groups = X25519` allows no"} {
+	for i, want := range []string{"included by `/etc/ssl/openssl.cnf`: `Groups = X25519` allows no", "included by `/srv/run.cnf`, which `OPENSSL_CONF` names: `Groups = X25519` allows no",
+		"included by `/etc/ssl/openssl.cnf`, by way of `OPENSSL_CONF_INCLUDE`: `Groups = X25519` allows no"} {
 		if parts[i].Path != "/etc/ssl/openssl.conf.d/a.cnf" || !strings.HasPrefix(parts[i].Why, want) {
 			t.Errorf("part %d: %s: %s", i, parts[i].Path, parts[i].Why)
 		}

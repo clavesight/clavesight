@@ -16,6 +16,7 @@ package opensslsettings
 // includes, which says nothing of other images made from that one.
 
 import (
+	"cmp"
 	"os"
 	"path"
 	"path/filepath"
@@ -156,7 +157,8 @@ func (r *imageReader) markUnused(images []containers.Image) {
 // name, with those it includes. The name is "" if it reads none.
 func (r *imageReader) readConfig(image containers.Image, name string) {
 	view := image.View(r.root)
-	key := strings.Join(append([]string{image.Name, name}, image.Layers...), "\n")
+	variable, folder := image.Start.OpenSSLIncludes()
+	key := strings.Join(append([]string{image.Name, name, variable, folder}, image.Layers...), "\n")
 	if r.read[key] {
 		return // two OpenSSLs of one image have the same
 	}
@@ -171,7 +173,7 @@ func (r *imageReader) readConfig(image containers.Image, name string) {
 	if at == "" {
 		return
 	}
-	config, err := sysconfig.ReadOpenSSLConfigIn(view, name)
+	config, err := sysconfig.ReadOpenSSLConfigIn(view, name, sysconfig.IncludesFrom{Variable: variable, Folder: folder})
 	if err != nil && !os.IsNotExist(err) {
 		r.addProblem("could not read `" + configName + "`: " + err.Error())
 		r.unsure[imageKey(image)] = true
@@ -306,7 +308,12 @@ func (r *imageReader) place(name string) {
 // matter to one that has only OpenSSL's cryptography loaded and not its TLS.
 func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer) {
 	folders := map[string]string{} // by the library's path in the container
-	users := map[string][]string{} // by the name of the openssl.cnf
+	type named struct {
+		name     string // of the openssl.cnf
+		includes sysconfig.IncludesFrom
+	}
+	users := map[named][]string{}
+	relative := relativeReader{root: container.Root, known: map[string]bool{}}
 	for _, process := range container.Result.Processes {
 		used := processreport.Program{Files: process.Files}
 		if process.Settings[opensslsettings.ConfigVariable] != "" || process.Settings[nodeOption] != "" || !used.Uses("libssl") {
@@ -321,27 +328,35 @@ func addOwnConfigs(report *hostreport.Report, container subject.StartedContainer
 				folder = configFolder(report, container, file)
 				folders[file] = folder
 			}
-			name := path.Join(folder, configName)
-			if folder != "" && !slices.Contains(users[name], process.Called()) {
-				users[name] = append(users[name], process.Called())
+			if folder == "" {
+				continue
+			}
+			own := named{name: path.Join(folder, configName)}
+			if relative.in(own.name) {
+				own.includes = includesFrom(process)
+			}
+			if !slices.Contains(users[own], process.Called()) {
+				users[own] = append(users[own], process.Called())
 			}
 		}
 	}
-	names := []string{}
-	for name := range users {
-		names = append(names, name)
+	files := []named{}
+	for own := range users {
+		files = append(files, own)
 	}
-	sort.Strings(names)
-	for _, name := range names {
+	slices.SortFunc(files, func(a, b named) int {
+		return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.includes.Variable, b.includes.Variable))
+	})
+	for _, own := range files {
 		view := containers.Rooted(container.Root)
-		config, err := sysconfig.ReadOpenSSLConfigIn(view, name)
+		config, err := sysconfig.ReadOpenSSLConfigIn(view, own.name, own.includes)
 		if err != nil || config == nil {
 			continue
 		}
-		sort.Strings(users[name])
+		sort.Strings(users[own])
 		addProblems(report, container.Name, config.Unread)
 		for _, file := range byFile(config) {
-			addOwnConfig(report, container, view, file, users[name])
+			addOwnConfig(report, container, view, file, users[own])
 		}
 	}
 }
