@@ -35,6 +35,9 @@ func (Listening) ClientStart() (start, detected string) {
 	return "SSH-", "detected from the client's banner (SSH)"
 }
 
+// SilentPorts: none, as a silent client is taken to speak SSH on any port.
+func (Listening) SilentPorts() []string { return nil }
+
 // SilentReason: some SSH clients, such as PuTTY, wait for the server's
 // banner first.
 func (Listening) SilentReason() string {

@@ -1,6 +1,7 @@
 package netreport
 
 import (
+	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
@@ -18,7 +19,8 @@ import (
 //
 // For a STARTTLS client, Protocol is "tls", StartTLS names the plain-text
 // protocol (such as "smtp"), and StartTLSTranscript shows what each side
-// said before TLS started.
+// said before TLS started. A VNC client's Protocol is "vnc"; it has a transcript too, and a
+// TLS part.
 type Client struct {
 	// Mode is always "client", so JSON readers can tell these reports
 	// from server scans.
@@ -51,6 +53,15 @@ type Client struct {
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
 	Coverage *coverage.Client `json:"coverage"`
+}
+
+// BeforeTLS names the protocol in which the client started, before it changed to TLS
+// ("SMTP"), for the heading of StartTLSTranscript.
+func (c *Client) BeforeTLS() string {
+	if c.StartTLS != "" {
+		return strings.ToUpper(c.StartTLS)
+	}
+	return strings.ToUpper(c.Protocol)
 }
 
 // ClientAddress says where a connection came from.

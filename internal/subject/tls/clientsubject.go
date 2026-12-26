@@ -247,7 +247,7 @@ func drawTranscript(d subject.Drawing, report *netreport.Client) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
-	d.Section("CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")", "")
+	d.Section("CONVERSATION BEFORE TLS ("+report.BeforeTLS()+")", "")
 	for _, said := range report.StartTLSTranscript {
 		d.Line(2, said)
 	}

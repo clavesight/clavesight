@@ -45,6 +45,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/ssh"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/scan/protocols/vnc"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/crash"
@@ -63,12 +64,12 @@ var subjects = list.All()
 // streams are what reads clients over TCP, beside TLS, and datagrams what reads them over
 // UDP. (They are variables so that a test can add a made-up one.)
 var (
-	streams   = []protocol.StreamListener{ssh.Listening{}}
+	streams   = []protocol.StreamListener{ssh.Listening{}, vnc.Listening{}}
 	datagrams = []protocol.DatagramListener{ike.Listening{}, dtls.Listening{}}
 )
 
 // AllProtocols lists every value Options.Protocol accepts, for help text
-// and checking the command line: auto, tls, those of the tables above (ssh, ike, dtls)
+// and checking the command line: auto, tls, those of the tables above (ssh, vnc, ike, dtls)
 // and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
 	all := []string{ProtocolAuto, ProtocolTLS}
@@ -136,6 +137,12 @@ func greetsOnPort(port string) (string, bool) {
 	}
 	protocol, found := starttls.OnPort(number)
 	return protocol.Name, found && protocol.Greets != nil
+}
+
+// guessedFromPort is the sentence the report gives for such a client.
+func guessedFromPort(port, protocol string) string {
+	return fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
+		port, strings.ToUpper(protocol))
 }
 
 // detectionWait is how long to wait for a client to speak first, when
@@ -324,8 +331,12 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	switch {
 	case err != nil && errors.As(err, &timeout) && timeout.Timeout():
 		if protocol, found := greetsOnPort(listeningPort); found {
-			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
-				listeningPort, strings.ToUpper(protocol)), nil
+			return protocol, guessedFromPort(listeningPort, protocol), nil
+		}
+		for _, listener := range streams {
+			if slices.Contains(listener.SilentPorts(), listeningPort) {
+				return listener.Name(), guessedFromPort(listeningPort, listener.Name()), nil
+			}
 		}
 		for _, listener := range streams {
 			if reason := listener.SilentReason(); reason != "" {

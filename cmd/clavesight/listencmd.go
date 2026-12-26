@@ -44,7 +44,7 @@ func listenCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:   "listen [ADDRESS]:PORT",
 		Short: "Report what connecting clients offer",
-		Long: "Wait for clients (TLS, SSH, STARTTLS, DTLS or IKE) on this address, and report the\n" +
+		Long: "Wait for clients (TLS, SSH, STARTTLS, VNC, DTLS or IKE) on this address, and report the\n" +
 			"cryptography each one offers.",
 		Example: "  clavesight listen :8443\n" +
 			"  clavesight listen :2525 --protocol smtp --count 0",

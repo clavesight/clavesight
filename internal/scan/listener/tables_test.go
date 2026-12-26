@@ -23,7 +23,8 @@ func TestEveryClientIsRead(t *testing.T) {
 		}
 		delete(read, client.Name())
 	}
-	delete(read, netreport.ProtocolDTLS) // its report is a TLS one
+	delete(read, netreport.ProtocolDTLS) // their reports are TLS ones
+	delete(read, netreport.ProtocolVNC)
 	for name := range read {
 		t.Errorf("%s clients are read, but no subject judges them", name)
 	}

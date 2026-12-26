@@ -13,7 +13,8 @@ import (
 // (TLS is read by the listener, which also handles STARTTLS). Its Name is
 // what --protocol takes and the report's Protocol says.
 type StreamListener interface {
-	// Name is the name of the client subject that judges what is read.
+	// Name is the name of the client subject that judges what is read (VNC's report is a
+	// TLS one, which the TLS subject judges).
 	Name() string
 
 	// ClientStart is how the client's first message starts ("SSH-"), at
@@ -25,6 +26,10 @@ type StreamListener interface {
 	// sends nothing is taken to speak this protocol; "" if it never is.
 	// Only one protocol may give one.
 	SilentReason() string
+
+	// SilentPorts are the ports on which a client that sends nothing is taken to speak
+	// this protocol, as it waits for the server's greeting; none for most.
+	SilentPorts() []string
 
 	// ReadClient reads what the client offers from in, answering on out if
 	// the protocol needs that, and puts it in its part of the report.

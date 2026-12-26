@@ -408,6 +408,7 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 
 ## Listening mode
 - DTLS clients (2026-12-26): wolfSSL 5.9.6's example client offering DTLS 1.3 with SecP256r1MLKEM768 alone (*PQ only*), and with its usual groups (*PQ with fallback*). OpenSSL 3.5.10 and GnuTLS's `gnutls-cli --udp` on AlmaLinux 10 offer DTLS 1.2 only, so they are *No PQ*, although GnuTLS lists three ML-KEM groups. Each stops at once when it is refused.
+- VNC viewers (2026-12-26), Ubuntu 26.04 on port 5901: TigerVNC 1.15.0 takes VeNCrypt's `X509None` and offers TLS 1.2 and 1.3 with classical groups only (*No PQ*), and so does its anonymous kind (`TLSNone`). With `-SecurityTypes VncAuth` it leaves, as it should. GTK's `gvncviewer` 1.5.0 asks its user for certificates before it starts TLS; without them it left.
 
 ### TLS clients (protocol detected from the first byte of the ClientHello)
 

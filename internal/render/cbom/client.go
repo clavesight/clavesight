@@ -75,8 +75,9 @@ func (b *builder) DescribeClient(description string, properties []subject.Proper
 // adds a protocol component for each TLS version it offered.
 func (b *builder) AddTLSClient(report *netreport.Client) {
 	description := "TLS client"
-	if report.Protocol == netreport.ProtocolDTLS {
-		description = "DTLS client"
+	switch report.Protocol {
+	case netreport.ProtocolDTLS, netreport.ProtocolVNC:
+		description = strings.ToUpper(report.Protocol) + " client"
 	}
 	if report.StartTLS != "" {
 		description = strings.ToUpper(report.StartTLS) + " client (STARTTLS)"

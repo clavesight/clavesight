@@ -101,7 +101,7 @@ func writeTranscript(text *document, report *netreport.Client) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
-	section(text, "CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")")
+	section(text, "CONVERSATION BEFORE TLS ("+report.BeforeTLS()+")")
 	for _, said := range report.StartTLSTranscript {
 		line(text, 2, said)
 	}
