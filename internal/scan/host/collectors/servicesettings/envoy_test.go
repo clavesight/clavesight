@@ -1,6 +1,7 @@
 package servicesettings
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -176,5 +177,48 @@ func TestProgramHas(t *testing.T) {
 	}
 	if _, err := programHas(root, "/none", "x"); err == nil {
 		t.Error("a program that is not there was read")
+	}
+}
+
+// Envoy's settings in files that its main one names, as they were tried with 1.40.
+func TestEnvoyNamedFiles(t *testing.T) {
+	const main, more = "/etc/envoy/envoy.yaml", "/etc/envoy/d/more.yaml"
+	const kind = "\"@type\": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3."
+	listener := func(address, params string) string {
+		return "resources:\n- name: l\n  address: { socket_address: { address: " + address + ", port_value: 8443 } }\n  filter_chains:\n  - transport_socket:\n      typed_config:\n        " +
+			kind + "DownstreamTlsContext\n        common_tls_context: { " + params + " }\n"
+	}
+	const cluster = "resources:\n- name: c\n  load_assignment: { endpoints: [ { lb_endpoints: [ { endpoint: { address: { socket_address: { address: 127.0.0.1, port_value: 1 } } } } ] } ] }\n" +
+		"  transport_socket:\n    typed_config:\n      " + kind + "UpstreamTlsContext\n      common_tls_context: { tls_params: { ecdh_curves: [P-256], tls_maximum_protocol_version: TLSv1_3 } }\n"
+	const curves = "tls_params: { ecdh_curves: [P-384] }"
+	names := func(of, file string) string {
+		return "dynamic_resources:\n  " + of + ":\n    path_config_source: { path: " + file + " }\n"
+	}
+	const off = "layered_runtime: { layers: [ { static_layer: { envoy.reloadable_features.pqc_default_ecdh_curves: false } } ] }\n"
+	for name, test := range map[string]struct {
+		files map[string]string
+		want  []string
+	}{
+		"a listener":        {map[string]string{main: names("lds_config", more), more: listener("0.0.0.0", curves)}, []string{more + ":8 ecdh_curves P-384 false"}},
+		"for this machine":  {map[string]string{main: names("lds_config", more), more: listener("127.0.0.1", curves)}, []string{more + ":8 ecdh_curves P-384 true"}},
+		"the older form":    {map[string]string{main: "dynamic_resources: { lds_config: { path: " + more + " } }\n", more: listener("0.0.0.0", curves)}, []string{more + ":8 ecdh_curves P-384 false"}},
+		"a cluster":         {map[string]string{main: names("cds_config", more), more: cluster}, []string{more + ":7 UpstreamTlsContext ecdh_curves P-256 true", more + ":7 UpstreamTlsContext tls_maximum_protocol_version TLSv1_3 true"}},
+		"the main's switch": {map[string]string{main: off + names("lds_config", more) + "  cds_config: { path: /etc/envoy/two.yaml }\n", more: listener("127.0.0.1", ""), "/etc/envoy/two.yaml": listener("0.0.0.0", "")}, []string{main + ":1 envoy.reloadable_features.pqc_default_ecdh_curves false false"}},
+		"a relative name":   {map[string]string{main: names("lds_config", "d/more.yaml"), more: listener("0.0.0.0", curves)}, nil},
+		"itself":            {map[string]string{main: names("lds_config", main)}, nil},
+		"another path":      {map[string]string{main: "admin: { access_log: { path: " + more + " } }\n", more: listener("0.0.0.0", curves)}, nil},
+	} {
+		root := t.TempDir()
+		write(t, root, "/usr/local/bin/envoy", "ecdh_curves envoy_reloadable_features_pqc_default_ecdh_curves")
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		got := []string{}
+		for _, s := range read(root) {
+			got = append(got, fmt.Sprintf("%s:%d %s %s %t", s.File, s.Line, s.Name, s.Value, s.LocalOnly))
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: got %q, want %q", name, got, test.want)
+		}
 	}
 }

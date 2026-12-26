@@ -33,6 +33,9 @@ const (
 	Ejabberd   = "ejabberd"
 	Samba      = "Samba"
 	CUPS       = "CUPS"
+	// CUPSClient is every program that prints through CUPS's library, and CUPS itself where it
+	// sends a job on to a printer.
+	CUPSClient = "CUPS client"
 )
 
 // MySQLSavedFile is the file in MySQL's data folder with the settings that were saved by

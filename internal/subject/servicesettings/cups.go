@@ -9,6 +9,9 @@ package servicesettings
 // follows the crypto policy, and has ML-KEM where that does. "NoSystem" leaves
 // GnuTLS's own set, which has none, and a "MaxTLS" below 1.3 rules it out. The last
 // line counts, and "None" takes back "NoSystem" (scheduler/conf.c of 2.4.12).
+//
+// Its clients have the same line in client.conf, and follow no other: neither file has a
+// say in the other's side (tried 2026-12-26 with 2.4.21).
 
 import (
 	"strings"
@@ -17,7 +20,7 @@ import (
 )
 
 var cups = service{
-	names: []string{servicereport.CUPS},
+	names: []string{servicereport.CUPS, servicereport.CUPSClient},
 	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		highest, noSystem := "", false
 		for _, word := range strings.Fields(strings.ToLower(s.Value)) {

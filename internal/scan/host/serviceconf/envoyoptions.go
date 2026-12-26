@@ -37,6 +37,7 @@ var envoyNames = []string{servicereport.EnvoyCurves, servicereport.EnvoyMinVersi
 
 // EnvoyOption is one setting.
 type EnvoyOption struct {
+	Path   string // the file it is in, "" for the configuration's own
 	Line   int
 	Name   string
 	Values []string
@@ -80,12 +81,22 @@ type EnvoyConfig struct {
 // EnvoyConfigs reads Envoy's files that have a TLS context for a listener or a cluster.
 func EnvoyConfigs(root string) []EnvoyConfig {
 	found := []EnvoyConfig{}
-	for _, file := range envoyFiles {
-		if text, ok := proxyFile(root, file); ok {
-			if config, hasTLS := envoyConfig(text); hasTLS {
-				config.Path = file
-				found = append(found, config)
+	mains := map[string]EnvoyConfig{}
+	for _, file := range envoyTexts(root) {
+		config, hasTLS := envoyConfig(file.text)
+		config.Path = file.path
+		if file.path == file.main {
+			mains[file.path] = config
+		} else {
+			// The runtime settings are the bootstrap file's.
+			main := mains[file.main]
+			config.HTTP3Ignores, config.UpstreamOldMaximum, config.Switch = main.HTTP3Ignores, main.UpstreamOldMaximum, nil
+			if main.Switch != nil {
+				config.Switch = &EnvoyOption{Path: file.main, Line: main.Switch.Line, Name: main.Switch.Name, Values: main.Switch.Values}
 			}
+		}
+		if hasTLS {
+			found = append(found, config)
 		}
 	}
 	return found
@@ -125,16 +136,16 @@ func envoyConfig(text string) (config EnvoyConfig, hasTLS bool) {
 		if envoySwitch(s, servicereport.EnvoySwitch) {
 			config.Switch = &EnvoyOption{Line: s.line, Name: servicereport.EnvoySwitch, Values: s.values}
 		}
-		if keysEnd(s.keys, "address", "socket_address", "address") && slices.Contains(s.keys, "listeners") {
+		if keysEnd(s.keys, "address", "socket_address", "address") && envoyResource(s.keys, "listeners") {
 			addresses++
 			elsewhere = elsewhere || s.unread || !loopback(s.values[0])
 		}
-		if slices.Contains(s.keys, "clusters") {
+		if envoyResource(s.keys, "clusters") {
 			switch {
 			case keysEnd(s.keys, "address", "socket_address", "address"):
 				servers++
 				away = away || s.unread || !loopback(s.values[0])
-			case keysEnd(s.keys, "clusters", "type") && len(s.values) == 1 && slices.Contains([]string{"EDS", "ORIGINAL_DST"}, s.values[0]):
+			case (keysEnd(s.keys, "clusters", "type") || keysEnd(s.keys, "resources", "type")) && len(s.values) == 1 && slices.Contains([]string{"EDS", "ORIGINAL_DST"}, s.values[0]):
 				away = true // they are found when Envoy runs
 			}
 		}
@@ -224,7 +235,7 @@ func envoyContexts(settings []keyedSetting) (contexts map[int]*envoyContext, ord
 func envoyChoosing(settings []keyedSetting) map[int]bool {
 	clusters, choosing := map[int]bool{}, map[int]bool{}
 	for _, s := range settings {
-		if len(s.ids) > 0 && len(s.keys) > 1 && s.keys[len(s.keys)-2] == "clusters" {
+		if len(s.ids) > 0 && len(s.keys) > 1 && (s.keys[len(s.keys)-2] == "clusters" || s.keys[len(s.keys)-2] == "resources") {
 			clusters[s.ids[len(s.ids)-1]] = true // "name" and the like
 		}
 	}

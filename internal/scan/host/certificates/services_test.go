@@ -388,7 +388,11 @@ func TestProxyServices(t *testing.T) {
 			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n" +
 			"b2: { " + context + "QuicUpstreamTransport, upstream_tls_context: { common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client3.pem } } ] } } }\n" +
 			"c: { \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport, downstream_tls_context: { common_tls_context: { " +
-			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n",
+			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n" +
+			"d: { " + context + "DownstreamTlsContext, common_tls_context: { tls_certificate_sds_secret_configs: [ { sds_config: { path_config_source: { path: /etc/envoy/sds.yaml } } } ] } }\n" +
+			"e: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificate_sds_secret_configs: [ { sds_config: { path: /etc/envoy/client.yaml } } ] } }\n",
+		"/etc/envoy/sds.yaml":    "resources:\n- name: s\n  tls_certificate: { certificate_chain: { filename: /srv/e3.pem }, private_key: { filename: /srv/e3.key } }\n",
+		"/etc/envoy/client.yaml": "resources:\n- name: s\n  tls_certificate: { certificate_chain: { filename: /srv/client4.pem }, private_key: { filename: /srv/client4.key } }\n",
 	} {
 		write(t, root, file, []byte(text))
 	}
@@ -411,6 +415,7 @@ func TestProxyServices(t *testing.T) {
 		"Traefik /etc/traefik/dynamic/b.toml /srv/t3.pem /srv/t3.key",
 		"Envoy /etc/envoy/envoy.yaml /srv/e1.pem /srv/e1.key",
 		"Envoy /etc/envoy/envoy.yaml /srv/e2.pem /srv/e2.key",
+		"Envoy /etc/envoy/sds.yaml /srv/e3.pem /srv/e3.key",
 		"MongoDB /etc/mongod.conf /srv/m.pem ",
 	}
 	if !slices.Equal(got, want) {

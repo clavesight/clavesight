@@ -65,9 +65,12 @@ type openSSLReader struct {
 	config   *OpenSSLConfig
 	sections map[string]map[string]openSSLValue // by the section's name, "" for the start
 
-	section    string // the one being read
-	includeDir string // from ".pragma includedir:", where relative names start
-	included   int    // how many files so far
+	section string // the one being read
+	// dollarInNames is ".pragma dollarid:on": "$" is then part of a name, and only ${...} and
+	// $(...) are variables.
+	dollarInNames bool
+	includeDir    string // from ".pragma includedir:", where relative names start
+	included      int    // how many files so far
 }
 
 // place is how the reader came to a file.
@@ -90,17 +93,21 @@ func (r *openSSLReader) read(file, text string, at place) {
 			continue
 		}
 		if name, is := directive(line, ".include"); is {
-			r.include(name, at)
+			r.include(r.expand(name), at)
 			continue
 		}
 		if pragma, is := directive(line, ".pragma"); is {
 			if folder, is := strings.CutPrefix(pragma, "includedir:"); is {
 				r.includeDir = strings.TrimSpace(folder)
 			}
+			if state, is := strings.CutPrefix(pragma, "dollarid:"); is {
+				state = strings.ToLower(strings.TrimSpace(state))
+				r.dollarInNames = state == "on" || state == "true"
+			}
 			continue
 		}
 		if name, value, found := strings.Cut(line, "="); found {
-			r.set(strings.TrimSpace(name), withoutQuotes(value), file, at.policy)
+			r.set(strings.TrimSpace(name), withoutQuotes(r.expand(value)), file, at.policy)
 		}
 	}
 }
@@ -167,7 +174,7 @@ func (r *openSSLReader) include(name string, at place) {
 	case name == "":
 		return
 	case strings.Contains(name, "$"):
-		r.unread(name, at, "its name has a variable in it")
+		r.unread(name, at, "its name has a variable in it that the file does not set")
 		return
 	case !absolute(name):
 		r.unread(name, at, "its name is not a full path, and depends on the folder that a program is started in")

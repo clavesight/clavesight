@@ -55,6 +55,14 @@ func TestCUPS(t *testing.T) {
 	expect(t, "the last counts", map[string]string{program: gnu, main: "SSLOptions MaxTLS1.2\nSSLOptions None\n"}, "ssloptions None")
 	expect(t, "this machine only", map[string]string{program: gnu, main: "Listen localhost:631\nListen /run/cups/cups.sock\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 local restricts")
 	expect(t, "one address for others", map[string]string{program: gnu, main: "Listen localhost:631\nListen *:631\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 restricts")
+
+	// What prints has a file of its own, and needs no server.
+	const library, client = "/usr/lib/x86_64-linux-gnu/libcups.so.2", "/etc/cups/client.conf"
+	expect(t, "a client", map[string]string{library: gnu, client: "ServerName print.example\nSSLOptions NoSystem\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 restricts")
+	expect(t, "a client, not the system's", map[string]string{library: gnu, client: "SSLOptions NoSystem\n"}, "ssloptions NoSystem restricts")
+	expect(t, "a client with OpenSSL", map[string]string{library: open, client: "SSLOptions NoSystem\n"})
+	expect(t, "a client with nothing set", map[string]string{library: gnu, client: "ServerName print.example\n"})
+	expect(t, "a client's file left behind", map[string]string{client: "SSLOptions MaxTLS1.2\n"})
 }
 
 // Files that ejabberd's settings include.
