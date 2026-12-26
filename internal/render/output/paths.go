@@ -25,9 +25,9 @@ var (
 	nameNotPath = regexp.MustCompile(`^/[A-Za-z]+=`) // a certificate's name: "/C=GB/O=Example"
 )
 
-// markPaths writes text for a web page, using escape for each piece, with every path in it
-// drawn in monospace.
-func markPaths(text string, escape func(string) string) string {
+// markExact writes text for a web page, using escape for each piece, with every path in it
+// drawn in monospace, and every exact name of an algorithm (names.go).
+func markExact(text string, escape func(string) string) string {
 	var out strings.Builder
 	at := 0
 	for _, match := range pathPattern.FindAllStringSubmatchIndex(text, -1) {
@@ -38,10 +38,10 @@ func markPaths(text string, escape func(string) string) string {
 		if path := strings.TrimRight(text[start:end], afterAPath); path != "" {
 			end = start + len(path)
 		}
-		out.WriteString(escape(text[at:start]))
+		out.WriteString(markNames(text[at:start], escape))
 		out.WriteString(pathStart + escape(text[start:end]) + pathEnd)
 		at = end
 	}
-	out.WriteString(escape(text[at:]))
+	out.WriteString(markNames(text[at:], escape))
 	return out.String()
 }

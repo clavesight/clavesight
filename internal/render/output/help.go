@@ -237,7 +237,7 @@ func helpHTML(shown, help string) string {
 	// The tooltip is plain text, so it has no code marks; the popover shows
 	// them as code.
 	text := html.EscapeString(strings.ReplaceAll(help, "`", ""))
-	body := codeSpans(help, func(piece string) string { return markPaths(piece, html.EscapeString) })
+	body := codeSpans(help, func(piece string) string { return markExact(piece, html.EscapeString) })
 	if shown == "" {
 		shown = "this message"
 	}

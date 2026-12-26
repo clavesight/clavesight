@@ -74,8 +74,8 @@ p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
 table.list td { overflow-wrap: anywhere; }
-code, .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
-td.path .path { font-size: 1em; }
+code, .path, .name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+td.path .path, td.path .name { font-size: 1em; }
 .fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
 code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
@@ -238,7 +238,7 @@ func htmlTextIn(value string, monospace bool) string {
 						if monospace {
 							return html.EscapeString(oneLine(piece))
 						}
-						return markPaths(oneLine(piece), html.EscapeString)
+						return markExact(oneLine(piece), html.EscapeString)
 					})
 				},
 				func(level, word string) string {
@@ -269,7 +269,7 @@ func htmlCellIn(value string, prose bool) string {
 						if prose { // the whole column is in monospace already
 							return breakable(oneLine(piece))
 						}
-						return markPaths(oneLine(piece), breakable)
+						return markExact(oneLine(piece), breakable)
 					})
 				},
 				func(level, word string) string {
@@ -385,7 +385,7 @@ func htmlHeading(text *document, level int, title string) {
 		openSection(text, html.EscapeString(numbered), text.sectionIDs)
 		return
 	}
-	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, markPaths(numbered, html.EscapeString), level)
+	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, markExact(numbered, html.EscapeString), level)
 }
 
 // The parts of a web report. The sections of a report are of two kinds: some
@@ -493,7 +493,7 @@ func htmlParagraph(text *document, class, words string) {
 	closeList(text)
 	switch class {
 	case "label":
-		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", markPaths(oneLine(words), html.EscapeString))
+		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", markExact(oneLine(words), html.EscapeString))
 	case "note":
 		inline, popups := hoistPopups(htmlText(words))
 		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n%s", inline, popups)
@@ -568,7 +568,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 			if codeLabels[row[0]] {
 				start = `<td class="path">`
 			}
-			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th>%s%s</td></tr>\n", markPaths(oneLine(row[0]), html.EscapeString), start, htmlTextIn(row[1], codeLabels[row[0]]))
+			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th>%s%s</td></tr>\n", markExact(oneLine(row[0]), html.EscapeString), start, htmlTextIn(row[1], codeLabels[row[0]]))
 		}
 		fmt.Fprintln(text, "</table>")
 		return

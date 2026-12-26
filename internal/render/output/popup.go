@@ -87,7 +87,7 @@ func popupHTML(label string, items []string) string {
 			if open {
 				out.WriteString("</ul>")
 			}
-			fmt.Fprintf(&out, "<h4>%s</h4><ul>", markPaths(oneLine(heading), html.EscapeString))
+			fmt.Fprintf(&out, "<h4>%s</h4><ul>", markExact(oneLine(heading), html.EscapeString))
 			open = true
 			continue
 		}
@@ -95,7 +95,7 @@ func popupHTML(label string, items []string) string {
 			out.WriteString("<ul>")
 			open = true
 		}
-		fmt.Fprintf(&out, "<li>%s</li>", markPaths(oneLine(item), breakable))
+		fmt.Fprintf(&out, "<li>%s</li>", markExact(oneLine(item), breakable))
 	}
 	if open {
 		out.WriteString("</ul>")

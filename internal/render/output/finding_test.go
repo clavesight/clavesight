@@ -10,7 +10,7 @@ func TestFindingLevels(t *testing.T) {
 		line, level, html string
 	}{
 		{"Key exchange group: secp256r1 (P-256) (compliant)", levelGood,
-			`Key exchange group: secp256r1 (P-256) (<span class="good">compliant</span>)`},
+			`Key exchange group: <span class="name">secp256r1</span> (P-256) (<span class="good">compliant</span>)`},
 		{"2 key exchanges: a, b (compliant-not-preferred; sntrup761: post-quantum, but not NIST-standardised)", levelFair,
 			`2 key exchanges: a, b (<span class="fair">compliant</span>; sntrup761: post-quantum, but not NIST-standardised)`},
 		// A rule in a user's file that gives no reason.

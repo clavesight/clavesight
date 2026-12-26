@@ -70,8 +70,8 @@ func asLine(text string) judgement.Line {
 // TestSummaryColours checks the HTML colours of the summary lines.
 func TestSummaryColours(t *testing.T) {
 	cases := map[string]string{
-		"PQ only (X25519MLKEM768)":                `<span class="good">PQ only</span> (X25519MLKEM768)`,
-		"PQ with fallback (X25519MLKEM768; also)": `<span class="good">PQ with fallback</span> (X25519MLKEM768; also)`,
+		"PQ only (X25519MLKEM768)":                `<span class="good">PQ only</span> (<span class="name">X25519MLKEM768</span>)`,
+		"PQ with fallback (X25519MLKEM768; also)": `<span class="good">PQ with fallback</span> (<span class="name">X25519MLKEM768</span>; also)`,
 		"Classical preferred (accepts)":           `<span class="fair">Classical preferred</span> (accepts)`,
 		"No PQ (no post-quantum key exchange)":    `<span class="bad">No PQ</span> (no post-quantum key exchange)`,
 		"PQ in all software (TLS ready)":          `<span class="good">PQ in all software</span> (TLS ready)`,
