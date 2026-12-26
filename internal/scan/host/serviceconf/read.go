@@ -15,6 +15,8 @@
 package serviceconf
 
 import (
+	"errors"
+	"io/fs"
 	"iter"
 	"path/filepath"
 	"slices"
@@ -101,6 +103,9 @@ type Layout struct {
 	// distributions start the service, which can define names too (conditions.go). Empty if
 	// every part counts.
 	Conditions []Start
+	// Modules says how the service names its modules, for the parts that count only if one
+	// is loaded. nil if it has none, and only with Conditions.
+	Modules *Modules
 }
 
 // BlockStyle is how a configuration file writes blocks of settings.
@@ -213,6 +218,9 @@ func newConfig(root string, layout Layout, main, base string) *Config {
 			for _, name := range layout.defined {
 				config.conditions.names[name] = yes
 			}
+		}
+		if layout.Modules != nil {
+			config.conditions.modules = newModuleState(root, main, layout)
 		}
 	}
 	return config
@@ -345,6 +353,9 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	again := c.files[path]
 	if depth > maxIncludeDepth || c.seen[as] || c.reading[path] ||
 		!again && len(c.files) >= maxFiles || again && c.repeated >= maxRepeated {
+		if !again {
+			c.conditions.unread()
+		}
 		return
 	}
 	c.seen[as], c.files[path], c.reading[path] = true, true, true
@@ -354,6 +365,9 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		c.repeated += max(len(data), minRepeated)
 	}
 	if err != nil || data == nil {
+		if !errors.Is(err, fs.ErrNotExist) { // one that is not there loads nothing
+			c.conditions.unread()
+		}
 		return
 	}
 	lines := strings.Split(string(data), "\n")
@@ -410,7 +424,9 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 		for _, value := range values {
 			matches, known := c.expanded[value]
 			if !known { // looked up once, however many sites include it
-				matches = c.Expand(value)
+				if matches = c.Expand(value); matches == nil {
+					c.conditions.unread() // its name has a variable in it
+				}
 				c.expanded[value] = matches
 			}
 			for _, match := range matches {
