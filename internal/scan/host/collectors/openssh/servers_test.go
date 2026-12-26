@@ -3,6 +3,7 @@ package openssh
 import (
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,6 +120,53 @@ func TestCollectNamedServer(t *testing.T) {
 	for _, s := range report.SSHServers[1:] {
 		if s.Starts != "" {
 			t.Errorf("%s: how the machine starts sshd is for the usual file: %q", s.Path, s.Starts)
+		}
+	}
+}
+
+// What sshd was given on its command line comes before what its file says.
+func TestCollectServerWithOptions(t *testing.T) {
+	const cryptoPolicy = "CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256 -oHostKeyAlgorithms=ssh-rsa -oCiphers=aes256-ctr -oMACs=hmac-sha1'"
+	type options = []serviceconf.Given
+	kex := options{{Name: "kexalgorithms", Value: "own-kex"}, {Name: "ciphers", Value: "own-cipher"}, {Name: "hostkey", Value: "/k"}}
+	for name, test := range map[string]struct {
+		policy string
+		starts []options
+		want   string
+		notes  int
+	}{
+		"options":          {"", []options{kex}, "own-kex the command line, own-cipher the command line, file-mac /etc/ssh/sshd_config, /k /f", 0},
+		"two that agree":   {"", []options{kex, kex}, "own-kex the command line, own-cipher the command line, file-mac /etc/ssh/sshd_config, /k /f", 0},
+		"two that do not":  {"", []options{kex, {}}, "file-kex /etc/ssh/sshd_config, file-cipher /etc/ssh/sshd_config, file-mac /etc/ssh/sshd_config, /f", 1},
+		"none":             {"", []options{{}}, "file-kex /etc/ssh/sshd_config, file-cipher /etc/ssh/sshd_config, file-mac /etc/ssh/sshd_config, /f", 0},
+		"RHEL 8":           {cryptoPolicy, []options{{{Name: "kexalgorithms", Value: "curve25519-sha256"}, {Name: "ciphers", Value: "aes256-ctr"}}}, "curve25519-sha256 " + policyFile + ", aes256-ctr " + policyFile + ", hmac-sha1 " + policyFile + ", /f", 0},
+		"RHEL 8 with more": {cryptoPolicy, []options{append(slices.Clone(kex), serviceconf.Given{Name: "ciphers", Value: "aes256-ctr"})}, "own-kex the command line, own-cipher the command line, hmac-sha1 " + policyFile + ", /k /f", 0},
+	} {
+		if runtime.GOOS == "windows" {
+			t.Skip("the options are read on Linux and FreeBSD")
+		}
+		root := t.TempDir()
+		write(t, filepath.Join(root, "/usr/sbin/sshd"), "OpenSSH_8.0p1")
+		write(t, filepath.Join(root, etcConfig), "KexAlgorithms file-kex\nCiphers file-cipher\nMACs file-mac\nHostKey /f\n")
+		if test.policy != "" {
+			write(t, filepath.Join(root, policyFile), test.policy)
+			write(t, filepath.Join(root, policyState), "DEFAULT\n")
+		}
+		write(t, filepath.Join(root, "/k.pub"), ed25519Key)
+		write(t, filepath.Join(root, "/f.pub"), ed25519Key)
+		starts := []serviceconf.NamedStart{}
+		for _, given := range test.starts {
+			starts = append(starts, serviceconf.NamedStart{Program: "/usr/sbin/sshd", Given: given})
+		}
+		report := &hostreport.Report{}
+		collectServers(report, root, starts)
+		s := report.SSHServers[0]
+		got := s.KexSetting + " " + s.KexSetIn + ", " + s.CiphersSetting + " " + s.CiphersSetIn + ", " + s.MACsSetting + " " + s.MACsSetIn + ","
+		for _, key := range s.HostKeys {
+			got += " " + key.Path
+		}
+		if got != test.want || len(report.Notes) != test.notes || !slices.Equal(s.Files, []string{etcConfig}) {
+			t.Errorf("%s: got  %s, notes %q, files %q\nwant %s", name, got, report.Notes, s.Files, test.want)
 		}
 	}
 }

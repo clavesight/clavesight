@@ -1,10 +1,11 @@
 package processreport
 
 // Node.js, which takes options from an environment variable as well as from its
-// command line (of which nothing is read).
+// command line.
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -66,4 +67,28 @@ func nodeOption(option string) string {
 		return name + "=" + value
 	}
 	return name
+}
+
+// nodeValued are Node.js's options whose value can be the next argument, which is then not
+// the program that it runs.
+var nodeValued = []string{"-r", "--require", "--import", "-C", "--conditions", "-e", "--eval", "-p", "--print", "-pe", "--env-file", "--env-file-if-exists",
+	"--loader", "--experimental-loader", "--input-type", "--title", "--openssl-config", "--tls-cipher-list", "--tls-keylog", "--icu-data-dir",
+	"--max-http-header-size", "--dns-result-order", "--diagnostic-dir", "--unhandled-rejections", "--watch-path", "--stack-trace-limit"}
+
+// NodeArguments gives the options on Node.js's command line, spelt as NodeOptions does.
+// Those after the name of the program that it runs are that program's own.
+func NodeArguments(arguments []string) []string {
+	options := []string{}
+	for i := 1; i < len(arguments); i++ {
+		option := nodeOption(arguments[i])
+		if !strings.HasPrefix(option, "-") || option == "--" || option == "-" {
+			break
+		}
+		if slices.Contains(nodeValued, option) && i+1 < len(arguments) {
+			i++
+			option += "=" + arguments[i] // so that the value is not taken for an option
+		}
+		options = append(options, option)
+	}
+	return options
 }

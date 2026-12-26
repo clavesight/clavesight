@@ -30,12 +30,12 @@ var (
 var readers = []func(root string) []servicereport.Setting{
 	usual(serviceconf.Nginx, readNginx),
 	usual(serviceconf.Apache, readApache),
-	readPostgreSQL,
-	readMySQL,
+	usual(serviceconf.PostgreSQL, readPostgreSQL),
+	usual(serviceconf.MariaDB, readMySQL),
 	readPostfix,
 	readDovecot,
 	usual(serviceconf.HAProxy, readHAProxy),
-	readExim,
+	usual(serviceconf.Exim, readExim),
 	readProFTPD,
 	readVsftpd,
 	readOpenLDAP,
@@ -58,7 +58,7 @@ var readers = []func(root string) []servicereport.Setting{
 }
 
 // nameable are the programs that can be told of their settings files when they are started,
-// in the report's order: those of serviceconf/named.go, but for Mosquitto, of which only the
+// or be given settings then, in the report's order: those of serviceconf/named.go and given.go, but for Mosquitto, of which only the
 // certificates are read, and OpenSSH, which has a collector of its own.
 var nameable = []struct {
 	layout serviceconf.Layout
@@ -66,7 +66,10 @@ var nameable = []struct {
 }{
 	{serviceconf.Nginx, readNginx},
 	{serviceconf.Apache, readApache},
+	{serviceconf.PostgreSQL, readPostgreSQL},
+	{serviceconf.MariaDB, readMySQL},
 	{serviceconf.HAProxy, readHAProxy},
+	{serviceconf.Exim, readExim},
 	{serviceconf.Stunnel, readStunnel},
 	{serviceconf.Redis, readRedis},
 	{serviceconf.Valkey, readRedis},

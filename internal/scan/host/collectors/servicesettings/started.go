@@ -7,7 +7,7 @@ package servicesettings
 //
 // The settings of other services in running containers are read here as well, from
 // their usual places in the container (containerSettings), and those of a few services
-// from the files their command line names (namedSettings).
+// from what their command line names or gives (namedSettings).
 //
 // Tried with 3.7.23. It uses the first of these that there is, and that one alone:
 //
@@ -21,6 +21,7 @@ package servicesettings
 // used and not a file if both are named.
 
 import (
+	"encoding/json"
 	"path"
 	"slices"
 	"strings"
@@ -38,10 +39,12 @@ const (
 	traefikConfigOption = "configFile"
 	traefikFolderOption = "providers.file.directory"
 	traefikFileOption   = "providers.file.filename"
+	// traefikTransport is for the options about the servers behind Traefik.
+	traefikTransport = "serversTransport"
 )
 
 // StartSettings asks for the options, of Traefik, for the variables that stand for two of
-// them, and for the names of other services' settings files.
+// them, and for the settings files and settings that other services were given.
 func (Collector) StartSettings() []processreport.StartSetting {
 	setting := func(option string, variables ...string) processreport.StartSetting {
 		return processreport.StartSetting{Name: option, Variables: variables, Arguments: true, InContainers: true,
@@ -60,6 +63,9 @@ func (Collector) StartSettings() []processreport.StartSetting {
 		setting(traefikConfigOption),
 		setting(traefikFolderOption, "TRAEFIK_PROVIDERS_FILE_DIRECTORY"),
 		setting(traefikFileOption, "TRAEFIK_PROVIDERS_FILE_FILENAME"),
+		{Name: traefikTransport, Arguments: true, InContainers: true,
+			UsedBy: func(program processreport.Program) bool { return program.Name == "traefik" },
+			Value:  func(start processreport.Start) string { return traefikGiven(start.Arguments) }},
 	}, serviceconf.NamedSettings()...)
 }
 
@@ -84,6 +90,21 @@ func traefikArgument(arguments []string, option string) string {
 	return found
 }
 
+// traefikGiven gives the options about the servers behind Traefik as JSON, "" for none.
+func traefikGiven(arguments []string) string {
+	given := []serviceconf.Given{}
+	for _, name := range serviceconf.TraefikGiven {
+		if value := traefikArgument(arguments, name); value != "" {
+			given = append(given, serviceconf.Given{Name: name, Value: value})
+		}
+	}
+	text, err := json.Marshal(given)
+	if err != nil || len(given) == 0 {
+		return ""
+	}
+	return string(text)
+}
+
 // MarkStarted adds the TLS options that each running Traefik was told of when it
 // was started, those in the settings files that other services were told of, and all those
 // of the services that run in containers.
@@ -97,10 +118,11 @@ func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedP
 	}
 	// What a running service was told to read is what it does, so it takes the place of
 	// the same setting read from the usual places: there one file of several can have
-	// been read alone (HAProxy's).
-	settings, _ := namedSettings("/", serviceconf.NamedIn(started.Processes()))
+	// been read alone (HAProxy's). Of a file that its command line overrides, nothing else is
+	// left.
+	settings, _, overridden := namedSettings("/", serviceconf.NamedIn(started.Processes()))
 	report.ServiceSettings = slices.DeleteFunc(report.ServiceSettings, func(usual servicereport.Setting) bool {
-		return slices.ContainsFunc(settings, func(s servicereport.Setting) bool { return servicesettings.Key(s) == servicesettings.Key(usual) })
+		return overridden[usual.File] || slices.ContainsFunc(settings, func(s servicereport.Setting) bool { return servicesettings.Key(s) == servicesettings.Key(usual) })
 	})
 	addSettings(report, settings)
 	for _, container := range started.Containers {
@@ -125,20 +147,29 @@ func (Collector) MarkStarted(report *hostreport.Report, started subject.StartedP
 	}
 	for _, one := range nameable {
 		if installed("/", one.layout.Programs) {
-			missed = append(missed, one.layout.Name+"'s settings file")
+			missed = append(missed, one.layout.Name+"'s settings")
 		}
 	}
 	return missed
 }
 
-// namedSettings gives the settings in the files that running services were told of when they
-// were started, and says which services those are. root is where their files are seen.
-func namedSettings(root string, named serviceconf.Named) (found []servicereport.Setting, services map[string]bool) {
-	services = map[string]bool{}
+// namedSettings gives the settings of running services that were told of files, or given
+// settings, when they were started. told are their programs, and overridden the files of those
+// that were given settings, which win over the files. root is where the files are seen.
+func namedSettings(root string, named serviceconf.Named) (found []servicereport.Setting, told, overridden map[string]bool) {
+	told, overridden = map[string]bool{}, map[string]bool{}
 	for _, one := range nameable {
 		for _, layout := range named.Layouts(root, one.layout) {
-			services[one.layout.Name] = true
+			for _, program := range one.layout.Programs {
+				told[program] = true
+			}
+			if layout.Overrides() {
+				markFiles(root, layout, overridden)
+			}
 			for _, setting := range one.read(root, layout) {
+				// Two copies can be given different values, which have no line to tell
+				// them apart.
+				setting.File = apart(found, setting)
 				same := slices.IndexFunc(found, func(have servicereport.Setting) bool {
 					return servicesettings.Key(have) == servicesettings.Key(setting)
 				})
@@ -150,7 +181,39 @@ func namedSettings(root string, named serviceconf.Named) (found []servicereport.
 			}
 		}
 	}
-	return withLists(found), services
+	return withLists(found), told, overridden
+}
+
+// markFiles notes the files that a service reads, and so what its command line can override.
+func markFiles(root string, layout serviceconf.Layout, files map[string]bool) {
+	for _, config := range layout.Open(root) {
+		folder := path.Dir(config.Main)
+		config.Read(func(file string, lines []serviceconf.Line) {
+			files[file] = file != serviceconf.CommandLine
+			for _, line := range lines {
+				if line.Word == "data_directory" && len(line.Values) > 0 {
+					folder = line.Values[0]
+				}
+			}
+		})
+		if layout.Name == servicereport.PostgreSQL {
+			files[folder+"/postgresql.auto.conf"] = true
+		}
+	}
+}
+
+// apart gives the place of a setting: "the command line", or "the command line of another
+// copy" if one copy of the service has been given another value there.
+func apart(found []servicereport.Setting, setting servicereport.Setting) string {
+	if setting.File != serviceconf.CommandLine || setting.Default {
+		return setting.File
+	}
+	for _, have := range found {
+		if have.File == setting.File && have.Service == setting.Service && have.Name == setting.Name && have.Value != setting.Value {
+			return serviceconf.CommandLine + " of another copy"
+		}
+	}
+	return setting.File
 }
 
 // inBoth is one setting that two running copies of a service read, each with other files
@@ -187,14 +250,15 @@ func containerSettings(container subject.StartedContainer) []servicereport.Setti
 	for _, process := range container.Result.Processes {
 		runs[path.Base(process.Program)] = true
 	}
-	found, told := namedSettings(container.Root, serviceconf.NamedIn(container.Result.Processes))
+	found, told, _ := namedSettings(container.Root, serviceconf.NamedIn(container.Result.Processes))
 	for i := range found {
 		found[i].Container = container.Name
 	}
 	for _, setting := range read(container.Root) {
 		// A layout may give a program with its folder ("postfix/master").
 		running := slices.ContainsFunc(setting.Programs, func(program string) bool { return runs[path.Base(program)] })
-		if running && setting.Service != servicereport.Traefik && !told[setting.Service] {
+		was := slices.ContainsFunc(setting.Programs, func(program string) bool { return told[program] })
+		if running && setting.Service != servicereport.Traefik && !was {
 			setting.Container = container.Name
 			found = append(found, setting)
 		}
@@ -215,14 +279,20 @@ func startedTraefik(root string, process processreport.Process) (settings []serv
 			return traefikSettings(options, local), true
 		}
 	}
+	if text := process.Settings[traefikTransport]; text != "" {
+		given := []serviceconf.Given{}
+		if json.Unmarshal([]byte(text), &given) == nil {
+			settings = traefikSettings(serviceconf.TraefikOptionsGiven(root, given), false)
+		}
+	}
 	name := process.Settings[traefikFolderOption]
 	if name == "" {
 		name = process.Settings[traefikFileOption]
 	}
 	if !path.IsAbs(name) {
-		return nil, false
+		return settings, false
 	}
-	return traefikSettings(serviceconf.TraefikOptionsAt(root, name), false), false
+	return append(settings, traefikSettings(serviceconf.TraefikOptionsAt(root, name), false)...), false
 }
 
 // addSettings adds those that are not in the report yet: two processes can use

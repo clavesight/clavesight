@@ -23,7 +23,7 @@ import (
 )
 
 // nodeOption is Node.js's option for the same, which counts before the variable
-// (tried with 22.22.1 and 24.24.0). It is read from NODE_OPTIONS only.
+// (tried with 22.22.1 and 24.24.0). The command line counts before NODE_OPTIONS.
 const nodeOption = "--openssl-config"
 
 // StartSettings asks for OPENSSL_CONF, of programs that read OpenSSL's
@@ -38,13 +38,18 @@ func (Collector) StartSettings() []processreport.StartSetting {
 			Value: func(start processreport.Start) string {
 				return start.FullName(start.Variables[opensslsettings.ConfigVariable])
 			}},
-		{Name: nodeOption, Variables: []string{processreport.NodeOptionsVariable}, InContainers: true,
+		{Name: nodeOption, Variables: []string{processreport.NodeOptionsVariable}, Arguments: true, InContainers: true,
 			UsedBy: processreport.Program.IsNode,
 			Value: func(start processreport.Start) string {
-				return start.FullName(nodeConfig(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable])))
+				return start.FullName(nodeConfig(nodeOptions(start)))
 			}},
 		sharedSetting,
 	}
+}
+
+// nodeOptions are all of a Node.js program's options, the last of which count.
+func nodeOptions(start processreport.Start) []string {
+	return append(processreport.NodeOptions(start.Variables[processreport.NodeOptionsVariable]), processreport.NodeArguments(start.Arguments)...)
 }
 
 // nodeConfig gives the file that these options name, "" for none. The last counts.

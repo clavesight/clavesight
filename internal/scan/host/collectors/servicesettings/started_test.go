@@ -11,6 +11,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
@@ -341,6 +342,68 @@ func TestNamedFilesInContainers(t *testing.T) {
 	}})
 	want := []string{"ssl_ecdh_curve X25519 /s/n.conf line 1 in told", "ssl_ecdh_curve X25519 /etc/nginx/nginx.conf line 1 in gone"}
 	if got := listed(report); !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// given is a process with settings from its command line.
+func given(program, option string, settings ...serviceconf.Given) processreport.Process {
+	text, _ := json.Marshal(settings)
+	return processreport.Process{Program: program, Settings: map[string]string{option: string(text)}}
+}
+
+// What a service was given on its command line wins over its files, of which nothing that is
+// overridden is left.
+func TestGivenSettings(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	write(t, folder, "postgresql.conf", "ssl = on\nssl_groups = 'X25519MLKEM768'\nssl_ciphers = 'HIGH'\n")
+	write(t, folder, "postgresql.auto.conf", "ssl_max_protocol_version = 'TLSv1.3'\n")
+	write(t, folder, "PG_VERSION", "18\n")
+	main := folder + "/postgresql.conf"
+	postgres := given("/opt/postgres", "postgres -c", serviceconf.Given{Name: "ssl_ecdh_curve", Value: "X25519"}, serviceconf.Given{Name: "ssl_max_protocol_version", Value: "TLSv1.2"})
+	postgres.Settings["postgres -D"] = `["` + main + `"]`
+	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{
+		{Service: "PostgreSQL", File: main, Line: 2, Name: "ssl_groups", Value: "X25519MLKEM768"},
+		{Service: "PostgreSQL", File: folder + "/postgresql.auto.conf", Line: 1, Name: "ssl_max_protocol_version", Value: "TLSv1.3"},
+		{Service: "PostgreSQL", File: "/another/postgresql.conf", Line: 2, Name: "ssl_groups", Value: "X25519"},
+	}}
+	redis := func(value string) processreport.Process {
+		return given("/opt/redis-server", "redis-server --tls", serviceconf.Given{Name: "tls-port", Value: "6379"}, serviceconf.Given{Name: "tls-protocols", Value: value})
+	}
+	Collector{}.MarkStarted(report, subject.StartedPrograms{System: "linux", Result: &processreport.Result{Processes: []processreport.Process{
+		postgres, redis("TLSv1.2"), redis("TLSv1.3"), redis("TLSv1.2"),
+		given("/opt/mysqld", "mysqld --tls", serviceconf.Given{Name: "tls_version", Value: "TLSv1.2"}), // its files are not known
+		given("/opt/traefik", traefikTransport, serviceconf.Given{Name: "tcpServersTransport.tls.curvePreferences", Value: "X25519,CurveP256"}),
+	}}})
+	want := []string{
+		"ssl_groups X25519 /another/postgresql.conf line 2",
+		"ssl_ecdh_curve X25519 the command line",
+		"ssl_max_protocol_version TLSv1.2 the command line",
+		"ssl_ciphers HIGH " + main + " line 3",
+		"tls-protocols TLSv1.2 the command line",
+		"tls-protocols TLSv1.3 the command line of another copy",
+	}
+	got := listed(report)
+	transport := "tcpServersTransport.curvePreferences X25519 CurveP256 the command line"
+	if !slices.Contains(got, transport) {
+		t.Errorf("no %q", transport)
+	}
+	got = slices.DeleteFunc(got, func(line string) bool { return line == transport })
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// In a container, a MySQL that was given settings is not listed a second time from its files.
+func TestGivenInContainer(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write(t, root, "/usr/sbin/mysqld", "")
+	write(t, root, "/etc/my.cnf", "[mysqld]\ntls_version=TLSv1.3\ntls_ciphersuites=A\n")
+	report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{{Name: "web", Root: root,
+		Result: processreport.Result{Processes: []processreport.Process{given("/usr/sbin/mysqld", "mysqld --tls", serviceconf.Given{Name: "tls_version", Value: "TLSv1.2"})}}}}})
+	if got, want := listed(report), []string{"tls_version TLSv1.2 the command line in web", "tls_ciphersuites A /etc/my.cnf line 3 in web"}; !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

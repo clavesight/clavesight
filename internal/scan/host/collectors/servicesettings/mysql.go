@@ -33,6 +33,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net"
+	"path"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/servicereport"
@@ -81,17 +82,18 @@ func mysqlPorts(values effective, mariaDB bool, version string) (main, x, admin 
 	return main, x, admin
 }
 
-// readMySQL gives the TLS settings of MariaDB or MySQL.
-func readMySQL(root string) []servicereport.Setting {
-	layout := serviceconf.MariaDB // the configuration of both
+// readMySQL gives the TLS settings of MariaDB or MySQL, which share a layout.
+func readMySQL(root string, layout serviceconf.Layout) []servicereport.Setting {
 	mariaDB := installed(root, []string{"mariadbd"})
-	if !mariaDB && !installed(root, []string{"mysqld"}) {
+	if layout.Program != "" {
+		mariaDB = path.Base(layout.Program) == "mariadbd"
+	} else if !mariaDB && !installed(root, []string{"mysqld"}) {
 		return nil
 	}
 	values, main := effective{}, ""
 	// The usual files are alternatives read one after the other.
 	for _, config := range layout.Open(root) {
-		if main == "" {
+		if main == "" && config.Main != serviceconf.CommandLine {
 			main = config.Main
 		}
 		values.add(config, mysqlName)

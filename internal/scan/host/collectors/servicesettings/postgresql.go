@@ -21,16 +21,15 @@ var postgresPrograms = []string{"/usr/bin/postgres", "/usr/local/bin/postgres",
 
 // readPostgreSQL gives the TLS settings of each PostgreSQL server that has
 // TLS on.
-func readPostgreSQL(root string) []servicereport.Setting {
+func readPostgreSQL(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	if !slices.ContainsFunc(postgresPrograms, func(p string) bool { return len(rootfs.Glob(root, p)) > 0 }) {
+	if layout.Program == "" && !slices.ContainsFunc(postgresPrograms, func(p string) bool { return len(rootfs.Glob(root, p)) > 0 }) {
 		return found
 	}
-	layout := serviceconf.PostgreSQL
 	for _, config := range layout.Open(root) {
 		values := effective{}
 		values.add(config, nil)
-		data := path.Dir(config.Main)
+		data := path.Dir(config.Main) // of no use if there is no file
 		if folder := values["data_directory"].Value; strings.HasPrefix(folder, "/") {
 			data = folder
 		}
@@ -45,7 +44,7 @@ func readPostgreSQL(root string) []servicereport.Setting {
 			// The old name is still taken for the new: read again, so that
 			// whichever is last counts.
 			values = effective{}
-			values.add(layout.File(root, config.Main), postgres18Name)
+			values.add(layout.File(root, config.Main), postgres18Name) // with what the command line gives
 			values.add(layout.File(root, auto), postgres18Name)
 		}
 		listen, set := values["listen_addresses"]

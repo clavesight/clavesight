@@ -1257,6 +1257,7 @@ system_default: Whether this GnuTLS uses the list @SYSTEM unless told otherwise,
 path: The file of Node.js, or its place in the container.
 container: The running container that it is in; absent if it is in none.
 option: The option, as Node.js spells it.
+on_command_line: Whether the option was given on the command line, and not in NODE_OPTIONS.
 
 == opensslreport.RunningConfig: A configuration file that running programs were told to use, by OPENSSL_CONF or an option.
 named_by: What named it, if not OPENSSL_CONF: Node.js's --openssl-config.

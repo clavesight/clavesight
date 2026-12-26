@@ -32,6 +32,8 @@ type sshdPlace struct {
 	programs []string
 	// named says that a running sshd was told of the settings file (-f).
 	named bool
+	// given are the lines that it was given on its command line (-o and the like).
+	given []string
 }
 
 // folder is where the server's other files are: beside its usual settings file, wherever
@@ -54,7 +56,10 @@ func sshFolder(program string) string {
 // withNamed adds the settings files that running servers were told of, but for one that is
 // there already, or is gone. Each is a server of its own: some machines have a second sshd
 // for their administrators.
-func withNamed(places []sshdPlace, root string, named []serviceconf.NamedStart) []sshdPlace {
+//
+// Each gets what its server was given on the command line. Two servers can share a file and
+// differ in that. Then it is not counted for either, and notes say so.
+func withNamed(places []sshdPlace, root string, named []serviceconf.NamedStart) (all []sshdPlace, notes []string) {
 	for _, start := range named {
 		for _, file := range start.Files {
 			if slices.ContainsFunc(places, func(p sshdPlace) bool { return p.config == file }) {
@@ -65,7 +70,62 @@ func withNamed(places []sshdPlace, root string, named []serviceconf.NamedStart) 
 			}
 		}
 	}
-	return places
+	for i := range places {
+		place, seen := &places[i], false
+		for _, start := range named {
+			if !place.of(start) {
+				continue
+			}
+			given := givenLines(start)
+			if seen && !slices.Equal(place.given, given) {
+				place.given = nil
+				notes = append(notes, "Several SSH servers run with "+place.config+" and different options on their command lines. Those options are not counted.")
+				break
+			}
+			place.given, seen = given, true
+		}
+	}
+	return places, notes
+}
+
+// of says whether a server that was started like this is the one of this place.
+func (p sshdPlace) of(start serviceconf.NamedStart) bool {
+	if len(start.Files) > 0 {
+		return slices.Contains(start.Files, p.config)
+	}
+	return !p.named && slices.Contains(p.programs, start.Program)
+}
+
+// givenLines writes the settings from a command line as sshd_config has them.
+func givenLines(start serviceconf.NamedStart) []string {
+	lines := []string{}
+	for _, given := range start.Given {
+		lines = append(lines, given.Name+" "+given.Value)
+	}
+	return lines
+}
+
+// withoutPolicy takes out the lines that only repeat the crypto policy, which RHEL 8 gives
+// sshd on its command line. The report names the policy's own file for those.
+func withoutPolicy(lines []string, policy *policyfiles.Policy) []string {
+	return slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+		name, value, _ := strings.Cut(line, " ")
+		switch name {
+		case "kexalgorithms":
+			return value == strings.Join(policy.SSHServerKeyExchange, ",")
+		case "ciphers":
+			return value == strings.Join(policy.SSHServerCiphers, ",")
+		case "macs":
+			return value == strings.Join(policy.SSHServerMACs, ",")
+		case "hostkeyalgorithms":
+			return value == strings.Join(policy.SSHServerHostKeys, ",")
+		case "pubkeyacceptedalgorithms", "pubkeyacceptedkeytypes":
+			return value == policy.SSHServerPubkey
+		case "casignaturealgorithms":
+			return value == policy.SSHServerCASignature
+		}
+		return false
+	})
 }
 
 // sshdPlaces are the places looked in. FreeBSD can have two servers: the
@@ -122,7 +182,9 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 	// into each server's lists below.
 	keysOf := map[*opensshreport.AuthorizedKeys][]authorizedKey{}
 	defer func() { sortAuthorizedKeys(keysOf) }()
-	for _, place := range withNamed(sshdPlaces(), root, named) {
+	places, notes := withNamed(sshdPlaces(), root, named)
+	report.Notes = append(report.Notes, notes...)
+	for _, place := range places {
 		program, version, windowsBuild := "", "", false
 		for _, path := range place.programs {
 			if v, windows, found := sysconfig.SSHDVersion(root, path); found {
@@ -131,7 +193,13 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 			}
 		}
 		configPath := place.config
-		config := sysconfig.ReadNamedSSHDConfig(root, configPath, place.folder())
+		// RHEL 8 gives sshd the crypto policy on its command line, which
+		// wins over sshd_config.
+		onCommandLine := policy != nil && policy.SSHOnCommandLine && configPath == "/etc/ssh/sshd_config" && !sysconfig.SSHCryptoPolicyOptOut(root)
+		if onCommandLine {
+			place.given = withoutPolicy(place.given, policy)
+		}
+		config := sysconfig.ReadNamedSSHDConfig(root, configPath, place.folder(), place.given)
 		if config == nil {
 			// Windows writes sshd_config only when the server first
 			// starts; until then its defaults are what it will use.
@@ -151,13 +219,15 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 		if program != "" && !place.named { // the machine starts it with its usual file
 			server.Starts = sshdStarts(root, program)
 		}
-		// RHEL 8 gives sshd the crypto policy on its command line, which
-		// wins over sshd_config.
-		if policy != nil && policy.SSHOnCommandLine && configPath == "/etc/ssh/sshd_config" && !sysconfig.SSHCryptoPolicyOptOut(root) {
-			server.KexSetting = strings.Join(policy.SSHServerKeyExchange, ",")
-			server.KexSetIn, server.Unreadable = policy.SSHSettingsFile, ""
-			server.HostKeyAlgorithmsSetting = strings.Join(policy.SSHServerHostKeys, ",")
-			server.HostKeyAlgorithmsSetIn, server.HostKeysUnreadable = policy.SSHSettingsFile, ""
+		// What else was given there comes first (the unit has $OPTIONS before the policy).
+		byHand := func(setIn string) bool { return setIn == sysconfig.SSHDCommandLine }
+		if onCommandLine {
+			if server.Unreadable = ""; !byHand(server.KexSetIn) {
+				server.KexSetting, server.KexSetIn = strings.Join(policy.SSHServerKeyExchange, ","), policy.SSHSettingsFile
+			}
+			if server.HostKeysUnreadable = ""; !byHand(server.HostKeyAlgorithmsSetIn) {
+				server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn = strings.Join(policy.SSHServerHostKeys, ","), policy.SSHSettingsFile
+			}
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
@@ -179,16 +249,16 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 		}
 		server.CiphersSetting, server.CiphersSetIn = config.Ciphers, config.CiphersFile
 		server.MACsSetting, server.MACsSetIn = config.MACs, config.MACsFile
-		if policy != nil && policy.SSHOnCommandLine && configPath == "/etc/ssh/sshd_config" && !sysconfig.SSHCryptoPolicyOptOut(root) {
-			if len(policy.SSHServerCiphers) > 0 {
+		if onCommandLine {
+			if len(policy.SSHServerCiphers) > 0 && !byHand(server.CiphersSetIn) {
 				server.CiphersSetting, server.CiphersSetIn = strings.Join(policy.SSHServerCiphers, ","), policy.SSHSettingsFile
 			}
 			for name, value := range map[string]string{sysconfig.PubkeyAccepted: policy.SSHServerPubkey, sysconfig.CASignature: policy.SSHServerCASignature} {
-				if value != "" {
+				if value != "" && !byHand(config.Signatures[name].File) {
 					config.Signatures.Replace(name, value, policy.SSHSettingsFile)
 				}
 			}
-			if len(policy.SSHServerMACs) > 0 {
+			if len(policy.SSHServerMACs) > 0 && !byHand(server.MACsSetIn) {
 				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
 			}
 		}

@@ -71,6 +71,32 @@ func TraefikOptionsAt(root, name string) []TraefikOption {
 	return optionsIn(proxyFileOrFolder(root, name))
 }
 
+// TraefikGiven are the options that can be on Traefik's own command line: those for the
+// servers behind it, for a service that names no transport of its own.
+var TraefikGiven = func() (names []string) {
+	for _, prefix := range []string{"serversTransport.", "tcpServersTransport.tls."} {
+		for _, name := range traefikOptionNames {
+			names = append(names, prefix+name)
+		}
+	}
+	return names
+}()
+
+// TraefikOptionsGiven gives those options as they were given. Like TraefikOptionsAt, it gives
+// none if Traefik has a settings file of its own.
+func TraefikOptionsGiven(root string, given []Given) (options []TraefikOption) {
+	for _, file := range traefikOwnFiles {
+		if _, ok := proxyFile(root, file); ok {
+			return nil
+		}
+	}
+	for _, one := range given {
+		options = append(options, TraefikOption{Path: CommandLine, Onward: true,
+			Name: strings.Replace(one.Name, ".tls.", ".", 1), Values: strings.Split(one.Value, ",")})
+	}
+	return options
+}
+
 // optionsIn gives the TLS options in these files.
 func optionsIn(files []textFile) (options []TraefikOption) {
 	servers := traefikServers{}

@@ -170,7 +170,7 @@ func shows(view *containers.View, root, program string) bool {
 // the container.
 func readSetting(view *containers.View, program string, server bool) opensshreport.ContainerSetting {
 	if server {
-		return readServerSetting(view, program, sshFolder(program)+"/sshd_config")
+		return readServerSetting(view, program, sshFolder(program)+"/sshd_config", nil)
 	}
 	config := sysconfig.ReadSSHClientConfigIn(view, sshFolder(program)+"/ssh_config")
 	if config == nil {
@@ -179,9 +179,10 @@ func readSetting(view *containers.View, program string, server bool) opensshrepo
 	return containerSetting(config.KexAlgorithms, config.KexFile, config.Unreadable)
 }
 
-// readServerSetting is readSetting for an sshd that reads the settings file given.
-func readServerSetting(view *containers.View, program, file string) opensshreport.ContainerSetting {
-	config := sysconfig.ReadSSHDConfigIn(view, file, sshFolder(program))
+// readServerSetting is readSetting for an sshd that reads this settings file, and was given
+// these lines on its command line.
+func readServerSetting(view *containers.View, program, file string, given []string) opensshreport.ContainerSetting {
+	config := sysconfig.ReadSSHDConfigIn(view, file, sshFolder(program), given)
 	if config == nil {
 		return containerSetting("", "", "")
 	}
@@ -211,8 +212,12 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 	view := containers.Rooted(container.Root)
 	setting := readSetting(view, program, true)
 	for _, start := range serviceconf.NamedIn(container.Result.Processes)[serviceconf.OpenSSH] {
-		if _, err := regularfile.Stat(view.Locate(start.Files[0])); err == nil {
-			setting = readServerSetting(view, start.Program, start.Files[0]) // told of it with -f
+		file := sshFolder(start.Program) + "/sshd_config"
+		if len(start.Files) > 0 {
+			file = start.Files[0] // told of it with -f
+		}
+		if _, err := regularfile.Stat(view.Locate(file)); err == nil {
+			setting = readServerSetting(view, start.Program, file, givenLines(start))
 			break
 		}
 	}

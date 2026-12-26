@@ -93,7 +93,7 @@ finds:
   `-Djava.security.properties` (on the command line or in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`),
   and `OPENSSL_CONF`. On Red Hat's older Java the crypto policy still wins
   over the program's own security file. Only these are kept. They can make an answer worse,
-  never better. Node.js's are read from `NODE_OPTIONS`. An `OPENSSL_CONF` file is judged by the key exchange groups
+  never better. Node.js's are read from `NODE_OPTIONS` and its command line. An `OPENSSL_CONF` file is judged by the key exchange groups
   and highest TLS version it sets for every connection, in the file itself or in
   one it includes. The `OPENSSL_CONF` that an image sets is read from its configuration, and
   no other variable is kept. A `GNUTLS_SYSTEM_PRIORITY_FILE` file, and `/etc/gnutls/config`, are judged
@@ -167,7 +167,8 @@ Settings often say more than versions do.
   client's `Match final` comes last). Host keys,
   host certificates and trusted certificate authorities are read too. A running
   `sshd` that was told of another file (`-f`) is a server of its own; what that file
-  includes and the default host keys are still in the usual folder.
+  includes and the default host keys are still in the usual folder. Settings from its
+  command line (`-o`) come before the file's.
   Microsoft's OpenSSH build is judged by its own rules, as its version
   numbers do not match upstream's.
 - **Windows SChannel and CNG:** protocols, cipher suites, groups, signature
