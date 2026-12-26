@@ -7,10 +7,14 @@ package serviceconf
 //	envoy -c FILE, or --config-path FILE
 //	caddy run --config FILE, or -c FILE
 //	redis-server FILE, and valkey-server FILE
+//	apache2 -f FILE, or httpd -f FILE
+//	mosquitto -c FILE, or --config-file FILE
+//	stunnel FILE
+//	sshd -f FILE
 //
 // Only the names of these files are taken from a command line, which can hold passwords.
-// Settings given there themselves (nginx's -g, Envoy's --config-yaml, Redis's options) are
-// not kept.
+// Settings given there themselves (nginx's -g, Envoy's --config-yaml, Redis's options,
+// Apache's -c, sshd's -o) are not kept.
 //
 // How each program reads its options was tried 2026-12-26 with nginx 1.31, HAProxy 3.5,
 // Envoy 1.36, Caddy 2.11, Redis 8 and Valkey 9:
@@ -23,10 +27,21 @@ package serviceconf
 //   - Envoy takes no "=" and refuses the option twice. Caddy uses the last one;
 //   - Redis and Valkey put their address where their command line was, so the file is seen
 //     only if they are told not to ("set-proc-title no").
+//
+// And with Apache 2.4.72, Mosquitto 2.0.21, stunnel 5.74 and OpenSSH 10.0:
+//
+//   - Apache takes a name that is not full from the folder it was built with or told of: such
+//     a name is left out. Names in the file start from its "ServerRoot" line or, without one,
+//     from the folder built in, and not from the file's own folder;
+//   - sshd writes its command line anew ("sshd: /usr/sbin/sshd -f FILE [listener] ..."). What
+//     the file includes, and the host keys if it names none, are still in the usual folder;
+//   - stunnel and sshd go to "/" once they have started, so a name that is not full is not
+//     found afterwards.
 
 import (
 	"encoding/json"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -34,11 +49,15 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
+// OpenSSH is its server's name in Named. Package sysconfig reads the settings.
+const OpenSSH = "OpenSSH"
+
 // namedOption is how one service is told of its settings files.
 type namedOption struct {
 	service string
-	program string // its file's name
-	setting string // what the names are kept under in Process.Settings
+	// programs are the names that its file can have.
+	programs []string
+	setting  string // what the names are kept under in Process.Settings
 	// files takes the names from the arguments, as written.
 	files func(arguments []string) []string
 	// fullOnly says that a name that is not full does not start from the folder the
@@ -47,12 +66,16 @@ type namedOption struct {
 }
 
 var namedOptions = []namedOption{
-	{service: Nginx.Name, program: "nginx", setting: "nginx -c", files: nginxNamed, fullOnly: true},
-	{service: HAProxy.Name, program: "haproxy", setting: "haproxy -f", files: haproxyNamed},
-	{service: Envoy.Name, program: "envoy", setting: "envoy -c", files: envoyNamed},
-	{service: Caddy.Name, program: "caddy", setting: "caddy --config", files: caddyNamed},
-	{service: Redis.Name, program: "redis-server", setting: "redis-server FILE", files: redisNamed},
-	{service: Valkey.Name, program: "valkey-server", setting: "valkey-server FILE", files: redisNamed},
+	{service: Nginx.Name, programs: []string{"nginx"}, setting: "nginx -c", files: nginxNamed, fullOnly: true},
+	{service: HAProxy.Name, programs: []string{"haproxy"}, setting: "haproxy -f", files: haproxyNamed},
+	{service: Envoy.Name, programs: []string{"envoy"}, setting: "envoy -c", files: envoyNamed},
+	{service: Caddy.Name, programs: []string{"caddy"}, setting: "caddy --config", files: caddyNamed},
+	{service: Redis.Name, programs: []string{"redis-server"}, setting: "redis-server FILE", files: firstNamed},
+	{service: Valkey.Name, programs: []string{"valkey-server"}, setting: "valkey-server FILE", files: firstNamed},
+	{service: Apache.Name, programs: Apache.Programs, setting: "httpd -f", files: apacheNamed, fullOnly: true},
+	{service: Mosquitto.Name, programs: Mosquitto.Programs, setting: "mosquitto -c", files: mosquittoNamed},
+	{service: Stunnel.Name, programs: Stunnel.Programs, setting: "stunnel FILE", files: firstNamed},
+	{service: OpenSSH, programs: []string{"sshd"}, setting: "sshd -f", files: sshdNamed},
 }
 
 // NamedSettings asks for the names of the files, of the services above.
@@ -60,7 +83,7 @@ func NamedSettings() []processreport.StartSetting {
 	settings := []processreport.StartSetting{}
 	for _, option := range namedOptions {
 		settings = append(settings, processreport.StartSetting{Name: option.setting, Arguments: true, InContainers: true,
-			UsedBy: func(program processreport.Program) bool { return program.Name == option.program },
+			UsedBy: func(program processreport.Program) bool { return slices.Contains(option.programs, program.Name) },
 			Value:  option.value})
 	}
 	return settings
@@ -90,20 +113,17 @@ func (o namedOption) value(start processreport.Start) string {
 	return string(text)
 }
 
-// nginxNamed reads nginx's options. One letter can follow another ("-tc FILE"), and a value
-// can follow its letter at once.
-func nginxNamed(arguments []string) []string {
-	// The same text whether the system gives it whole (Linux) or split (FreeBSD).
-	if rewritten, is := strings.CutPrefix(strings.Join(arguments, " "), "nginx: master process "); is {
-		arguments = strings.Fields(rewritten)
-	}
-	file := ""
+// lastValue gives the value of a one-letter option, the last if it is there more than once.
+// One letter can follow another ("-tc FILE"), and a value can follow its letter at once.
+// valued are the letters that take a value, so that no value is read as an option.
+func lastValue(arguments []string, letter byte, valued string) []string {
+	found := ""
 	for i := 1; i < len(arguments); i++ {
 		letters, isOption := strings.CutPrefix(arguments[i], "-")
 		if !isOption {
 			continue
 		}
-		at := strings.IndexAny(letters, "cegps") // those with a value
+		at := strings.IndexAny(letters, valued)
 		if at < 0 {
 			continue
 		}
@@ -112,11 +132,46 @@ func nginxNamed(arguments []string) []string {
 			i++
 			value = arguments[i]
 		}
-		if letters[at] == 'c' {
-			file = value
+		if letters[at] == letter {
+			found = value
 		}
 	}
-	return []string{file}
+	return []string{found}
+}
+
+// rewritten gives the arguments of a program that has written its command line anew as one
+// text, with a title before it. The system gives that text whole (Linux) or split at the
+// spaces (FreeBSD). Any other command line is given as it is.
+func rewritten(arguments []string, title string) []string {
+	if text, is := strings.CutPrefix(strings.Join(arguments, " "), title); is {
+		return strings.Fields(text)
+	}
+	return arguments
+}
+
+func nginxNamed(arguments []string) []string {
+	return lastValue(rewritten(arguments, "nginx: master process "), 'c', "cegps")
+}
+
+func apacheNamed(arguments []string) []string { return lastValue(arguments, 'f', "CDEcdefk") }
+
+func sshdNamed(arguments []string) []string {
+	return lastValue(rewritten(arguments, "sshd: "), 'f', "CEbcfghkopu")
+}
+
+// mosquittoNamed: Mosquitto takes neither "-cFILE" nor "--config-file=FILE".
+func mosquittoNamed(arguments []string) []string { return after(arguments, "-c", "--config-file") }
+
+func envoyNamed(arguments []string) []string { return after(arguments, "-c", "--config-path") }
+
+// after gives the argument that follows the first of these options.
+func after(arguments []string, options ...string) []string {
+	for i := 1; i+1 < len(arguments); i++ {
+		if slices.Contains(options, arguments[i]) {
+			return arguments[i+1 : i+2]
+		}
+	}
+	return nil
 }
 
 // haproxyValued are HAProxy's other options that take the next argument, so that it is not
@@ -139,15 +194,6 @@ func haproxyNamed(arguments []string) []string {
 	return files
 }
 
-func envoyNamed(arguments []string) []string {
-	for i := 1; i+1 < len(arguments); i++ {
-		if arguments[i] == "-c" || arguments[i] == "--config-path" {
-			return arguments[i+1 : i+2]
-		}
-	}
-	return nil
-}
-
 func caddyNamed(arguments []string) []string {
 	file := ""
 	for i := 1; i < len(arguments); i++ {
@@ -167,9 +213,9 @@ func caddyNamed(arguments []string) []string {
 	return []string{file}
 }
 
-// redisNamed gives the first argument, if it is not an option. Once Redis has written its
+// firstNamed gives the first argument, if it is not an option. Once Redis has written its
 // own text there, that is not a name: on FreeBSD such a text starts with "redis-server:".
-func redisNamed(arguments []string) []string {
+func firstNamed(arguments []string) []string {
 	if len(arguments) < 2 || strings.HasSuffix(arguments[0], ":") || strings.HasPrefix(arguments[1], "-") {
 		return nil
 	}
@@ -220,6 +266,12 @@ func (n Named) Layouts(root string, layout Layout) []Layout {
 		if len(files) > 0 {
 			named := layout
 			named.Program, named.named, named.Files = start.Program, files, nil
+			if layout.Name == Apache.Name {
+				named.namedBase = layout.apacheBase(root, files[0])
+				// How the unit starts it says nothing of this start, and its "-D" options
+				// are not read. A part with a condition counts then.
+				named.Conditions = []Start{{}}
+			}
 			found = append(found, named)
 		}
 	}
@@ -256,4 +308,26 @@ func (l Layout) namedFiles(root, name string) []string {
 func notCaddyfile(root, file string) bool {
 	data, err := rootfs.ReadFile(root, file, maxFile)
 	return err == nil && json.Valid(data)
+}
+
+// serverRoot is Apache's line for the folder that the names in its files start from.
+var serverRoot = regexp.MustCompile(`(?im)^[ \t]*ServerRoot[ \t]+"?(/[^"\s]*)`)
+
+// apacheBase gives that folder for a file that Apache was told of. Without the line it is the
+// one built into the program, which the usual files that are there tell.
+func (l Layout) apacheBase(root, file string) string {
+	if data, err := rootfs.ReadFile(root, file, maxFile); err == nil {
+		if match := serverRoot.FindSubmatch(data); match != nil {
+			return path.Clean(string(match[1]))
+		}
+	}
+	for _, usual := range l.Files {
+		if _, err := rootfs.Stat(root, usual.Glob); err == nil {
+			if usual.Base != "" {
+				return usual.Base
+			}
+			return path.Dir(usual.Glob)
+		}
+	}
+	return path.Dir(file)
 }

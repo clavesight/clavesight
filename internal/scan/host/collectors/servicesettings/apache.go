@@ -11,8 +11,8 @@ import (
 )
 
 // readApache lists the settings of Apache, for all sites and in virtual hosts.
-func readApache(root string) []servicereport.Setting {
-	return settingsOf(webServer{layout: serviceconf.Apache, settings: []string{"sslprotocol", "sslciphersuite"},
+func readApache(root string, layout serviceconf.Layout) []servicereport.Setting {
+	return settingsOf(webServer{layout: layout, settings: []string{"sslprotocol", "sslciphersuite"},
 		command: "sslopensslconfcmd", servers: serviceconf.ApacheServers, place: apachePlace,
 		first: []string{groupsKind, maxProtocolKind}}.read(root))
 }

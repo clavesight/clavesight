@@ -41,6 +41,8 @@ type Layout struct {
 	// named are those files: see named.go. Both are empty for the usual places.
 	Program string
 	named   []string
+	// namedBase is the folder that names in those files start from, "" for that of the first.
+	namedBase string
 	// Include are the words (lower case) that start a line naming more
 	// files to read.
 	Include []string
@@ -229,6 +231,9 @@ func (l Layout) Open(root string) []*Config {
 		}
 		config := l.File(root, l.named[0])
 		config.more = l.named[1:]
+		if l.namedBase != "" {
+			config.Base = l.namedBase
+		}
 		return append(configs, config)
 	}
 	for _, file := range l.Files {

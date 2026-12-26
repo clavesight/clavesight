@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/namedfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -74,14 +75,7 @@ func (Collector) Collect(report *hostreport.Report, root string, work *subject.W
 			pool = append(pool, store.Certificates...)
 		}
 		read = certificates.ReadFiles(root, pool)
-		if root == "/" { // not for the tests' sample files
-			// The programs are read again later, once the disks have been searched. The
-			// search leaves out the certificates found here, so these cannot wait for that.
-			// If the programs cannot be read, the later reading says so.
-			if processes, err := running.Read(serviceconf.NamedSettings()); err == nil {
-				read.AddNamed(root, serviceconf.NamedIn(processes.Processes))
-			}
-		}
+		read.AddNamed(root, namedfiles.Here(work, root))
 	}
 	report.Problems = append(report.Problems, read.Problems...)
 	kept := &state{containerRuns: map[string]*processreport.Result{}}

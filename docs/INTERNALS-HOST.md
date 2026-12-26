@@ -165,7 +165,9 @@ Settings often say more than versions do.
   `sshd_config` / `ssh_config` read the way OpenSSH reads them (first value
   wins, `Include` followed, `Match` ends the server's global settings, and the
   client's `Match final` comes last). Host keys,
-  host certificates and trusted certificate authorities are read too.
+  host certificates and trusted certificate authorities are read too. A running
+  `sshd` that was told of another file (`-f`) is a server of its own; what that file
+  includes and the default host keys are still in the usual folder.
   Microsoft's OpenSSH build is judged by its own rules, as its version
   numbers do not match upstream's.
 - **Windows SChannel and CNG:** protocols, cipher suites, groups, signature

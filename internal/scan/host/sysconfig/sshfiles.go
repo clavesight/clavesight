@@ -60,9 +60,9 @@ func filesSeen(view *containers.View) sshFiles {
 	}}
 }
 
-// ReadSSHDConfigIn is ReadSSHDConfig for a container's or an image's file.
-func ReadSSHDConfigIn(view *containers.View, path string) *SSHDConfig {
-	return readSSHDConfig(filesSeen(view), path)
+// ReadSSHDConfigIn is ReadNamedSSHDConfig for a container's or an image's file.
+func ReadSSHDConfigIn(view *containers.View, path, folder string) *SSHDConfig {
+	return readSSHDConfig(filesSeen(view), path, folder)
 }
 
 // ReadSSHClientConfigIn is ReadSSHClientConfig for a container's or an image's file.

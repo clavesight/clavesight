@@ -265,11 +265,16 @@ func TestNamedFiles(t *testing.T) {
 		named("/opt/caddy", "caddy --config", put("site", "https://a.example {\n  tls {\n    curves x25519\n  }\n}\n")),
 		named("/opt/caddy", "caddy --config", put("caddy.json", `{"apps": {}}`)),
 		named("/opt/envoy", "envoy -c", put("e.yaml", weakEnvoy)),
+		named("/opt/httpd", "httpd -f", put("a.conf", "<VirtualHost *:443>\nSSLEngine on\nSSLProtocol TLSv1.2\n</VirtualHost>\n")),
+		named("/opt/stunnel", "stunnel FILE", put("s.conf", "[x]\naccept = 444\nconnect = 80\ncert = /c.pem\ncurves = X25519\n")),
+		named("/opt/mosquitto", "mosquitto -c", put("m.conf", "listener 8883\ncertfile /c.pem\n")), // for its certificates only
 	}}})
 	want := []string{
 		"ssl_ecdh_curve X25519 " + folder + "/n.conf line 1",
+		"sslprotocol TLSv1.2 " + folder + "/a.conf line 3",
 		"ssl-max-ver TLSv1.2 " + tls12 + " line 2",
 		"bind ssl-max-ver TLSv1.3 " + own + " line 2",
+		"curves X25519 " + folder + "/s.conf line 5",
 		"tls-protocols TLSv1.2 " + folder + "/r.conf line 2",
 		"tls-protocols TLSv1.2 " + folder + "/v.conf line 2",
 		"curves x25519 " + folder + "/site line 3",

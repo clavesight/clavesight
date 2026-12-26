@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 )
@@ -28,6 +30,42 @@ import (
 type sshdPlace struct {
 	config   string
 	programs []string
+	// named says that a running sshd was told of the settings file (-f).
+	named bool
+}
+
+// folder is where the server's other files are: beside its usual settings file, wherever
+// the one it reads is.
+func (p sshdPlace) folder() string {
+	if p.named {
+		return sshFolder(p.programs[0])
+	}
+	return filepath.Dir(p.config)
+}
+
+// sshFolder is the folder built into OpenSSH's programs, by where one of them is.
+func sshFolder(program string) string {
+	if strings.HasPrefix(program, "/usr/local/") {
+		return "/usr/local/etc/ssh"
+	}
+	return "/etc/ssh"
+}
+
+// withNamed adds the settings files that running servers were told of, but for one that is
+// there already, or is gone. Each is a server of its own: some machines have a second sshd
+// for their administrators.
+func withNamed(places []sshdPlace, root string, named []serviceconf.NamedStart) []sshdPlace {
+	for _, start := range named {
+		for _, file := range start.Files {
+			if slices.ContainsFunc(places, func(p sshdPlace) bool { return p.config == file }) {
+				continue
+			}
+			if _, err := regularfile.Stat(filepath.Join(root, file)); err == nil {
+				places = append(places, sshdPlace{config: file, programs: []string{start.Program}, named: true})
+			}
+		}
+	}
+	return places
 }
 
 // sshdPlaces are the places looked in. FreeBSD can have two servers: the
@@ -52,8 +90,8 @@ func sshdPlaces() []sshdPlace {
 		return []sshdPlace{{config: filepath.Join(os.Getenv("ProgramData"), "ssh", "sshd_config"), programs: programs}}
 	}
 	return []sshdPlace{
-		{"/etc/ssh/sshd_config", []string{"/usr/sbin/sshd"}},
-		{"/usr/local/etc/ssh/sshd_config", []string{"/usr/local/sbin/sshd"}},
+		{config: "/etc/ssh/sshd_config", programs: []string{"/usr/sbin/sshd"}},
+		{config: "/usr/local/etc/ssh/sshd_config", programs: []string{"/usr/local/sbin/sshd"}},
 	}
 }
 
@@ -77,13 +115,14 @@ func programOf(command string) string {
 // collectServers finds each sshd, and reads its version and settings. The
 // crypto policy is read again here (a read of a few small files), as sshd
 // on RHEL 8 is given it on its command line and so it wins over sshd_config.
-func collectServers(report *hostreport.Report, root string) {
+// named are the ways in which running servers were told of a settings file.
+func collectServers(report *hostreport.Report, root string, named []serviceconf.NamedStart) {
 	policy, _ := policyfiles.Read(root) // an error is reported with the crypto policy
 	// Every key read from the authorized keys files, until they are sorted
 	// into each server's lists below.
 	keysOf := map[*opensshreport.AuthorizedKeys][]authorizedKey{}
 	defer func() { sortAuthorizedKeys(keysOf) }()
-	for _, place := range sshdPlaces() {
+	for _, place := range withNamed(sshdPlaces(), root, named) {
 		program, version, windowsBuild := "", "", false
 		for _, path := range place.programs {
 			if v, windows, found := sysconfig.SSHDVersion(root, path); found {
@@ -92,7 +131,7 @@ func collectServers(report *hostreport.Report, root string) {
 			}
 		}
 		configPath := place.config
-		config := sysconfig.ReadSSHDConfig(root, configPath)
+		config := sysconfig.ReadNamedSSHDConfig(root, configPath, place.folder())
 		if config == nil {
 			// Windows writes sshd_config only when the server first
 			// starts; until then its defaults are what it will use.
@@ -109,7 +148,7 @@ func collectServers(report *hostreport.Report, root string) {
 			HostKeyAlgorithmsSetting: config.HostKeyAlgorithms, HostKeyAlgorithmsSetIn: config.HostKeyAlgorithmsFile,
 			HostKeysUnreadable: config.HostKeysUnreadable, Ports: orNoPorts(config.Ports),
 		}
-		if program != "" {
+		if program != "" && !place.named { // the machine starts it with its usual file
 			server.Starts = sshdStarts(root, program)
 		}
 		// RHEL 8 gives sshd the crypto policy on its command line, which
@@ -162,7 +201,7 @@ func collectServers(report *hostreport.Report, root string) {
 			server.AuthenticationMethodsForSome = config.AuthenticationMethodsForSome
 		}
 		server.SignatureSettings = signatureSettings(config.Signatures)
-		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
+		server.HostKeys = readSSHHostKeys(root, place.folder(), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
 		if config.TrustedUserCAKeys != "" && !strings.EqualFold(config.TrustedUserCAKeys, "none") {
 			server.UserCAKeys = readAuthorityKeys(root, config.TrustedUserCAKeys, false)
@@ -283,7 +322,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []opens
 var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key", "ssh_host_mldsa44_ed25519_key"}
 
 // readSSHHostKeys describes the server's host keys. configFolder is where
-// sshd_config is, which is also where the default key files are. Only the
+// sshd's own files are, and so the default key files. Only the
 // public halves (.pub) are read. A HostKey line can name the public half
 // itself, when an agent holds the private one (HostKeyAgent).
 func readSSHHostKeys(root, configFolder string, named []string) []opensshreport.HostKey {

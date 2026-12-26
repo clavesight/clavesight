@@ -44,10 +44,9 @@ func (p *stunnelPart) hasCurves() bool {
 }
 
 // readStunnel gives the TLS settings of each of stunnel's configurations.
-func readStunnel(root string) []servicereport.Setting {
+func readStunnel(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	layout := serviceconf.Stunnel
-	programs := programFiles(root, layout.Programs)
+	programs := programFilesOf(root, layout)
 	if len(programs) == 0 {
 		return found
 	}

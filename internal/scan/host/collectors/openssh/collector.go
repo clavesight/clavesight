@@ -7,6 +7,8 @@ package openssh
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/namedfiles"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -23,8 +25,8 @@ var (
 
 // Collect finds each sshd and reads its settings, host keys, certificates
 // and the keys that can log in.
-func (Server) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	collectServers(report, root)
+func (Server) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
+	collectServers(report, root, namedfiles.Here(work, root)[serviceconf.OpenSSH])
 }
 
 // Collect finds each ssh program and reads its settings.
