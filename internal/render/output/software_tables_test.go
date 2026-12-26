@@ -112,7 +112,7 @@ func TestHelpAtTheEndOfACell(t *testing.T) {
 // formats keep the note.
 func TestNotFromPackageHasAHelpButton(t *testing.T) {
 	cell := htmlCell("/opt/app/lib.so" + notFromPackageMark)
-	if !strings.Contains(cell, "lib.so (not from a package)<button") || !strings.Contains(cell, "Whoever installed it") {
+	if !strings.Contains(cell, "lib.so</span> (not from a package)<button") || !strings.Contains(cell, "Whoever installed it") {
 		t.Errorf("no help beside the mark: %s", cell)
 	}
 	// The explanation is in the button's tooltip and in its popup, and nowhere else.

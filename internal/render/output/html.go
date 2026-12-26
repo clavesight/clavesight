@@ -74,7 +74,8 @@ p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
 table.list td { overflow-wrap: anywhere; }
-code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+code, .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+td.path .path { font-size: 1em; }
 .fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
 code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
@@ -222,14 +223,23 @@ func writeHTMLPage(w io.Writer, text *document) error {
 // htmlText makes a value from the scan safe to put in the page: control
 // characters and line breaks become spaces, and < > & and quotes are
 // escaped. A verdict (verdict.go) is coloured.
-func htmlText(value string) string {
+func htmlText(value string) string { return htmlTextIn(value, false) }
+
+// htmlTextIn is htmlText; monospace says that the whole value is drawn so already, and that the
+// paths in it need no mark.
+func htmlTextIn(value string, monospace bool) string {
 	// oneLine is applied to the pieces, not the whole value, as it would
 	// remove the marks.
 	return drawPopups(addHelp(value), func(value string) string {
 		return drawHelp(value, func(value string) string {
 			return drawVerdicts(value,
 				func(text string, _ bool) string {
-					return codeSpans(text, func(piece string) string { return html.EscapeString(oneLine(piece)) })
+					return codeSpans(text, func(piece string) string {
+						if monospace {
+							return html.EscapeString(oneLine(piece))
+						}
+						return markPaths(oneLine(piece), html.EscapeString)
+					})
 				},
 				func(level, word string) string {
 					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
@@ -255,7 +265,12 @@ func htmlCellIn(value string, prose bool) string {
 		return drawHelpIn(value, func(value string) string {
 			return drawVerdicts(value,
 				func(text string, _ bool) string {
-					return codeSpans(text, func(piece string) string { return breakable(oneLine(piece)) })
+					return codeSpans(text, func(piece string) string {
+						if prose { // the whole column is in monospace already
+							return breakable(oneLine(piece))
+						}
+						return markPaths(oneLine(piece), breakable)
+					})
 				},
 				func(level, word string) string {
 					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
@@ -370,7 +385,7 @@ func htmlHeading(text *document, level int, title string) {
 		openSection(text, html.EscapeString(numbered), text.sectionIDs)
 		return
 	}
-	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(numbered), level)
+	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, markPaths(numbered, html.EscapeString), level)
 }
 
 // The parts of a web report. The sections of a report are of two kinds: some
@@ -478,7 +493,7 @@ func htmlParagraph(text *document, class, words string) {
 	closeList(text)
 	switch class {
 	case "label":
-		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", html.EscapeString(oneLine(words)))
+		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", markPaths(oneLine(words), html.EscapeString))
 	case "note":
 		inline, popups := hoistPopups(htmlText(words))
 		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n%s", inline, popups)
@@ -553,7 +568,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 			if codeLabels[row[0]] {
 				start = `<td class="path">`
 			}
-			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th>%s%s</td></tr>\n", html.EscapeString(oneLine(row[0])), start, htmlText(row[1]))
+			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th>%s%s</td></tr>\n", markPaths(oneLine(row[0]), html.EscapeString), start, htmlTextIn(row[1], codeLabels[row[0]]))
 		}
 		fmt.Fprintln(text, "</table>")
 		return
