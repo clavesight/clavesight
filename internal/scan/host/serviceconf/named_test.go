@@ -53,9 +53,9 @@ func TestNamedOnCommandLine(t *testing.T) {
 		{"caddy run --config", "/srv/Caddyfile"},
 		{"caddy run", "/srv/Caddyfile"},
 		{"caddy run --config= --watch", "/srv/Caddyfile"},
-		{"caddy run --pingback 127.0.0.1:1", "/srv/Caddyfile"}, // what "caddy start" runs
-		{"caddy run --resume", ""},                             // what it saved
-		{"caddy run --resume --config /a/site", "/a/site"},
+		{"caddy run --pingback 127.0.0.1:1", "/srv/Caddyfile"},            // what "caddy start" runs
+		{"caddy run --resume", "/srv/caddy/autosave.json /srv/Caddyfile"}, // what it saved
+		{"caddy run -r --config /a/site", "/srv/caddy/autosave.json /a/site"},
 		{"caddy file-server --listen :80", ""},
 		{"caddy", ""},
 		{"redis-server /a/r.conf --requirepass secret", "/a/r.conf"},
@@ -212,11 +212,11 @@ func TestNamedWebHosts(t *testing.T) {
 	write(t, root, "/etc/nginx/nginx.conf", "http { server { listen 443 ssl; server_name usual.example; } }")
 	write(t, root, "/s/n.conf", "http { server { listen 443 ssl; server_name named.example; } }")
 	write(t, root, "/s/caddy", "https://caddy.example:444 {\n}\n")
-	write(t, root, "/s/caddy.json", `{"apps": {"http": {"servers": {"a": {"listen": [":449"]}}}}}`)
+	write(t, root, "/s/caddy.json", `{"apps": {"http": {"servers": {"a": {"listen": [":449"], "routes": [{"match": [{"host": ["json.example"]}]}]}}}}}`)
 	write(t, root, "/s/e.yaml", "static_resources:\n  listeners:\n  - address: { socket_address: { address: 0.0.0.0, port_value: 445 } }\n    filter_chains:\n    - filter_chain_match: { server_names: [\"envoy.example\"] }\n")
 	start := func(file string) []NamedStart { return []NamedStart{{Program: "/p", Files: []string{file}}} }
 	got := describe(WebHosts(root, Named{Nginx.Name: start("/s/n.conf"), Envoy.Name: start("/s/e.yaml"), Caddy.Name: append(start("/s/caddy"), start("/s/caddy.json")...)}))
-	want := []string{"443: usual.example named.example", "444: caddy.example", "445: envoy.example"}
+	want := []string{"443: usual.example named.example", "444: caddy.example", "445: envoy.example", "449: json.example"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

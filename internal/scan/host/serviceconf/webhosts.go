@@ -83,7 +83,13 @@ func WebHosts(root string, named Named) []WebPort {
 			}
 		}
 	}
-	for _, sites := range [][]site{traefikSites(root, named), sitesOfEnvoy, chatSites(root)} {
+	sitesOfCaddy := []site{}
+	for _, layout := range named.Layouts(root, Caddy) {
+		if file := layout.caddyJSON(root); file != nil {
+			sitesOfCaddy = append(sitesOfCaddy, file.sites()...)
+		}
+	}
+	for _, sites := range [][]site{sitesOfCaddy, traefikSites(root, named), sitesOfEnvoy, chatSites(root)} {
 		for _, site := range sites {
 			for _, port := range site.ports {
 				entry := found[port]

@@ -18,7 +18,7 @@ package serviceconf
 // name, or 443 (or the global option https_port).
 //
 // Not read: a Caddyfile of one site written without its braces, a whole site
-// on one line, and JSON configuration.
+// on one line. Settings kept as JSON are in caddyjson.go.
 
 import (
 	"net"

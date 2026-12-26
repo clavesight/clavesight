@@ -102,8 +102,8 @@ finds:
   `--providers.file.directory` and `--providers.file.filename` or their variables,
   say where its TLS options are. The names of settings files are read from the command
   lines of nginx, HAProxy, Envoy, Caddy, Redis and Valkey; in a container, such a file
-  takes the place of the usual one. Redis and Valkey write over their command line, so
-  theirs comes from the systemd unit, or the container's runtime record. All of these are read in running
+  takes the place of the usual one. Caddy's `--resume` uses its saved JSON. Redis and Valkey write over their command line, so
+  theirs comes from the systemd unit or container. All are read in
   containers too, where a file's name, and any link it leads to, is the container's;
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit

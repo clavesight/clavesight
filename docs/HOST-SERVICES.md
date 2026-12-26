@@ -212,7 +212,7 @@ as root, Clavesight also reads them for the services that run in containers.
 | Squid | `options`, `tls-dh`, `tls-min-version` and `cipher` on `https_port` lines, and on `http_port` lines with `ssl-bump` |
 | Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
 | coturn | `ec-curve-name`, `cipher-list` |
-| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile. For the servers behind it, `tls_curves` |
+| Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile. For the servers behind it, `tls_curves`. The same in a running Caddy's JSON |
 | Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML. For the servers behind it, the same in `serversTransports` |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners and clusters; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
@@ -232,14 +232,15 @@ fix. One that leaves nothing classical, even in TLS 1.2,
 says "PQ only", and the rest "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there.
 
-**Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older library,
-some servers then do not start. Removing the line, where offered, is safer. Caddy, Traefik and Envoy do not
+**Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older one,
+some do not start. Removing the line, where offered, is safer. Caddy, Traefik and Envoy do not
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
 **A service can be told where its settings are when it starts.** Clavesight follows
-this for nginx, Apache, HAProxy, Caddy, Envoy, Redis, Valkey, Mosquitto, stunnel and Traefik, by
-[these options](HOST.md#settings-given-to-running-programs), while it runs. Seeing
-another user's needs root. Caddy and Traefik also read a file in the folder they start in. Redis and Valkey hide the name, but their systemd
+this for running copies of the services with
+[these options](HOST.md#settings-given-to-running-programs). Seeing
+another user's needs root. Caddy and Traefik also read a file in the folder they start in, and
+Caddy's `--resume` what it last saved. Redis and Valkey hide the name, but their systemd
 unit or container gives it.
 
 ### Exceptions to know
@@ -324,8 +325,8 @@ FIPS mode. Versions and cipher suites are judged by your
   Docker's official images. Others are missed, unless found as above.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
-  Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
-  settings, and some one-line or brace-less Caddyfiles.
+  Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), and
+  some one-line or brace-less Caddyfiles.
 - **A port open only inside a container** is not checked.
 
 To check from another machine, scan it over the network, giving the

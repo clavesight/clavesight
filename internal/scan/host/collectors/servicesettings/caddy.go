@@ -21,7 +21,7 @@ package servicesettings
 //
 // The connections to the servers behind Caddy are in caddyservers.go.
 //
-// Not read: settings kept as JSON.
+// Settings kept as JSON have the same meaning and other names (serviceconf/caddyjson.go).
 
 import (
 	"slices"
@@ -62,7 +62,39 @@ func readCaddy(root string, layout serviceconf.Layout) []servicereport.Setting {
 		}
 		found = append(found, caddyServers(file.Lines, inside, sites)...)
 	}
-	return joinCopies(found)
+	return append(joinCopies(found), caddyJSON(root, layout)...)
+}
+
+// caddyJSON gives the settings of a Caddy that has them as JSON.
+func caddyJSON(root string, layout serviceconf.Layout) []servicereport.Setting {
+	found := []servicereport.Setting{}
+	for _, option := range serviceconf.CaddyJSONOptions(root, layout) {
+		s := placedSetting{Setting: servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: option.Path, Line: option.Line,
+			Name: option.Name, Value: strings.Join(option.Values, " ")}}
+		if option.Onward {
+			s.LocalOnly = len(option.Servers) > 0 && !slices.ContainsFunc(option.Servers, func(server string) bool { return !caddyLocalServer(server) })
+		} else {
+			at := listening{local: len(option.Listen) > 0}
+			for _, address := range option.Listen {
+				port, plain := serviceconf.CaddyListen(address)
+				switch {
+				case strings.HasPrefix(plain, "unix"): // no port, and only for this machine
+					continue
+				case port == 0:
+					at.unsure = true
+				default:
+					at.ports = append(at.ports, port)
+				}
+				at.local = at.local && !strings.HasPrefix(plain, ":") && localServer(plain)
+			}
+			if !option.Plain {
+				s.usedAt = []listening{at}
+			}
+			s.place(servicereport.UnusedNoTLS)
+		}
+		found = append(found, s.Setting)
+	}
+	return found
 }
 
 // caddyLines are the lines directly inside each block of a Caddyfile.

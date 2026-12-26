@@ -68,6 +68,10 @@ type namedOption struct {
 	setting  string // what the names are kept under in Process.Settings
 	// files takes the names from the arguments, as written.
 	files func(arguments []string) []string
+	// start is used in place of files where the names depend on more than the arguments: on
+	// these variables, or the folder.
+	start     func(start processreport.Start) []string
+	variables []string
 	// fullOnly says that a name that is not full does not start from the folder the
 	// program was started in.
 	fullOnly bool
@@ -77,7 +81,7 @@ var namedOptions = []namedOption{
 	{service: Nginx.Name, programs: []string{"nginx"}, setting: "nginx -c", files: nginxNamed, fullOnly: true},
 	{service: HAProxy.Name, programs: []string{"haproxy"}, setting: "haproxy -f", files: haproxyNamed},
 	{service: Envoy.Name, programs: []string{"envoy"}, setting: "envoy -c", files: envoyNamed},
-	{service: Caddy.Name, programs: []string{"caddy"}, setting: "caddy --config", files: caddyNamed},
+	{service: Caddy.Name, programs: []string{"caddy"}, setting: "caddy --config", start: caddyNamed, variables: []string{"XDG_CONFIG_HOME", "HOME"}},
 	{service: Redis.Name, programs: Redis.Programs, setting: "redis-server FILE", files: redisNamed},
 	{service: Valkey.Name, programs: Valkey.Programs, setting: "valkey-server FILE", files: redisNamed},
 	{service: Apache.Name, programs: Apache.Programs, setting: "httpd -f", files: apacheNamed, fullOnly: true},
@@ -93,7 +97,7 @@ var namedOptions = []namedOption{
 func NamedSettings() []processreport.StartSetting {
 	settings := traefikStartSettings()
 	for _, option := range namedOptions {
-		settings = append(settings, processreport.StartSetting{Name: option.setting, Arguments: true, InContainers: true,
+		settings = append(settings, processreport.StartSetting{Name: option.setting, Variables: option.variables, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return slices.Contains(option.programs, program.Name) },
 			Value:  option.value})
 	}
@@ -102,8 +106,13 @@ func NamedSettings() []processreport.StartSetting {
 
 // value gives the names in full, as a JSON list, "" for none.
 func (o namedOption) value(start processreport.Start) string {
-	full := []string{}
-	for _, name := range o.files(start.Arguments) {
+	full, names := []string{}, []string{}
+	if o.start != nil {
+		names = o.start(start)
+	} else {
+		names = o.files(start.Arguments)
+	}
+	for _, name := range names {
 		if name == "" || name == "-" { // "-" is what is typed in
 			continue
 		}
@@ -229,8 +238,10 @@ func haproxyNamed(arguments []string) []string {
 	return files
 }
 
-func caddyNamed(arguments []string) []string {
-	file, runs, resumes := "", false, false
+// caddyNamed gives the files that Caddy uses the first of that is there. With --resume that is
+// what it saved when it last ran, whatever --config says.
+func caddyNamed(start processreport.Start) []string {
+	arguments, file, runs, resumes := start.Arguments, "", false, false
 	for i := 1; i < len(arguments); i++ {
 		argument := arguments[i]
 		switch {
@@ -249,10 +260,18 @@ func caddyNamed(arguments []string) []string {
 			file = strings.TrimPrefix(strings.TrimPrefix(argument, "-c"), "=")
 		}
 	}
-	// With --resume it takes what it saved when it last ran, which is there after the first
-	// time. "caddy start" goes on as "caddy run".
-	if file == "" && runs && !resumes {
+	if !runs { // "caddy start" goes on as "caddy run"
+		return []string{file}
+	}
+	if file == "" {
 		file = "Caddyfile"
+	}
+	if resumes {
+		folder := start.Variables["XDG_CONFIG_HOME"]
+		if home := start.Variables["HOME"]; folder == "" && home != "" {
+			folder = home + "/.config"
+		}
+		return []string{path.Join(folder, "caddy/autosave.json"), file}
 	}
 	return []string{file}
 }
@@ -348,6 +367,9 @@ func (n Named) Layouts(root string, layout Layout) []Layout {
 		named.Program, named.given, named.defined, named.envoy = start.Program, start.Given, start.Defined, start.envoy
 		switch {
 		case len(files) > 0:
+			if layout.Name == Caddy.Name {
+				files = files[:1]
+			}
 			named.named, named.Files = files, nil
 			if layout.Name == Apache.Name {
 				named.namedBase = layout.apacheBase(root, files[0])
@@ -389,13 +411,6 @@ func (l Layout) namedFiles(root, name string) []string {
 		}
 	}
 	return files
-}
-
-// notCaddyfile says whether a file is Caddy's settings as JSON, which are not read. Only the
-// start of a Caddyfile can look the same.
-func notCaddyfile(root, file string) bool {
-	data, err := rootfs.ReadFile(root, file, maxFile)
-	return err == nil && json.Valid(data)
 }
 
 // serverRoot is Apache's line for the folder that the names in its files start from.
