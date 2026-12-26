@@ -53,6 +53,9 @@ func TestFind(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "etc/ld.so.conf.d/vendor.conf"), []byte("# vendor\n/opt/vendor/lib\n"), 0o644)
 	fakeLibrary(t, filepath.Join(root, "opt/vendor/lib/libcrypto.so.1.0.0"), "OpenSSL 1.0.2u  20 Dec 2019")
 
+	// openSUSE's copy for newer processors is the system's too.
+	fakeLibrary(t, filepath.Join(lib, "glibc-hwcaps/x86-64-v3/libcrypto.so.3.5.9"), `OpenSSL 3.5.9 29 Sep 2026 OPENSSLDIR: "/etc/pki/tls"`)
+
 	found, problems := Find(root)
 	if len(problems) > 0 {
 		t.Errorf("problems: %v", problems)
@@ -65,6 +68,7 @@ func TestFind(t *testing.T) {
 		"GnuTLS 3.8.10 /usr/lib64/libgnutls.so.30.40.4",
 		"Nettle  /usr/lib64/libnettle.so.8.10",
 		"OpenSSL 1.0.2u /opt/vendor/lib/libcrypto.so.1.0.0",
+		"OpenSSL 3.5.9 /usr/lib64/glibc-hwcaps/x86-64-v3/libcrypto.so.3.5.9",
 		"OpenSSL 3.5.9 /usr/lib64/libcrypto.so.3.5.9",
 		"OpenSSL FIPS provider 3.0.7 /usr/lib64/ossl-modules/fips.so",
 		"OpenSSL legacy provider  /usr/lib64/ossl-modules/legacy.so",
@@ -83,7 +87,7 @@ func TestFind(t *testing.T) {
 
 	for _, f := range found {
 		switch {
-		case f.Name == "OpenSSL" && f.Version == "3.5.9":
+		case f.Name == "OpenSSL" && f.Version == "3.5.9" && !strings.Contains(f.Path, "hwcaps"):
 			if f.OpenSSLDir != "/etc/pki/tls" || f.ModulesDir != "/usr/lib64/ossl-modules" ||
 				len(f.LookedFor) != 0 {
 				t.Errorf("OpenSSL 3.5.9: %+v", f)

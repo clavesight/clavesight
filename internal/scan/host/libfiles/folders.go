@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
@@ -20,6 +21,12 @@ var defaultFolders = []string{
 // multiarchFolders are Debian and Ubuntu's per-processor folders, such as
 // /usr/lib/x86_64-linux-gnu.
 var multiarchFolders = []string{"/lib/*-linux-gnu*", "/usr/lib/*-linux-gnu*"}
+
+// tunedFolders are the folders inside a library folder with copies built for newer processors
+// ("glibc-hwcaps/x86-64-v3"). The loader takes a library from there first if the processor can
+// run it, so on openSUSE Leap 16 it is this OpenSSL that every program uses. They come last in
+// the list, as the copy that any processor can run is the one a program is said to need.
+const tunedFolders = "glibc-hwcaps/*"
 
 // Folders lists the folders the system's program loader takes libraries
 // from, under root ("/" for this machine): the defaults, plus everything
@@ -41,6 +48,12 @@ func Folders(root string) []string {
 		}
 	}
 	candidates = append(candidates, readLdSoConf(root, "/etc/ld.so.conf", 0)...)
+	for _, folder := range slices.Clone(candidates) {
+		matches, _ := filepath.Glob(filepath.Join(root, folder, tunedFolders))
+		for _, match := range matches {
+			candidates = append(candidates, strings.TrimPrefix(match, filepath.Clean(root)))
+		}
+	}
 
 	folders := []string{}
 	seen := map[string]bool{}

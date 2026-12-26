@@ -144,11 +144,11 @@ notes any folder you named that does not exist. If you give both options,
 These are left out without being asked:
 
 - **Caches**, such as `.cache` folders, Go's module cache and temporary
-  folders. They are copies, not installed software.
+  folders.
 - **Folders that are not on a local disk**, such as `/proc`, network shares,
   folders shared into a virtual machine, and removable drives.
-- **`C:\Windows.old`**, the previous Windows after an upgrade. Name it with
-  `--search-path C:\Windows.old` to search it.
+- **Older copies of the system**: snapshots (`.snapshots`, `.zfs`, Timeshift's)
+  and `C:\Windows.old`. Name one with `--search-path` to search it.
 - **Symbolic links**, which are not followed.
 
 ## Containers

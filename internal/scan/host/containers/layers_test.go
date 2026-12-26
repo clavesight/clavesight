@@ -183,7 +183,7 @@ func TestDockerNames(t *testing.T) {
 func TestFindRunning(t *testing.T) {
 	own, proc := t.TempDir(), t.TempDir()
 	process := func(pid, namespace, root, group string) {
-		tree(t, proc, map[string]string{pid + "/ns/mnt": "->mnt:[" + namespace + "]", pid + "/root": "->" + root, pid + "/cgroup": "0::" + group + "\n"})
+		tree(t, proc, map[string]string{pid + "/ns/mnt": "->mnt:[" + namespace + "]", pid + "/root": "->" + root, pid + "/exe": "->/bin/program", pid + "/cgroup": "0::" + group + "\n"})
 	}
 	box := func() string { return t.TempDir() }
 	tree(t, own, map[string]string{
@@ -201,6 +201,8 @@ func TestFindRunning(t *testing.T) {
 	process("130", "6", box(), "/default/nerdctl-"+webID+".scope")
 	process("140", "7", filepath.Join(own, "gone"), "/x")
 	process("150", "8", box(), "/system.slice/sandboxed.service")
+	// "kdevtmpfs", a part of the kernel on every Linux machine: a root of its own, and no program.
+	tree(t, proc, map[string]string{"15/ns/mnt": "->mnt:[10]", "15/root": "->" + box(), "15/cgroup": "0::/\n"})
 	process("999", "9", box(), "/")                                      // ourselves
 	tree(t, proc, map[string]string{"160/cgroup": "", "sys/kernel": ""}) // one we may not look at
 	got := []string{}
