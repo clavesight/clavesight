@@ -58,6 +58,12 @@ PLATFORMS
     section lists each installation's post-quantum answer as well.
     (none found)
 
+OTHER NON-COMPLIANT FINDINGS
+----------------------------
+  Non-compliant items not shown in the sections above.
+  * OpenSSH server in Docker image base:1: allows cipher aes128-cbc (CBC: a weak MAC can be chosen with
+    it); MAC hmac-sha1 (HMAC-SHA-1: deprecated)
+
 PROBLEMS
 --------
   This section lists what the scan could not do. The report may be incomplete there.
@@ -101,6 +107,7 @@ PROBLEMS
   ],
   "compliant": null,
   "non_compliant": [
+    "OpenSSH server in Docker image base:1: allows cipher aes128-cbc (CBC: a weak MAC can be chosen with it); MAC hmac-sha1 (HMAC-SHA-1: deprecated)",
     "OpenSSH server 9.9 (/var/lib/docker/overlay2/base/diff/usr/sbin/sshd) (SSH-server-no-post-quantum: no post-quantum key exchange)",
     "OpenSSH server 9.9 (/usr/sbin/sshd in Docker container web) (SSH-server-no-post-quantum: no post-quantum key exchange)"
   ],
@@ -169,6 +176,14 @@ PROBLEMS
         {
           "name": "clavesight:ssh-kex-algorithms",
           "value": "curve25519-sha256 (set in /etc/crypto-policies/back-ends/opensshserver.config)"
+        },
+        {
+          "name": "clavesight:ssh-ciphers",
+          "value": "aes256-gcm@openssh.com,aes128-cbc (set in /etc/crypto-policies/back-ends/opensshserver.config)"
+        },
+        {
+          "name": "clavesight:ssh-macs",
+          "value": "hmac-sha2-256-etm@openssh.com,hmac-sha1 (set in /etc/crypto-policies/back-ends/opensshserver.config)"
         },
         {
           "name": "clavesight:ssh-kex-algorithms",

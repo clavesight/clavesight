@@ -113,7 +113,7 @@ var (
 // collectorsOffer is what the collectors offer of those, by the name of their subject
 // or finder. For a host subject, one that offers nothing more is not listed.
 var collectorsOffer = map[string][]string{
-	"trust-stores":         {"Searcher"},
+	"trust-stores":         {"Searcher", "Started"},
 	"machine-certificates": {"AfterRunning"},
 	"certificate-files":    {"Searcher"},
 	"crypto-policy":        {"Started"},
@@ -154,7 +154,7 @@ var offered = map[string]map[string][]string{
 	"hosts": {
 		"packages":             {"Sectioned", "Referring"},
 		"signing-keys":         {"Split", "Placed", "Showing", "Referring"},
-		"trust-stores":         {"Sectioned", "Placed", "Showing", "Rooting"},
+		"trust-stores":         {"Sectioned", "Placed", "Pathed", "Showing", "Rooting"},
 		"disk":                 {"Sectioned", "Placed", "Pathed", "Showing"},
 		"crypto-policy":        {"Split", "Described", "Pathed", "Unused", "Showing"},
 		"openssh-server":       {"Sectioned", "Described", "Pathed", "Showing", "Concluding", "Stacked", "Tabled"},

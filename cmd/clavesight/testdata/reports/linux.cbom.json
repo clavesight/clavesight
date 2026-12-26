@@ -1312,6 +1312,82 @@
     },
     {
       "type": "cryptographic-asset",
+      "bom-ref": "algorithm:aes256-cts-hmac-sha384-192",
+      "name": "aes256-cts-hmac-sha384-192",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, HMAC-SHA-384"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:aes128-cts-hmac-sha1-96",
+      "name": "aes128-cts-hmac-sha1-96",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "128",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-128, HMAC-SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:crypto-policy:Kerberos",
+      "name": "Kerberos (allowed by crypto policy DEFAULT)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "version": "5",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:aes256-cts-hmac-sha384-192"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:aes128-cts-hmac-sha1-96"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "crypto policy DEFAULT: /etc/crypto-policies/state/current"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
       "bom-ref": "algorithm:ssh-rsa",
       "name": "ssh-rsa",
       "cryptoProperties": {

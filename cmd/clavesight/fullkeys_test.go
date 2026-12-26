@@ -41,6 +41,9 @@ var (
 // fingerprint is a made-up SHA-256 fingerprint starting with the digits given.
 func fingerprint(start string) string { return start + strings.Repeat("0", 64-len(start)) }
 
+// imageLayer is where an image has its files.
+const imageLayer = "/var/lib/docker/overlay2/base/diff"
+
 // trustedRoot is a root CA certificate of a trust store.
 func trustedRoot(name, id string, key certinfo.PublicKeyReport, source string) trustreport.Root {
 	return trustreport.Root{Subject: name, SHA256Fingerprint: fingerprint(id), NotBefore: keysFrom, NotAfter: keysUntil, SignatureAlgorithm: "SHA256-RSA", PublicKey: key, Source: source}
@@ -83,6 +86,17 @@ func linuxKeys() *hostreport.Report {
 		{Kind: "system", Path: "/etc/ssl/ca.pem", Note: "read in full", AddedLocally: 1, Roots: []trustreport.Root{shared, trustedRoot("CN=Root Two", "a2", keyP256, trustreport.SourceDistribution), both,
 			trustedRoot("CN=Weak Root", "a4", keyRSA1024, trustreport.SourceDistribution), trustedRoot("CN=New Root", "a5", keyMLDSA, trustreport.SourceDistribution), unnamed}},
 		{Kind: "java", Path: "/opt/jdk/cacerts", Note: "read in full", Roots: []trustreport.Root{shared, added}}}
+
+	// An image with one root that the machine has and one more, and a container with a root
+	// that was added there.
+	private := trustedRoot("CN=Private Root", "a8", keyRSA4096, trustreport.SourceAddedLocally)
+	private.AddedFrom = "/anchors/private.crt"
+	r.ContainerRoots = []trustreport.Root{trustedRoot("CN=Root Three", "a7", keyP256, trustreport.SourceDistribution), private}
+	r.ContainerTrustStores = []trustreport.InContainers{
+		{Path: imageLayer + "/etc/ssl/certs/ca-certificates.crt", Roots: []string{fingerprint("a1"), fingerprint("a7")}, AddedLocally: []trustreport.AddedRoot{}, ExpiredLeftOut: 1},
+		{Path: "/etc/ssl/certs/ca-certificates.crt", Container: "Docker container web", Roots: []string{fingerprint("a1"), fingerprint("a8")},
+			AddedLocally: []trustreport.AddedRoot{{SHA256Fingerprint: fingerprint("a8"), AddedFrom: private.AddedFrom}}}}
+	r.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}, Images: []hostreport.ContainerImage{{Name: "Docker image base:1", Layers: []string{imageLayer}}}}
 
 	// A certificate with every kind of issuer; one that expired, though its
 	// issuer is the same; one with no name; a self-signed one.

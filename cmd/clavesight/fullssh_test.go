@@ -109,7 +109,8 @@ func containerSSHMachine() *hostreport.Report {
 	r := emptyHost()
 	const base, top, other = "/var/lib/docker/overlay2/base/diff", "/var/lib/docker/overlay2/top/diff", "/var/lib/docker/overlay2/other/diff"
 	const policyFile = "/etc/crypto-policies/back-ends/opensshserver.config"
-	classical := opensshreport.ContainerSetting{Layers: []string{base}, KexSetting: "curve25519-sha256", KexSetIn: policyFile}
+	classical := opensshreport.ContainerSetting{Layers: []string{base}, KexSetting: "curve25519-sha256", KexSetIn: policyFile,
+		CiphersSetting: "aes256-gcm@openssh.com,aes128-cbc", CiphersSetIn: policyFile, MACsSetting: "hmac-sha2-256-etm@openssh.com,hmac-sha1", MACsSetIn: policyFile}
 	hybrid := opensshreport.ContainerSetting{Layers: []string{base, top}, KexSetting: "mlkem768x25519-sha256,curve25519-sha256", KexSetIn: policyFile}
 	r.ContainerSSH = []opensshreport.InContainers{
 		{Path: base + "/usr/sbin/sshd", Server: true, Version: "9.9", Settings: []opensshreport.ContainerSetting{classical, hybrid}},

@@ -117,6 +117,7 @@ func unitText(root, name string) (string, error) {
 		names = append(names, before+"@"+path.Ext(name)) // "ssh@a.service" is made from "ssh@.service"
 	}
 	text := ""
+	additions := []string{}
 	for _, name := range names {
 		found := false
 		for _, folder := range unitFolders {
@@ -133,14 +134,19 @@ func unitText(root, name string) (string, error) {
 			} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return "", err
 			}
-			for _, addition := range rootfs.Glob(root, file+".d/*.conf") {
-				data, err := rootfs.ReadFile(root, addition, maxStartFile)
-				if err != nil {
-					return "", err
-				}
-				text += string(data) + "\n"
-			}
+			additions = append(additions, rootfs.Glob(root, file+".d/*.conf")...)
 		}
+	}
+	// They count after the file itself, wherever they are, in the order of their names.
+	slices.SortStableFunc(additions, func(a, b string) int {
+		return strings.Compare(path.Base(filepath.ToSlash(a)), path.Base(filepath.ToSlash(b)))
+	})
+	for _, addition := range additions {
+		data, err := rootfs.ReadFile(root, addition, maxStartFile)
+		if err != nil {
+			return "", err
+		}
+		text += string(data) + "\n"
 	}
 	return text, nil
 }

@@ -102,7 +102,8 @@ finds:
   `--providers.file.directory` and `--providers.file.filename` or their variables,
   say where its TLS options are. The names of settings files are read from the command
   lines of nginx, HAProxy, Envoy, Caddy, Redis and Valkey; in a container, such a file
-  takes the place of the usual one. All of these are read in running
+  takes the place of the usual one. Redis and Valkey write over their command line, so
+  theirs comes from the systemd unit, or the container's runtime record. All of these are read in running
   containers too, where a file's name, and any link it leads to, is the container's;
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit
@@ -154,7 +155,8 @@ is run by its one fixed path. None is run on macOS.
 Settings often say more than versions do.
 
 - **FIPS mode**, and **Red Hat's crypto policy**: its name, and the groups,
-  signature schemes and SSH algorithms it gives each library.
+  signature schemes and SSH algorithms it gives each library. Kerberos's encryption types
+  are read where its `krb5.conf` brings the policy in.
 - **`openssl.cnf`**: which providers are switched on, whether the crypto
   policy is brought in, and any TLS settings for every connection. The files and
   folders it includes are read the way OpenSSL reads them, as though their text
@@ -267,20 +269,24 @@ taken from the file that says which policy was asked for.
 that changed it or has another mounted over it. GnuTLS offers ML-KEM only when asked, so an
 image without the file is not ready. Where images that share a copy differ, the copy counts as
 not ready for the machine, and each image has its own answer. A container whose file takes away
-what its image's asks for counts by itself. A container that deleted its image's file is not
+what its image's asks for counts by itself. One that deleted its image's file is not
 noticed.
 
+**Trust stores** are the system's list in each image, and in each container that changed it
+or has another mounted over it. In a container, a root that neither an image nor the
+machine has from its distribution was added there. In an image it may be a later
+version's, so only the folder for added roots counts.
+
 **OpenSSH** in an image is found by the disk search, as the programs `sshd` and `ssh`.
-Its `KexAlgorithms` is read from the files that a container made from the image would
+Its key exchange, ciphers and MACs are read from the files that a container made from the image would
 see, the crypto policy's among them. Where images share the program and set it up
 differently, the program has the worst of their answers. A running `sshd` is listed by
 itself if the file that sets its key exchange is not an image's.
 
 A program running in a container has another path there from the one it was found
 at. Clavesight takes the two for one file if the name inside the container, the
-inode number, the size and the time of the last change are all the same: the layers
-of an image are stacked (overlayfs), which changes the device number and nothing
-else. A container's program of the same name that does not match leaves a note that
+inode number, the size and the time of the last change are all the same: overlayfs, which
+stacks the layers, changes only the device number. A container's program of the same name that does not match leaves a note that
 its settings were not checked.
 
 ---

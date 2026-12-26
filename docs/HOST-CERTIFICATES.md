@@ -112,8 +112,8 @@ problem.
 As root on Linux, a whole-machine scan also reads the certificates of services
 in **running** containers, as each container sees its own files.
 
-Stopped containers and images are not read this way, and a container's own
-trust store is not read: the chain is followed through the machine's.
+Stopped containers and images are not read this way. The chain is followed through
+the machine's trust store, not the container's.
 
 On a Kubernetes node, the cluster's own certificates are read too. Those
 written inside kubeconfig files are not.
@@ -182,6 +182,24 @@ attention:
 | locally added roots | your own authorities, and which stores have them |
 
 The JSON report lists every root.
+
+### Authorities that containers trust
+
+A program in a container trusts the container's own list, whatever the machine's is. An
+authority that you removed from the machine can still be trusted in an old image.
+
+The table "In images and containers" shows how many roots each image and container trusts.
+Those with the same list share a row. Expired roots are only counted. Authorities that somebody
+added are listed with your machine's own:
+
+| Added how | Where it is noticed |
+| --- | --- |
+| in the folder meant for it, such as `/usr/local/share/ca-certificates` | images and containers |
+| written straight into the list | containers only |
+| in a list mounted over the container's own | containers only |
+
+On Linux, as root, Clavesight reads a running container's list as the container sees it. Lists
+that programs carry inside a container, such as `certifi` and a Java's `cacerts`, are not read.
 
 ### What to look for
 

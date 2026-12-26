@@ -454,7 +454,7 @@ func ContainersItem(p InContainers) string {
 func AuthorityItem(file, key string) string { return file + ": " + key }
 
 // InContainers is an OpenSSH program in images or a container, and what is set there
-// for its key exchange. Unlike the machine's own, only that is read.
+// for its key exchange, ciphers and MACs. Unlike the machine's own, only that is read.
 type InContainers struct {
 	// Path is the program: its place on the machine for one in images, and in the
 	// container for one that Container names.
@@ -473,7 +473,7 @@ type InContainers struct {
 	Settings []ContainerSetting `json:"settings"`
 }
 
-// ContainerSetting is the key exchange setting of OpenSSH in one image or container.
+// ContainerSetting is what OpenSSH is set to use in one image or container.
 type ContainerSetting struct {
 	// Layers are the image's folders, the bottom one first; none for a container.
 	Layers []string `json:"layers"`
@@ -483,6 +483,31 @@ type ContainerSetting struct {
 	KexSetting string `json:"kex_algorithms_setting,omitempty"`
 	KexSetIn   string `json:"set_in,omitempty"`
 
-	// NotRead says why the setting is not known.
+	// CiphersSetting and MACsSetting are Ciphers and MACs in the same way. A report
+	// saved by an earlier version has neither, and nothing is said of them then.
+	CiphersSetting string `json:"ciphers_setting,omitempty"`
+	CiphersSetIn   string `json:"ciphers_set_in,omitempty"`
+	MACsSetting    string `json:"macs_setting,omitempty"`
+	MACsSetIn      string `json:"macs_set_in,omitempty"`
+
+	// NotRead says why the settings are not known.
 	NotRead string `json:"not_read,omitempty"`
+}
+
+// ListedNames lists the names in a setting such as Ciphers, leaving out a leading "+" or
+// "^" (names added to the default, or put first). A "-" setting removes names from the
+// default, so it lists none. primitives gives what an algorithm is made of. Unlike the
+// key exchange names, those from the crypto policy are listed here too, as the crypto
+// policy section does not show such settings.
+func ListedNames(setting string, primitives func(string) []string) []settingreport.Algorithm {
+	names := []settingreport.Algorithm{}
+	if strings.HasPrefix(setting, "-") {
+		return names
+	}
+	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, settingreport.Algorithm{Name: name, Primitives: append([]string{}, primitives(name)...)})
+		}
+	}
+	return names
 }

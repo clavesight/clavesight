@@ -56,6 +56,7 @@ func describe(policy *policyfiles.Policy) *cryptopolicyreport.Policy {
 		SSHServerKeyExchange: []settingreport.Algorithm{}, SSHServerHostKeys: []settingreport.Algorithm{}, Files: []string{},
 		GnuTLSGroups: []settingreport.Algorithm{}, NSSGroups: []settingreport.Algorithm{}, LibsshKeyExchange: []settingreport.Algorithm{}, SSHClientKeyExchange: []settingreport.Algorithm{},
 		GnuTLSSet: policy.GnuTLSGroupsSet, NSSSet: policy.NSSAllowedSet,
+		KerberosTypes: []settingreport.Algorithm{}, KerberosSet: policy.KerberosSet,
 		LibsshSet: policy.LibsshKeyExchangeSet, SSHClientSet: policy.SSHClientKexSet,
 	}
 	if described.SubPolicies == nil {
@@ -135,6 +136,13 @@ func describe(policy *policyfiles.Policy) *cryptopolicyreport.Policy {
 		for _, name := range policy.SSHClientKeyExchange {
 			described.SSHClientKeyExchange = append(described.SSHClientKeyExchange,
 				settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+		}
+	}
+	if policy.KerberosSettingsFile != "" {
+		described.Files = append(described.Files, policy.KerberosSettingsFile)
+		for _, name := range policy.KerberosTypes {
+			usual, primitives := cryptopolicyreport.KerberosType(name)
+			described.KerberosTypes = append(described.KerberosTypes, settingreport.Algorithm{Name: usual, Primitives: primitives})
 		}
 	}
 	return described

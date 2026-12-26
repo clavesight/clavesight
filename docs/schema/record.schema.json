@@ -961,6 +961,17 @@
           "description": "Whether the policy sets gnutls_groups.",
           "type": "boolean"
         },
+        "kerberos_encryption_types": {
+          "description": "The encryption types Kerberos may use, where it follows the policy.",
+          "items": {
+            "$ref": "#/$defs/settingreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "kerberos_set": {
+          "description": "Whether the policy sets kerberos_encryption_types, and Kerberos follows it.",
+          "type": "boolean"
+        },
         "libssh_key_exchange": {
           "description": "The key exchanges libssh may use.",
           "items": {
@@ -1050,6 +1061,8 @@
         "files",
         "gnutls_groups",
         "gnutls_set",
+        "kerberos_encryption_types",
+        "kerberos_set",
         "libssh_key_exchange",
         "libssh_set",
         "name",
@@ -2426,10 +2439,24 @@
           },
           "type": "array"
         },
+        "container_roots": {
+          "description": "The roots of those lists that no list in `trust_stores` has, and those added locally there.",
+          "items": {
+            "$ref": "#/$defs/trustreport.Root"
+          },
+          "type": "array"
+        },
         "container_ssh": {
           "description": "The OpenSSH servers and clients in images and containers, with their key exchange settings.",
           "items": {
             "$ref": "#/$defs/opensshreport.InContainers"
+          },
+          "type": "array"
+        },
+        "container_trust_stores": {
+          "description": "The trust stores of images and containers.",
+          "items": {
+            "$ref": "#/$defs/trustreport.InContainers"
           },
           "type": "array"
         },
@@ -2806,7 +2833,9 @@
         "container_folders",
         "container_gnutls_configs",
         "container_openssl_configs",
+        "container_roots",
         "container_ssh",
+        "container_trust_stores",
         "coverage",
         "crypto_policy",
         "disk_encryption",
@@ -4737,8 +4766,16 @@
       "type": "object"
     },
     "opensshreport.ContainerSetting": {
-      "description": "The key exchange setting of OpenSSH in one image or container.",
+      "description": "What OpenSSH is set to use in one image or container.",
       "properties": {
+        "ciphers_set_in": {
+          "description": "The file that sets it, as the container sees it.",
+          "type": "string"
+        },
+        "ciphers_setting": {
+          "description": "Ciphers as written; absent if not set.",
+          "type": "string"
+        },
         "kex_algorithms_setting": {
           "description": "KexAlgorithms as written; absent if not set, and OpenSSH's default applies.",
           "type": "string"
@@ -4750,8 +4787,16 @@
           },
           "type": "array"
         },
+        "macs_set_in": {
+          "description": "The file that sets it, as the container sees it.",
+          "type": "string"
+        },
+        "macs_setting": {
+          "description": "MACs as written; absent if not set.",
+          "type": "string"
+        },
         "not_read": {
-          "description": "Why the setting is not known; absent if it is.",
+          "description": "Why the settings are not known; absent if they are.",
           "type": "string"
         },
         "set_in": {
@@ -4929,7 +4974,7 @@
           "type": "boolean"
         },
         "settings": {
-          "description": "What is set for its key exchange, for each image that holds the program.",
+          "description": "What is set for its key exchange, ciphers and MACs, for each image that holds the program.",
           "items": {
             "$ref": "#/$defs/opensshreport.ContainerSetting"
           },
@@ -7466,6 +7511,67 @@
         "primitives",
         "supported",
         "version"
+      ],
+      "type": "object"
+    },
+    "trustreport.AddedRoot": {
+      "description": "A root added in an image or a container.",
+      "properties": {
+        "added_from": {
+          "description": "The file there that it was added from.",
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "description": "The root's SHA-256 fingerprint.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "added_from",
+        "sha256_fingerprint"
+      ],
+      "type": "object"
+    },
+    "trustreport.InContainers": {
+      "description": "The system's trust store of images or a container.",
+      "properties": {
+        "added_locally": {
+          "description": "The roots among them that were added to the distribution's list.",
+          "items": {
+            "$ref": "#/$defs/trustreport.AddedRoot"
+          },
+          "type": "array"
+        },
+        "container": {
+          "description": "The container, if something is mounted over the store there; absent otherwise.",
+          "type": "string"
+        },
+        "expired_left_out": {
+          "description": "How many expired certificates are left out.",
+          "type": "integer"
+        },
+        "not_self_signed_left_out": {
+          "description": "How many certificates are left out as they are not roots.",
+          "type": "integer"
+        },
+        "path": {
+          "description": "The file: its place on the machine for one in images or a container's own files, and in the container for one that `container` names.",
+          "type": "string"
+        },
+        "roots": {
+          "description": "The trusted roots, by SHA-256 fingerprint. Each is described in `trust_stores` or `container_roots`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "added_locally",
+        "expired_left_out",
+        "not_self_signed_left_out",
+        "path",
+        "roots"
       ],
       "type": "object"
     },

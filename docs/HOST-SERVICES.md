@@ -234,14 +234,14 @@ says "PQ only", and the rest "no effect seen". A
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older library,
 some servers then do not start. Where the fix offers to
-remove the line instead, that is the safe choice. Caddy, Traefik and Envoy do not
+remove the line, that is safer. Caddy, Traefik and Envoy do not
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
 **A service can be told where its settings are when it starts.** Clavesight follows
 this for nginx, Apache, HAProxy, Caddy, Envoy, Redis, Valkey, Mosquitto, stunnel and Traefik, by
-[these options](HOST.md#settings-given-to-running-programs). It has to be running, and seeing
-another user's needs root. Redis and Valkey hide the name without
-`set-proc-title no`.
+[these options](HOST.md#settings-given-to-running-programs). It must be running; seeing
+another user's needs root. Redis and Valkey hide the name, but their systemd
+unit or container gives it.
 
 ### Exceptions to know
 

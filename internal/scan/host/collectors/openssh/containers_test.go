@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 )
@@ -168,6 +169,7 @@ func TestRunningServers(t *testing.T) {
 		{"changed", hybridKex, program, image, true, []string{" curve25519-sha256", "container web mlkem768x25519-sha256,curve25519-sha256"}},
 		{"installed there", hybridKex, program, opensshreport.ContainerSetting{Layers: image.Layers, NotRead: ownFilesUnread}, true, []string{" mlkem768x25519-sha256,curve25519-sha256"}},
 		{"in a layer that nothing explains", hybridKex, program, opensshreport.ContainerSetting{Layers: image.Layers, NotRead: layerUnread}, true, []string{" mlkem768x25519-sha256,curve25519-sha256"}},
+		{"other MACs", classicalKex + "MACs hmac-sha1\n", program, image, true, []string{" curve25519-sha256", "container web curve25519-sha256"}},
 		{"no sshd", hybridKex, "/usr/sbin/nginx", image, false, []string{" curve25519-sha256"}},
 	} {
 		root := t.TempDir()
@@ -232,6 +234,20 @@ func TestRunningServerWithNamedSettings(t *testing.T) {
 		}
 		if s := report.ContainerSSH[0].Settings[0]; s.KexSetting+" "+s.KexSetIn != want || s.NotRead != "" {
 			t.Errorf("%s: got %+v, want %s", named, s, want)
+		}
+	}
+}
+
+// The ciphers and MACs are read as well, of a server and of a client.
+func TestSymmetricSettingsInContainers(t *testing.T) {
+	root := t.TempDir()
+	const lines = "Ciphers aes256-ctr\nMACs hmac-sha2-256\n"
+	put(t, root, "/etc/ssh/sshd_config", lines)
+	put(t, root, "/etc/ssh/ssh_config", lines)
+	for program, server := range map[string]bool{"/usr/sbin/sshd": true, "/usr/bin/ssh": false} {
+		s := readSetting(containers.Rooted(root), program, server)
+		if s.CiphersSetting != "aes256-ctr" || s.MACsSetting != "hmac-sha2-256" || s.CiphersSetIn == "" || s.MACsSetIn != s.CiphersSetIn {
+			t.Errorf("%s: %+v", program, s)
 		}
 	}
 }

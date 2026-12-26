@@ -1,7 +1,7 @@
 // Package cryptopolicy is the crypto policy subject (see package subject):
 // Red Hat's system-wide crypto policy (RHEL 8 and later, Fedora and their
 // relatives), set with update-crypto-policies. One policy controls OpenSSL,
-// GnuTLS, NSS, OpenSSH, libssh and Java at once, when they come from the
+// GnuTLS, NSS, OpenSSH, libssh, Kerberos and Java at once, when they come from the
 // distribution's packages. The report's help (package render/output) says
 // what it does not cover: programs with their own TLS, and libraries
 // installed by hand or bundled.
@@ -94,6 +94,7 @@ func lists(c *cryptopolicyreport.Policy) []list {
 		{"SSH client key exchange (OpenSSH)", "allows SSH client key exchange", cryptopolicyreport.PartPolicySSHClientKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHClientKeyExchange, "", true},
 		{"SSH key exchange (libssh)", "allows libssh key exchange", cryptopolicyreport.PartPolicyLibsshKex, subject.ProtocolSSH, subject.UseKeyExchange, c.LibsshKeyExchange, "", true},
 		{"SSH server host key algorithms (OpenSSH)", "allows SSH server host key algorithm", cryptopolicyreport.PartPolicySSHHostKey, subject.ProtocolSSH, subject.UseEndEntity, c.SSHServerHostKeys, "", false},
+		{"Kerberos encryption types", "allows Kerberos encryption type", cryptopolicyreport.PartPolicyKerberosType, subject.ProtocolHost, "", c.KerberosTypes, "", true},
 	}
 }
 
@@ -150,9 +151,10 @@ func fallbackFor(l list, report *hostreport.Report, c subject.Classifier) subjec
 }
 
 // Sections says that the policy's lists are drawn with the software they
-// rule over: the TLS lists in the TLS section, the SSH lists in the SSH one.
+// rule over: the TLS lists in the TLS section, the SSH lists in the SSH one, and
+// Kerberos's, which is neither, with the platforms.
 func (Subject) Sections() []subject.Section {
-	return []subject.Section{subject.SectionTLS, subject.SectionSSH}
+	return []subject.Section{subject.SectionTLS, subject.SectionSSH, subject.SectionPlatforms}
 }
 
 // Draw shows every list of the policy, as the report's own sections do.
@@ -163,15 +165,21 @@ func (s Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrep
 }
 
 // DrawIn shows the system-wide crypto policy and the algorithms it allows
-// for TLS or for SSH, classified.
+// for TLS, for SSH or for Kerberos, classified.
 func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	policy := report.CryptoPolicy
 	if policy == nil {
 		return // the policy is an image's
 	}
 	protocol := subject.ProtocolTLS
-	if section == subject.SectionSSH {
+	switch section {
+	case subject.SectionSSH:
 		protocol = subject.ProtocolSSH
+	case subject.SectionPlatforms:
+		if len(policy.KerberosTypes) == 0 {
+			return
+		}
+		protocol = subject.ProtocolHost
 	}
 	d.Heading("CRYPTO POLICY")
 	// The TLS sentence has a help button on "the system's own libraries"
@@ -180,6 +188,10 @@ func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *jud
 	intro := "A crypto policy is the system-wide setting that decides which TLS algorithms the system's own libraries allow."
 	if protocol == subject.ProtocolSSH {
 		intro = "A crypto policy is the system-wide setting that decides which SSH algorithms OpenSSH and libssh allow."
+	}
+	if protocol == subject.ProtocolHost {
+		intro = "A crypto policy is the system-wide setting that also decides how Kerberos, which many networks log in with, encrypts its tickets and messages. " +
+			"None of its encryption types uses a public key, so quantum computers do not break them."
 	}
 	d.Explain(intro)
 	d.Table(2, [][]string{
@@ -232,12 +244,13 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 }
 
 // AddToCBOM adds what the policy allows, as protocol components pointing at
-// algorithm components: one for each TLS version, and one for the OpenSSH
-// server.
+// algorithm components: one for each TLS version, one for the OpenSSH
+// server and one for Kerberos.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	if policy := report.CryptoPolicy; policy != nil {
 		addTLS(policy, "", "", nil, b)
 		addSSHServer(policy, b)
+		addKerberos(policy, "", "", nil, b)
 	}
 	addContainers(report, b)
 }
@@ -295,4 +308,20 @@ func addSSHServer(policy *cryptopolicyreport.Policy, b subject.CBOM) {
 			Kind: "ssh", Version: "2.0", Assets: assets, Properties: []subject.Property{source(policy)},
 		})
 	}
+}
+
+// addKerberos adds a component for what a policy allows Kerberos, if it follows it. The
+// other parameters are addTLS's.
+func addKerberos(policy *cryptopolicyreport.Policy, ref, in string, extra []subject.Property, b subject.CBOM) {
+	if len(policy.KerberosTypes) == 0 {
+		return
+	}
+	assets := []subject.Asset{}
+	for _, a := range policy.KerberosTypes {
+		assets = append(assets, subject.Algorithm{Name: a.Name, Role: subject.Encryption, Primitives: a.Primitives})
+	}
+	b.AddProtocol(subject.ProtocolComponent{
+		Ref: refStart + ref + "Kerberos", Name: "Kerberos" + allowedBy(policy, in),
+		Kind: "other", Version: "5", Assets: assets, Properties: append([]subject.Property{source(policy)}, extra...),
+	})
 }

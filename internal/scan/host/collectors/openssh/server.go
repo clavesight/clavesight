@@ -262,8 +262,8 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
 			}
 		}
-		server.Ciphers = listedNames(server.CiphersSetting, sshreport.CipherPrimitives)
-		server.MACs = listedNames(server.MACsSetting, sshreport.MACPrimitives)
+		server.Ciphers = opensshreport.ListedNames(server.CiphersSetting, sshreport.CipherPrimitives)
+		server.MACs = opensshreport.ListedNames(server.MACsSetting, sshreport.MACPrimitives)
 		if config.HostKeysUnreadable == "" { // a file not read could say something else
 			server.PubkeyAuthentication, server.PubkeyAuthenticationSetIn = config.PubkeyAuthentication, config.PubkeyAuthenticationFile
 			server.PubkeyAuthenticationForSome = config.PubkeyAuthenticationForSome

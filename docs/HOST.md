@@ -159,21 +159,22 @@ answer. "None found" means that no TLS or SSH software was recognised.
 
 An image is judged by the files a container made from it would see. A copy that
 a later step of the image's build deleted or replaced does not count, and the report
-does not name that image beside the file. Its
-`openssl.cnf` counts too, if it leaves every connection without ML-KEM or TLS 1.3.
+does not name that image beside it. Its `openssl.cnf` counts
+too, if it leaves every connection without ML-KEM or TLS 1.3.
 
 An image of the Red Hat family also has a crypto policy of its own, whatever the
 machine's is. RHEL 9's and AlmaLinux 9's images have an OpenSSL that knows ML-KEM and
-a policy that does not allow it, so they are not ready. Images can share a library
-and have different policies. Each image's answer goes by its own, and in the machine's
-table a policy that rules ML-KEM out then has a row to itself.
+a policy that does not allow it, so they are not ready. Images that share a library
+can have different policies. Each image's answer goes by its own, and in the machine's
+table a policy that rules ML-KEM out has its own row.
 
 A policy that was changed in a container is read too, whether the container is running or
-stopped. On Linux, as root, Clavesight also reads the policy that each running container
+stopped. On Linux, as root, Clavesight reads the policy each running container
 sees: Podman replaces it on a machine in FIPS mode.
 
-[OpenSSH in images and containers](HOST-SSH.md#images-and-containers) is judged by the
-settings it has there.
+[OpenSSH in images and containers](HOST-SSH.md#images-and-containers) is judged by its
+settings there, and the report lists the
+[authorities each container trusts](HOST-CERTIFICATES.md#authorities-that-containers-trust).
 
 As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
@@ -184,7 +185,7 @@ On Linux it also reads the
 and programs that use OpenSSL were given in running containers. A file that a setting
 names is the container's own. Several containers can run one image with different
 settings. A Go program or a Java then gets the weaker answer, and the report names the
-containers whose settings cause it.
+containers that cause it.
 
 | Incus, by state and storage | What happens |
 | --- | --- |

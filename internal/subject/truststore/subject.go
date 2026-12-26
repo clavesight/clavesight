@@ -30,6 +30,7 @@ var (
 	_ subject.Placed  = Subject{}
 	_ subject.Showing = Subject{}
 	_ subject.Rooting = Subject{}
+	_ subject.Pathed  = Subject{}
 )
 
 // Place says the section is drawn after the OpenSSL configurations, where it
@@ -49,7 +50,7 @@ func (Subject) Shown() subject.Shown {
 func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool {
-	return len(report.TrustStores) > 0 || len(report.RefusedCAs) > 0
+	return len(report.TrustStores) > 0 || len(report.RefusedCAs) > 0 || len(report.ContainerTrustStores) > 0
 }
 
 // Readiness gives no parts.
@@ -70,9 +71,11 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	stores := map[string][]string{}
 	verdicts := map[string]judgement.Verdict{}
 	names := map[string]string{}
+	inContainers := false
 	countedStores := []string{}
-	for i := range report.TrustStores {
-		store := &report.TrustStores[i]
+	all := allStores(report)
+	for i := range all {
+		store := &all[i]
 		for k := range store.Roots {
 			root := &store.Roots[k]
 			key := &root.PublicKey
@@ -90,17 +93,27 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			stores[fingerprint] = append(stores[fingerprint], store.Path)
 		}
 	}
-	counted := countedRoots(report.TrustStores, func(fingerprint string) judgement.Verdict { return verdicts[fingerprint] })
+	counted := countedRoots(all, func(fingerprint string) judgement.Verdict { return verdicts[fingerprint] })
+	// The names of all the images would hide those of the machine's own stores.
+	ownStores := []string{}
+	for _, store := range report.TrustStores {
+		ownStores = append(ownStores, store.Path)
+	}
 	for _, fingerprint := range order {
 		if counted[fingerprint] {
 			for _, path := range stores[fingerprint] {
-				if !slices.Contains(countedStores, path) {
+				if !slices.Contains(ownStores, path) {
+					inContainers = true
+				} else if !slices.Contains(countedStores, path) {
 					countedStores = append(countedStores, path)
 				}
 			}
 			continue
 		}
 		f.NoteItem("Trusted root CA "+names[fingerprint]+" in "+strings.Join(stores[fingerprint], ", "), verdicts[fingerprint])
+	}
+	if inContainers {
+		countedStores = append(countedStores, "images and containers")
 	}
 	if len(counted) > 0 {
 		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
@@ -147,7 +160,8 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	stores, refused, windows := report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows"
 	d.Heading("TRUST STORES")
 	d.Explain("This section lists the trust stores on this machine: the root certificate authorities that its software trusts.")
-	if len(stores) == 0 {
+	all := allStores(report)
+	if len(all) == 0 {
 		d.Note("(none found)")
 	}
 
@@ -175,23 +189,12 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 					copies = append(copies, name)
 				}
 			}
-			roots := fmt.Sprintf("%d", len(store.Roots))
-			if store.AddedLocally > 0 {
-				roots += fmt.Sprintf(" (%d added locally)", store.AddedLocally)
-			}
-			leftOut := []string{}
-			if store.ExpiredLeftOut > 0 {
-				leftOut = append(leftOut, fmt.Sprintf("%d expired", store.ExpiredLeftOut))
-			}
-			if store.NotSelfSignedLeftOut > 0 {
-				leftOut = append(leftOut, fmt.Sprintf("%d not roots", store.NotSelfSignedLeftOut))
-			}
 			notInSystem := ""
 			if store.NotInSystemStore > 0 {
 				notInSystem = fmt.Sprintf("%d", store.NotInSystemStore)
 				extra = true
 			}
-			rows = append(rows, []string{store.Path, kind, roots, notInSystem, strings.Join(leftOut, ", "), strings.Join(store.UsedBy, ", "),
+			rows = append(rows, []string{store.Path, kind, rootsText(store), notInSystem, leftOutText(store), strings.Join(store.UsedBy, ", "),
 				strings.Join(store.Links, ", "), strings.Join(copies, ", ")})
 		}
 		// What a column says is explained above the table, to be read before
@@ -206,6 +209,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			d.Note(fmt.Sprintf("Note %d: %s.", i+1, upperFirst(noteText)))
 		}
 	}
+	drawContainers(all[len(stores):], d)
 
 	// The roots needing attention and those added locally, each root once
 	// with every store it is in (matched by fingerprint).
@@ -217,7 +221,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	collect := func(wanted func(trustreport.Root) (bool, string)) []*rootRow {
 		rows := []*rootRow{}
 		seen := map[string]*rootRow{}
-		for _, store := range stores {
+		for _, store := range all {
 			for _, root := range store.Roots {
 				want, from := wanted(root)
 				if !want {
@@ -291,7 +295,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	// counted below the table, as in the findings (Judge), not listed. A
 	// root is judged by its key only: its own signature is not relied on.
 	// Only written when there are some.
-	counted := countedRoots(stores, func(fingerprint string) judgement.Verdict {
+	counted := countedRoots(all, func(fingerprint string) judgement.Verdict {
 		return v.Of(trustreport.PartTrustedRoot, fingerprint)
 	})
 	weak := collect(func(root trustreport.Root) (bool, string) {
@@ -399,16 +403,20 @@ func systemStoreName(stores []trustreport.Store) string {
 // identical lines would say nothing the host's dependencies do not, and the
 // JSON report says which stores hold it.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
-	for _, store := range report.TrustStores {
+	for i, store := range allStores(report) {
+		name, kind := "clavesight:trust-store", store.Kind
+		if i >= len(report.TrustStores) {
+			name, kind = "clavesight:container-trust-store", trustreport.StoreSystem
+		}
 		text := fmt.Sprintf("%s (%s): %d roots, %d added locally, %d expired and %d not self-signed left out",
-			store.Path, store.Kind, len(store.Roots), store.AddedLocally, store.ExpiredLeftOut, store.NotSelfSignedLeftOut)
+			store.Path, kind, len(store.Roots), store.AddedLocally, store.ExpiredLeftOut, store.NotSelfSignedLeftOut)
 		if len(store.AlsoAt) > 0 {
 			text += "; same list at " + strings.Join(store.AlsoAt, ", ")
 		}
 		if len(store.UsedBy) > 0 {
 			text += "; default for " + strings.Join(store.UsedBy, ", ")
 		}
-		b.AddMachineProperty(subject.Property{Name: "clavesight:trust-store", Value: text})
+		b.AddMachineProperty(subject.Property{Name: name, Value: text})
 
 		for _, root := range store.Roots {
 			ref := b.AddCertificate(subject.RootCertificate(root))
@@ -463,7 +471,7 @@ func upperFirst(words string) string {
 // TrustedRoots gives the roots in every trust store (subject.Rooting).
 func (Subject) TrustedRoots(report *hostreport.Report) []trustreport.Root {
 	roots := []trustreport.Root{}
-	for _, store := range report.TrustStores {
+	for _, store := range allStores(report) {
 		roots = append(roots, store.Roots...)
 	}
 	return roots

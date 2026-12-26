@@ -229,7 +229,7 @@ The report also lists certificate authorities that the machine-wide
 ## Images and containers
 
 Clavesight also finds `sshd` and `ssh` inside container images. It reads
-`KexAlgorithms` there as OpenSSH in a container would, with the files it
+`KexAlgorithms`, `Ciphers` and `MACs` there as OpenSSH in a container would, with the files it
 includes. In an image of the Red Hat family, that is the image's own crypto policy.
 AlmaLinux 9's image has a new enough OpenSSH, for example, but its `DEFAULT` policy allows
 no post-quantum key exchange, and the answer is "not ready".
@@ -241,8 +241,9 @@ no post-quantum key exchange, and the answer is "not ready".
   whether it is running or stopped.
 - **A running container's `sshd` is read as the container sees it** (Linux, as root),
   which includes files mounted there.
-- **Only the key exchange is read.** Keys, ciphers and settings for particular hosts
-  are left out.
+- **Ciphers and MACs never change whether SSH is ready.** Weak ones that a settings file allows
+  are listed under "Other non-compliant findings".
+- **Keys and settings for particular hosts** are left out.
 
 ## Limits
 

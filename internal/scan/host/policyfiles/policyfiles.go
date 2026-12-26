@@ -74,6 +74,13 @@ type Policy struct {
 	SSHClientKexSet       bool
 	SSHClientSettingsFile string
 
+	// KerberosTypes are the encryption types Kerberos may use (permitted_enctypes in
+	// krb5.config), in its own names. They are read only where Kerberos follows the
+	// policy, which KerberosSet says.
+	KerberosTypes        []string
+	KerberosSet          bool
+	KerberosSettingsFile string
+
 	// SSHOnCommandLine: RHEL 8's form, which sshd is given on its command
 	// line rather than through sshd_config.
 	SSHOnCommandLine bool
@@ -89,6 +96,7 @@ const (
 	NSSFile         = "/etc/crypto-policies/back-ends/nss.config"
 	LibsshFile      = "/etc/crypto-policies/back-ends/libssh.config"
 	SSHClientFile   = "/etc/crypto-policies/back-ends/openssh.config"
+	KerberosFile    = "/etc/crypto-policies/back-ends/krb5.config"
 )
 
 // Read reads the crypto policy. It returns nil (and no error)
@@ -150,6 +158,7 @@ func ReadFrom(locate func(name string) string) (*Policy, error) {
 		break
 	}
 	readOtherBackEnds(locate, policy)
+	readKerberos(locate, policy)
 	return policy, nil
 }
 
@@ -202,6 +211,54 @@ func readOtherBackEnds(locate func(name string) string, policy *Policy) {
 		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
 		policy.SSHClientKeyExchange, policy.SSHClientKexSet = commaList(kex), set
 	}
+}
+
+// Kerberos has the policy through a link in the folder that its own settings bring in.
+// Its package makes the link, and an administrator who removes it opts out.
+const (
+	kerberosSettings = "/etc/krb5.conf"
+	kerberosFolder   = "/etc/krb5.conf.d"
+	kerberosLink     = kerberosFolder + "/crypto-policies"
+)
+
+// readKerberos reads what Kerberos may use, if it follows the policy:
+//
+//	[libdefaults]
+//	permitted_enctypes = aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128
+//
+// The first value that Kerberos finds is the one it uses, so a krb5.conf that sets its own
+// before the line that brings the folder in does not follow the policy. (Another file in the
+// folder could do the same; that is not looked for.)
+func readKerberos(locate func(name string) string, policy *Policy) {
+	policy.KerberosTypes = []string{}
+	settings, err := regularfile.Read(locate(kerberosSettings))
+	if err != nil || !bringsIn(string(settings), kerberosFolder) {
+		return
+	}
+	data, err := regularfile.Read(locate(kerberosLink))
+	if err != nil {
+		return
+	}
+	policy.KerberosSettingsFile = KerberosFile
+	types, set := keyValues(string(data), "=")["permitted_enctypes"]
+	policy.KerberosSet = set
+	// Spaces or commas are between them.
+	policy.KerberosTypes = strings.FieldsFunc(types, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+}
+
+// bringsIn says whether a krb5.conf brings a folder in before any permitted_enctypes of
+// its own.
+func bringsIn(text, folder string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		words := strings.Fields(line)
+		if len(words) == 2 && words[0] == "includedir" && strings.TrimRight(words[1], "/") == folder {
+			return true
+		}
+		if key, _, found := strings.Cut(line, "="); found && strings.TrimSpace(key) == "permitted_enctypes" {
+			return false
+		}
+	}
+	return false
 }
 
 // sshServerSettings reads the OpenSSH server's file, which comes in two

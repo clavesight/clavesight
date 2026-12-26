@@ -7,7 +7,10 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // The answers: by the setting, or by the version when there is none.
@@ -50,5 +53,44 @@ func TestPrimitivesOfContainers(t *testing.T) {
 	}
 	if got := primitivesOf(report, "/usr/sbin/sshd", "yes", "no"); got != nil {
 		t.Errorf("the machine's own: %q", got)
+	}
+}
+
+// noted keeps the findings that fail.
+type noted struct{ lines []string }
+
+func (n *noted) Judge(string, string, judgement.Verdict) {}
+func (n *noted) Note(category, name string, v judgement.Verdict) {
+	n.NoteAbout(category, name, v)
+}
+func (n *noted) NoteItem(item string, v judgement.Verdict) { n.NoteAbout(item, "", v) }
+func (n *noted) NoteAbout(item, problem string, v judgement.Verdict) {
+	if v.Classification == judgement.NonCompliant {
+		n.lines = append(n.lines, item+": "+problem)
+	}
+}
+
+// Images with the same settings share a finding, which names them. A server and a client
+// have their own, and what is only taken out of the default list is not judged.
+func TestSymmetricInContainers(t *testing.T) {
+	weak := func(layer string) opensshreport.ContainerSetting {
+		return opensshreport.ContainerSetting{Layers: []string{layer}, CiphersSetting: "aes256-ctr,3des-cbc", MACsSetting: "hmac-sha2-256"}
+	}
+	report := &hostreport.Report{
+		ReadinessFacts: &hostreport.ReadinessFacts{Images: []hostreport.ContainerImage{
+			{Name: "Docker image two:1", Layers: []string{"/two"}}, {Name: "Docker image one:1", Layers: []string{"/one"}}}},
+		ContainerSSH: []opensshreport.InContainers{
+			{Path: "/one/usr/sbin/sshd", Server: true, Settings: []opensshreport.ContainerSetting{weak("/one"), weak("/two")}},
+			{Path: "/usr/sbin/sshd", Server: true, Container: "Docker container web", Settings: []opensshreport.ContainerSetting{{MACsSetting: "+hmac-md5"}}},
+			{Path: "/three/usr/sbin/sshd", Server: true, Settings: []opensshreport.ContainerSetting{{Layers: []string{"/three"}, CiphersSetting: "-3des-cbc"}}},
+			{Path: "/one/usr/bin/ssh", Settings: []opensshreport.ContainerSetting{weak("/one"), {Layers: []string{"/two"}}}}}}
+	found := &noted{}
+	judgeSymmetricInContainers(report, policy.Default(subject.Set{}), found)
+	want := []string{
+		"OpenSSH server in Docker image one:1, Docker image two:1: allows cipher 3des-cbc",
+		"OpenSSH server in Docker container web: allows MAC hmac-md5",
+		"OpenSSH client in Docker image one:1: allows cipher 3des-cbc"}
+	if !slices.Equal(found.lines, want) {
+		t.Errorf("got %q", found.lines)
 	}
 }

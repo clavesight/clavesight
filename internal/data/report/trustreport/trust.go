@@ -78,6 +78,33 @@ type MissingRoot struct {
 	AddedIn           string `json:"added_in"` // the file it was added from
 }
 
+// InContainers is the system's trust store of images or a container, which is what the
+// programs there trust.
+type InContainers struct {
+	// Path is the file: its place on the machine for one in images or in a container's own
+	// files, and in the container for one that Container names, as something is mounted
+	// over it.
+	Path      string `json:"path"`
+	Container string `json:"container,omitempty"`
+
+	// Roots are the root CAs trusted, by SHA-256 fingerprint, in the store's order. Each is
+	// described in one of the machine's stores or in the report's container_roots.
+	Roots []string `json:"roots"`
+
+	// AddedLocally are those of them that were added to the distribution's list.
+	AddedLocally []AddedRoot `json:"added_locally"`
+
+	// These count the certificates left out of Roots.
+	ExpiredLeftOut       int `json:"expired_left_out"`
+	NotSelfSignedLeftOut int `json:"not_self_signed_left_out"`
+}
+
+// AddedRoot is a root that somebody added in an image or a container.
+type AddedRoot struct {
+	SHA256Fingerprint string `json:"sha256_fingerprint"`
+	AddedFrom         string `json:"added_from"` // the file there
+}
+
 // Root is one root CA in a trust store.
 type Root struct {
 	Subject           string    `json:"subject"`

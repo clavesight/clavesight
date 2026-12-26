@@ -229,13 +229,17 @@ func readProcess(folder string, listening, receiving map[string]socket, settings
 		process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 	}
 	// Settings it was started with that override files (start.go).
+	started := startFolder(folder)
+	if slices.Contains(titled, filepath.Base(process.Program)) && len(settings) > 0 {
+		command, started = behindTitle(folder, process.Program, readCommand(folder+"/cmdline"), started)
+	}
 	arguments := func() []string {
 		if command == nil {
 			command = readCommand(folder + "/cmdline")
 		}
 		return command
 	}
-	describeStart(&process, folder+"/exe", arguments, linuxEnvironment(folder), false, startFolder(folder), settings)
+	describeStart(&process, folder+"/exe", arguments, linuxEnvironment(folder), false, started, settings)
 	result.Processes = append(result.Processes, process)
 }
 

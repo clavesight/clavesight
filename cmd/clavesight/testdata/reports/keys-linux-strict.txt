@@ -45,8 +45,14 @@ CERTIFICATES AND KEYS
     /opt/jdk/cacerts  java (note 1)    2
     Note 1: Read in full.
 
+    In images and containers:
+      A program in a container trusts the container's own list, whatever this machine's is.
+      ROOTS                IGNORED    IN
+      2                    1 expired  Docker image base:1
+      2 (1 added locally)             Docker container web
+
     Non-compliant root certificates (a weak key, or one a policy rule refuses):
-      2 root certificates from the distribution have quantum-vulnerable keys, which only their CAs can
+      3 root certificates from the distribution have quantum-vulnerable keys, which only their CAs can
       replace. They are counted in the findings, not listed.
       ROOT                                                KEY            UNTIL       COMPLIANCE
       CN=Added Too                                        RSA 4096 bits  2040-01-02  non-compliant
@@ -60,6 +66,9 @@ CERTIFICATES AND KEYS
       mail) (until 2027)
           Compliance:  (quantum-vulnerable, and only the CA can replace the key)
           In stores:   /etc/ssl/ca.pem
+      CN=Private Root                                     RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:   Docker container web
 
     Locally added root certificates:
       ROOT                                                KEY            UNTIL       COMPLIANCE
@@ -73,6 +82,10 @@ CERTIFICATES AND KEYS
           Compliance:  (quantum-vulnerable, and only the CA can replace the key)
           From:        /anchors/too.pem
           In stores:   /opt/jdk/cacerts
+      CN=Private Root                                     RSA 4096 bits  2040-01-02  non-compliant
+          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          From:        /anchors/private.crt
+          In stores:   Docker container web
 
   MACHINE CERTIFICATES
     This section lists the certificates that identify this machine, such as those of its web, mail or
@@ -272,8 +285,8 @@ DISK AND BOOT
 OTHER NON-COMPLIANT FINDINGS
 ----------------------------
   Non-compliant items not shown in the sections above.
-  * 2 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts (quantum-vulnerable,
-    and only the CA can replace the key)
+  * 3 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts, images and containers
+    (quantum-vulnerable, and only the CA can replace the key)
 
 PROBLEMS
 --------
@@ -519,6 +532,33 @@ PROBLEMS
           "primitives": [
             "ECDSA",
             "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a700000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "ECDSA",
+            "P-256"
+          ],
+          "text": "quantum-vulnerable, and only the CA can replace the key"
+        }
+      ]
+    },
+    {
+      "part": "trusted_root_key",
+      "item": "a800000000000000000000000000000000000000000000000000000000000000",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
           ],
           "text": "quantum-vulnerable, and only the CA can replace the key"
         }
@@ -898,7 +938,8 @@ PROBLEMS
     "Kernel key in .builtin_trusted_keys (Size not shown): key RSA (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Trusted root CA CN=Added Too (RSA 4096 bits key) in /etc/ssl/ca.pem, /opt/jdk/cacerts (RSA: quantum-vulnerable, and only the CA can replace the key)",
     "Trusted root CA SHA-256 a600000000000000000000000000000000000000000000000000000000000000 (ECDSA P-256 key) in /etc/ssl/ca.pem (ECDSA, P-256: quantum-vulnerable, and only the CA can replace the key)",
-    "2 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts (quantum-vulnerable, and only the CA can replace the key)",
+    "Trusted root CA CN=Private Root (RSA 4096 bits key) in Docker container web (RSA: quantum-vulnerable, and only the CA can replace the key)",
+    "3 trusted root CAs from the distribution in /etc/ssl/ca.pem, /opt/jdk/cacerts, images and containers (quantum-vulnerable, and only the CA can replace the key)",
     "Machine certificate hostonly.example (/etc/ssl/b7.pem): key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
     "Machine certificate CN=web.example (/etc/ssl/b1.pem): key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",
     "Machine certificate CN=web.example (/etc/ssl/b1.pem): intermediate CA certificate SHA-256 b300000000000000... key ECDSA P-256 (ECDSA, P-256: quantum-vulnerable)",

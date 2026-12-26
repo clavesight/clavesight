@@ -288,3 +288,11 @@ func Hidden(root, layer string, above []string, inside string) bool {
 func Rooted(folder string) *View {
 	return &View{layers: []string{filepath.ToSlash(folder)}}
 }
+
+// OnMachine gives a place under root as the machine's own path, "" for none.
+func OnMachine(root, place string) string {
+	if place == "" || root == "/" {
+		return filepath.ToSlash(place)
+	}
+	return strings.TrimPrefix(filepath.ToSlash(place), filepath.ToSlash(filepath.Clean(root)))
+}
