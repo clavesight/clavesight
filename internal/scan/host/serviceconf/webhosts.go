@@ -83,7 +83,7 @@ func WebHosts(root string, named Named) []WebPort {
 			}
 		}
 	}
-	for _, sites := range [][]site{traefikSites(root), sitesOfEnvoy, chatSites(root)} {
+	for _, sites := range [][]site{traefikSites(root, named), sitesOfEnvoy, chatSites(root)} {
 		for _, site := range sites {
 			for _, port := range site.ports {
 				entry := found[port]

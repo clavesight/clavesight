@@ -47,10 +47,9 @@ var traefikFiles = []string{
 	"/usr/local/etc/traefik.toml", "/usr/local/etc/traefik.yml", // FreeBSD's package
 }
 
-// traefikOwnFiles are those of traefikFiles that Traefik looks for by itself. If
-// one is there, Traefik takes no notice of its other options and variables. The
-// others are used only when --configFile names them.
-var traefikOwnFiles = traefikFiles[:3]
+// traefikOwnFolder is the only one of their folders that every Traefik looks in by itself
+// (traefikstart.go). Those in the others are used only when --configFile names them.
+const traefikOwnFolder = "/etc/traefik"
 
 // traefikFolders are where its dynamic files are usually kept.
 var traefikFolders = []string{"/etc/traefik/dynamic", "/etc/traefik/conf.d", "/etc/traefik/config", "/usr/local/etc/traefik/dynamic"}
@@ -59,7 +58,7 @@ var (
 	traefikRule     = regexp.MustCompile(`Host(?:SNI)?\(([^)]*)\)`)
 	quoted          = regexp.MustCompile("[`\"']([^`\"']+)[`\"']")
 	traefikAddress  = regexp.MustCompile(`(?m)(?:^|[{,])\s*"?address"?\s*[:=]\s*["']?([^"'\s},]*)["']?`)
-	traefikProvider = regexp.MustCompile(`(?m)(?:^|[{,])\s*"?(?:directory|filename)"?\s*[:=]\s*["']?(/[^"'\s},]+)["']?`)
+	traefikProvider = regexp.MustCompile(`(?m)(?:^|[{,])\s*"?(?:directory|filename)"?\s*[:=]\s*["']?([^"'\s},]+)["']?`)
 )
 
 // textFile is a configuration file that was read.
@@ -68,19 +67,26 @@ type textFile struct{ path, text string }
 // traefikTexts reads Traefik's configuration in its usual places: the static
 // files, and the dynamic ones, each once.
 func traefikTexts(root string) (static, dynamic []textFile) {
-	return traefikTextsIn(root, traefikFiles, traefikFolders)
+	return traefikTextsIn(root, "", traefikFiles, traefikFolders)
 }
 
 // traefikTextsIn does the same for these static files, the dynamic ones they
-// name and those in these folders.
-func traefikTextsIn(root string, files, folders []string) (static, dynamic []textFile) {
+// name and those in these folders. started is the folder that Traefik was started in, where
+// names that are not full start from; "" if it is not known, and those are left out.
+func traefikTextsIn(root, started string, files, folders []string) (static, dynamic []textFile) {
 	named := []textFile{}
 	for _, file := range files {
 		if text, ok := proxyFile(root, file); ok {
 			static = append(static, textFile{file, text})
 			// The dynamic configuration the static file points to.
 			for _, match := range traefikProvider.FindAllStringSubmatch(text, -1) {
-				named = append(named, proxyFileOrFolder(root, match[1])...)
+				name := match[1]
+				if !path.IsAbs(name) && started != "" {
+					name = path.Join(started, name)
+				}
+				if path.IsAbs(name) && name != "/" { // "/" is every file there is
+					named = append(named, proxyFileOrFolder(root, name)...)
+				}
 			}
 		}
 	}
@@ -103,12 +109,22 @@ func traefikTextsIn(root string, files, folders []string) (static, dynamic []tex
 	return static, dynamic
 }
 
-// traefikSites gives Traefik's one site: all its names on all its ports. nil
-// if there is no Traefik configuration.
-func traefikSites(root string) []site {
+// traefikSites gives the sites of the Traefik in the usual places, and of those that are
+// running. Each is one site: all its names on all its ports.
+func traefikSites(root string, named Named) []site {
 	static, dynamic := traefikTexts(root)
+	sites := traefikSitesIn(append(static, dynamic...))
+	for _, start := range named.Traefiks() {
+		read := start.Read(root)
+		sites = append(sites, traefikSitesIn(append(read.static, read.dynamic...))...)
+	}
+	return sites
+}
+
+// traefikSitesIn gives the site in these files, nil if they have no port.
+func traefikSitesIn(files []textFile) []site {
 	entry := site{}
-	for _, file := range append(static, dynamic...) {
+	for _, file := range files {
 		for _, match := range traefikAddress.FindAllStringSubmatch(file.text, -1) {
 			if port := portAfterColon(match[1]); port > 0 {
 				entry.ports = appendNew(entry.ports, port)

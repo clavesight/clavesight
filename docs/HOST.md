@@ -323,8 +323,7 @@ counts all the software it found. To switch the privilege on for the scan:
 clavesight host --debug-privilege
 ```
 
-You need to run as administrator. Starting Clavesight from PowerShell has the
-same effect, as it inherits the privilege. Security software may take note of a program
+You need to run as administrator. Started from PowerShell, Clavesight has it already. Security software may take note of a program
 that switches this privilege on, which is why Clavesight waits for you to ask.
 
 ## Settings given to running programs
@@ -340,15 +339,15 @@ Clavesight reads these:
 | Programs that use GnuTLS | `GNUTLS_SYSTEM_PRIORITY_FILE` |
 | NetBird | `NB_ENABLE_PQ_MLKEM` |
 | Node.js | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, also in `NODE_OPTIONS` |
-| Traefik | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables; `--serversTransport` options about TLS |
+| Traefik | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables; `--serversTransport` options about TLS; `XDG_CONFIG_HOME` and `HOME`, to find its settings file |
 | nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
 | Redis, Valkey and stunnel | the settings file, as in `redis-server FILE` |
 | PostgreSQL, MySQL, MariaDB, Redis, Valkey, Envoy and the OpenSSH server | TLS or SSH options, such as `postgres -c` and `sshd -o` |
 | Apache and Exim | the names defined with `-D` |
 
 Running containers are covered too, except for NetBird. Nothing else is kept. Run as root or administrator to read other users'
-programs. A program that is not running is not covered, and nor are Java options
-kept in a file (`java @options.txt`).
+programs. Programs that are not running are not covered, nor Java options
+in a file (`java @options.txt`).
 
 An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
 that leaves every connection without ML-KEM or TLS 1.3 (`Groups`, `MaxProtocol`

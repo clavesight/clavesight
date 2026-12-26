@@ -233,19 +233,18 @@ says "PQ only", and the rest "no effect seen". A
 [weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older library,
-some servers then do not start. Where the fix offers to
-remove the line, that is safer. Caddy, Traefik and Envoy do not
+some servers then do not start. Removing the line, where offered, is safer. Caddy, Traefik and Envoy do not
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
 **A service can be told where its settings are when it starts.** Clavesight follows
 this for nginx, Apache, HAProxy, Caddy, Envoy, Redis, Valkey, Mosquitto, stunnel and Traefik, by
-[these options](HOST.md#settings-given-to-running-programs). It must be running; seeing
-another user's needs root. Redis and Valkey hide the name, but their systemd
+[these options](HOST.md#settings-given-to-running-programs), while it runs. Seeing
+another user's needs root. Caddy and Traefik also read a file in the folder they start in. Redis and Valkey hide the name, but their systemd
 unit or container gives it.
 
 ### Exceptions to know
 
-Without a setting, most servers use their library's own list. These differ:
+Without a setting, most servers use their library's list. These differ:
 
 | Server | What to do |
 | --- | --- |
@@ -318,18 +317,18 @@ FIPS mode. Versions and cipher suites are judged by your
 ## Limits
 
 - **A site whose name is not found is not tried.**
-- **A service that turns away every known name** is listed as not checked.
+- **A service that refuses every known name** is not checked.
 - **Settings are matched to ports for nginx, Apache, HAProxy, Caddy and lighttpd only.**
   Elsewhere every setting counts, even an overridden one.
 - **Settings files are looked for in their usual places,** and those of
-  Docker's official images. A file elsewhere is missed, unless named as above.
+  Docker's official images. Others are missed, unless found as above.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON
   settings, and some one-line or brace-less Caddyfiles.
 - **A port open only inside a container** is not checked.
 
-To check a server from another machine, scan it over the network, giving the
+To check from another machine, scan it over the network, giving the
 site's name with `--sni NAME`.
 
 ## Next

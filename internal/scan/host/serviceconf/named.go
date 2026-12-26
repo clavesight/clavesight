@@ -14,6 +14,8 @@ package serviceconf
 //	postgres -D FOLDER, or -c config_file=FILE
 //	mysqld --defaults-file=FILE, and mariadbd
 //
+// Traefik's are in traefikstart.go.
+//
 // Only the names of these files are taken from a command line, which can hold passwords.
 // Settings that are given there themselves are in given.go.
 //
@@ -26,7 +28,9 @@ package serviceconf
 //     which is not known: such a name is left out;
 //   - HAProxy reads all it is given as one configuration, and of a folder the files that
 //     end in ".cfg", by name, without those that start with a dot;
-//   - Envoy takes no "=" and refuses the option twice. Caddy uses the last one;
+//   - Envoy takes no "=" and refuses the option twice. Caddy uses the last one. If it is
+//     given none, it reads "Caddyfile" in the folder it was started in, if there is one, and
+//     not the file in /etc/caddy, which only its packages' service names;
 //   - Redis and Valkey put their address where their command line was, unless they are told
 //     not to ("set-proc-title no"). On Linux, package running finds what they were started
 //     with elsewhere.
@@ -87,7 +91,7 @@ var namedOptions = []namedOption{
 // NamedSettings asks for the names of the files, of the services above, and for the settings
 // of given.go.
 func NamedSettings() []processreport.StartSetting {
-	settings := []processreport.StartSetting{}
+	settings := traefikStartSettings()
 	for _, option := range namedOptions {
 		settings = append(settings, processreport.StartSetting{Name: option.setting, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return slices.Contains(option.programs, program.Name) },
@@ -226,10 +230,14 @@ func haproxyNamed(arguments []string) []string {
 }
 
 func caddyNamed(arguments []string) []string {
-	file := ""
+	file, runs, resumes := "", false, false
 	for i := 1; i < len(arguments); i++ {
 		argument := arguments[i]
 		switch {
+		case argument == "run":
+			runs = true // and none of its other commands, which take no such file by themselves
+		case argument == "--resume" || argument == "-r":
+			resumes = true
 		case argument == "--config" || argument == "-c":
 			if i+1 < len(arguments) {
 				i++
@@ -240,6 +248,11 @@ func caddyNamed(arguments []string) []string {
 		case strings.HasPrefix(argument, "-c"):
 			file = strings.TrimPrefix(strings.TrimPrefix(argument, "-c"), "=")
 		}
+	}
+	// With --resume it takes what it saved when it last ran, which is there after the first
+	// time. "caddy start" goes on as "caddy run".
+	if file == "" && runs && !resumes {
+		file = "Caddyfile"
 	}
 	return []string{file}
 }
@@ -275,6 +288,7 @@ type NamedStart struct {
 	// Defined are the names it defines for conditions, nil if that is not known.
 	Defined []string
 	envoy   *EnvoyConfig // what Envoy's --config-yaml says
+	traefik *TraefikStart
 }
 
 // overrides says whether the command line changes what the files say.
@@ -306,6 +320,9 @@ func NamedIn(processes []processreport.Process) Named {
 		}
 		for _, option := range givenOptions {
 			take(option.service, option.setting, option.take)
+		}
+		if start := traefikStart(process); start != nil {
+			started[Traefik.Name] = &NamedStart{Program: process.Program, traefik: start}
 		}
 		for service, start := range started {
 			// A service often runs as several processes with one command line.

@@ -53,7 +53,7 @@ func TestTraefikCommandLine(t *testing.T) {
 			for _, variable := range setting.Variables { // as the scan does: its own only
 				start.Variables[variable] = test.variables[variable]
 			}
-			if strings.HasPrefix(setting.Name, "providers.") || setting.Name == traefikConfigOption { // Traefik's
+			if strings.HasPrefix(setting.Name, "providers.") || setting.Name == serviceconf.TraefikConfigOption { // Traefik's
 				got = append(got, setting.Value(start))
 			}
 		}
@@ -102,9 +102,9 @@ func TestTraefikStarted(t *testing.T) {
 	write(t, folder, "a.yml", weakTraefik)
 	file := filepath.Join(folder, "a.yml")
 	report := startedReport(subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
-		traefikRun(map[string]string{traefikFolderOption: folder}),
-		traefikRun(map[string]string{traefikFileOption: file}), // the same file again
-		traefikRun(map[string]string{traefikFileOption: "a.yml"}),
+		traefikRun(map[string]string{serviceconf.TraefikFolderOption: folder}),
+		traefikRun(map[string]string{serviceconf.TraefikFileOption: file}), // the same file again
+		traefikRun(map[string]string{serviceconf.TraefikFileOption: "a.yml"}),
 		traefikRun(nil),
 	}}})
 	if got, want := listed(report), []string{"maxVersion VersionTLS12 " + file + " line 4"}; !slices.Equal(got, want) {
@@ -129,7 +129,7 @@ func TestTraefikInContainers(t *testing.T) {
 		}
 		return subject.StartedContainer{Name: name, Root: root, Result: processreport.Result{Processes: []processreport.Process{process}}}
 	}
-	named := traefikRun(map[string]string{traefikFolderOption: "/config", traefikFileOption: "/other.yml"})
+	named := traefikRun(map[string]string{serviceconf.TraefikFolderOption: "/config", serviceconf.TraefikFileOption: "/other.yml"})
 	report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{
 		container("one", named, map[string]string{"/config/tls.yml": weakTraefik, "/other.yml": weakTraefik}),
 		container("two", named, map[string]string{"/config/tls.yml": weakTraefik}),
@@ -171,7 +171,7 @@ func TestTraefikConfigFile(t *testing.T) {
 			write(t, root, file, text)
 		}
 		report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{{Root: root, Result: processreport.Result{
-			Processes: []processreport.Process{traefikRun(map[string]string{traefikConfigOption: test.file, traefikFolderOption: "/d"})}}}}})
+			Processes: []processreport.Process{traefikRun(map[string]string{serviceconf.TraefikConfigOption: test.file, serviceconf.TraefikFolderOption: "/d"})}}}}})
 		got := []string{}
 		for _, s := range report.ServiceSettings {
 			where := servicesettings.Where(s)
@@ -374,7 +374,7 @@ func TestGivenSettings(t *testing.T) {
 	Collector{}.MarkStarted(report, subject.StartedPrograms{System: "linux", Result: &processreport.Result{Processes: []processreport.Process{
 		postgres, redis("TLSv1.2"), redis("TLSv1.3"), redis("TLSv1.2"),
 		given("/opt/mysqld", "mysqld --tls", serviceconf.Given{Name: "tls_version", Value: "TLSv1.2"}), // its files are not known
-		given("/opt/traefik", traefikTransport, serviceconf.Given{Name: "tcpServersTransport.tls.curvePreferences", Value: "X25519,CurveP256"}),
+		given("/opt/traefik", serviceconf.TraefikTransport, serviceconf.Given{Name: "tcpServersTransport.tls.curvePreferences", Value: "X25519,CurveP256"}),
 	}}})
 	want := []string{
 		"ssl_groups X25519 /another/postgresql.conf line 2",
@@ -405,5 +405,72 @@ func TestGivenInContainer(t *testing.T) {
 		Result: processreport.Result{Processes: []processreport.Process{given("/usr/sbin/mysqld", "mysqld --tls", serviceconf.Given{Name: "tls_version", Value: "TLSv1.2"})}}}}})
 	if got, want := listed(report), []string{"tls_version TLSv1.2 the command line in web", "tls_ciphersuites A /etc/my.cnf line 3 in web"}; !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// A settings file in a folder where Traefik looks, which was tried with 3.8.3. The first that
+// is there is used alone, and names in it start from the folder Traefik was started in.
+func TestTraefikLooksForItsFile(t *testing.T) {
+	t.Parallel()
+	const (
+		looks = `{"look":["/","/root/.config","/srv"],"started":"/srv"}`
+		usual = "/etc/traefik/traefik.yml"
+	)
+	names := func(name string) string { return "providers:\n  file:\n    " + name + "\n" }
+	for name, test := range map[string]struct {
+		looks string
+		files map[string]string
+		want  []string
+	}{
+		"at the top":             {looks, map[string]string{"/traefik.yml": weakTraefik, "/root/.config/traefik.yml": weakTraefik, "/srv/traefik.yml": weakTraefik, "/d/a.yml": weakTraefik}, []string{"/traefik.yml line 4"}},
+		"in the home folder":     {looks, map[string]string{"/root/.config/traefik.yml": weakTraefik, "/srv/traefik.toml": ""}, []string{"/root/.config/traefik.yml line 4"}},
+		"where it was started":   {looks, map[string]string{"/srv/traefik.yaml": weakTraefik, "/srv/traefik.yml": weakTraefik}, []string{"/srv/traefik.yaml line 4"}},
+		"the usual one first":    {looks, map[string]string{usual: weakTraefik, "/traefik.yml": weakTraefik}, []string{usual + " line 4"}},
+		"nothing in it":          {looks, map[string]string{"/traefik.yml": "api: {}\n", "/d/a.yml": weakTraefik}, []string{}},
+		"the option's, if none":  {looks, map[string]string{"/traefik.json": weakTraefik, "/d/a.yml": weakTraefik}, []string{"/d/a.yml line 4"}},
+		"a file it names":        {looks, map[string]string{"/traefik.yml": names("filename: ./tls.yml"), "/srv/tls.yml": weakTraefik, "/tls.yml": weakTraefik}, []string{"/srv/tls.yml line 4"}},
+		"a folder it names":      {looks, map[string]string{"/srv/traefik.yml": names("directory: conf"), "/srv/conf/tls.yml": weakTraefik}, []string{"/srv/conf/tls.yml line 4"}},
+		"named in the usual one": {looks, map[string]string{usual: names("directory: conf"), "/srv/conf/tls.yml": weakTraefik}, []string{"/srv/conf/tls.yml line 4"}},
+		"folder not known":       {`{"look":["/"],"started":""}`, map[string]string{"/traefik.yml": names("filename: tls.yml"), "/tls.yml": weakTraefik}, []string{}},
+		"every file there is":    {`{"look":["/"],"started":"/"}`, map[string]string{"/traefik.yml": names("directory: ./"), "/home/a.yml": weakTraefik}, []string{}},
+		"not known where":        {"", map[string]string{"/traefik.yml": weakTraefik, "/d/a.yml": weakTraefik}, []string{"/d/a.yml line 4"}},
+	} {
+		root := t.TempDir()
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{{Root: root, Result: processreport.Result{
+			Processes: []processreport.Process{traefikRun(map[string]string{serviceconf.TraefikFolders: test.looks, serviceconf.TraefikFolderOption: "/d"})}}}}})
+		got := []string{}
+		for _, s := range report.ServiceSettings {
+			got = append(got, servicesettings.Where(s))
+		}
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%s: got %q, want %q", name, got, test.want)
+		}
+	}
+}
+
+// The folders, from the two variables and the one it was started in.
+func TestTraefikFolders(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		folder    string
+		variables map[string]string
+		want      string
+	}{
+		{"/srv", nil, `{"look":["/","/.config","/srv"],"started":"/srv"}`},
+		{"/", map[string]string{"HOME": "/root"}, `{"look":["/","/root/.config","/"],"started":"/"}`},
+		{"/srv", map[string]string{"HOME": "h", "XDG_CONFIG_HOME": "/x/"}, `{"look":["/x","/srv/h/.config","/srv"],"started":"/srv"}`},
+		{"", map[string]string{"HOME": "h", "XDG_CONFIG_HOME": ""}, `{"look":["/"],"started":""}`},
+	} {
+		for _, setting := range (Collector{}).StartSettings() {
+			if setting.Name != serviceconf.TraefikFolders {
+				continue
+			}
+			if got := setting.Value(processreport.Start{Folder: test.folder, Variables: test.variables}); got != test.want {
+				t.Errorf("%q %v: got %s, want %s", test.folder, test.variables, got, test.want)
+			}
+		}
 	}
 }

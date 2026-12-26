@@ -50,30 +50,9 @@ func TraefikOptions(root string) (options []TraefikOption, localOnly bool) {
 	return optionsIn(append(static, dynamic...)), traefikLocalOnly(static)
 }
 
-// TraefikOptionsFrom is TraefikOptions for the settings file that --configFile
-// names, which Traefik uses in place of any other. found is false if the file
-// cannot be read: Traefik then goes on as if it had not been named.
-func TraefikOptionsFrom(root, file string) (options []TraefikOption, localOnly, found bool) {
-	static, dynamic := traefikTextsIn(root, []string{file}, nil)
-	return optionsIn(append(static, dynamic...)), traefikLocalOnly(static), len(static) > 0
-}
-
-// TraefikOptionsAt gives the TLS options in the file or folder that Traefik was
-// started with (--providers.file.filename, --providers.file.directory, or their
-// variables). There are none if Traefik has a settings file of its own, as it
-// then ignores those.
-func TraefikOptionsAt(root, name string) []TraefikOption {
-	for _, file := range traefikOwnFiles {
-		if _, ok := proxyFile(root, file); ok {
-			return nil
-		}
-	}
-	return optionsIn(proxyFileOrFolder(root, name))
-}
-
-// TraefikGiven are the options that can be on Traefik's own command line: those for the
+// traefikGivenNames are the options that can be on Traefik's own command line: those for the
 // servers behind it, for a service that names no transport of its own.
-var TraefikGiven = func() (names []string) {
+var traefikGivenNames = func() (names []string) {
 	for _, prefix := range []string{"serversTransport.", "tcpServersTransport.tls."} {
 		for _, name := range traefikOptionNames {
 			names = append(names, prefix+name)
@@ -81,21 +60,6 @@ var TraefikGiven = func() (names []string) {
 	}
 	return names
 }()
-
-// TraefikOptionsGiven gives those options as they were given. Like TraefikOptionsAt, it gives
-// none if Traefik has a settings file of its own.
-func TraefikOptionsGiven(root string, given []Given) (options []TraefikOption) {
-	for _, file := range traefikOwnFiles {
-		if _, ok := proxyFile(root, file); ok {
-			return nil
-		}
-	}
-	for _, one := range given {
-		options = append(options, TraefikOption{Path: CommandLine, Onward: true,
-			Name: strings.Replace(one.Name, ".tls.", ".", 1), Values: strings.Split(one.Value, ",")})
-	}
-	return options
-}
 
 // optionsIn gives the TLS options in these files.
 func optionsIn(files []textFile) (options []TraefikOption) {
