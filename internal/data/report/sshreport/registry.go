@@ -54,6 +54,7 @@ var extensionMarkers = map[string]string{
 	"ext-info-s":                   "server supports extension negotiation (RFC 8308)",
 	"ext-info-c":                   "client supports extension negotiation (RFC 8308)",
 	"kex-strict-s-v00@openssh.com": "server supports strict key exchange (protection against the Terrapin attack)",
+	"kexguess2@matt.ucc.asn.au":    "supports Dropbear's rule for guessing the key exchange, which saves a round trip",
 	"kex-strict-c-v00@openssh.com": "client supports strict key exchange (protection against the Terrapin attack)",
 }
 

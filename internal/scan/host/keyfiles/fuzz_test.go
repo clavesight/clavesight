@@ -41,6 +41,8 @@ func FuzzKeyFile(f *testing.F) {
 	f.Add(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}))
 	f.Add([]byte("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2Vw\n"))
 	f.Add(sec1)
+	f.Add(withLength(withLength(withLength(nil, []byte("ssh-rsa")), []byte{1, 0, 1}), make([]byte, 256)))
+	f.Add(withLength(nil, []byte("ssh-ed25519")))
 	f.Add(pkcs8)
 	openSSH, err := ssh.MarshalPrivateKey(ed25519Key, "fuzz")
 	if err != nil {

@@ -135,8 +135,8 @@ PLATFORMS
 CERTIFICATES AND KEYS
 ---------------------
   This section covers the certificates, keys and signing keys on this machine, and the trust stores that
-  decide which certificates it believes. A key that only one program uses is shown with that program: an
-  SSH server's host keys are under SSH.
+  decide which certificates it believes. A key that only one program uses is shown with that program:
+  OpenSSH's host keys are under SSH.
 
   WINDOWS CERTIFICATE STORES
     These certificates are in the machine's other certificate stores (users' stores are not read). They

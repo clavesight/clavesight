@@ -55,7 +55,7 @@ var topicSentences = map[subject.Section]string{
 	subject.SectionSSH:          "This section covers everything on this machine that makes or sets up SSH connections: the software, its settings, and the crypto policy that limits which algorithms that software may use.",
 	subject.SectionVPN:          "This section covers the VPN software on this machine, and the connections and tunnels it is set up with.",
 	subject.SectionPlatforms:    "This section covers what is particular to a runtime or an operating system's cryptography, whatever the programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and VPN tables as usual.",
-	subject.SectionCertificates: "This section covers the certificates, keys and signing keys on this machine, and the trust stores that decide which certificates it believes. A key that only one program uses is shown with that program: an SSH server's host keys are under SSH.",
+	subject.SectionCertificates: "This section covers the certificates, keys and signing keys on this machine, and the trust stores that decide which certificates it believes. A key that only one program uses is shown with that program: OpenSSH's host keys are under SSH.",
 	subject.SectionDiskBoot:     "This section covers how this machine protects its disks and its start-up.",
 }
 

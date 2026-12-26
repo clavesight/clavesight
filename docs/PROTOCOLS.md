@@ -23,7 +23,7 @@ see [when you need to](SERVERS.md#protocols).
 | TLS | `tls` | OpenSSL, nginx, Caddy, HAProxy, Java and [others](TESTED.md#web-and-tls-servers) |
 | QUIC, HTTP/3 | `quic` | nginx, Caddy, IIS |
 | DTLS | `dtls` | libcoap, Net-SNMP, wolfSSL |
-| SSH | `ssh` | OpenSSH on Linux and Windows |
+| SSH | `ssh` | OpenSSH on Linux and Windows, Dropbear |
 | SMTP, IMAP, POP3 | `smtp`, `imap`, `pop3` | Exim, Dovecot |
 | LMTP, ManageSieve | `lmtp`, `managesieve` | Dovecot |
 | FTP | `ftp` | vsftpd |

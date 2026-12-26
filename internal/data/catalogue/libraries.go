@@ -83,6 +83,9 @@ type release struct {
 var sshClient = product{byFile: true, with: SSHClientPQ, without: SSHClientNoPQ,
 	can: []ability{{name: MLKEM, inFile: true}, {name: SNTRUP761, inFile: true}}}
 
+// sshServer is the row of an SSH server like them, Dropbear.
+var sshServer = product{byFile: true, with: SSHServerPQ, without: SSHServerNoPQ, can: sshClient.can}
+
 // products is the table. rustls and OpenSSH, whose answer depends on what
 // they were built with, have rules of their own (Of).
 //
@@ -178,6 +181,7 @@ var products = map[string]product{
 
 	"PuTTY": sshClient, "TortoisePlink": sshClient, "WinSCP": sshClient, "KiTTY": sshClient,
 	"FileZilla": sshClient, "FileZilla's libfzssh": sshClient, "MobaXterm": sshClient,
+	Dropbear: sshServer, DropbearClient: sshClient,
 
 	// The IPsec software. Its settings are judged by the VPN subject.
 	"strongSwan": {can: []ability{{name: MLKEM, since: []int{6, 0}}}},

@@ -152,6 +152,11 @@ These SSH servers were scanned.
 - Microsoft's OpenSSH for Windows: 9.5 (built into Server 2025 and the Server 2028 preview) offers no post-quantum key exchange; the 10.4 preview from Win32-OpenSSH, with default settings, offers mlkem768x25519-sha256 first and both sntrup761 names.
 - The report matched `ssh -vv`
 
+### Dropbear
+
+- 2020.81 (Ubuntu 22.04) and 2022.83 (Debian 12), 2026-12-26: no post-quantum key exchange.
+- 2026.95 (Alpine and Debian sid), 2026-12-26: both sntrup761 names, then mlkem768x25519-sha256, before the classical ones. Its client, `dbclient`, was read in listening mode.
+
 ## Mail, chat and news
 
 ### SMTP STARTTLS

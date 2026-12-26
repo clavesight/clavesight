@@ -294,7 +294,7 @@ func drawKeyFiles(keys []certreport.KeyFile, v *judgement.Report, d subject.Draw
 	d.Heading("PRIVATE KEY FILES")
 	d.Explain("The disk search found these private keys in files. They are described from their public part only: the secret part " +
 		"is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE FILES); " +
-		"SSH servers' host keys are shown with the server.")
+		"OpenSSH's host keys are shown with its server.")
 	rows := [][]string{}
 	for _, k := range keys {
 		key := "not known (encrypted)"

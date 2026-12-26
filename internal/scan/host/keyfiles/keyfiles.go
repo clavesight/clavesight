@@ -21,7 +21,9 @@
 //     curve "SM2 PRIVATE KEY". Without a label or a block (a DER file) it
 //     cannot be told from P-256, whose keys are as long;
 //   - OpenSSH's own format and PuTTY's .ppk keep the public key in clear
-//     before the private part, even when the private part is encrypted.
+//     before the private part, even when the private part is encrypted;
+//   - Dropbear's own format starts with the kind of key and its public part,
+//     except for Ed25519, where only the kind is read.
 //
 // PEM's base64 text decodes three bytes at a time, so a read can end up to
 // two bytes past what is needed: each place it stops was checked to have
@@ -35,6 +37,7 @@ package keyfiles
 import (
 	"encoding/asn1"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
@@ -52,7 +55,7 @@ import (
 // Key describes one private key file.
 type Key struct {
 	// Format is the file's form: "PKCS #8", "PKCS #1", "SEC1",
-	// "OpenSSL DSA", "OpenSSH", "PuTTY", or "SSH" for a key described
+	// "OpenSSL DSA", "OpenSSH", "PuTTY", "Dropbear", or "SSH" for a key described
 	// from its .pub file.
 	Format string
 
@@ -103,11 +106,14 @@ var keyExtensions = map[string]bool{".key": true, ".p8": true, ".pk8": true, ".p
 
 // MayBeKey says, by its name, whether a file is likely a private key:
 // .key, .p8, .pk8 (PKCS #8), .ppk (PuTTY), or an SSH key such as id_rsa or
-// id_ed25519 (not its .pub). Certificate files (.pem, .der...) can hold a
+// id_ed25519 (not its .pub), or Dropbear's dropbear_rsa_host_key. Certificate files (.pem, .der...) can hold a
 // key too; Read tells.
 func MayBeKey(path string) bool {
 	name := strings.ToLower(filepath.Base(path))
 	if keyExtensions[filepath.Ext(name)] {
+		return true
+	}
+	if strings.HasPrefix(name, "dropbear_") && strings.HasSuffix(name, "_host_key") {
 		return true
 	}
 	return strings.HasPrefix(name, "id_") && !strings.Contains(name, ".")
@@ -157,7 +163,7 @@ func read(path string, pastCertificates bool) (Key, error) {
 }
 
 // readKey tells the file's form from its first byte: 0x30 starts DER (a
-// SEQUENCE); anything else is read as text (PEM or PuTTY).
+// SEQUENCE), and 0 a length in Dropbear's form; anything else is read as text (PEM or PuTTY).
 func readKey(f *fileBytes) (Key, error) {
 	first, err := f.next()
 	if err != nil {
@@ -166,6 +172,9 @@ func readKey(f *fileBytes) (Key, error) {
 	f.unread(first)
 	if first == tagSequence {
 		return parseDER(f, "")
+	}
+	if first == 0 {
+		return parseDropbear(f)
 	}
 	line, err := f.line()
 	if err != nil {
@@ -742,6 +751,49 @@ func parsePuTTY(f *fileBytes) (Key, error) {
 		}
 	}
 	return Key{}, ErrNotKey
+}
+
+// dropbearPublic is how many fields of the public key follow each kind of key in
+// Dropbear's form. None for Ed25519: the secret comes first there.
+var dropbearPublic = map[string]int{
+	"ssh-rsa": 2, "ssh-dss": 4, "ssh-ed25519": 0,
+	"ecdsa-sha2-nistp256": 2, "ecdsa-sha2-nistp384": 2, "ecdsa-sha2-nistp521": 2,
+}
+
+// parseDropbear reads the form of Dropbear, which has no encryption: the kind of
+// key, then its fields, the public ones first. It stops after those.
+func parseDropbear(s source) (Key, error) {
+	kind, err := sshString(s, 32)
+	if err != nil {
+		return Key{}, err
+	}
+	fields, known := dropbearPublic[string(kind)]
+	if !known {
+		return Key{}, ErrNotKey
+	}
+	if fields == 0 {
+		return Key{Format: "Dropbear", Algorithm: "Ed25519", Bits: 256, SSHType: string(kind), Encrypted: No}, nil
+	}
+	blob := withLength(nil, kind)
+	for ; fields > 0; fields-- {
+		field, err := sshString(s, 4096)
+		if err != nil {
+			return Key{}, err
+		}
+		blob = withLength(blob, field)
+	}
+	report, ok := sshkey.ParseBlob(blob)
+	if !ok {
+		return Key{}, ErrNotKey
+	}
+	key := fromSSH(report)
+	key.Format, key.Encrypted = "Dropbear", No
+	return key, nil
+}
+
+// withLength adds an SSH string to a blob.
+func withLength(blob, text []byte) []byte {
+	return append(binary.BigEndian.AppendUint32(blob, uint32(len(text))), text...)
 }
 
 // fromSSH turns the SSH scan's description of a public key into a Key.

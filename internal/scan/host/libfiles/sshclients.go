@@ -1,12 +1,13 @@
 package libfiles
 
-// This file finds SSH clients that bring their own cryptography: PuTTY and
+// This file finds SSH programs that bring their own cryptography: PuTTY and
 // its tools, WinSCP, KiTTY and FileZilla's fzsftp (all built on PuTTY's
-// code), and MobaXterm. A client contains
+// code), MobaXterm, and Dropbear, a small SSH server and client. A program contains
 // the names of the key exchanges it can do, so they are looked for rather
 // than worked out from the version. Checked with PuTTY 0.76, 0.78, 0.83
 // and 0.85 and WinSCP 6.3.7 (December 2026): 0.76 has no post-quantum key
-// exchange, 0.78 has sntrup761, 0.83 adds ML-KEM.
+// exchange, 0.78 has sntrup761, 0.83 adds ML-KEM. Dropbear 2020.81, 2022.83 and
+// 2026.95 were asked over the network too: each offered what its file names.
 
 import (
 	"bytes"
@@ -33,7 +34,13 @@ var sshClients = map[string]string{
 	// FileZilla's SFTP helper in older versions, PuTTY's psftp changed for
 	// FileZilla. Newer ones (3.72, 2026) use libfzssh instead (below).
 	"fzsftp": "FileZilla",
+	// Dropbear. Small systems build its programs into one, "dropbearmulti",
+	// which is counted as the server.
+	"dropbear": catalogue.Dropbear, "dropbearmulti": catalogue.Dropbear, "dbclient": catalogue.DropbearClient,
 }
+
+// dropbearRelease is the greeting that Dropbear sends, with its version.
+var dropbearRelease = regexp.MustCompile(`SSH-2\.0-dropbear_(\d+\.\d+)`)
 
 // fzsshLibrary is FileZilla's own SSH library, a DLL built from PuTTY's
 // code: "libfzssh-16.1.0.dll". Its number is the library's, not
@@ -88,8 +95,15 @@ func MayBeSSHClient(path string) bool {
 func IdentifySSHClient(path string) (result Found, found bool, err error) {
 	name := clientName(path)
 	contents, err := readBinary(path)
-	if err != nil || contents == nil || !bytes.Contains(contents, []byte("curve25519-sha256@libssh.org")) {
+	if err != nil || contents == nil {
 		return Found{}, false, err
+	}
+	if name == catalogue.Dropbear || name == catalogue.DropbearClient {
+		result, found = identifyDropbear(name, path, contents)
+		return result, found, nil
+	}
+	if !bytes.Contains(contents, []byte("curve25519-sha256@libssh.org")) {
+		return Found{}, false, nil
 	}
 	result = Found{Name: name, Path: path, Description: softwarereport.InsideSSHClient}
 	if match := fzsshLibrary.FindStringSubmatch(filepath.Base(path)); match != nil {
@@ -115,9 +129,29 @@ func IdentifySSHClient(path string) (result Found, found bool, err error) {
 		}
 		return result, true, nil
 	}
-	result.saw(catalogue.MLKEM, bytes.Contains(contents, []byte("mlkem768x25519-sha256")))
-	result.saw(catalogue.SNTRUP761, bytes.Contains(contents, []byte("sntrup761x25519-sha512")))
+	result.sawKeyExchanges(contents)
 	return result, true, nil
+}
+
+// sawKeyExchanges notes the post-quantum key exchanges that a program names.
+func (f *Found) sawKeyExchanges(contents []byte) {
+	f.saw(catalogue.MLKEM, bytes.Contains(contents, []byte("mlkem768x25519-sha256")))
+	f.saw(catalogue.SNTRUP761, bytes.Contains(contents, []byte("sntrup761x25519-sha512")))
+}
+
+// identifyDropbear describes one of Dropbear's programs, known by its greeting.
+// Which key exchanges it has is settled when it is built: no setting changes them.
+func identifyDropbear(name, path string, contents []byte) (Found, bool) {
+	match := dropbearRelease.FindSubmatch(contents)
+	if match == nil {
+		return Found{}, false
+	}
+	result := Found{Name: name, Path: path, Version: string(match[1]), Description: softwarereport.InsideSSHClient}
+	if name == catalogue.Dropbear {
+		result.Description = softwarereport.InsideSSHServer
+	}
+	result.sawKeyExchanges(contents)
+	return result, true
 }
 
 // windowsFileVersion reads the version number stored in a Windows

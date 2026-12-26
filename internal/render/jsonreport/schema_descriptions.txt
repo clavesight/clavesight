@@ -1166,7 +1166,7 @@ private_key: Where its private key is, in words, if known.
 == certreport.KeyFile: A private key found in a file.
 path: The file.
 owner: Whose it is, in words.
-format: The file's format. {PKCS #8|PKCS #1|SEC1|OpenSSL DSA|OpenSSH|PuTTY|PEM (OpenSSL's older encrypted form)|SSH}
+format: The file's format. {PKCS #8|PKCS #1|SEC1|OpenSSL DSA|OpenSSH|PuTTY|Dropbear|PEM (OpenSSL's older encrypted form)|SSH}
 algorithm: The key's algorithm; empty where only the secret would tell.
 ssh_type: The SSH key type, for an SSH key.
 encrypted: Whether a password protects the key; null if the file was not opened.
