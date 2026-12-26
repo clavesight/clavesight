@@ -75,12 +75,15 @@ func TestCollectClient(t *testing.T) {
 	}
 }
 
-// GlobalKnownHostsFile takes the place of the usual files, if it is for every host.
+// GlobalKnownHostsFile takes the place of the usual files, if it is for every host, and is added to them if it is for some.
 func TestGlobalKnownHostsFile(t *testing.T) {
 	for config, want := range map[string]string{
 		"": "usual",
 		"GlobalKnownHostsFile \"/srv/known hosts\" /srv/more # note\n":                           "spaced more",
-		"Host a\n GlobalKnownHostsFile /srv/more\n":                                              "usual",
+		"Host a\n GlobalKnownHostsFile /srv/more\n":                                              "usual more",
+		"Host a\n GlobalKnownHostsFile /srv/more\nHost b\n GlobalKnownHostsFile /srv/more\n":     "usual more",
+		"GlobalKnownHostsFile none\nHost a\n GlobalKnownHostsFile /srv/more\n":                   "",
+		"Host a\n GlobalKnownHostsFile /srv/more\nHost *\n GlobalKnownHostsFile none\n":          "more",
 		"Match final all\n GlobalKnownHostsFile /srv/more\nHost *\n GlobalKnownHostsFile none\n": "",
 		"Match final all\n GlobalKnownHostsFile /srv/more ~/mine\n":                              "more",
 	} {

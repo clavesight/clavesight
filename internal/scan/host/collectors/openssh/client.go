@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -97,7 +98,7 @@ func collectClients(report *hostreport.Report, root string) {
 		// The authorities the machine's known hosts files (ssh reads them all)
 		// trust to sign host certificates. (Users' own known_hosts files are
 		// not read, as with their ssh config.)
-		for _, name := range knownHostsFiles(place.config, config.GlobalKnownHosts) {
+		for _, name := range knownHostsFiles(place.config, config.GlobalKnownHosts, config.SomeKnownHosts) {
 			client.HostAuthorities = append(client.HostAuthorities, readAuthorityKeys(root, name, true)...)
 		}
 		if client.Unreadable != "" {
@@ -111,16 +112,20 @@ func collectClients(report *hostreport.Report, root string) {
 // knownHostsFiles gives the machine's known hosts files: those that the setting
 // (GlobalKnownHostsFile) names, or else the two beside the client's settings. A name
 // that starts from a user's home, or from the folder ssh is run in, is left out.
-func knownHostsFiles(config, setting string) []string {
+// forSome are the setting's values for some connections: their files count too.
+func knownHostsFiles(config, setting string, forSome []string) []string {
 	folder := path.Dir(filepath.ToSlash(config))
+	files, names := []string{}, sysconfig.SSHWords(setting)
 	if setting == "" {
-		return []string{folder + "/ssh_known_hosts", folder + "/ssh_known_hosts2"}
+		files = append(files, folder+"/ssh_known_hosts", folder+"/ssh_known_hosts2")
 	}
-	files := []string{}
-	for _, name := range sysconfig.SSHWords(setting) {
+	for _, some := range forSome {
+		names = append(names, sysconfig.SSHWords(some)...)
+	}
+	for _, name := range names {
 		// Windows' own settings write its folder this way.
 		name = filepath.ToSlash(strings.Replace(name, "__PROGRAMDATA__", path.Dir(folder), 1))
-		if path.IsAbs(name) || filepath.IsAbs(name) {
+		if (path.IsAbs(name) || filepath.IsAbs(name)) && !slices.Contains(files, name) {
 			files = append(files, name)
 		}
 	}
