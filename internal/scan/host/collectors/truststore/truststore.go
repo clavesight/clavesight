@@ -407,6 +407,10 @@ var refusedFolders = []folder{
 	{path: "/etc/pki/ca-trust/source/blacklist"},
 	{path: "/usr/share/pki/ca-trust-source/blocklist", note: "refused by the distribution"},
 	{path: "/usr/share/pki/ca-trust-source/blacklist", note: "refused by the distribution"},
+	{path: "/etc/pki/trust/blocklist"}, // SUSE
+	{path: "/etc/pki/trust/blacklist"},
+	{path: "/usr/share/pki/trust/blocklist", note: "refused by the distribution"},
+	{path: "/usr/share/pki/trust/blacklist", note: "refused by the distribution"},
 	{path: "/etc/ssl/untrusted", note: "FreeBSD: certctl's copy of every refused CA, the base system's own list and any added"},
 	{path: "/usr/local/share/certs/untrusted"}, // FreeBSD 15 (certctl)
 	{path: "/usr/local/etc/ssl/untrusted"},     // FreeBSD 14 and older (certctl)

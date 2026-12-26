@@ -2,6 +2,8 @@ package libraries
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -71,8 +73,35 @@ func TestGroupByFolder(t *testing.T) {
 	if !slices.Equal(o.folders, []string{"/etc/ssl", "/opt/ssl"}) || !slices.Equal(o.users["/etc/ssl"], []string{"/a", "/c"}) || len(o.users) != 2 {
 		t.Errorf("%+v", o)
 	}
-	if !o.followsFIPS["/etc/ssl"] || o.followsFIPS["/opt/ssl"] {
+	if !o.followsFIPS[filepath.Join("/etc/ssl", "openssl.cnf")] || o.followsFIPS[filepath.Join("/opt/ssl", "openssl.cnf")] {
 		t.Errorf("FIPS: %v", o.followsFIPS)
+	}
+}
+
+// SUSE's OpenSSL 1.1 and 3 share a folder and not a settings file (seen with strace on openSUSE
+// Leap 15.6, 2026-12-26).
+func TestOpenSSLWithItsOwnConfig(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"openssl.cnf": "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\nGroups = P-256\n",
+		"openssl-1_1.cnf": "openssl_conf = a\n[a]\nssl_conf = b\n[b]\nsystem_default = c\n[c]\nMaxProtocol = TLSv1.2\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := groupByFolder([]libfiles.Found{{Path: "/3", OpenSSLDir: "/", OpenSSLConfig: "openssl.cnf"}, {Path: "/1.1", OpenSSLDir: "/", OpenSSLConfig: "openssl-1_1.cnf"}})
+	if len(o.folders) != 1 || len(o.users["/"]) != 2 {
+		t.Errorf("the folder: %+v", o)
+	}
+	report := &hostreport.Report{}
+	readOpenSSLConfigs(report, root, o)
+	if len(report.OpenSSLConfigs) != 2 {
+		t.Fatalf("%+v, problems %q", report.OpenSSLConfigs, report.Problems)
+	}
+	for i, want := range []string{"/3 Groups = P-256", "/1.1 MaxProtocol = TLSv1.2"} {
+		config := report.OpenSSLConfigs[i]
+		if got := strings.Join(config.Libraries, " ") + " " + strings.Join(config.Settings, " "); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
 

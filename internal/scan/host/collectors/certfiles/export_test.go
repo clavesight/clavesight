@@ -8,10 +8,11 @@ var (
 )
 
 const (
-	LeftTests    = leftTests
-	LeftPackages = leftPackages
-	LeftBundles  = leftBundles
-	LeftTrusted  = leftTrusted
-	LeftMachine  = leftMachine
-	LeftRefused  = leftRefused
+	LeftTests     = leftTests
+	LeftPackages  = leftPackages
+	LeftBundles   = leftBundles
+	LeftTrusted   = leftTrusted
+	LeftOtherUses = leftOtherUses
+	LeftMachine   = leftMachine
+	LeftRefused   = leftRefused
 )

@@ -31,7 +31,7 @@ type Start struct {
 	Also []string
 	// Program is what the unit starts, without its folder. Another distribution's unit of
 	// the same name can start something else: Ubuntu's httpd.service is a link to its
-	// apache2.service, and SUSE's apache2.service has a script of its own.
+	// apache2.service, and SUSE's apache2.service has a script of its own (suse.go).
 	Program string
 	// Options are files with "VARIABLE=..." lines, each read if the unit names it.
 	Options []string
@@ -39,6 +39,16 @@ type Start struct {
 	// the file this is not the start that is meant here.
 	Sourced   string
 	Variables []string // the names of the variables with the options
+	// Script works out what a script that the unit starts gives the service (suse.go), nil
+	// if there is none. known is false if that cannot be told.
+	Script func(root string) (given scriptStart, known bool)
+}
+
+// scriptStart is what a service is given when it is started, beyond its own files.
+type scriptStart struct {
+	names   []string           // the names that are defined
+	modules map[string]defined // the modules that are loaded, nil if the files load them all
+	also    []string           // files that it reads after its main one
 }
 
 // defined says whether a name is defined, or that nobody knows.
@@ -57,6 +67,8 @@ type conditions struct {
 	others defined
 	// modules are the modules loaded so far, nil for a service that has none.
 	modules *moduleState
+	// given is what a script gave the service, empty if none did.
+	given scriptStart
 }
 
 // newConditions reads what is defined outside a configuration, whose main file is given.
@@ -64,9 +76,9 @@ func newConditions(root, main string, starts []Start) *conditions {
 	// A copy that was built by hand has its files elsewhere, and is started in another way.
 	if strings.HasPrefix(main, "/etc/") && bootedWithSystemd(root) {
 		for _, start := range starts {
-			if names, known := start.defines(root); known {
-				c := &conditions{names: map[string]defined{}, others: no}
-				for _, name := range names {
+			if given, known := start.defines(root); known {
+				c := &conditions{names: map[string]defined{}, others: no, given: given}
+				for _, name := range given.names {
 					c.names[name] = yes
 				}
 				if start.Sourced != "" {
@@ -89,8 +101,8 @@ func bootedWithSystemd(root string) bool {
 
 // defines gives the names that the service is started with. known is false if it is not
 // started like this, or not all of it can be told.
-func (s Start) defines(root string) (names []string, known bool) {
-	unit := ""
+func (s Start) defines(root string) (given scriptStart, known bool) {
+	names, unit := []string{}, ""
 	for _, folder := range []string{"/usr/lib/systemd/system/", "/lib/systemd/system/"} {
 		if data, err := rootfs.ReadFile(root, folder+s.Unit+".service", maxFile); err == nil && data != nil {
 			unit = string(data)
@@ -98,7 +110,7 @@ func (s Start) defines(root string) (names []string, known bool) {
 		}
 	}
 	if unit == "" || s.changed(root) {
-		return nil, false
+		return given, false
 	}
 	starts := false
 	for line := range strings.Lines(unit) {
@@ -107,18 +119,23 @@ func (s Start) defines(root string) (names []string, known bool) {
 		case "ExecStart":
 			command := strings.Fields(value)
 			if starts || len(command) == 0 || path.Base(command[0]) != s.Program {
-				return nil, false
+				return given, false
 			}
 			starts = true
 			names = append(names, definedBy(command[1:])...)
 		case "Environment":
 			if strings.Contains(value, "-D") {
-				return nil, false
+				return given, false
 			}
 		}
 	}
 	if !starts {
-		return nil, false
+		return given, false
+	}
+	if s.Script != nil {
+		if given, known = s.Script(root); !known {
+			return given, false
+		}
 	}
 	files := slices.DeleteFunc(slices.Clone(s.Options), func(file string) bool { return !strings.Contains(unit, file) })
 	if s.Sourced != "" {
@@ -131,11 +148,12 @@ func (s Start) defines(root string) (names []string, known bool) {
 		}
 		options, plain := variableIn(string(data), s.Variables)
 		if err != nil || data == nil || !plain { // there is no data if it is too large
-			return nil, false
+			return given, false
 		}
 		names = append(names, definedBy(strings.Fields(options))...)
 	}
-	return names, true
+	given.names = append(given.names, names...)
+	return given, true
 }
 
 // changed says whether the administrator has changed how the unit starts the service. A
@@ -165,7 +183,8 @@ func variableIn(text string, names []string) (value string, plain bool) {
 		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
 		for _, name := range names {
 			if is, found := strings.CutPrefix(line, name+"="); found {
-				plain = !strings.ContainsAny(is, "$`\\")
+				// An open quote carries on in the next line.
+				plain = !strings.ContainsAny(is, "$`\\") && strings.Count(is, `"`)%2 == 0 && strings.Count(is, "'")%2 == 0
 				value = strings.NewReplacer(`"`, "", "'", "").Replace(is)
 			}
 		}
