@@ -17,6 +17,9 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
+// suseConfig11 is the settings file of SUSE's OpenSSL 1.1.
+const suseConfig11 = "openssl-1_1.cnf"
+
 // Found is one library file found, with what was read from it.
 type Found struct {
 	// Name is the library's name ("OpenSSL", "OpenSSL FIPS provider"),
@@ -48,6 +51,9 @@ type Found struct {
 	// modules (MODULESDIR).
 	OpenSSLDir string
 	ModulesDir string
+	// OpenSSLConfig is the name of its settings file in that folder: "openssl.cnf", or
+	// another in SUSE's OpenSSL 1.1, which can be installed beside OpenSSL 3.
+	OpenSSLConfig string
 
 	// FollowsFIPSMode: this OpenSSL reads the kernel's FIPS switch
 	// (/proc/sys/crypto/fips_enabled) itself, as Red Hat's does. In FIPS
@@ -235,7 +241,10 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 
 	if library.Name == "OpenSSL" {
 		if match := openSSLDirText.FindSubmatch(contents); match != nil {
-			result.OpenSSLDir = string(match[1])
+			result.OpenSSLDir, result.OpenSSLConfig = string(match[1]), "openssl.cnf"
+			if bytes.Contains(contents, []byte(suseConfig11)) {
+				result.OpenSSLConfig = suseConfig11
+			}
 		}
 		if match := modulesDirText.FindSubmatch(contents); match != nil {
 			result.ModulesDir = string(match[1])

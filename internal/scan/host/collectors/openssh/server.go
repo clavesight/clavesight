@@ -4,6 +4,9 @@ package openssh
 // and its certificates.
 
 import (
+	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -32,6 +35,9 @@ type sshdPlace struct {
 	programs []string
 	// named says that a running sshd was told of the settings file (-f).
 	named bool
+	// vendor is the distribution's own settings file, read if config is not there; ""
+	// for none. The server's other files are beside config all the same.
+	vendor string
 	// given are the lines that it was given on its command line (-o and the like).
 	given []string
 }
@@ -150,9 +156,32 @@ func sshdPlaces() []sshdPlace {
 		return []sshdPlace{{config: filepath.Join(os.Getenv("ProgramData"), "ssh", "sshd_config"), programs: programs}}
 	}
 	return []sshdPlace{
-		{config: "/etc/ssh/sshd_config", programs: []string{"/usr/sbin/sshd"}},
+		{config: "/etc/ssh/sshd_config", programs: []string{"/usr/sbin/sshd"}, vendor: vendorFolder + "/sshd_config"},
 		{config: "/usr/local/etc/ssh/sshd_config", programs: []string{"/usr/local/sbin/sshd"}},
 	}
+}
+
+// vendorFolder is where SUSE has the settings that come with OpenSSH, since Leap 16. A file
+// of the same name in /etc/ssh is read in place of the one here.
+const vendorFolder = "/usr/etc/ssh"
+
+// settingsFile gives the settings file that an OpenSSH program reads: usual, or the
+// distribution's own if usual is not there and the program knows of the other. program and
+// the rest are found with locate.
+func settingsFile(usual, vendor, program string, locate func(string) string) string {
+	if vendor == "" || program == "" {
+		return usual
+	}
+	if _, err := os.Lstat(locate(usual)); !errors.Is(err, fs.ErrNotExist) {
+		return usual
+	}
+	if _, err := os.Stat(locate(vendor)); err != nil {
+		return usual
+	}
+	if data, err := regularfile.Read(locate(program)); err != nil || !bytes.Contains(data, []byte(vendor)) {
+		return usual
+	}
+	return vendor
 }
 
 // orNoPorts is the list, empty rather than nil: it is a list in the JSON.
@@ -199,6 +228,7 @@ func collectServers(report *hostreport.Report, root string, named []serviceconf.
 		if onCommandLine {
 			place.given = withoutPolicy(place.given, policy)
 		}
+		configPath = settingsFile(configPath, place.vendor, program, func(name string) string { return filepath.Join(root, name) })
 		config := sysconfig.ReadNamedSSHDConfig(root, configPath, place.folder(), place.given)
 		if config == nil {
 			// Windows writes sshd_config only when the server first

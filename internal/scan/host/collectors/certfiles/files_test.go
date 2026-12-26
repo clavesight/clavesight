@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"io/fs"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -183,3 +184,40 @@ type workspace struct{ *subject.Workspace }
 func (workspace) Unreadable() {}
 
 var _ subject.Found = workspace{}
+
+// SUSE has a file for every root certificate that it trusts, also those that are only for
+// e-mail. They came with the system, and are counted and not listed.
+func TestSystemFoldersAreCounted(t *testing.T) {
+	root := t.TempDir()
+	trustedCert, trustedPEM, _ := testCertificate(t, "for TLS")
+	_, mailPEM, _ := testCertificate(t, "for e-mail")
+	report := &hostreport.Report{}
+	found := workspace{subject.NewWorkspace()}
+	search := certfiles.Collector{}.Search(report, "/", found)
+	for path, text := range map[string][]byte{"/var/lib/ca-certificates/openssl/tls.pem": trustedPEM,
+		"/var/lib/ca-certificates/openssl/mail.pem": mailPEM, "/etc/mine/mail.pem": mailPEM} {
+		full := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, text, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		search.Inspect(path, full, fs.FileInfoToDirEntry(info))
+	}
+	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}}}
+	certfiles.CollectCertificateFiles(report, found.Workspace, root, trusted, time.Now())
+
+	if len(report.CertificateFiles) != 1 || report.CertificateFiles[0].Path != "/etc/mine/mail.pem" {
+		t.Errorf("listed: %+v", report.CertificateFiles)
+	}
+	left := map[string]int{}
+	for _, l := range report.FilesLeftOut {
+		left[l.Reason] = l.Files
+	}
+	if len(left) != 2 || left[certfiles.LeftTrusted] != 1 || left[certfiles.LeftOtherUses] != 1 {
+		t.Errorf("left out: %v", left)
+	}
+}

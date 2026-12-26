@@ -170,15 +170,25 @@ func shows(view *containers.View, root, program string) bool {
 // container.
 func readSetting(view *containers.View, program string, server bool) opensshreport.ContainerSetting {
 	if server {
-		return readServerSetting(view, program, sshFolder(program)+"/sshd_config", nil)
+		return readServerSetting(view, program, usualFile(view, program, "sshd_config"), nil)
 	}
-	config := sysconfig.ReadSSHClientConfigIn(view, sshFolder(program)+"/ssh_config")
+	config := sysconfig.ReadSSHClientConfigIn(view, usualFile(view, program, "ssh_config"))
 	if config == nil {
 		return opensshreport.ContainerSetting{Layers: []string{}}
 	}
 	return opensshreport.ContainerSetting{Layers: []string{}, KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
 		CiphersSetting: config.Ciphers, CiphersSetIn: config.CiphersFile, MACsSetting: config.MACs, MACsSetIn: config.MACsFile,
 		NotRead: couldNotRead(config.Unreadable)}
+}
+
+// usualFile gives the settings file that a program of a container reads if it is not told
+// of another.
+func usualFile(view *containers.View, program, name string) string {
+	folder, vendor := sshFolder(program), ""
+	if folder == "/etc/ssh" {
+		vendor = vendorFolder + "/" + name
+	}
+	return settingsFile(folder+"/"+name, vendor, program, view.Locate)
 }
 
 // readServerSetting is readSetting for an sshd that reads this settings file, and was given
@@ -215,7 +225,7 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 	view := containers.Rooted(container.Root)
 	setting := readSetting(view, program, true)
 	for _, start := range serviceconf.NamedIn(container.Result.Processes)[serviceconf.OpenSSH] {
-		file := sshFolder(start.Program) + "/sshd_config"
+		file := usualFile(view, start.Program, "sshd_config")
 		if len(start.Files) > 0 {
 			file = start.Files[0] // told of it with -f
 		}

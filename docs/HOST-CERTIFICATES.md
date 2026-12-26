@@ -151,7 +151,9 @@ The report counts these under the table:
 - files inside container images;
 - lists of authorities (more than 20 certificates in a file);
 - copies of certificates shown elsewhere, including authorities you have
-  refused.
+  refused;
+- on SUSE, root certificates that the system trusts for other uses than TLS,
+  such as e-mail.
 
 ### Other Windows stores
 
@@ -315,14 +317,14 @@ an RSA key, so such a key is judged as RSA alone.
 - **A settings line with a variable in it**, such as `$host`, is skipped.
 - **Parts of Apache's and ProFTPD's settings that are switched off** (`<IfDefine TLS>`) are
   left out. Clavesight looks for the name in the settings, and in the options that the
-  distribution starts the server with (AlmaLinux, Red Hat, Debian and Ubuntu, with systemd). If it
+  distribution starts the server with (AlmaLinux, Red Hat, Debian and Ubuntu, and Apache on SUSE, with systemd). If it
   cannot tell, as in most containers, the part counts. It does not see a `-D` option that
   was typed by hand. Exim's `.ifdef` parts are treated the same, except that a name found
   nowhere in the settings counts as not defined.
 
   A part for a module (`<IfModule mod_ssl.c>`) is left out if the server does not have that
   module: no `LoadModule` line before the part loads it, and it is not built into the
-  program. If Clavesight could not read all the settings or the program, the part counts.
+  program. On SUSE, the modules are those in `/etc/sysconfig/apache2`. If Clavesight could not read all the settings or the program, the part counts.
 - **A few very old Windows certificates** cannot be read, and are listed so.
 
 ## Reference

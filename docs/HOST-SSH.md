@@ -40,6 +40,12 @@ their encryption keys. It decides whether SSH is ready.
 With OpenSSH 9.0 or later the default list is post-quantum. Microsoft's build
 for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 
+### Settings on SUSE
+
+From Leap 16, SUSE keeps the settings that come with OpenSSH in `/usr/etc/ssh`. If you have
+a `sshd_config` or `ssh_config` of your own in `/etc/ssh`, OpenSSH reads that one instead, and
+Clavesight does the same. The host keys are in `/etc/ssh` either way.
+
 ### A second server
 
 Some machines run another `sshd` with a settings file of its own, often for their

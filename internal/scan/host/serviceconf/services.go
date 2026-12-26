@@ -25,6 +25,7 @@ var (
 		Conditions: []Start{
 			{Unit: "httpd", Program: "httpd", Options: []string{"/etc/sysconfig/httpd"}, Variables: []string{"OPTIONS"}},                               // Red Hat family
 			{Unit: "apache2", Also: []string{"httpd"}, Program: "apachectl", Sourced: "/etc/apache2/envvars", Variables: []string{"APACHE_ARGUMENTS"}}, // Debian, Ubuntu
+			{Unit: "apache2", Also: []string{"httpd"}, Program: "start_apache2", Script: suseApache},                                                   // SUSE
 		},
 	}
 	Postfix = Layout{

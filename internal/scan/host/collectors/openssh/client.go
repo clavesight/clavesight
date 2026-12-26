@@ -29,6 +29,7 @@ import (
 // its program is.
 type sshClientPlace struct {
 	config, program string
+	vendor          string // as sshdPlace has it
 }
 
 // sshClientPlaces are the places looked in. FreeBSD can have two clients:
@@ -39,8 +40,8 @@ func sshClientPlaces() []sshClientPlace {
 		if libfiles.Uses32BitView() {
 			system = filepath.Join(os.Getenv("SystemRoot"), "Sysnative")
 		}
-		places := []sshClientPlace{{filepath.Join(os.Getenv("ProgramData"), "ssh", "ssh_config"),
-			filepath.Join(system, "OpenSSH", "ssh.exe")}}
+		places := []sshClientPlace{{config: filepath.Join(os.Getenv("ProgramData"), "ssh", "ssh_config"),
+			program: filepath.Join(system, "OpenSSH", "ssh.exe")}}
 		// Git for Windows, installed for all users: its own ssh.exe and
 		// ssh_config. (A copy installed for one user, under their profile,
 		// is left to the disk search, which judges it by its version.)
@@ -51,14 +52,14 @@ func sshClientPlaces() []sshClientPlace {
 				continue
 			}
 			seen[strings.ToLower(folder)] = true
-			places = append(places, sshClientPlace{filepath.Join(folder, "Git", "etc", "ssh", "ssh_config"),
-				filepath.Join(folder, "Git", "usr", "bin", "ssh.exe")})
+			places = append(places, sshClientPlace{config: filepath.Join(folder, "Git", "etc", "ssh", "ssh_config"),
+				program: filepath.Join(folder, "Git", "usr", "bin", "ssh.exe")})
 		}
 		return places
 	}
 	return []sshClientPlace{
-		{"/etc/ssh/ssh_config", "/usr/bin/ssh"},
-		{"/usr/local/etc/ssh/ssh_config", "/usr/local/bin/ssh"},
+		{config: "/etc/ssh/ssh_config", program: "/usr/bin/ssh", vendor: vendorFolder + "/ssh_config"},
+		{config: "/usr/local/etc/ssh/ssh_config", program: "/usr/local/bin/ssh"},
 	}
 }
 
@@ -72,7 +73,8 @@ func collectClients(report *hostreport.Report, root string) {
 		if !found {
 			continue // not installed (a settings file can be left behind)
 		}
-		config := sysconfig.ReadSSHClientConfig(root, place.config)
+		config := sysconfig.ReadSSHClientConfig(root, settingsFile(place.config, place.vendor, place.program,
+			func(name string) string { return filepath.Join(root, name) }))
 		if config == nil {
 			// No file: the client's defaults apply.
 			config = &sysconfig.SSHClientConfig{Path: place.config, Files: []string{}}

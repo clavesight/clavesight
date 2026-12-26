@@ -12,6 +12,7 @@ package serviceconf
 
 import (
 	"bytes"
+	"maps"
 	"path"
 	"strings"
 
@@ -23,8 +24,8 @@ type Modules struct {
 	// Identifiers: "ssl_module" is a name of "mod_ssl.c" too (Apache).
 	Identifiers bool
 	// Needs is how the name of a module starts that the service cannot do without, "" for
-	// none. Until the files load one, modules may be loaded from elsewhere: SUSE has them in
-	// its start script.
+	// none. Until the files load one, modules may be loaded from elsewhere, as by
+	// SUSE's start script (suse.go).
 	Needs string
 	// BuiltIn gives the text that shows, in the program, that a module may be built in.
 	BuiltIn func(name string) string
@@ -68,12 +69,14 @@ type moduleState struct {
 	program func() []byte // the server's program, nil if it is not known
 }
 
-// newModuleState starts with no module loaded. The program is that which runs, or the one that
-// belongs with the main file.
-func newModuleState(root, main string, layout Layout) *moduleState {
+// newModuleState starts with the modules that a script loads (nil if the files load them all).
+// The program is that which runs, or the one that belongs with the main file.
+func newModuleState(root, main string, layout Layout, given map[string]defined) *moduleState {
+	loaded := map[string]defined{}
+	maps.Copy(loaded, given)
 	var contents []byte
 	read := false
-	return &moduleState{Modules: layout.Modules, loaded: map[string]defined{}, program: func() []byte {
+	return &moduleState{Modules: layout.Modules, loaded: loaded, needed: given != nil, program: func() []byte {
 		if read {
 			return contents
 		}

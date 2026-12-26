@@ -107,6 +107,7 @@ func TestRead(t *testing.T) {
 	put(t, root, "usr/local/share/ca-certificates/pending.crt", string(pending)) // DER
 	put(t, root, "etc/ca-certificates.conf", "mozilla/A.crt\n!mozilla/Old.crt\n!mozilla/Older.crt\n")
 	put(t, root, "etc/pki/ca-trust/source/blocklist/bad.pem", asPEM("CERTIFICATE", refused))
+	put(t, root, "etc/pki/trust/blocklist/worse.pem", asPEM("CERTIFICATE", newRoot(t, "SUSE's"))) // SUSE
 
 	result := Read(root, []string{"/usr/lib/ssl", "/opt/vendor/ssl"})
 	if len(result.Problems) != 0 {
@@ -138,7 +139,7 @@ func TestRead(t *testing.T) {
 	for _, r := range result.Refused {
 		got = append(got, r.Path+"="+string(rune('0'+r.Count)))
 	}
-	if strings.Join(got, ",") != "/etc/pki/ca-trust/source/blocklist=1,/etc/ca-certificates.conf=2" {
+	if strings.Join(got, ",") != "/etc/pki/ca-trust/source/blocklist=1,/etc/pki/trust/blocklist=1,/etc/ca-certificates.conf=2" {
 		t.Errorf("refused: %v", got)
 	}
 	if !strings.HasSuffix(result.RefusedCAs[certread.Fingerprint(&x509.Certificate{Raw: refused})], "blocklist/bad.pem") {

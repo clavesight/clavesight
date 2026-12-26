@@ -73,6 +73,13 @@ func TestFind(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("found:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	// SUSE's OpenSSL 1.1 has a settings file of its own.
+	fakeLibrary(t, filepath.Join(lib, "libcrypto.so.1.1"), `OpenSSL 1.1.1w  11 Sep 2023 OPENSSLDIR: "/etc/ssl" openssl-1_1.cnf`)
+	for name, want := range map[string]string{"libcrypto.so.1.1": "openssl-1_1.cnf", "libcrypto.so.3.5.9": "openssl.cnf", "libssh.so.4.8.7": ""} {
+		if f, _, err := Identify(filepath.Join(lib, name)); err != nil || f.OpenSSLConfig != want {
+			t.Errorf("%s reads %q, want %q (%v)", name, f.OpenSSLConfig, want, err)
+		}
+	}
 
 	for _, f := range found {
 		switch {

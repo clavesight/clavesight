@@ -214,13 +214,18 @@ func newConfig(root string, layout Layout, main, base string) *Config {
 	if len(layout.Conditions) > 0 {
 		config.conditions = newConditions(root, main, layout.Conditions)
 		if layout.defined != nil {
-			config.conditions = &conditions{names: map[string]defined{}, others: no}
+			config.conditions = &conditions{names: map[string]defined{}, others: no, given: config.conditions.given}
 			for _, name := range layout.defined {
 				config.conditions.names[name] = yes
 			}
 		}
 		if layout.Modules != nil {
-			config.conditions.modules = newModuleState(root, main, layout)
+			config.conditions.modules = newModuleState(root, main, layout, config.conditions.given.modules)
+		}
+		for _, file := range config.conditions.given.also {
+			if _, err := rootfs.Stat(root, file); err == nil {
+				config.more = append(config.more, file)
+			}
 		}
 	}
 	return config
@@ -255,7 +260,7 @@ func (l Layout) Open(root string) []*Config {
 			return configs // read by caddyjson.go
 		}
 		config := l.File(root, l.named[0])
-		config.more = l.named[1:]
+		config.more = append(slices.Clone(l.named[1:]), config.more...)
 		if l.namedBase != "" {
 			config.Base = l.namedBase
 		}

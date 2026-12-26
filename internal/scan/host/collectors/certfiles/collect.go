@@ -35,6 +35,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -108,6 +109,7 @@ const (
 	leftTrustLists = "CA lists, read with the trust stores"
 	leftBundles    = "CA bundles (more than 20 certificates)"
 	leftTrusted    = "copies of certificates in the trust stores"
+	leftOtherUses  = "root certificates that the system trusts for other uses than TLS, such as e-mail"
 	leftMachine    = "the machine's own certificates, listed with them"
 	leftRefused    = "CAs refused on purpose, counted with the trust stores"
 	leftDocs       = "in documentation folders"
@@ -117,7 +119,7 @@ const (
 	leftUnreadable = "could not be read (run as administrator, root)"
 )
 
-var leftOutOrder = []string{leftTrustLists, leftBundles, leftTrusted, leftMachine, leftRefused, leftDocs, leftTests,
+var leftOutOrder = []string{leftTrustLists, leftBundles, leftTrusted, leftOtherUses, leftMachine, leftRefused, leftDocs, leftTests,
 	leftPackages, leftContainers, leftUnreadable}
 
 // testFolders and packageFolders are folder names whose certificates and
@@ -150,6 +152,16 @@ func leftOutByFolder(path string) string {
 		}
 	}
 	return ""
+}
+
+// systemFolders are SUSE's, where update-ca-certificates writes each root certificate that
+// the system trusts to a file of its own. Those that are for TLS are in the trust store
+// too. A root that an administrator adds is in another folder first, and is listed there.
+var systemFolders = []string{"/var/lib/ca-certificates/openssl/", "/var/lib/ca-certificates/pem/"}
+
+// inSystemFolders says whether a file is in one of them.
+func inSystemFolders(path string) bool {
+	return slices.ContainsFunc(systemFolders, func(folder string) bool { return strings.HasPrefix(filepath.ToSlash(path), folder) })
 }
 
 // fileOwner says whose a file is by where it is: "user NAME" in a home
@@ -285,6 +297,10 @@ func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace,
 				reasons[why] = true
 				continue
 			}
+			if inSystemFolders(path) {
+				reasons[leftOtherUses] = true
+				continue
+			}
 			report.CertificateFiles = append(report.CertificateFiles, certificateFileFrom(path, owner, file.Format, c, keyText, now))
 			listed++
 		}
@@ -294,6 +310,8 @@ func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace,
 				left.add(leftMachine)
 			case reasons[leftTrusted]:
 				left.add(leftTrusted)
+			case reasons[leftOtherUses]:
+				left.add(leftOtherUses)
 			default:
 				left.add(leftRefused)
 			}
