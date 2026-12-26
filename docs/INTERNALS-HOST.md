@@ -53,7 +53,7 @@ Software often brings its own cryptography, and a machine whose system
 libraries are ready can still run a bundled copy that is not. That is why all local
 disks are searched, always. Caches are left out unless
 `--include-caches` is given, as they hold downloads rather than installed
-software. Pseudo, network and removable file systems are left out, and so
+software. Snapshots, pseudo, network and removable file systems are left out, and so
 is anything `--skip-path` names. Symbolic links are not followed. The search
 finds:
 

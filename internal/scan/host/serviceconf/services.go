@@ -11,7 +11,7 @@ var (
 		Include: []string{"include"}, Blocks: BlocksBraces, Semicolons: true,
 	}
 	Apache = Layout{
-		Name: servicereport.Apache, Programs: []string{"apache2", "httpd"},
+		Name: servicereport.Apache, Programs: []string{"apache2", "httpd", "httpd-prefork", "httpd-worker", "httpd-event"}, // the last three are SUSE's
 		Files: []File{
 			{Glob: "/etc/apache2/apache2.conf"},                              // Debian, Ubuntu
 			{Glob: "/etc/httpd/conf/httpd.conf", Base: "/etc/httpd"},         // Red Hat family

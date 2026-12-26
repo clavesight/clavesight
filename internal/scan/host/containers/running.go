@@ -16,6 +16,8 @@ package containers
 // service with RootDirectory) is found too, as "container (process N)".
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"regexp"
 	"sort"
@@ -67,6 +69,9 @@ func findRunning(proc, own string, self int) []Running {
 			continue
 		}
 		seen[mount] = true // one look at each mount namespace
+		if _, err := os.Readlink(folder + "/exe"); errors.Is(err, fs.ErrNotExist) {
+			continue // no program: a part of the kernel. "kdevtmpfs" has a root of its own
+		}
 		root, err := os.Stat(folder + "/root")
 		if err != nil || rootErr != nil || os.SameFile(ownRoot, root) {
 			continue // the same root as ours: not a container

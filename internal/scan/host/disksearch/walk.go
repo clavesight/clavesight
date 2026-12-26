@@ -9,6 +9,7 @@
 //   - on Windows, drives other than fixed local disks, the WinSxS
 //     store of Windows' own component copies, and Windows.old (the
 //     previous system kept after an upgrade);
+//   - snapshots of file systems: how the machine was before (snapshot.go);
 //   - caches, unless the user asks for them (--include-caches): files a
 //     program keeps to save time, which are not installed software
 //     (cache.go);
@@ -94,6 +95,9 @@ func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit
 			}
 			if entry.IsDir() {
 				reason, skip := skips[path]
+				if !skip {
+					reason, skip = snapshotReason(path)
+				}
 				if !skip && !includeCaches {
 					reason, skip = cacheReason(path)
 				}

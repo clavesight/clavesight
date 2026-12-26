@@ -61,6 +61,7 @@ var portProtocols = func() map[int]string {
 // tlsPrograms are programs whose other ports are worth looking at, with
 // what each is taken to speak there.
 var tlsPrograms = map[string]string{
+	"httpd-prefork": protocolAuto, "httpd-worker": protocolAuto, "httpd-event": protocolAuto, // SUSE's Apache
 	"nginx": protocolAuto, "httpd": protocolAuto, "apache2": protocolAuto, "lighttpd": protocolAuto,
 	"caddy": protocolAuto, "traefik": protocolAuto, "envoy": protocolAuto, "haproxy": protocolAuto,
 	"dovecot": protocolAuto, "exim": protocolAuto, "exim4": protocolAuto, "slapd": protocolAuto,
