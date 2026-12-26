@@ -24,8 +24,7 @@ func TestSuiteAlgorithms(t *testing.T) {
 		{"TLS_RSA_WITH_AES_128_CBC_SHA256", []string{"algorithm:tls-cipher:AES-128-CBC", "algorithm:tls-mac:HMAC-SHA-256", "algorithm:RSA key transport"}},
 		{"TLS_RSA_WITH_3DES_EDE_CBC_SHA", []string{"algorithm:tls-cipher:3DES-CBC", "algorithm:tls-mac:HMAC-SHA-1", "algorithm:RSA key transport"}},
 		{"TLS_RSA_WITH_RC4_128_MD5", []string{"algorithm:tls-cipher:RC4", "algorithm:tls-mac:HMAC-MD5", "algorithm:RSA key transport"}},
-		// The name gives no hash (the TLS 1.2 PRF's SHA-256 is implied),
-		// so only the cipher.
+		// The name gives no hash, so without a version only the cipher.
 		{"TLS_ECDHE_ECDSA_WITH_AES_128_CCM", []string{"algorithm:tls-cipher:AES-128-CCM"}},
 		{"TLS_AES_128_CCM_8_SHA256", []string{"algorithm:tls-cipher:AES-128-CCM-8", "algorithm:tls-kdf:HKDF-SHA-256"}},
 	}
@@ -35,7 +34,7 @@ func TestSuiteAlgorithms(t *testing.T) {
 		if !found {
 			t.Fatalf("%s is not in the scanner's tables", c.suite)
 		}
-		got := b.addSuiteAlgorithms(c.suite, primitives)
+		got := b.addSuiteAlgorithms(c.suite, "", primitives)
 		if strings.Join(got, ", ") != strings.Join(c.want, ", ") {
 			t.Errorf("%s: got %v, want %v", c.suite, got, c.want)
 		}
@@ -84,6 +83,36 @@ func TestNegotiated(t *testing.T) {
 		suite.addNegotiated(groups, schemes)
 		if got := [2]string{strings.Join(suite.TLSGroups, " "), strings.Join(suite.TLSSignatureSchemes, " ")}; got != want {
 			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// How a suite's keys are derived, where its name does not say, depends on the version.
+func TestImpliedPRF(t *testing.T) {
+	for _, c := range []struct{ suite, version, want string }{
+		{"TLS_RSA_WITH_AES_128_CBC_SHA", "TLS 1.0", "TLS-PRF-MD5-SHA-1"},
+		{"TLS_RSA_WITH_AES_128_CBC_SHA", "TLS 1.1", "TLS-PRF-MD5-SHA-1"},
+		{"TLS_RSA_WITH_AES_128_CBC_SHA", "DTLS 1.0", "TLS-PRF-MD5-SHA-1"},
+		{"TLS_RSA_WITH_AES_128_CBC_SHA", "TLS 1.2", "TLS-PRF-SHA-256"},
+		{"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384", "TLS 1.2", "TLS-PRF-SHA-384"},
+		{"TLS_ECDHE_ECDSA_WITH_AES_128_CCM", "DTLS 1.2", "TLS-PRF-SHA-256"},
+		{"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", "TLS 1.2", "TLS-PRF-SHA-384"},
+		{"TLS_AES_128_GCM_SHA256", "TLS 1.3", "HKDF-SHA-256"},
+		{"TLS_RSA_WITH_AES_128_CBC_SHA", "SSL 3.0", ""},
+	} {
+		_, _, primitives, found := tlsreport.CipherSuiteByName(c.suite)
+		if !found {
+			t.Fatalf("%s is not in the scanner's tables", c.suite)
+		}
+		b := newBuilder(list.All(), time.Now(), &Component{Type: "application", Name: "test"})
+		got := []string{}
+		for _, ref := range b.addSuiteAlgorithms(c.suite, c.version, primitives) {
+			if name, is := strings.CutPrefix(ref, "algorithm:tls-kdf:"); is {
+				got = append(got, name)
+			}
+		}
+		if strings.Join(got, ", ") != c.want {
+			t.Errorf("%s in %s: %v, want %q", c.suite, c.version, got, c.want)
 		}
 	}
 }

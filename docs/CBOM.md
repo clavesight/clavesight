@@ -96,7 +96,7 @@ still use 3DES?":
 | --- | --- |
 | cipher | AES-128-GCM |
 | integrity check (MAC) | HMAC-SHA-1 |
-| key derivation | HKDF-SHA-256 |
+| key derivation | HKDF-SHA-256; TLS-PRF-MD5-SHA-1 in TLS 1.0 and 1.1 |
 | key exchange | RSA key transport, when the suite uses it |
 
 Its `tlsGroups` and `tlsSignatureSchemes` name the key exchange groups and signature schemes that

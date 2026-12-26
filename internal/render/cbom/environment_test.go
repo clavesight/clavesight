@@ -182,7 +182,7 @@ func TestEveryKnownSuiteHasACipher(t *testing.T) {
 	for _, suites := range [][]tlsreport.CipherSuiteInfo{tlsreport.LegacyCipherSuites, tlsreport.PSKCipherSuites, tlsreport.TLS13CipherSuites} {
 		for _, s := range suites {
 			_, _, primitives, found := tlsreport.CipherSuiteByName(s.Name)
-			refs := b.addSuiteAlgorithms(s.Name, primitives)
+			refs := b.addSuiteAlgorithms(s.Name, "", primitives)
 			ciphers, hashes := 0, 0
 			for _, ref := range refs {
 				switch {

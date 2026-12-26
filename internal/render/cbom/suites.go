@@ -16,6 +16,8 @@ package cbom
 //   - for authenticated encryption suites (GCM, CCM, ChaCha20-Poly1305),
 //     which need no MAC, the hash in the name instead, which derives the
 //     keys: "HKDF-SHA-256" in TLS 1.3, "TLS-PRF-SHA-256" before it;
+//   - for the others before TLS 1.3, the hash that their version derives the
+//     keys with: "TLS-PRF-MD5-SHA-1" in TLS 1.0 and 1.1;
 //   - for RSA key transport suites, "RSA key transport".
 //
 // The key exchange groups and signature schemes have no components here, as
@@ -52,7 +54,8 @@ var suiteHashes = map[string]string{
 // addSuiteAlgorithms adds the algorithm components of one cipher suite
 // (see the top of this file) and returns their bom-refs. name is the
 // suite's name; primitives are what the scanner found in it.
-func (b *builder) addSuiteAlgorithms(name string, primitives []string) []string {
+// version is the TLS version it is used in, which decides how the keys are derived.
+func (b *builder) addSuiteAlgorithms(name, version string, primitives []string) []string {
 	refs := []string{}
 
 	// The cipher and its mode.
@@ -84,6 +87,7 @@ func (b *builder) addSuiteAlgorithms(name string, primitives []string) []string 
 
 	// The MAC, or the key derivation for authenticated encryption.
 	authenticatedEncryption := mode == "GCM" || mode == "CCM" || mode == "CCM-8" || cipher == "ChaCha20-Poly1305"
+	derived := false // the name says which hash derives the keys
 	for primitive, hash := range suiteHashes {
 		if !contains(primitives, primitive) {
 			continue
@@ -104,7 +108,12 @@ func (b *builder) addSuiteAlgorithms(name string, primitives []string) []string 
 				ref: "algorithm:tls-kdf:TLS-PRF-" + hash, name: "TLS-PRF-" + hash,
 				role: roleKDF, primitives: []string{primitive},
 			}))
+			derived = true
 		}
+	}
+	if hashes := impliedPRF(name, version); len(hashes) > 0 && !derived {
+		prf := "TLS-PRF-" + strings.Join(hashes, "-")
+		refs = append(refs, b.addAlgorithm(algorithm{ref: "algorithm:tls-kdf:" + prf, name: prf, role: roleKDF, primitives: hashes}))
 	}
 
 	// RSA key transport: the client encrypts the secret with the
@@ -115,6 +124,24 @@ func (b *builder) addSuiteAlgorithms(name string, primitives []string) []string 
 		}))
 	}
 	return refs
+}
+
+// impliedPRF gives the hashes that derive the keys of a suite whose name does not say: MD5 and
+// SHA-1 together in TLS 1.0, TLS 1.1 and DTLS 1.0 (RFC 2246, section 5), and SHA-256 in
+// TLS 1.2 (RFC 5246, section 5), but for the CBC suites with SHA-384 (RFC 5289). It gives none
+// for TLS 1.3 and for versions that it does not know.
+func impliedPRF(suite, version string) []string {
+	switch {
+	case isTLS13Suite(suite):
+		return nil
+	case strings.HasSuffix(version, "TLS 1.0"), strings.HasSuffix(version, "TLS 1.1"):
+		return []string{"MD5", "SHA-1"}
+	case strings.HasSuffix(version, "TLS 1.2") && strings.HasSuffix(suite, "_SHA384"):
+		return []string{"SHA-384"}
+	case strings.HasSuffix(version, "TLS 1.2"):
+		return []string{"SHA-256"}
+	}
+	return nil
 }
 
 // addNegotiated names the groups and signature schemes that can go with a suite. These are
