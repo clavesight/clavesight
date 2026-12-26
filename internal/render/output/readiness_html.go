@@ -10,6 +10,7 @@ package output
 
 import (
 	_ "embed"
+	"html"
 	"html/template"
 	"io"
 	"slices"
@@ -201,6 +202,8 @@ func reportCount(parts map[string][]int) int {
 // piece of page to put it in.
 func overviewTemplate(report *estate.Report, page string) (*template.Template, error) {
 	return template.New("report").Funcs(template.FuncMap{
+		// paths escapes the text, and draws the paths in it as such (paths.go).
+		"paths": func(text string) template.HTML { return template.HTML(markPaths(text, html.EscapeString)) },
 		"word":  hostreport.AnswerWord,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
