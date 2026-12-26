@@ -97,8 +97,8 @@ The **policy compliance** column is what your [security policy](POLICIES.md) say
 about each item. It gives a reason when there is more to say than "no
 post-quantum key exchange", such as *end of life*. For Java and Go it also
 says what else is allowed, such as SHA-1 signatures. Kerberos goes by its
-crypto policy list, or by its own settings (`krb5.conf`, and a server's `kdc.conf`). If
-neither sets a list, nothing is shown.
+crypto policy list, or its settings (`krb5.conf`, a server's `kdc.conf`), in running
+containers too. With no list set, nothing is shown.
 
 ### Where software came from
 

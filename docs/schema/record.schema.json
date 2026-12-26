@@ -4005,6 +4005,10 @@
     "kerberosreport.Setting": {
       "description": "A setting of Kerberos that names encryption types.",
       "properties": {
+        "container": {
+          "description": "The running container whose setting it is. Not there for the machine's own.",
+          "type": "string"
+        },
         "file": {
           "description": "The file it is in.",
           "type": "string"
@@ -4017,6 +4021,10 @@
           "description": "The realm it is for, in a server's settings.",
           "type": "string"
         },
+        "server": {
+          "description": "Whether only a Kerberos server goes by it, and not the rest of the machine.",
+          "type": "boolean"
+        },
         "types": {
           "description": "The encryption types, by their usual names.",
           "items": {
@@ -4028,6 +4036,7 @@
       "required": [
         "file",
         "name",
+        "server",
         "types"
       ],
       "type": "object"

@@ -114,6 +114,11 @@ PLATFORMS
       NAME                        POLICY COMPLIANCE
       aes256-cts-hmac-sha384-192  compliant
 
+    Encryption types that the Kerberos server may use
+      Setting:  `permitted_enctypes` in /etc/krb5kdc/kdc.conf in Docker container kdc
+      NAME                     POLICY COMPLIANCE
+      aes128-cts-hmac-sha1-96  non-compliant (HMAC-SHA-1: deprecated)
+
   WINDOWS CRYPTOGRAPHY
     CNG is Windows' own cryptography, which SChannel and many programs use.
 

@@ -57,10 +57,22 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 
 // place says where a setting is.
 func place(setting kerberosreport.Setting) string {
+	text := " in " + setting.File
 	if setting.Realm != "" {
-		return " of realm " + setting.Realm + " in " + setting.File
+		text = " of realm " + setting.Realm + text
 	}
-	return " in " + setting.File
+	if setting.Container != "" {
+		text += " in " + setting.Container
+	}
+	return text
+}
+
+// in is the start of a component's name for a container's setting.
+func in(container string) string {
+	if container == "" {
+		return ""
+	}
+	return container + ":"
 }
 
 // titles say what each setting is about.
@@ -79,6 +91,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		"None of them uses a public key, so quantum computers do not break them.")
 	for _, setting := range report.Kerberos {
 		title := titles[setting.Name]
+		if setting.Name == kerberosreport.Permitted && setting.Server {
+			title = "Encryption types that the Kerberos server may use"
+		}
 		if title == "" {
 			title = "Encryption types"
 		}
@@ -100,7 +115,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			assets = append(assets, subject.Algorithm{Name: t.Name, Role: subject.Encryption, Primitives: t.Primitives})
 		}
 		b.AddProtocol(subject.ProtocolComponent{
-			Ref:  "protocol:kerberos:" + setting.File + ":" + setting.Realm + ":" + setting.Name,
+			Ref:  "protocol:kerberos:" + in(setting.Container) + setting.File + ":" + setting.Realm + ":" + setting.Name,
 			Name: "Kerberos (" + setting.Name + place(setting) + ")", Kind: "other", Version: "5", Assets: assets,
 			Properties: []subject.Property{{Name: "clavesight:source", Value: setting.File}},
 		})
