@@ -31,6 +31,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/kerberosreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -268,6 +269,9 @@ func windowsMachine() *hostreport.Report {
 			OtherSettings: []string{"EventLogging = 1"}, RegistryKeys: []string{"SCHANNEL"}},
 		WindowsCrypto: &windowsreport.Crypto{SystemFiles: []windowsreport.File{{Name: "bcryptprimitives.dll", Path: `C:\Windows\System32\bcryptprimitives.dll`, Version: "10.0.26100.1", Description: "Primitives", Role: "CNG"}},
 			CNGAlgorithms: []windowsreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}}},
+		Kerberos: []kerberosreport.Setting{
+			{Name: kerberosreport.Permitted, File: "/usr/local/etc/krb5.conf", Types: []settingreport.Algorithm{{Name: "aes256-cts-hmac-sha384-192", Primitives: []string{"AES-256", "HMAC-SHA-384"}}, {Name: "arcfour-hmac", Primitives: []string{"RC4", "HMAC-MD5"}}}},
+			{Name: kerberosreport.Keys, File: "/etc/krb5kdc/kdc.conf", Realm: "EXAMPLE.COM", Types: []settingreport.Algorithm{{Name: "aes256-cts-hmac-sha384-192", Primitives: []string{"AES-256", "HMAC-SHA-384"}}}}},
 		WinHTTP: []windowsreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.2", "TLS 1.3"}, AllowsTLS13: true}, {Programs: "32-bit", Protocols: []string{"TLS 1.0"}}},
 		DiskEncryption: &diskreport.Encryption{DisksNotReadable: 1, Volumes: []diskreport.Volume{{Device: "C:", Format: "BitLocker", Unprotected: true, Cipher: "XTS-AES 128", KeyBits: 256, Algorithm: aes, Primitives: aesPrimitives,
 			Unlock: []diskreport.UnlockMethod{{Type: "clear key", PublicKey: scalar.No}}}}},

@@ -164,6 +164,7 @@ var offered = map[string]map[string][]string{
 		"vpn":                  {"Sectioned", "Pathed", "Showing", "Stacked", "Answering"},
 		"schannel":             {"Sectioned", "Showing", "Stacked"},
 		"dotnet-framework":     {"Sectioned", "Described", "Stacked"},
+		"kerberos":             {"Sectioned", "Showing"},
 		"winhttp":              {"Stacked"},
 		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Concluding", "Tabled"},

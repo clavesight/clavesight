@@ -15,6 +15,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/scan/host/kerberosconf"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
@@ -111,14 +112,11 @@ func namedFile(value string) string {
 // kerberosFiles are the settings of everything that uses Kerberos, a server too.
 var kerberosFiles = []string{"/etc/krb5.conf", "/etc/krb5.conf.d/*", "/usr/local/etc/krb5.conf"}
 
-// kerberosServerFiles are a server's own: Red Hat's, Debian's and FreeBSD's.
-var kerberosServerFiles = []string{"/var/kerberos/krb5kdc/kdc.conf", "/etc/krb5kdc/kdc.conf", "/usr/local/var/krb5kdc/kdc.conf"}
-
 // KerberosServerCertificates gives the certificate a server shows (pkinit_identity), and
 // KerberosClientCertificates those that users of the machine log in with
 // (pkinit_identities). Either may be in any of the files.
 func KerberosServerCertificates(root string) []NamedCertificate {
-	return kerberosCertificates(root, append(kerberosFiles[:len(kerberosFiles):len(kerberosFiles)], kerberosServerFiles...), "pkinit_identity")
+	return kerberosCertificates(root, append(kerberosFiles[:len(kerberosFiles):len(kerberosFiles)], kerberosconf.ServerFiles...), "pkinit_identity")
 }
 
 // KerberosClientCertificates: see KerberosServerCertificates.
@@ -126,22 +124,11 @@ func KerberosClientCertificates(root string) []NamedCertificate {
 	return kerberosCertificates(root, kerberosFiles, "pkinit_identities")
 }
 
-// kerberosReads says whether Kerberos reads a file with this name in a folder that its
-// settings include: letters, digits, dashes and underscores, or anything ending in ".conf".
-func kerberosReads(name string) bool {
-	if strings.HasSuffix(name, ".conf") {
-		return !strings.HasPrefix(name, ".")
-	}
-	return !strings.ContainsFunc(name, func(r rune) bool {
-		return r != '-' && r != '_' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
-	})
-}
-
 func kerberosCertificates(root string, patterns []string, setting string) []NamedCertificate {
 	found := []NamedCertificate{}
 	for _, pattern := range patterns {
 		for _, file := range rootfs.Glob(root, pattern) {
-			if strings.HasSuffix(pattern, "/*") && !kerberosReads(path.Base(file)) {
+			if strings.HasSuffix(pattern, "/*") && !kerberosconf.Reads(path.Base(file)) {
 				continue
 			}
 			text, _ := proxyFile(root, file)

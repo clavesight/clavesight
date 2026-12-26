@@ -184,9 +184,11 @@ func TestReadKerberos(t *testing.T) {
 		set   bool
 	}{
 		"follows":            {map[string]string{kerberosSettings: brings, kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
-		"no slash":           {map[string]string{kerberosSettings: "\tincludedir  /etc/krb5.conf.d", kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
+		"no slash":           {map[string]string{kerberosSettings: "includedir  /etc/krb5.conf.d", kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
 		"its own afterwards": {map[string]string{kerberosSettings: brings + "permitted_enctypes = rc4-hmac", kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
 		"its own first":      {map[string]string{kerberosSettings: "permitted_enctypes = rc4-hmac\n" + brings, kerberosLink: policy}, "", false},
+		"after a tab":        {map[string]string{kerberosSettings: "\t" + brings, kerberosLink: policy}, "", false},
+		"another file first": {map[string]string{kerberosSettings: brings, kerberosLink: policy, kerberosFolder + "/a.conf": "[libdefaults]\npermitted_enctypes = rc4-hmac"}, "", false},
 		"link removed":       {map[string]string{kerberosSettings: brings}, "", false},
 		"not brought in":     {map[string]string{kerberosSettings: "#" + brings, kerberosLink: policy}, "", false},
 		"no Kerberos":        {map[string]string{}, "", false},

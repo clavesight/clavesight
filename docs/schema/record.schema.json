@@ -2561,6 +2561,13 @@
           },
           "type": "array"
         },
+        "kerberos": {
+          "description": "The encryption types that Kerberos's own settings name (krb5.conf and a server's kdc.conf). What a crypto policy allows is in crypto_policy.",
+          "items": {
+            "$ref": "#/$defs/kerberosreport.Setting"
+          },
+          "type": "array"
+        },
         "kernel_keys": {
           "anyOf": [
             {
@@ -2847,6 +2854,7 @@
         "go_programs",
         "java",
         "java_libraries",
+        "kerberos",
         "kernel_keys",
         "key_files",
         "libraries",
@@ -3981,6 +3989,36 @@
         "certificate_label",
         "key_exchange",
         "pq_readiness"
+      ],
+      "type": "object"
+    },
+    "kerberosreport.Setting": {
+      "description": "A setting of Kerberos that names encryption types.",
+      "properties": {
+        "file": {
+          "description": "The file it is in.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name in the file, such as permitted_enctypes.",
+          "type": "string"
+        },
+        "realm": {
+          "description": "The realm it is for, in a server's settings.",
+          "type": "string"
+        },
+        "types": {
+          "description": "The encryption types, by their usual names.",
+          "items": {
+            "$ref": "#/$defs/settingreport.Algorithm"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "name",
+        "types"
       ],
       "type": "object"
     },

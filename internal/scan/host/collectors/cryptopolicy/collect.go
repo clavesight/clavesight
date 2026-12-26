@@ -9,6 +9,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/kerberosreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -141,7 +142,7 @@ func describe(policy *policyfiles.Policy) *cryptopolicyreport.Policy {
 	if policy.KerberosSettingsFile != "" {
 		described.Files = append(described.Files, policy.KerberosSettingsFile)
 		for _, name := range policy.KerberosTypes {
-			usual, primitives := cryptopolicyreport.KerberosType(name)
+			usual, primitives := kerberosreport.Type(name)
 			described.KerberosTypes = append(described.KerberosTypes, settingreport.Algorithm{Name: usual, Primitives: primitives})
 		}
 	}

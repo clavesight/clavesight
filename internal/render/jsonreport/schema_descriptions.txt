@@ -512,6 +512,7 @@ container_gnutls_configs: The settings files that GnuTLS reads for its system's 
 container_openssl_configs: The openssl.cnf files of images and containers that change every TLS connection.
 schannel: Windows' own TLS settings; null on other systems.
 dotnet_framework: The .NET Framework and its TLS settings (Windows).
+kerberos: The encryption types that Kerberos's own settings name (krb5.conf and a server's kdc.conf). What a crypto policy allows is in crypto_policy.
 winhttp: WinHTTP's protocol settings, where set (Windows).
 service_check: Results from connecting to the machine's own services; null unless you asked.
 service_settings: The TLS settings of installed services.
@@ -941,6 +942,12 @@ path: The program.
 built_for: The .NET Framework version it was built for.
 config: Its configuration file.
 why: A sentence saying what in the program's files matters.
+
+== kerberosreport.Setting: A setting of Kerberos that names encryption types.
+name: Its name in the file, such as permitted_enctypes.
+file: The file it is in.
+realm: The realm it is for, in a server's settings.
+types: The encryption types, by their usual names.
 
 == windowsreport.WinHTTPSetting: WinHTTP's protocol setting.
 programs: The programs it applies to. {64-bit|32-bit}
