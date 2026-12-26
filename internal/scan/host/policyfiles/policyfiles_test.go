@@ -173,3 +173,34 @@ func TestReadSSHServer(t *testing.T) {
 		}
 	}
 }
+
+// Kerberos follows the policy only through its own link, brought in before any setting of
+// its own.
+func TestReadKerberos(t *testing.T) {
+	const policy, brings = "[libdefaults]\npermitted_enctypes = aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128\n", "includedir /etc/krb5.conf.d/\n"
+	for name, test := range map[string]struct {
+		files map[string]string
+		want  string
+		set   bool
+	}{
+		"follows":            {map[string]string{kerberosSettings: brings, kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
+		"no slash":           {map[string]string{kerberosSettings: "\tincludedir  /etc/krb5.conf.d", kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
+		"its own afterwards": {map[string]string{kerberosSettings: brings + "permitted_enctypes = rc4-hmac", kerberosLink: policy}, "aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128", true},
+		"its own first":      {map[string]string{kerberosSettings: "permitted_enctypes = rc4-hmac\n" + brings, kerberosLink: policy}, "", false},
+		"link removed":       {map[string]string{kerberosSettings: brings}, "", false},
+		"not brought in":     {map[string]string{kerberosSettings: "#" + brings, kerberosLink: policy}, "", false},
+		"no Kerberos":        {map[string]string{}, "", false},
+		"sets nothing":       {map[string]string{kerberosSettings: brings, kerberosLink: "[libdefaults]\n"}, "", false},
+	} {
+		root := t.TempDir()
+		write(t, root, cryptopolicyreport.StateFile, "DEFAULT")
+		write(t, root, KerberosFile, policy) // there whether or not anything reads it
+		for file, text := range test.files {
+			write(t, root, file, text)
+		}
+		p, err := Read(root)
+		if err != nil || p.KerberosTypes == nil || strings.Join(p.KerberosTypes, " ") != test.want || p.KerberosSet != test.set {
+			t.Errorf("%s: %q, set %v, %v", name, p.KerberosTypes, p.KerberosSet, err)
+		}
+	}
+}

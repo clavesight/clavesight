@@ -102,7 +102,8 @@ func linuxMachine() *hostreport.Report {
 		SSHServerKeyExchange: []settingreport.Algorithm{{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}, {Name: "curve25519-sha256", Primitives: []string{"X25519"}}},
 		SSHServerHostKeys:    []settingreport.Algorithm{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 		GnuTLSGroups:         algorithms("X25519MLKEM768"), GnuTLSSet: true, NSSGroups: algorithms("secp384r1"), NSSSet: true,
-		LibsshKeyExchange: []settingreport.Algorithm{}, LibsshSet: true, SSHClientKeyExchange: []settingreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519"}}}, SSHClientSet: true}
+		LibsshKeyExchange: []settingreport.Algorithm{}, LibsshSet: true, SSHClientKeyExchange: []settingreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519"}}}, SSHClientSet: true,
+		KerberosTypes: []settingreport.Algorithm{{Name: "aes256-cts-hmac-sha384-192", Primitives: []string{"AES-256", "HMAC-SHA-384"}}, {Name: "aes128-cts-hmac-sha1-96", Primitives: []string{"AES-128", "HMAC-SHA-1"}}}, KerberosSet: true}
 
 	ed25519 := settingreport.Algorithm{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
 	oldRSA := settingreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-1024"}}

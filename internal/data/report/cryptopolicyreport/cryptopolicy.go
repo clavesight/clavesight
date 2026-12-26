@@ -48,6 +48,12 @@ type Policy struct {
 	LibsshSet    bool `json:"libssh_set"`
 	SSHClientSet bool `json:"ssh_client_set"`
 
+	// KerberosTypes are the encryption types that Kerberos may use, and KerberosSet says
+	// whether the policy sets them. Neither is there if Kerberos is not installed, or does
+	// not follow the policy.
+	KerberosTypes []settingreport.Algorithm `json:"kerberos_encryption_types"`
+	KerberosSet   bool                      `json:"kerberos_set"`
+
 	// Files are the policy files these come from.
 	Files []string `json:"files"`
 }
@@ -102,6 +108,7 @@ const (
 	PartPolicyNSSGroup     = "crypto_policy_nss_group"
 	PartPolicyLibsshKex    = "crypto_policy_libssh_kex"
 	PartPolicySSHClientKex = "crypto_policy_ssh_client_kex"
+	PartPolicyKerberosType = "crypto_policy_kerberos_encryption_type"
 )
 
 // Followers are the TLS and SSH libraries, by the names the report gives them, that

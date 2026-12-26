@@ -373,6 +373,18 @@ PLATFORMS
   not here, its programs follow the system's libraries or have nothing to configure, and they are in the
   TLS, SSH and VPN tables as usual.
 
+  CRYPTO POLICY
+    A crypto policy is the system-wide setting that also decides how Kerberos, which many networks log in
+    with, encrypts its tickets and messages. None of its encryption types uses a public key, so quantum
+    computers do not break them.
+    Policy:     DEFAULT (set with `update-crypto-policies`)
+    Read from:  /etc/crypto-policies/state/current
+
+    Kerberos encryption types
+      NAME                        COMPLIANCE
+      aes256-cts-hmac-sha384-192  compliant
+      aes128-cts-hmac-sha1-96     non-compliant (HMAC-SHA-1: deprecated)
+
   JAVA
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
     installation is assessed on its own. A Java program follows the installation it runs on. The TLS

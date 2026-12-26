@@ -712,6 +712,8 @@ gnutls_set: Whether the policy sets gnutls_groups.
 nss_set: Whether the policy sets nss_groups.
 libssh_set: Whether the policy sets libssh_key_exchange.
 ssh_client_set: Whether the policy sets ssh_client_key_exchange.
+kerberos_encryption_types: The encryption types Kerberos may use, where it follows the policy.
+kerberos_set: Whether the policy sets kerberos_encryption_types, and Kerberos follows it.
 files: The policy files these come from.
 
 == settingreport.Algorithm: An algorithm named in a setting.

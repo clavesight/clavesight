@@ -292,6 +292,25 @@
       ]
     },
     {
+      "part": "crypto_policy_kerberos_encryption_type",
+      "item": "aes256-cts-hmac-sha384-192",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "crypto_policy_kerberos_encryption_type",
+      "item": "aes128-cts-hmac-sha1-96",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "HMAC-SHA-1"
+          ],
+          "text": "deprecated"
+        }
+      ]
+    },
+    {
       "part": "openssh_server",
       "item": "/etc/ssh/sshd_config",
       "classification": "compliant",
@@ -824,6 +843,7 @@
     "Library: OpenSSL 1.1.1k (/opt/old/libssl.so.1.1) (OpenSSL-1.1: end of life upstream since September 2023, though RHEL 8 still receives Red Hat fixes; no post-quantum algorithms)",
     "Secure Boot db key (Company Boot): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",
     "Trusted root CA CN=Company Root (RSA 1024 bits key) in /etc/ssl/certs/ca-certificates.crt (RSA-1024: RSA key too small)",
+    "Crypto policy DEFAULT: allows Kerberos encryption type aes128-cts-hmac-sha1-96 (HMAC-SHA-1: deprecated); NSS group secp384r1, SSH client key exchange curve25519-sha256 (quantum-vulnerable)",
     "/etc/ssh/sshd_config allows SSH server host key algorithm: ssh-rsa (RSA-1024: RSA key too small)",
     "/etc/ssh/sshd_config allows SSH server cipher: aes256-ctr (CTR: a weak MAC can be chosen with it)",
     "/etc/ssh/sshd_config allows SSH server cipher: 3des-cbc (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen with it)",
@@ -841,7 +861,6 @@
     "Secure Boot PK key (Maker PK): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Kernel key in .builtin_trusted_keys (Example kernel): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Disk unlock: tpm2 (/dev/sda3) (P-256: quantum-vulnerable)",
-    "Crypto policy DEFAULT: allows NSS group secp384r1, SSH client key exchange curve25519-sha256 (quantum-vulnerable)",
     " allows SSH client key exchange: curve25519-sha256 (X25519: quantum-vulnerable)",
     "/etc/wireguard/wg0.conf uses WireGuard key exchange: Curve25519 (X25519: quantum-vulnerable)",
     "/etc/wireguard/wg1.conf uses WireGuard key exchange: Curve25519 (X25519: quantum-vulnerable)",

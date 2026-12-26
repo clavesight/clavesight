@@ -16,12 +16,14 @@ import (
 )
 
 var (
-	hybrid    = settingreport.Algorithm{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}
-	classical = settingreport.Algorithm{Name: "x25519", Primitives: []string{"X25519"}}
-	sshHybrid = settingreport.Algorithm{Name: "mlkem768x25519-sha256", Primitives: []string{"X25519", "ML-KEM-768"}}
-	sshOld    = settingreport.Algorithm{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
-	tls12     = settingreport.Algorithm{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}
-	tls13     = settingreport.Algorithm{Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}
+	hybrid      = settingreport.Algorithm{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}
+	classical   = settingreport.Algorithm{Name: "x25519", Primitives: []string{"X25519"}}
+	sshHybrid   = settingreport.Algorithm{Name: "mlkem768x25519-sha256", Primitives: []string{"X25519", "ML-KEM-768"}}
+	sshOld      = settingreport.Algorithm{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
+	tls12       = settingreport.Algorithm{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}
+	kerberosNew = settingreport.Algorithm{Name: "aes256-cts-hmac-sha384-192", Primitives: []string{"AES-256", "HMAC-SHA-384"}}
+	kerberosOld = settingreport.Algorithm{Name: "aes256-cts-hmac-sha1-96", Primitives: []string{"AES-256", "HMAC-SHA-1"}}
+	tls13       = settingreport.Algorithm{Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}
 )
 
 // TestFallbackInACryptoPolicy: classical key exchange, and TLS 1.2, pass where
@@ -73,6 +75,33 @@ func TestFallbackInACryptoPolicy(t *testing.T) {
 	}
 }
 
+// Kerberos's types are judged by their cipher and checksum, whatever TLS has.
+func TestKerberosTypes(t *testing.T) {
+	report := &hostreport.Report{CryptoPolicy: &cryptopolicyreport.Policy{KerberosTypes: []settingreport.Algorithm{kerberosNew, kerberosOld}}}
+	verdicts := policy.Default(list.All()).JudgeHost(report)
+	for name, want := range map[string]string{kerberosNew.Name: judgement.Compliant, kerberosOld.Name: judgement.NonCompliant} {
+		if got := verdicts.Of(cryptopolicyreport.PartPolicyKerberosType, name); got.Classification != want {
+			t.Errorf("%s: %s (%s), want %s", name, got.Classification, got.Reason(), want)
+		}
+	}
+}
+
+// Images with the same types share a component, and one whose Kerberos does not follow the
+// policy has none.
+func TestKerberosInImages(t *testing.T) {
+	of := func(layer string, types ...settingreport.Algorithm) cryptopolicyreport.InContainers {
+		return cryptopolicyreport.InContainers{Path: layer + cryptopolicyreport.StateFile, Policy: &cryptopolicyreport.Policy{Name: "DEFAULT", KerberosTypes: types}}
+	}
+	report := &hostreport.Report{ContainerCryptoPolicies: []cryptopolicyreport.InContainers{of("/one", kerberosNew), of("/two", kerberosNew), of("/none")},
+		ReadinessFacts: &hostreport.ReadinessFacts{Images: []hostreport.ContainerImage{
+			{Name: "image one", Layers: []string{"/one"}}, {Name: "image two", Layers: []string{"/two"}}, {Name: "image none", Layers: []string{"/none"}}}}}
+	r := &recorder{}
+	cryptopolicy.Subject{}.AddToCBOM(report, r)
+	if len(r.added) != 1 || r.added[0].Name != "Kerberos (allowed by crypto policy DEFAULT in image one, image two)" {
+		t.Errorf("got %+v", r.added)
+	}
+}
+
 // recorder keeps the protocols a subject adds to a CBOM.
 type recorder struct {
 	subject.CBOM
@@ -94,6 +123,8 @@ func TestCryptoPolicyInTheCBOM(t *testing.T) {
 			[]string{"TLS 1.2 (allowed by crypto policy DEFAULT)"}, true},
 		"both": {cryptopolicyreport.Policy{Name: "DEFAULT", TLSVersions: []settingreport.Algorithm{tls12}, TLSGroups: []settingreport.Algorithm{hybrid}, SSHServerKeyExchange: []settingreport.Algorithm{sshOld}},
 			[]string{"TLS 1.2 (allowed by crypto policy DEFAULT)", "SSH server (allowed by crypto policy DEFAULT)"}, false},
+		"Kerberos": {cryptopolicyreport.Policy{Name: "DEFAULT", KerberosTypes: []settingreport.Algorithm{kerberosNew}},
+			[]string{"Kerberos (allowed by crypto policy DEFAULT)"}, false},
 	} {
 		r := &recorder{}
 		cryptopolicy.Subject{}.AddToCBOM(&hostreport.Report{CryptoPolicy: &c.policy}, r)

@@ -961,6 +961,17 @@
           "description": "Whether the policy sets gnutls_groups.",
           "type": "boolean"
         },
+        "kerberos_encryption_types": {
+          "description": "The encryption types Kerberos may use, where it follows the policy.",
+          "items": {
+            "$ref": "#/$defs/settingreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "kerberos_set": {
+          "description": "Whether the policy sets kerberos_encryption_types, and Kerberos follows it.",
+          "type": "boolean"
+        },
         "libssh_key_exchange": {
           "description": "The key exchanges libssh may use.",
           "items": {
@@ -1050,6 +1061,8 @@
         "files",
         "gnutls_groups",
         "gnutls_set",
+        "kerberos_encryption_types",
+        "kerberos_set",
         "libssh_key_exchange",
         "libssh_set",
         "name",
