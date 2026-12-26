@@ -179,6 +179,7 @@ These SSH servers were scanned.
 
 ### NNTP STARTTLS
 
+- INN 2.7.4's `innd` (Debian sid, 2026-12-26), which hands readers to `nnrpd`: STARTTLS on port 119 and `nnrpd -S` on 563 both scanned in full. Its greeting waits for a look-up of the scanning machine's name, so a slow DNS server can cost results.
 - INN 2.7.3 (Debian 13), `nnrpd` reader daemon: every TLS 1.3 group matched `openssl s_client -starttls nntp` tried one group at a time (X25519MLKEM768, x25519, x448, P-256/384/521, ffdhe2048 and 3072).
 - INN's main daemon on port 119 (`innd`, the feed server) does not offer STARTTLS; only `nnrpd` does, so run it on its own port or scan a reader service.
 - `nnrpd` waited 10 to 16 seconds to greet when it could not look up the client's name.
@@ -187,7 +188,8 @@ These SSH servers were scanned.
 
 - InspIRCd 3.18.0 (Docker image, GnuTLS), `starttls` module: TLS 1.0 to 1.3 and the groups listed; versions and the P-256 and P-384 groups were confirmed with a separate client.
 - `openssl s_client -starttls irc` does not work with this server, and `x25519` and `x448` were not confirmed independently.
-- InspIRCd 4 (Debian 13) has no STARTTLS, and UnrealIRCd has not been tried.
+- InspIRCd 4 (Debian 13) has no STARTTLS.
+- UnrealIRCd 6 (built from source, 2026-12-26): its TLS port 6697 was scanned in full (X25519MLKEM768 and classical groups). STARTTLS on 6667 works, but the server turns an address away after about two unfinished handshakes, so the scan stops early and says so.
 
 ### XMPP clients
 
@@ -392,7 +394,8 @@ DTLS runs over UDP and is scanned with `--protocol dtls`.
 - Its DTLS 1.2 mode scanned in full (7 suites, three curves, the certificate).
 - The example server serves one client at a time, so it was run behind a small relay that starts one per client.
 - Cut off after 3 to 50 packets (2026-12-25), wolfSSL 5.9.4 and OpenSSL's `s_server -dtls`: never *No PQ* any more. Before, wolfSSL was wrongly *No PQ* when cut off after 6, 10 or 16 packets.
-- Not tried: other DTLS 1.3 servers, and VPN data channels other than ocserv.
+- DTLS 1.3 certificates (2026-12-26): read from OpenSSL 4.1.1's `s_server` (RSA and ML-DSA-65 certificates, with AES-256 and ChaCha20) and wolfSSL 5.9.6's example server (AES and ChaCha20), each behind the relay. Nine groups were found for OpenSSL with its usual settings.
+- Not tried: VPN data channels other than ocserv.
 - With this server's ECDSA P-256 certificate the curve scan first missed P-384 and P-521 (it also did over TCP); fixed 2026-12-10, see [TLS 1.2 curves](#tls-12-curves-with-an-ecdsa-certificate)
 
 ### OPNsense 26.7

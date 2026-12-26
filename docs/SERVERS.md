@@ -225,7 +225,7 @@ quic` has `reuseport`.
 | DTLS version | What you get |
 | --- | --- |
 | 1.0 and 1.2 | cipher suites, curves, signature schemes and certificate |
-| 1.3 | the version; its certificate is encrypted and not read |
+| 1.3 | the same |
 
 Pre-shared-key (PSK) suites, common with CoAP, are tried too. A server that
 accepts only plain PSK has no certificate and no public-key cryptography, and
