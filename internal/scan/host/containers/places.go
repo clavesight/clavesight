@@ -7,11 +7,12 @@ package containers
 //
 //	Docker               /etc/docker/daemon.json          "data-root" ("graph" until 2017)
 //	Podman, CRI-O        /etc/containers/storage.conf     graphroot (and storage.conf.d)
+//	CRI-O                /etc/crio/crio.conf              root (and crio.conf.d)
 //	containerd           /etc/containerd/config.toml      root
+//	k3s, RKE2            /etc/rancher/k3s/config.yaml     data-dir (and config.yaml.d)
 //
 // Without root, Docker and Podman keep them in the user's own folder, with settings files
-// there. Not known: a folder that is only on the command line of dockerd ("--data-root"),
-// CRI-O's own "root" setting, and the folder k3s or RKE2 was told to use ("data-dir").
+// there. Not known: a folder that is only on a command line, such as dockerd's "--data-root".
 
 import (
 	"os"
@@ -47,6 +48,13 @@ func dockerRoot(root, file string) []string {
 func containerdBases(root string) []string {
 	bases := []string{"/var/lib/containerd", "/var/lib/rancher/k3s/agent/containerd", "/var/lib/rancher/rke2/agent/containerd",
 		tomlValue(readText(filepath.Join(root, "/etc/containerd/config.toml")), "", "root")}
+	for _, name := range []string{"k3s", "rke2"} {
+		for _, text := range settingsAnd(root, "/etc/rancher/"+name+"/config.yaml", "*.yaml") {
+			if folder := yamlValue(text, "data-dir"); folder != "" {
+				bases = append(bases, folder+"/agent/containerd")
+			}
+		}
+	}
 	for _, docker := range dockerBases(root) {
 		bases = append(bases, docker+"/containerd/daemon")
 	}
@@ -61,6 +69,9 @@ func storageBases(root string) []string {
 	for _, text := range storageSettings(root, "/etc/containers", "/usr/share/containers") {
 		bases = append(bases, tomlValue(text, "storage", "graphroot"))
 		forUsers = append(forUsers, tomlValue(text, "storage", "rootless_storage_path"))
+	}
+	for _, text := range settingsAnd(root, "/etc/crio/crio.conf", "*") {
+		bases = append(bases, tomlValue(text, "crio", "root"))
 	}
 	for _, home := range homes(root) {
 		inHome := strings.NewReplacer("$HOME", home, "$USER", path.Base(home))
@@ -80,11 +91,18 @@ func storageBases(root string) []string {
 func storageSettings(root string, folders ...string) []string {
 	texts := []string{}
 	for _, folder := range folders {
-		file := filepath.Join(root, folder, "storage.conf")
-		added, _ := filepath.Glob(filepath.Join(file+".d", "*.conf"))
-		for _, name := range append([]string{file}, added...) {
-			texts = append(texts, readText(name))
-		}
+		texts = append(texts, settingsAnd(root, folder+"/storage.conf", "*.conf")...)
+	}
+	return texts
+}
+
+// settingsAnd gives the text of a settings file, and of those in the folder beside it that
+// has its name and ".d".
+func settingsAnd(root, file, added string) []string {
+	files, _ := filepath.Glob(filepath.Join(root, file+".d", added))
+	texts := []string{readText(filepath.Join(root, file))}
+	for _, name := range files {
+		texts = append(texts, readText(name))
 	}
 	return texts
 }
@@ -143,6 +161,24 @@ func tomlValue(text, section, name string) string {
 			value, _, _ = strings.Cut(value[1:], quote)
 			return value
 		}
+	}
+	return ""
+}
+
+// yamlValue gives a text setting at the top level of a YAML file, as k3s's settings are.
+func yamlValue(text, name string) string {
+	for line := range strings.Lines(text) {
+		key, value, is := strings.Cut(line, ":")
+		if !is || strings.Trim(key, `"'`) != name { // one that is indented is of something else
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if value != "" && (value[0] == '"' || value[0] == '\'') {
+			value, _, _ = strings.Cut(value[1:], value[:1])
+			return value
+		}
+		value, _, _ = strings.Cut(value, " #")
+		return strings.TrimSpace(value)
 	}
 	return ""
 }

@@ -14,6 +14,10 @@ import (
 // KindSystem.
 const StoreSystem = "system"
 
+// StoreApplication is the Kind of a list that a program or package carries for itself
+// (KindApplicationBundle there).
+const StoreApplication = "application CA bundle"
+
 // Store is one list of trusted CAs.
 type Store struct {
 	// Kind is "system" (the system's own store, or on Windows one of the
@@ -78,14 +82,18 @@ type MissingRoot struct {
 	AddedIn           string `json:"added_in"` // the file it was added from
 }
 
-// InContainers is the system's trust store of images or a container, which is what the
-// programs there trust.
+// InContainers is a trust store of images or a container: the system's there, which is what
+// most programs in it trust, or a list that one program carries for itself.
 type InContainers struct {
 	// Path is the file: its place on the machine for one in images or in a container's own
 	// files, and in the container for one that Container names, as something is mounted
 	// over it.
 	Path      string `json:"path"`
 	Container string `json:"container,omitempty"`
+
+	// CarriedByProgram says that a program or package there carries the list, such as Python's
+	// certifi or Node.js. It is not the system's.
+	CarriedByProgram bool `json:"carried_by_program"`
 
 	// Roots are the root CAs trusted, by SHA-256 fingerprint, in the store's order. Each is
 	// described in one of the machine's stores or in the report's container_roots.

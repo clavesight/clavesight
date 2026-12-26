@@ -28,18 +28,23 @@ func TestPlaces(t *testing.T) {
 	writePlace(t, root, "etc/containers/storage.conf", "graphroot = \"/no\"\n[storage]\ndriver = \"overlay\"\n graphroot = \"/srv/podman\"\nrootless_storage_path = \"/data/$USER/pods\"\n[storage.options]\ngraphroot = \"/no\"\n")
 	writePlace(t, root, "home/ann/.config/containers/storage.conf", "[storage]\ngraphroot = \"$HOME/pods\"\n")
 	writePlace(t, root, "etc/containers/storage.conf.d/50-disk.conf", "[storage]\ngraphroot = \"/srv/added\"\n")
+	writePlace(t, root, "etc/crio/crio.conf", "[crio]\nroot = \"/srv/crio\"\n[crio.image]\nroot = \"/no\"\n")
+	writePlace(t, root, "etc/crio/crio.conf.d/10-crio.conf", "[crio]\nroot = \"/srv/crio2\"\n")
+	writePlace(t, root, "etc/rancher/k3s/config.yaml", "node-label:\n  data-dir: /no\n# data-dir: /no\ndata-dir: /srv/k3s # moved\n")
+	writePlace(t, root, "etc/rancher/rke2/config.yaml.d/a.yaml", "\"data-dir\": '/srv/rke2'\n")
 	docker := []string{"/var/lib/docker", "/var/snap/docker/common/var-lib-docker", "/srv/docker", "/root/.local/share/docker", "/home/ann/.local/share/docker", "/data/ann"}
 	if got := dockerBases(root); !slices.Equal(got, docker) {
 		t.Errorf("docker: %q", got)
 	}
-	want := []string{"/var/lib/containerd", "/var/lib/rancher/k3s/agent/containerd", "/var/lib/rancher/rke2/agent/containerd", "/srv/containerd"}
+	want := []string{"/var/lib/containerd", "/var/lib/rancher/k3s/agent/containerd", "/var/lib/rancher/rke2/agent/containerd", "/srv/containerd",
+		"/srv/k3s/agent/containerd", "/srv/rke2/agent/containerd"}
 	for _, base := range docker {
 		want = append(want, base+"/containerd/daemon")
 	}
 	if got := containerdBases(root); !slices.Equal(got, want) {
 		t.Errorf("containerd: %q", got)
 	}
-	want = []string{"/var/lib/containers/storage", "/srv/podman", "/srv/added", "/root/.local/share/containers/storage", "/data/root/pods",
+	want = []string{"/var/lib/containers/storage", "/srv/podman", "/srv/added", "/srv/crio", "/srv/crio2", "/root/.local/share/containers/storage", "/data/root/pods",
 		"/home/ann/.local/share/containers/storage", "/home/ann/pods", "/data/ann/pods"}
 	if got := storageBases(root); !slices.Equal(got, want) {
 		t.Errorf("storage: %q", got)

@@ -94,6 +94,7 @@ func linuxKeys() *hostreport.Report {
 	r.ContainerRoots = []trustreport.Root{trustedRoot("CN=Root Three", "a7", keyP256, trustreport.SourceDistribution), private}
 	r.ContainerTrustStores = []trustreport.InContainers{
 		{Path: imageLayer + "/etc/ssl/certs/ca-certificates.crt", Roots: []string{fingerprint("a1"), fingerprint("a7")}, AddedLocally: []trustreport.AddedRoot{}, ExpiredLeftOut: 1},
+		{Path: imageLayer + "/usr/lib/python3/site-packages/certifi/cacert.pem", CarriedByProgram: true, Roots: []string{fingerprint("a1"), fingerprint("a7")}, AddedLocally: []trustreport.AddedRoot{}},
 		{Path: "/etc/ssl/certs/ca-certificates.crt", Container: "Docker container web", Roots: []string{fingerprint("a1"), fingerprint("a8")},
 			AddedLocally: []trustreport.AddedRoot{{SHA256Fingerprint: fingerprint("a8"), AddedFrom: private.AddedFrom}}}}
 	r.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}, Images: []hostreport.ContainerImage{{Name: "Docker image base:1", Layers: []string{imageLayer}}}}

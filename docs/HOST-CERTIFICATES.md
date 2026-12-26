@@ -200,8 +200,16 @@ added are listed with your machine's own:
 | written straight into the list | containers only |
 | in a list mounted over the container's own | containers only |
 
-On Linux, as root, Clavesight reads a running container's list as the container sees it. Lists
-that programs carry inside a container, such as `certifi` and a Java's `cacerts`, are not read.
+On Linux, as root, Clavesight reads a running container's list as the container sees it.
+
+Some programs carry a list of their own, and take no notice of the container's. These have a
+row that names the program:
+
+- Python's `certifi` package, and the copy inside `pip`
+- Node.js
+- a file with a usual name for such a list, such as `cacert.pem` or `roots.pem`
+
+A Java's own list (`cacerts`) is in the first table, with the machine's.
 
 ### What to look for
 

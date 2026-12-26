@@ -7593,7 +7593,7 @@
       "type": "object"
     },
     "trustreport.InContainers": {
-      "description": "The system's trust store of images or a container.",
+      "description": "A trust store of images or a container.",
       "properties": {
         "added_locally": {
           "description": "The roots among them that were added to the distribution's list.",
@@ -7601,6 +7601,10 @@
             "$ref": "#/$defs/trustreport.AddedRoot"
           },
           "type": "array"
+        },
+        "carried_by_program": {
+          "description": "Whether a program or package there carries the list for itself, and it is not the system's.",
+          "type": "boolean"
         },
         "container": {
           "description": "The container, if something is mounted over the store there; absent otherwise.",
@@ -7628,6 +7632,7 @@
       },
       "required": [
         "added_locally",
+        "carried_by_program",
         "expired_left_out",
         "not_self_signed_left_out",
         "path",

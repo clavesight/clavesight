@@ -168,7 +168,7 @@ func (s *search) readEmbedded(path, full string) subject.Outcome {
 		return subject.Stop
 	}
 	inside, _ := libfiles.MayEmbed(path)
-	if inside == softwarereport.InsideNode && containerpaths.Top(path) == "" && !s.seenLibraries["node-list:"+real] {
+	if inside == softwarereport.InsideNode && !s.seenLibraries["node-list:"+real] {
 		s.seenLibraries["node-list:"+real] = true
 		s.found.Note(rootfinds.NodeLists, path)
 	}

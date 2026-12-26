@@ -30,12 +30,13 @@ func TestInspect(t *testing.T) {
 		return full
 	}
 	file("a.crt")
-	file("d/overlay2/abc/diff/cacert.pem") // a container's
+	file("d/overlay2/abc/diff/etc/ssl/cert.pem") // the system's in a container
+	inContainer := file("d/overlay2/abc/diff/cacert.pem")
 	if err := os.MkdirAll(filepath.Join(root, "folder", "cacert.pem"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	want := noted{
-		BundleTopic:   {file("c/cacert.pem")},
+		BundleTopic:   {file("c/cacert.pem"), inContainer},
 		RubyGemsTopic: {file("c/rubygems/ssl_certs/host/root.pem")},
 	}
 	found := noted{}

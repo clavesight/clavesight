@@ -4,9 +4,10 @@ package truststore
 // and the CAs that somebody added there. What a program in a container trusts is that list,
 // whatever this machine's own is.
 //
-// Only the system's store is read (systemStores). An OpenSSL in a distribution's image uses
-// the same list under another name; a list that a program there carries for itself is not
-// read. (A Java's own list in a container is, with this machine's.)
+// That is the system's store (systemStores). An OpenSSL in a distribution's image uses the
+// same list under another name. Some programs carry a list of their own instead (carried):
+// Python's certifi, Node.js, and files with a name that such lists have. A Java's own list in
+// a container is read with this machine's.
 //
 // Most images have nearly the same hundred and more roots. A root is described once, and
 // each list has fingerprints only.
@@ -18,6 +19,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -82,7 +84,44 @@ func newContainerReader(report *hostreport.Report) *containerReader {
 			reader.known[root.SHA256Fingerprint] = true
 		}
 	}
+	for _, root := range report.ContainerRoots { // when it is read in two goes
+		reader.known[root.SHA256Fingerprint] = true
+	}
 	return reader
+}
+
+// carried reads the lists that programs in images and containers carry for themselves, which
+// the disk search found: files of certificates, and Node.js programs, which have theirs
+// inside. Which images have each follows from its place.
+func (r *containerReader) carried(root string, bundles, nodes []string) {
+	add := func(path string, data []byte, parse func([]byte) []*x509.Certificate) {
+		list := r.list(data, parse)
+		if len(list) < minBundle {
+			return
+		}
+		store := r.store(list)
+		store.Path, store.CarriedByProgram = path, true
+		r.report.ContainerTrustStores = append(r.report.ContainerTrustStores, store)
+	}
+	for _, path := range bundles {
+		data, err := regularfile.Read(filepath.Join(root, path))
+		if err != nil {
+			r.report.Problems = append(r.report.Problems, "could not read the trust store "+path+": "+err.Error())
+			continue
+		}
+		add(path, data, inFile)
+	}
+	for _, path := range nodes {
+		if data, err := regularfile.ReadLimit(filepath.Join(root, path), regularfile.MaxProgram); err == nil {
+			add(path, data, parseEmbeddedCertificates)
+		}
+	}
+}
+
+// inFile gives the certificates in a file of them.
+func inFile(data []byte) []*x509.Certificate {
+	certificates, _ := certread.ParseCertificates(data)
+	return certificates
 }
 
 // images reads the store of every image and of every container that has one of its own.
@@ -143,7 +182,7 @@ func (r *containerReader) running(container subject.StartedContainer) {
 			continue
 		}
 		if slices.ContainsFunc(r.report.ContainerTrustStores, func(known trustreport.InContainers) bool {
-			return known.Container == "" && container.Is(inside, known.Path)
+			return known.Container == "" && !known.CarriedByProgram && container.Is(inside, known.Path)
 		}) {
 			return
 		}
@@ -156,7 +195,7 @@ func (r *containerReader) running(container subject.StartedContainer) {
 		// What the container wrote itself, or was mounted there when it was started, may have
 		// something else mounted over it now.
 		if i := slices.IndexFunc(r.report.ContainerTrustStores, func(known trustreport.InContainers) bool {
-			return known.Container == container.Name || container.Layer != "" && containerpaths.Top(known.Path) == container.Layer
+			return !known.CarriedByProgram && (known.Container == container.Name || container.Layer != "" && containerpaths.Top(known.Path) == container.Layer)
 		}); i >= 0 {
 			if !slices.Equal(r.report.ContainerTrustStores[i].Roots, store.Roots) {
 				r.report.ContainerTrustStores[i] = store
@@ -249,13 +288,24 @@ func (r *containerReader) read(place, what string) (store trustreport.InContaine
 		r.report.Problems = append(r.report.Problems, "could not read the trust store "+what+": "+err.Error())
 		return store, false
 	}
+	list := r.list(data, inFile)
+	return r.store(list), len(list) > 0
+}
+
+// list gives the certificates that data holds, which are parsed once.
+func (r *containerReader) list(data []byte, parse func([]byte) []*x509.Certificate) []*rootInList {
 	key := sha256.Sum256(data)
 	list, parsed := r.lists[key]
 	if !parsed {
-		list = parseList(data, r.report.ScanStarted)
+		list = parseList(parse(data), r.report.ScanStarted)
 		r.lists[key] = list
 	}
-	store = trustreport.InContainers{Roots: []string{}, AddedLocally: []trustreport.AddedRoot{}}
+	return list
+}
+
+// store gives the trust store that a list makes, and describes its roots in the report.
+func (r *containerReader) store(list []*rootInList) trustreport.InContainers {
+	store := trustreport.InContainers{Roots: []string{}, AddedLocally: []trustreport.AddedRoot{}}
 	for _, one := range list {
 		switch {
 		case !one.selfSigned:
@@ -268,7 +318,7 @@ func (r *containerReader) read(place, what string) (store trustreport.InContaine
 			r.describe(one.root)
 		}
 	}
-	return store, len(list) > 0
+	return store
 }
 
 // describe adds a root to the report, unless a store that has it is there already.
@@ -279,10 +329,9 @@ func (r *containerReader) describe(root trustreport.Root) {
 	}
 }
 
-// parseList parses a list of certificates, each once.
-func parseList(data []byte, now time.Time) []*rootInList {
+// parseList describes a list of certificates, each once.
+func parseList(certificates []*x509.Certificate, now time.Time) []*rootInList {
 	list := []*rootInList{}
-	certificates, _ := certread.ParseCertificates(data)
 	for _, certificate := range unique(certificates) {
 		list = append(list, &rootInList{certificate: certificate, root: describeRoot(certificate, trustreport.SourceDistribution, ""),
 			expired: now.After(certificate.NotAfter), selfSigned: IsSelfSigned(certificate)})

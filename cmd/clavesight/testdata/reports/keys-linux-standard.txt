@@ -49,6 +49,7 @@ CERTIFICATES AND KEYS
       A program in a container trusts the container's own list, whatever this machine's is.
       ROOTS                IGNORED    IN
       2                    1 expired  Docker image base:1
+      2                               Python's certifi package in Docker image base:1
       2 (1 added locally)             Docker container web
 
     Non-compliant root certificates (a weak key, or one a policy rule refuses):
@@ -1006,6 +1007,10 @@ PROBLEMS
         {
           "name": "clavesight:container-trust-store",
           "value": "Docker image base:1 (system): 2 roots, 0 added locally, 1 expired and 0 not self-signed left out"
+        },
+        {
+          "name": "clavesight:container-trust-store",
+          "value": "Python's certifi package in Docker image base:1 (application CA bundle): 2 roots, 0 added locally, 0 expired and 0 not self-signed left out"
         },
         {
           "name": "clavesight:container-trust-store",
