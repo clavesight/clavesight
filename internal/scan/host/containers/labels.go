@@ -13,9 +13,6 @@ import (
 	"path/filepath"
 )
 
-// dockerBase is where Docker keeps its files, unless it is told of another place.
-const dockerBase = "/var/lib/docker"
-
 // RunningLabels gives, for each of Docker's running containers that has any, the labels
 // whose names are wanted. root is "/" except in tests. Reading them needs root.
 //
@@ -23,17 +20,19 @@ const dockerBase = "/var/lib/docker"
 // are in the swarm's own store.
 func RunningLabels(root string, wanted func(name string) bool) []map[string]string {
 	found := []map[string]string{}
-	folder := filepath.Join(root, dockerBase, "containers")
-	entries, _ := os.ReadDir(folder) // no Docker, or not ours to read: no labels
-	for _, entry := range entries {
-		labels := labelsWanted{wanted: wanted, kept: map[string]string{}}
-		config := struct {
-			State  struct{ Running bool }
-			Config struct{ Labels *labelsWanted }
-		}{}
-		config.Config.Labels = &labels
-		if readJSON(filepath.Join(folder, entry.Name(), "config.v2.json"), &config) && config.State.Running && len(labels.kept) > 0 {
-			found = append(found, labels.kept)
+	for _, base := range dockerBases(root) {
+		folder := filepath.Join(root, base, "containers")
+		entries, _ := os.ReadDir(folder) // no Docker, or not ours to read: no labels
+		for _, entry := range entries {
+			labels := labelsWanted{wanted: wanted, kept: map[string]string{}}
+			config := struct {
+				State  struct{ Running bool }
+				Config struct{ Labels *labelsWanted }
+			}{}
+			config.Config.Labels = &labels
+			if readJSON(filepath.Join(folder, entry.Name(), "config.v2.json"), &config) && config.State.Running && len(labels.kept) > 0 {
+				found = append(found, labels.kept)
+			}
 		}
 	}
 	return found

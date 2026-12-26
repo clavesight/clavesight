@@ -36,14 +36,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
-// containerdBases are the places containerd keeps its files.
-var containerdBases = []string{
-	"/var/lib/containerd",
-	"/var/lib/rancher/k3s/agent/containerd",
-	"/var/lib/rancher/rke2/agent/containerd",
-	"/var/lib/docker/containerd/daemon",
-}
-
 // metaDatabase is containerd's main database, under a base.
 const metaDatabase = "io.containerd.metadata.v1.bolt/meta.db"
 
@@ -150,7 +142,7 @@ func (n *Names) containerd(root, base string) {
 			var mounts []Mount
 			var start Start
 			if namespace, number, _ := strings.Cut(key, "/"); dockerSnapshot(root, namespace, number) != "" {
-				_, mounts, start = dockerContainer(root, "/var/lib/docker", number)
+				_, mounts, start = anyDockerContainer(root, number)
 			}
 			n.addContainer(own[key], folderOf[key], below, mounts, start)
 		}
@@ -192,7 +184,7 @@ var dockerNumber = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // in containerd's databases, by the container's number.
 func containerdPods(root string) map[string]string {
 	pods := map[string]string{}
-	for _, base := range containerdBases {
+	for _, base := range containerdBases(root) {
 		meta, err := openBolt(filepath.Join(root, base, metaDatabase))
 		if err != nil {
 			continue
