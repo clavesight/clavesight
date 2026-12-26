@@ -99,6 +99,9 @@ still use 3DES?":
 | key derivation | HKDF-SHA-256 |
 | key exchange | RSA key transport, when the suite uses it |
 
+Its `tlsGroups` and `tlsSignatureSchemes` name the key exchange groups and signature schemes that
+can go with it.
+
 ### Connection features
 
 For a TLS server, the [connection features](REPORTS.md#connection-features) are
