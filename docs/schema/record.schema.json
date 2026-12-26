@@ -7859,6 +7859,14 @@
     "vpnreport.Program": {
       "description": "IPsec software found.",
       "properties": {
+        "mlkem_setting": {
+          "description": "Whether the running program was told to use ML-KEM (NetBird); empty if nothing says.",
+          "examples": [
+            "on",
+            "off"
+          ],
+          "type": "string"
+        },
         "name": {
           "description": "The software.",
           "examples": [

@@ -663,6 +663,7 @@ not_read: Settings files or folders that exist but could not be read.
 name: The software. {strongSwan|Libreswan|Tailscale|NetBird}
 version: Its version, from its package.
 program: The daemon's file; empty if only the package was found.
+mlkem_setting: Whether the running program was told to use ML-KEM (NetBird); empty if nothing says. {on|off}
 
 == vpnreport.IPsecConnection: An IPsec connection.
 software: The software it belongs to. {strongSwan|Libreswan}

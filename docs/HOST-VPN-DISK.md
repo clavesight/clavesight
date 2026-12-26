@@ -39,10 +39,14 @@ VPN checks work on Linux and FreeBSD. The answer covers two things: the
 | strongSwan | 6.0 |
 | Libreswan | 5.4 (use 5.4.2, which fixes CVE-2026-115846); never in FIPS mode |
 | Tailscale | 1.106, between two devices that both have it. Nothing to set |
-| NetBird | 0.85, if `NB_ENABLE_PQ_MLKEM` is set to `true` on both devices |
+| NetBird | 0.85, if it is switched on at both devices |
 
-Clavesight cannot see whether NetBird's setting is on, so a new enough NetBird is
-"unknown". An older one is **not ready** even before a connection is set up. Copies that nothing runs are ignored when a running copy exists.
+NetBird's ML-KEM is switched on by the variable `NB_ENABLE_PQ_MLKEM=true` or by
+`netbird up --enable-pq-mlkem`. Clavesight reads the variable from a running NetBird, as
+root, and answers "ready" or "not ready" by it. It does not read the saved setting, as
+that file holds private keys. A new enough NetBird without the variable is "unknown".
+
+An older one is **not ready** even before a connection is set up. Copies that nothing runs are ignored when a running copy exists.
 
 ### IPsec connections (strongSwan, Libreswan)
 

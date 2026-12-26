@@ -84,14 +84,16 @@ var (
 	Redis = Layout{
 		Name: servicereport.Redis, Programs: []string{"redis-server"},
 		Files: []File{{Glob: "/etc/redis/*.conf"}, {Glob: "/etc/redis.conf"}, {Glob: "/usr/local/etc/redis.conf"},
-			{Glob: "/usr/local/etc/redis/*.conf"}}, // as the official image's page says to
+			{Glob: "/usr/local/etc/redis/*.conf"},        // as the official image's page says to
+			{Glob: "/opt/bitnami/redis/etc/redis.conf"}}, // Bitnami's images
 		Include: []string{"include"},
 	}
 	// Valkey is the open fork of Redis, with the same settings and more.
 	Valkey = Layout{
 		Name: servicereport.Valkey, Programs: []string{"valkey-server"},
 		Files: []File{{Glob: "/etc/valkey/*.conf"}, {Glob: "/etc/valkey.conf"}, {Glob: "/usr/local/etc/valkey.conf"},
-			{Glob: "/usr/local/etc/valkey/*.conf"}}, // as the official image's page says to
+			{Glob: "/usr/local/etc/valkey/*.conf"},         // as the official image's page says to
+			{Glob: "/opt/bitnami/valkey/etc/valkey.conf"}}, // Bitnami's images
 		Include: []string{"include"},
 	}
 	// Coturn is the TURN server of Jitsi Meet and of many other WebRTC and

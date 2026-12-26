@@ -121,6 +121,7 @@ var collectorsOffer = map[string][]string{
 	"openssl-settings":     {"Started"},
 	"gnutls-settings":      {"Started"},
 	"nodejs":               {"Started"},
+	"vpn":                  {"Started"},
 	"services":             {"Probing"},
 
 	// The finders'.
@@ -281,7 +282,8 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"java.security.properties from the command line, JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
 		"GODEBUG from GODEBUG",
 		"GOLANG_FIPS from GOLANG_FIPS",
-		"configFile from the command line", // this and the next two are Traefik's
+		"NB_ENABLE_PQ_MLKEM from NB_ENABLE_PQ_MLKEM", // NetBird's
+		"configFile from the command line",           // this and the next two are Traefik's
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
 		"serversTransport from the command line", // its settings about TLS

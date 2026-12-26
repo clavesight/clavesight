@@ -337,6 +337,7 @@ Clavesight reads these:
 | Java | `-Djdk.tls.namedGroups`, `-Djdk.tls.client.protocols`, `-Djdk.tls.server.protocols` and `-Djava.security.properties` |
 | Programs that use OpenSSL | `OPENSSL_CONF` |
 | Programs that use GnuTLS | `GNUTLS_SYSTEM_PRIORITY_FILE` |
+| NetBird | `NB_ENABLE_PQ_MLKEM` |
 | Node.js | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, also in `NODE_OPTIONS` |
 | Traefik | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables; `--serversTransport` options about TLS |
 | nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
@@ -344,8 +345,7 @@ Clavesight reads these:
 | PostgreSQL, MySQL, MariaDB, Redis, Valkey, Envoy and the OpenSSH server | TLS or SSH options, such as `postgres -c` and `sshd -o` |
 | Apache and Exim | the names defined with `-D` |
 
-Running containers are covered too. Clavesight keeps nothing else from a program's
-environment or command line. Run as root or administrator to read other users'
+Running containers are covered too, except for NetBird. Nothing else is kept. Run as root or administrator to read other users'
 programs. A program that is not running is not covered, and nor are Java options
 kept in a file (`java @options.txt`).
 
