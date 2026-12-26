@@ -214,3 +214,24 @@ func TestRunningServerWithSettingsOfItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// A running sshd that was told of its settings file has those, unless the file is gone.
+func TestRunningServerWithNamedSettings(t *testing.T) {
+	const program = "/usr/sbin/sshd"
+	for named, want := range map[string]string{"/s/two": "curve25519-sha256 /s/two", "/s/gone": "mlkem768x25519-sha256,curve25519-sha256 /etc/ssh/sshd_config"} {
+		root := t.TempDir()
+		put(t, root, program, "OpenSSH_9.9p1")
+		put(t, root, "/etc/ssh/sshd_config", hybridKex)
+		put(t, root, "/s/two", classicalKex)
+		report := &hostreport.Report{}
+		addRunningServer(report, subject.StartedContainer{Name: "container web", Root: root,
+			Result: processreport.Result{Processes: []processreport.Process{{Program: program, Settings: map[string]string{"sshd -f": `["` + named + `"]`}}}},
+			Is:     func(string, string) bool { return false }}, nil)
+		if len(report.ContainerSSH) != 1 || len(report.ContainerSSH[0].Settings) != 1 {
+			t.Fatalf("%s: %+v", named, report.ContainerSSH)
+		}
+		if s := report.ContainerSSH[0].Settings[0]; s.KexSetting+" "+s.KexSetIn != want || s.NotRead != "" {
+			t.Errorf("%s: got %+v, want %s", named, s, want)
+		}
+	}
+}

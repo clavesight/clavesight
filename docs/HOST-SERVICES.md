@@ -230,7 +230,7 @@ Every setting read has a row in the **Settings** table under **TLS**.
 Those that count against the machine come first, with the reason and
 fix. One that leaves nothing classical, even in TLS 1.2,
 says "PQ only", and the rest "no effect seen". A
-[weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there too.
+[weak cipher list](POLICIES.md#cipher-lists-in-services-settings) is named there.
 
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** With an older library,
 some servers then do not start. Where the fix offers to
@@ -238,10 +238,10 @@ remove the line instead, that is the safe choice. Caddy, Traefik and Envoy do no
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
 **A service can be told where its settings are when it starts.** Clavesight follows
-this for nginx, HAProxy, Caddy, Envoy, Redis, Valkey and Traefik, by
+this for nginx, Apache, HAProxy, Caddy, Envoy, Redis, Valkey, Mosquitto, stunnel and Traefik, by
 [these options](HOST.md#settings-given-to-running-programs). It has to be running, and seeing
-another user's needs root. Redis and Valkey hide the name, unless
-`set-proc-title no` is set.
+another user's needs root. Redis and Valkey hide the name without
+`set-proc-title no`.
 
 ### Exceptions to know
 

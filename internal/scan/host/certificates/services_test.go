@@ -436,9 +436,13 @@ func TestNamedFiles(t *testing.T) {
 	write(t, root, "/s/caddy", []byte("https://a.example {\n  tls /s/other.pem /s/other.key\n}\n"))
 	write(t, root, "/s/e.yaml", []byte("static_resources:\n  listeners:\n  - filter_chains:\n    - transport_socket:\n        typed_config:\n          \"@type\": x.DownstreamTlsContext\n"+
 		"          common_tls_context:\n            tls_certificates:\n            - certificate_chain: { filename: /s/other.pem }\n"))
+	write(t, root, "/s/a.conf", []byte("<VirtualHost *:443>\nSSLCertificateFile /s/other.pem\n</VirtualHost>\n"))
+	write(t, root, "/s/m.conf", []byte("listener 8883\ncertfile /s/other.pem\nkeyfile /s/other.key\n"))
+	write(t, root, "/s/s.conf", []byte("[x]\naccept = 444\ncert = /s/other.pem\nkey = /s/other.key\n"))
 	start := func(file string) []serviceconf.NamedStart { return []serviceconf.NamedStart{{Files: []string{file}}} }
 	result := ReadFiles(root, nil)
-	result.AddNamed(root, serviceconf.Named{"nginx": start("/s/n.conf"), "Caddy": start("/s/caddy"), "Envoy": start("/s/e.yaml")})
+	result.AddNamed(root, serviceconf.Named{"nginx": start("/s/n.conf"), "Caddy": start("/s/caddy"), "Envoy": start("/s/e.yaml"),
+		"Apache": start("/s/a.conf"), "Mosquitto": start("/s/m.conf"), "stunnel": start("/s/s.conf")})
 	got := []string{}
 	for _, own := range result.Certificates {
 		line := own.Certificate.Subject.CommonName + " " + own.Key
@@ -447,7 +451,7 @@ func TestNamedFiles(t *testing.T) {
 		}
 		got = append(got, line)
 	}
-	want := []string{"known.example.test no key file found next to it nginx /s/n.conf", "other.example.test " + KeyFile + " Caddy /s/caddy Envoy /s/e.yaml"}
+	want := []string{"known.example.test no key file found next to it nginx /s/n.conf", "other.example.test " + KeyFile + " Apache /s/a.conf Mosquitto /s/m.conf stunnel /s/s.conf Caddy /s/caddy Envoy /s/e.yaml"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}

@@ -40,6 +40,16 @@ their encryption keys. It decides whether SSH is ready.
 With OpenSSH 9.0 or later the default list is post-quantum. Microsoft's build
 for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 
+### A second server
+
+Some machines run another `sshd` with a settings file of its own, often for their
+administrators. Clavesight finds that file by the `-f` option of the running server,
+and lists it as a server in its own right. Its host keys, if the file names none, and
+the files it includes by a relative name come from the usual folder, `/etc/ssh`, as
+they do for `sshd` itself.
+
+The server has to be running, and Clavesight needs root to see it.
+
 ### Does a key change the answer?
 
 Keys never change the key exchange answer. They have their own, in the summary's
@@ -232,7 +242,8 @@ no post-quantum key exchange, and the answer is "not ready".
 
 - **A settings file mounted into a stopped container** is seen for Docker and Podman
   only, and for Podman once the container has been started.
-- **Options given when `sshd` starts**, such as `SSHD_OPTS`, are not read.
+- **Options given when `sshd` starts**, such as `-o` or `SSHD_OPTS`, are not read. The
+  exception is the `-f` of [a second server](#a-second-server).
 - **RHEL lets only root read `sshd_config`.** Without it, the answer comes from
   the crypto policy or the version, and says "sshd_config not read".
 - **Users' own `~/.ssh/config` and `known_hosts` files** are not read.

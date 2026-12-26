@@ -102,6 +102,8 @@ type SSHDConfig struct {
 	// settings, which need the whole configuration.
 	Unreadable         string
 	HostKeysUnreadable string
+
+	folder string // where names that are not full start from
 }
 
 // maxIncludes stops files that include each other.
@@ -109,10 +111,18 @@ const maxIncludes = 16
 
 // ReadSSHDConfig reads the sshd_config at path. It returns nil if there is
 // no such file.
-func ReadSSHDConfig(root, path string) *SSHDConfig { return readSSHDConfig(filesUnder(root), path) }
+func ReadSSHDConfig(root, path string) *SSHDConfig {
+	return ReadNamedSSHDConfig(root, path, filepath.Dir(path))
+}
 
-func readSSHDConfig(files sshFiles, path string) *SSHDConfig {
-	config := &SSHDConfig{Path: path, Files: []string{}}
+// ReadNamedSSHDConfig is the same for a file that sshd was told of with -f. folder is where
+// sshd's own files are, in which it still looks for what the file includes.
+func ReadNamedSSHDConfig(root, path, folder string) *SSHDConfig {
+	return readSSHDConfig(filesUnder(root), path, folder)
+}
+
+func readSSHDConfig(files sshFiles, path, folder string) *SSHDConfig {
+	config := &SSHDConfig{Path: path, Files: []string{}, folder: folder}
 	err := config.read(files, path, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -238,7 +248,7 @@ func (c *SSHDConfig) read(files sshFiles, path string, depth int) error {
 // include reads the files an Include line names, in name order.
 func (c *SSHDConfig) include(files sshFiles, pattern string, depth int) {
 	// Windows' own sshd_config writes its folder this way.
-	folder := filepath.Dir(c.Path)
+	folder := c.folder
 	pattern = strings.Replace(pattern, "__PROGRAMDATA__", filepath.Dir(folder), 1)
 	if !filepath.IsAbs(pattern) && !strings.HasPrefix(pattern, "/") {
 		pattern = filepath.Join(folder, pattern)

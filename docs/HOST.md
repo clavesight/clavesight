@@ -339,8 +339,8 @@ Clavesight reads these from running programs:
 | Programs that use GnuTLS, in containers too | `GNUTLS_SYSTEM_PRIORITY_FILE` |
 | Node.js, in containers too | `--tls-max-v1.2`, `--openssl-config` and `--openssl-shared-config`, in `NODE_OPTIONS` |
 | Traefik, in containers too | `--configFile`; `--providers.file.directory` and `--providers.file.filename`, or their `TRAEFIK_` variables |
-| nginx, HAProxy, Envoy and Caddy, in containers too | the settings files named by `nginx -c`, `haproxy -f`, `envoy -c` or `--config-path`, and `caddy --config` or `-c` |
-| Redis and Valkey, in containers too | the settings file named first, as in `redis-server FILE` |
+| nginx, Apache, HAProxy, Envoy, Caddy, Mosquitto and the OpenSSH server, in containers too | the settings files named by `nginx -c`, `httpd -f`, `haproxy -f`, `envoy -c`, `caddy --config`, `mosquitto -c` and `sshd -f` |
+| Redis, Valkey and stunnel, in containers too | the settings file named first, as in `redis-server FILE` |
 
 It keeps nothing else from a program's environment or command line. Run as
 root or administrator to read the programs of other users. A program that is

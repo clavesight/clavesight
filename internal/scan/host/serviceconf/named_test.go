@@ -58,6 +58,23 @@ func TestNamedOnCommandLine(t *testing.T) {
 		{"redis-server -", ""},
 		{"redis-server", ""},
 		{"valkey-server /a/v.conf", "/a/v.conf"},
+		{"apache2 -d /a -f /a/a.conf -k start", "/a/a.conf"},
+		{"httpd -DFOREGROUND -f/a/a.conf", "/a/a.conf"},
+		{"httpd -f /no -f /a/a.conf", "/a/a.conf"},
+		{"httpd -c -f/secret", ""}, // "-f/secret" is the value of -c
+		{"httpd -f a.conf", ""},    // from its ServerRoot
+		{"httpd -k start", ""},
+		{"mosquitto -v -c /a/m.conf", "/a/m.conf"},
+		{"mosquitto --config-file m.conf -d", "/srv/m.conf"},
+		{"mosquitto --config-file=/a/m.conf", ""},
+		{"mosquitto -p 1884", ""},
+		{"stunnel /a/s.conf", "/a/s.conf"},
+		{"stunnel4 s.conf", "/srv/s.conf"},
+		{"stunnel -fd 3", ""},
+		{"stunnel", ""},
+		{"sshd -D -f /a/sshd", "/a/sshd"}, // before it has written its own text
+		{"sshd -Df /a/sshd", "/a/sshd"},
+		{"sshd -D", ""},
 		{"traefik -c /a", ""},
 	} {
 		arguments := strings.Fields(test.line)
@@ -77,6 +94,10 @@ func TestNamedOnCommandLine(t *testing.T) {
 		{"nginx", []string{"nginx: worker process"}, nil},
 		{"redis-server", []string{"redis-server *:6379"}, nil},
 		{"redis-server", strings.Fields("redis-server: /usr/local/bin/redis-server 127.0.0.1:6379 (redis-server)"), nil}, // FreeBSD
+		{"sshd", []string{"sshd: /usr/sbin/sshd -f /s/two -o LogLevel=ERROR [listener] 0 of 10-100 startups"}, []string{"/s/two"}},
+		{"sshd", strings.Fields("sshd: /usr/sbin/sshd -D -f /s/two [listener] 0 of 10-100 startups"), []string{"/s/two"}}, // FreeBSD
+		{"sshd", []string{"sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"}, nil},
+		{"sshd", []string{"sshd: somebody [priv]"}, nil},
 		{"haproxy", []string{"haproxy", "-f", "/a folder/h.cfg"}, []string{"/a folder/h.cfg"}},
 	} {
 		if got := named(test.program, test.arguments); !slices.Equal(got, test.want) {
@@ -135,6 +156,49 @@ func TestNamedLayouts(t *testing.T) {
 	}
 }
 
+// Apache's names start from its ServerRoot, wherever the file is, and which names it was
+// started with is not known.
+func TestNamedApache(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		usual, line string
+		want        []string
+	}{
+		"as Debian built it":     {"/etc/apache2/apache2.conf", "", []string{"/etc/apache2/x.conf", "/s/a.conf"}},
+		"as Red Hat built it":    {"/etc/httpd/conf/httpd.conf", "# ServerRoot /own\n", []string{"/etc/httpd/x.conf", "/s/a.conf"}},
+		"with a line of its own": {"/etc/apache2/apache2.conf", "  serverroot \"/own/\"\n", []string{"/own/x.conf", "/s/a.conf"}},
+		"nothing usual there":    {"/none", "", []string{"/s/x.conf", "/s/a.conf"}},
+	} {
+		root := t.TempDir()
+		write(t, root, test.usual, "Listen 80\n")
+		for _, folder := range []string{"/etc/apache2", "/etc/httpd", "/own", "/s"} {
+			write(t, root, folder+"/x.conf", "Listen 81\n")
+		}
+		write(t, root, "/s/a.conf", test.line+"Include x.conf\n<IfDefine TLS>\nListen 443\n</IfDefine>\nDefine OFF\n<IfDefine !OFF>\nListen 444\n</IfDefine>\n")
+		// Even where the unit is as the distribution has it, and defines nothing.
+		write(t, root, "/run/systemd/system/x", "")
+		write(t, root, "/usr/lib/systemd/system/httpd.service", "ExecStart=/usr/sbin/httpd -DFOREGROUND\n")
+		start := Named{Apache.Name: {{Program: "/usr/sbin/httpd", Files: []string{"/s/a.conf"}}}}
+		files, listens := []string{}, []string{}
+		for _, layout := range start.Layouts(root, Apache) {
+			for _, config := range layout.Open(root) {
+				config.Read(func(file string, _ []Line) { files = append(files, file) })
+			}
+			for _, line := range layout.Open(root)[0].InOrder() {
+				if line.Word == "listen" {
+					listens = append(listens, line.Values[0])
+				}
+			}
+		}
+		if !slices.Equal(files, test.want) {
+			t.Errorf("%s: read %q, want %q", name, files, test.want)
+		}
+		if want := []string{"81", "443"}; !slices.Equal(listens, want) {
+			t.Errorf("%s: listens on %q, want %q", name, listens, want)
+		}
+	}
+}
+
 // The names of sites are read from the named files as well as from the usual ones.
 func TestNamedWebHosts(t *testing.T) {
 	t.Parallel()
@@ -154,13 +218,13 @@ func TestNamedWebHosts(t *testing.T) {
 
 // Whatever is on a command line, only full names that stand on it are kept.
 func FuzzNamed(f *testing.F) {
-	for _, line := range []string{"nginx: master process nginx -c /a -g x", "x -f /a -- /b", "x --config=/c -c", "x /r.conf --requirepass secret", "x -tc /a//b/../c"} {
+	for _, line := range []string{"nginx: master process nginx -c /a -g x", "x -f /a -- /b", "x --config=/c -c", "x /r.conf --requirepass secret", "x -tc /a//b/../c", "sshd: x -f /a [listener] 0", "x --config-file /a"} {
 		f.Add(line)
 	}
 	f.Fuzz(func(t *testing.T, line string) {
 		arguments := strings.Split(line, " ")
 		for _, option := range namedOptions {
-			for _, file := range named(option.program, arguments) {
+			for _, file := range named(option.programs[0], arguments) {
 				if !path.IsAbs(file) {
 					t.Errorf("%s: %q is not a full name", option.service, file)
 				}

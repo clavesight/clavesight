@@ -8,6 +8,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 const (
@@ -74,6 +75,51 @@ func TestCollectServer(t *testing.T) {
 	}
 	if report := serversIn(t, map[string]string{"/usr/sbin/sshd": "OpenSSH_9.9"}); len(report.SSHServers) != 0 {
 		t.Errorf("a server without settings: %+v", report.SSHServers)
+	}
+}
+
+// A second sshd that was told of its settings file is a server of its own. What the file
+// includes and the host keys, if it names none, are in the usual folder.
+func TestCollectNamedServer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the names are read on Linux and FreeBSD")
+	}
+	root := t.TempDir()
+	for name, text := range map[string]string{
+		"/usr/sbin/sshd": "x\x00OpenSSH_9.9p1\x00", "/usr/local/sbin/sshd": "x\x00OpenSSH_10.0p2\x00",
+		etcConfig: "KexAlgorithms mlkem768x25519-sha256\n",
+		"/s/two":  "Include sshd.d/*.conf\nKexAlgorithms curve25519-sha256\n", "/s/port": "Port 23\n",
+		"/s/sshd.d/a.conf": "Ciphers aes128-ctr\n", "/etc/ssh/sshd.d/a.conf": "Ciphers aes256-ctr\n",
+		"/etc/ssh/ssh_host_ed25519_key.pub": ed25519Key, "/s/ssh_host_rsa_key.pub": ed25519Key,
+	} {
+		write(t, filepath.Join(root, name), text)
+	}
+	start := func(program, file string) serviceconf.NamedStart {
+		return serviceconf.NamedStart{Program: program, Files: []string{file}}
+	}
+	report := &hostreport.Report{}
+	collectServers(report, root, []serviceconf.NamedStart{start("/usr/sbin/sshd", etcConfig), start("/usr/sbin/sshd", "/s/two"),
+		start("/usr/sbin/sshd", "/s/gone"), start("/usr/local/sbin/sshd", "/s/port"), start("/usr/local/sbin/sshd", "/s/two")})
+	got := []string{}
+	for _, s := range report.SSHServers {
+		keys := []string{}
+		for _, key := range s.HostKeys {
+			keys = append(keys, key.Path)
+		}
+		got = append(got, strings.Join([]string{s.Path, s.Program, s.Version, s.KexSetting, s.CiphersSetting, strings.Join(keys, ",")}, " "))
+	}
+	want := []string{
+		"/etc/ssh/sshd_config /usr/sbin/sshd 9.9 mlkem768x25519-sha256  /etc/ssh/ssh_host_ed25519_key",
+		"/s/two /usr/sbin/sshd 9.9 curve25519-sha256 aes256-ctr /etc/ssh/ssh_host_ed25519_key",
+		"/s/port /usr/local/sbin/sshd 10.0   ",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	for _, s := range report.SSHServers[1:] {
+		if s.Starts != "" {
+			t.Errorf("%s: how the machine starts sshd is for the usual file: %q", s.Path, s.Starts)
+		}
 	}
 }
 

@@ -122,7 +122,7 @@ Match User backup
 	write(t, root, "/etc/ssh/sshd_config.d/10-a.conf", "Match all\n KexAlgorithms none\n")
 	write(t, root, "/etc/ssh/sshd_config.d/20-b.conf", "KexAlgorithms\nKexAlgorithms "+pqKex+"\n")
 	const main = "/etc/ssh/sshd_config"
-	want := &SSHDConfig{Path: main, Files: []string{main, "/etc/ssh/sshd_config.d/10-a.conf", "/etc/ssh/sshd_config.d/20-b.conf"},
+	want := &SSHDConfig{folder: filepath.Dir("/etc/ssh/x"), Path: main, Files: []string{main, "/etc/ssh/sshd_config.d/10-a.conf", "/etc/ssh/sshd_config.d/20-b.conf"},
 		KexAlgorithms: pqKex, KexFile: "/etc/ssh/sshd_config.d/20-b.conf", HostKeyAlgorithms: "ssh-ed25519", HostKeyAlgorithmsFile: main,
 		Ciphers: "aes256-ctr", CiphersFile: main, MACs: "hmac-sha2-256", MACsFile: main, TrustedUserCAKeys: "/etc/ssh/ca",
 		AuthorizedKeysFile: ".ssh/authorized_keys /etc/keys/%u", AuthorizedKeysCommand: "/usr/bin/keys",
@@ -148,7 +148,7 @@ func TestSSHUnreadable(t *testing.T) {
 	write(t, root, "/etc/ssh/final", "Match final all\n"+every+"Match all\nInclude "+hidden+"\n")
 
 	server := ReadSSHDConfig(root, "/etc/ssh/after")
-	if want := (&SSHDConfig{Path: "/etc/ssh/after", Files: []string{"/etc/ssh/after"}, Unreadable: hidden, HostKeysUnreadable: hidden}); !reflect.DeepEqual(server, want) {
+	if want := (&SSHDConfig{folder: filepath.Dir("/etc/ssh/x"), Path: "/etc/ssh/after", Files: []string{"/etc/ssh/after"}, Unreadable: hidden, HostKeysUnreadable: hidden}); !reflect.DeepEqual(server, want) {
 		t.Errorf("server, after: %+v", server)
 	}
 	if server = ReadSSHDConfig(root, "/etc/ssh/before"); server.KexAlgorithms != pqKex || server.Unreadable != "" || server.HostKeysUnreadable != hidden {

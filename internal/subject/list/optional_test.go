@@ -284,12 +284,16 @@ func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
 		"configFile from the command line", // this and the next two are Traefik's
 		"providers.file.directory from the command line, TRAEFIK_PROVIDERS_FILE_DIRECTORY",
 		"providers.file.filename from the command line, TRAEFIK_PROVIDERS_FILE_FILENAME",
-		"nginx -c from the command line", // this and the next five name settings files, agreed 2026-12-26
+		"nginx -c from the command line", // this and the next nine name settings files, agreed 2026-12-26
 		"haproxy -f from the command line",
 		"envoy -c from the command line",
 		"caddy --config from the command line",
 		"redis-server FILE from the command line",
 		"valkey-server FILE from the command line",
+		"httpd -f from the command line",
+		"mosquitto -c from the command line",
+		"stunnel FILE from the command line",
+		"sshd -f from the command line",
 		"OPENSSL_CONF from OPENSSL_CONF",
 		"--openssl-config from NODE_OPTIONS", // this and the next two are Node.js's
 		"--openssl-shared-config from NODE_OPTIONS",

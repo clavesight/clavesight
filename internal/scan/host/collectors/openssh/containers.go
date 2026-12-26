@@ -25,6 +25,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -167,23 +169,32 @@ func shows(view *containers.View, root, program string) bool {
 // readSetting reads what is set for a program's key exchange. program is its path in
 // the container.
 func readSetting(view *containers.View, program string, server bool) opensshreport.ContainerSetting {
-	folder := "/etc/ssh"
-	if strings.HasPrefix(program, "/usr/local/") {
-		folder = "/usr/local/etc/ssh"
-	}
-	setting := opensshreport.ContainerSetting{Layers: []string{}}
-	unreadable := ""
 	if server {
-		if config := sysconfig.ReadSSHDConfigIn(view, folder+"/sshd_config"); config != nil {
-			setting.KexSetting, setting.KexSetIn, unreadable = config.KexAlgorithms, config.KexFile, config.Unreadable
-		}
-	} else if config := sysconfig.ReadSSHClientConfigIn(view, folder+"/ssh_config"); config != nil {
-		setting.KexSetting, setting.KexSetIn, unreadable = config.KexAlgorithms, config.KexFile, config.Unreadable
+		return readServerSetting(view, program, sshFolder(program)+"/sshd_config")
 	}
+	config := sysconfig.ReadSSHClientConfigIn(view, sshFolder(program)+"/ssh_config")
+	if config == nil {
+		return containerSetting("", "", "")
+	}
+	return containerSetting(config.KexAlgorithms, config.KexFile, config.Unreadable)
+}
+
+// readServerSetting is readSetting for an sshd that reads the settings file given.
+func readServerSetting(view *containers.View, program, file string) opensshreport.ContainerSetting {
+	config := sysconfig.ReadSSHDConfigIn(view, file, sshFolder(program))
+	if config == nil {
+		return containerSetting("", "", "")
+	}
+	return containerSetting(config.KexAlgorithms, config.KexFile, config.Unreadable)
+}
+
+// containerSetting is what was read. unreadable is a file that could not be, "" for none.
+func containerSetting(setting, file, unreadable string) opensshreport.ContainerSetting {
+	found := opensshreport.ContainerSetting{Layers: []string{}, KexSetting: setting, KexSetIn: file}
 	if unreadable != "" {
-		setting.NotRead = "could not read " + unreadable
+		found.NotRead = "could not read " + unreadable
 	}
-	return setting
+	return found
 }
 
 // addRunningServer reads the settings of an sshd that runs in a container, and adds
@@ -199,6 +210,12 @@ func addRunningServer(report *hostreport.Report, container subject.StartedContai
 	program := container.Result.Processes[i].Program
 	view := containers.Rooted(container.Root)
 	setting := readSetting(view, program, true)
+	for _, start := range serviceconf.NamedIn(container.Result.Processes)[serviceconf.OpenSSH] {
+		if _, err := regularfile.Stat(view.Locate(start.Files[0])); err == nil {
+			setting = readServerSetting(view, start.Program, start.Files[0]) // told of it with -f
+			break
+		}
+	}
 	if i, found := changed[container.Layer]; found {
 		report.ContainerSSH[i].Settings = []opensshreport.ContainerSetting{setting}
 		return
