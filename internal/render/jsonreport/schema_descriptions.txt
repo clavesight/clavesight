@@ -937,6 +937,8 @@ runtime: The runtime it applies to.
 programs: The programs it applies to, 64-bit or 32-bit.
 system_default_tls_versions: The SystemDefaultTlsVersions value; empty if not set.
 sch_use_strong_crypto: The SchUseStrongCrypto value; empty if not set.
+app_context_system_default: The machine's AppContext switch for the first, which counts where that is not set. 1 is on; empty if not set.
+app_context_strong_crypto: The same for the second.
 
 == dotnetreport.Program: A .NET Framework program with TLS settings of its own.
 path: The program.
@@ -1184,7 +1186,7 @@ reason: Why they were left out.
 certificates: How many there are.
 
 == signingreport.Key: A key trusted to sign packages.
-manager: The package manager. {apt|rpm|pkg|apk|pacman|flatpak}
+manager: The package manager. {apt|rpm|pkg|apk|pacman|flatpak|ostree}
 algorithm: The key's algorithm; empty where not_read says why.
 not_read: A sentence saying why Clavesight could not read the key.
 fingerprint: The key's fingerprint.

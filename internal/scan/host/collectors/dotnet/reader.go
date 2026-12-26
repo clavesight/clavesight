@@ -13,12 +13,16 @@ package dotnet
 //     program makes. Not set: 1 for programs built for 4.6 or later, 0 for
 //     older ones.
 //
+// Where a value is not set, a switch in the AppContext key can stand in for it, with "true" for
+// off (DontEnableSystemDefaultTlsVersions). Only text counts, whatever its capitals.
+//
 // There is a copy for 64-bit programs and one for 32-bit ones (under
 // WOW6432Node), and one for the 3.5 runtime (v2.0.50727), which has no TLS
 // 1.3 whatever is set.
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
@@ -38,6 +42,11 @@ type Setting struct {
 
 	SystemDefaultTLSVersions string
 	SchUseStrongCrypto       string
+
+	// The same two as AppContext switches for the whole machine, "1" for on. They count where
+	// the value above is not set.
+	AppContextSystemDefault string
+	AppContextStrongCrypto  string
 }
 
 const (
@@ -91,10 +100,25 @@ func Read(r sysconfig.Registry, is64 bool) *Settings {
 		}
 		for _, view := range views {
 			key := view.key + `\` + runtime
-			d.Settings = append(d.Settings, Setting{Runtime: runtime, Programs: view.programs,
+			setting := Setting{Runtime: runtime, Programs: view.programs,
 				SystemDefaultTLSVersions: value(key, "SystemDefaultTlsVersions"),
-				SchUseStrongCrypto:       value(key, "SchUseStrongCrypto")})
+				SchUseStrongCrypto:       value(key, "SchUseStrongCrypto")}
+			if runtime == "v4.0.30319" { // the older one has no such switches
+				setting.AppContextSystemDefault = appContext(r, view.key, "DontEnableSystemDefaultTlsVersions")
+				setting.AppContextStrongCrypto = appContext(r, view.key, "DontEnableSchUseStrongCrypto")
+			}
+			d.Settings = append(d.Settings, setting)
 		}
 	}
 	return d
+}
+
+// appContext reads one of the machine's AppContext switches: "0" for one that says not to do
+// something, "1" for one that says to, "" if it is not set.
+func appContext(r sysconfig.Registry, key, name string) string {
+	texts, found := r.Strings(key+`\AppContext`, "Switch.System.Net."+name)
+	if !found || len(texts) != 1 {
+		return ""
+	}
+	return map[string]string{"true": "0", "false": "1"}[strings.ToLower(strings.TrimSpace(texts[0]))]
 }

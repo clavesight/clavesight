@@ -7,14 +7,20 @@ import (
 )
 
 // fakeRegistry is a registry made of maps, for the tests.
-type fakeRegistry struct{ integers map[string]uint64 }
+type fakeRegistry struct {
+	integers map[string]uint64
+	texts    map[string]string
+}
 
 func (r fakeRegistry) Integer(key, name string) (uint64, bool) {
 	v, ok := r.integers[key+"|"+name]
 	return v, ok
 }
-func (fakeRegistry) Strings(key, name string) ([]string, bool) { return nil, false }
-func (fakeRegistry) SubKeys(key string) []string               { return nil }
+func (r fakeRegistry) Strings(key, name string) ([]string, bool) {
+	text, found := r.texts[key+"|"+name]
+	return []string{text}, found
+}
+func (fakeRegistry) SubKeys(key string) []string { return nil }
 
 var _ sysconfig.Registry = fakeRegistry{}
 
@@ -42,5 +48,16 @@ func TestRead(t *testing.T) {
 	}
 	if Read(fakeRegistry{}, true) != nil {
 		t.Error("nothing installed should give nil")
+	}
+}
+
+// The switches of the AppContext key: only "true" and "false" count.
+func TestAppContext(t *testing.T) {
+	const off = `\AppContext|Switch.System.Net.DontEnableSystemDefaultTlsVersions`
+	r := fakeRegistry{integers: map[string]uint64{dotNetSetupKey + `\v4\Full|Release`: 533320, dotNetSetupKey + `\v3.5|Install`: 1},
+		texts: map[string]string{dotNetKey + off: "TRUE", dotNetKey32 + off: "yes", dotNetKey32 + `\AppContext|Switch.System.Net.DontEnableSchUseStrongCrypto`: "false"}}
+	s := Read(r, true).Settings
+	if len(s) != 4 || s[0].AppContextSystemDefault != "0" || s[0].AppContextStrongCrypto != "" || s[1].AppContextSystemDefault != "" || s[1].AppContextStrongCrypto != "1" || s[2].AppContextSystemDefault != "" {
+		t.Errorf("%+v", s)
 	}
 }

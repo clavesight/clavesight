@@ -64,7 +64,8 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	off := []string{}
 	for _, s := range d.Settings {
-		if s.Runtime == "v4.0.30319" && dotnetrules.LimitOf(d.Version, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto) == dotnetrules.AllPrograms {
+		systemDefault, strong := s.InForce("", "")
+		if s.Runtime == "v4.0.30319" && dotnetrules.LimitOf(d.Version, systemDefault, strong) == dotnetrules.AllPrograms {
 			off = append(off, s.Programs)
 		}
 	}
@@ -101,15 +102,18 @@ func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostrepor
 		versions = append(versions, "3.5")
 	}
 	d.Table(2, [][]string{{"Installed:", strings.Join(versions, ", ")}})
-	shown := func(value string) string {
-		if value == "" {
-			return "not set"
+	shown := func(value, appContext string) string {
+		switch {
+		case value != "":
+			return value
+		case appContext != "":
+			return appContext + " (AppContext)"
 		}
-		return value
+		return "not set"
 	}
 	rows := [][]string{{"RUNTIME", "PROGRAMS", "SYSTEMDEFAULTTLSVERSIONS", "SCHUSESTRONGCRYPTO"}}
 	for _, s := range f.Settings {
-		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
+		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions, s.AppContextSystemDefault), shown(s.SchUseStrongCrypto, s.AppContextStrongCrypto)})
 	}
 	d.HeadedTable(2, rows)
 }
@@ -123,9 +127,12 @@ func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
 func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, s := range report.DotNet.Settings {
-		properties = append(properties, subject.Property{Name: "clavesight:dotnet-framework", Value: fmt.Sprintf(
-			"%s, %s programs: SystemDefaultTlsVersions %q, SchUseStrongCrypto %q (empty = not set)",
-			s.Runtime, s.Programs, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)})
+		text := fmt.Sprintf("%s, %s programs: SystemDefaultTlsVersions %q, SchUseStrongCrypto %q (empty = not set)",
+			s.Runtime, s.Programs, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)
+		if s.AppContextSystemDefault != "" || s.AppContextStrongCrypto != "" {
+			text += fmt.Sprintf("; AppContext switches in their place: %q, %q", s.AppContextSystemDefault, s.AppContextStrongCrypto)
+		}
+		properties = append(properties, subject.Property{Name: "clavesight:dotnet-framework", Value: text})
 	}
 	return properties
 }

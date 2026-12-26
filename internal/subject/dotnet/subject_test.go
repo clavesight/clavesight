@@ -31,3 +31,16 @@ func TestReadiness(t *testing.T) {
 		t.Errorf("4.7.2: %+v", parts)
 	}
 }
+
+// The machine's AppContext switch counts where the registry's value is not set.
+func TestAppContextSwitches(t *testing.T) {
+	setting := dotnetreport.Setting{Runtime: "v4.0.30319", Programs: "64-bit", SchUseStrongCrypto: "0", AppContextSystemDefault: "0"}
+	report := &hostreport.Report{DotNet: &dotnetreport.Framework{Version: "4.8", Settings: []dotnetreport.Setting{setting}}}
+	if parts := (Subject{}).Stacks(report); len(parts) != 1 {
+		t.Errorf("switched off: %+v", parts)
+	}
+	report.DotNet.Settings[0].SystemDefaultTLSVersions = "1"
+	if parts := (Subject{}).Stacks(report); len(parts) != 0 {
+		t.Errorf("the registry's value goes first: %+v", parts)
+	}
+}
