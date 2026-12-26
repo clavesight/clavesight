@@ -52,8 +52,8 @@ func TestListenCommand(t *testing.T) {
 		wantReport bool
 		printed    []string
 	}{
-		{"one client", 1, formatText, false, []string{"127.0.0.1 port", " (TLS client)\n  Key exchange:          PQ with fallback (", "\n  Certificates accepted: ", "\n  Overall:               ", "Saved to "}},
-		{"several clients", 2, formatText, false, []string{" (TLS): key exchange: PQ with fallback; overall: ", "Saved to "}},
+		{"one client", 1, formatText, false, []string{"127.0.0.1 port", " (TLS client)\n  Key exchange:          PQ with fallback (", "\n  Certificates accepted: ", "\n  PQ readiness:          ", "Saved to "}},
+		{"several clients", 2, formatText, false, []string{" (TLS): key exchange: PQ with fallback; PQ readiness: ", "Saved to "}},
 		{"one page", 2, formatHTML, true, []string{"<!DOCTYPE html>", "127.0.0.1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

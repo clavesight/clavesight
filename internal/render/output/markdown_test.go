@@ -399,7 +399,7 @@ func TestCombinedMarkdown(t *testing.T) {
 	}
 	for _, want := range []string{
 		"## Overview",
-		"| Target | Service | Key exchange | Certificate or host key | Overall |",
+		"| Target | Service | Key exchange | Certificate or host key | PQ readiness |",
 		"| down.example port 443 | scan failed: connection refused | ❓ **Unknown** | ❓ **Unknown** |",
 		"\n# second.example port 443\n",
 	} {

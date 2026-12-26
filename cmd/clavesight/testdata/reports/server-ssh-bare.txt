@@ -13,7 +13,7 @@ Server banner:  odd banner
 
 Key exchange:  Unknown (no key exchange list was read)
 Host key:      Unknown
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------

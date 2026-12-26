@@ -26,7 +26,7 @@ func TestHostRun(t *testing.T) {
 		t.Fatalf("exit code %d: %s", o.code, o.message)
 	}
 	wantAll(t, "the progress", o.message, "Scanning this machine.", "Searching the folders...", "Scan finished in ")
-	wantAll(t, "the summary", o.out, "web01 (this machine)\n", "  Overall:  ", "To read the full report:\n", " report --site london --name web01\n")
+	wantAll(t, "the summary", o.out, "web01 (this machine)\n", "  PQ readiness:  ", "To read the full report:\n", " report --site london --name web01\n")
 	records, _, err := results.Read(defaultSaveFile)
 	if err != nil || len(records) != 1 {
 		t.Fatalf("%d records, %v", len(records), err)

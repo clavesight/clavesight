@@ -15,7 +15,7 @@ Application protocols:  h2
 
 Key exchange:           PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
 Certificates accepted:  PQ with fallback
-Overall:                Ready
+PQ readiness:           Ready
 
 COMPLIANT FINDINGS
 ------------------

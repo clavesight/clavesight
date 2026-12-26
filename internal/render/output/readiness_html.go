@@ -71,7 +71,7 @@ type readinessSection struct {
 	Items                                     []estate.Item
 	KeyExchange, Overall                      []tally // Overall is empty for images
 	// Certificates and Links say whether the table has the columns "Certificate
-	// or host key" and "Overall", and "Runs on". An image has neither: it is
+	// or host key" and "PQ readiness", and "Runs on". An image has neither: it is
 	// judged on its software alone, and its machine is in its own column.
 	Certificates, Links bool
 	NoSoftware          int

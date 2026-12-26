@@ -308,7 +308,7 @@ func summaryLines(text *document, sum subject.Summary) {
 	if sum.Certificate.State != "" {
 		rows = append(rows, []string{sum.CertificateLabel + ":", summaryValue(sum.Certificate)})
 	}
-	rows = append(rows, []string{"Overall:", statusValue(sum)})
+	rows = append(rows, []string{judgement.StatusLabel + ":", statusValue(sum)})
 	if text.http3 != nil {
 		other := serverSummary(text.subjects, text.http3)
 		rows = append(rows, []string{"HTTP/3:", marked(statusLevel(other), other.Status.State) + " (a service of its own: see the QUIC report below)"})

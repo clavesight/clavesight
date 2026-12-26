@@ -12,7 +12,7 @@
 
 - **Key exchange:** ✅ PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
 - **Certificate:** ⚠️ Classical
-- **Overall:** ✅ Ready
+- **PQ readiness:** ✅ Ready
 
 ## Compliant findings
 

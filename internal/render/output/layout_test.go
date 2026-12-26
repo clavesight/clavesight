@@ -76,7 +76,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		"host":       host(),
 	}
 	for name, text := range reports {
-		if strings.Count(text, "Key exchange:") != 1 || strings.Count(text, "Overall:") != 1 {
+		if strings.Count(text, "Key exchange:") != 1 || strings.Count(text, "PQ readiness:") != 1 {
 			t.Errorf("%s: the summary lines should be there once:\n%s", name, text)
 		}
 		found := headings(text)
@@ -97,7 +97,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		if name != "host" && (len(found) < 2 || found[1] != "NON-COMPLIANT FINDINGS") {
 			t.Errorf("%s: NON-COMPLIANT FINDINGS should come second (sections: %v)", name, found)
 		}
-		if summary := strings.Index(text, "Overall:"); summary > strings.Index(text, found[0]) {
+		if summary := strings.Index(text, "PQ readiness:"); summary > strings.Index(text, found[0]) {
 			t.Errorf("%s: the summary lines should come before the first section", name)
 		}
 		if last := found[len(found)-1]; last != "PROBLEMS" {

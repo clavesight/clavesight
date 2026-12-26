@@ -614,19 +614,19 @@ func writeInUseNote(text *document, report *hostreport.Report) {
 	}
 	if running.Complete {
 		note(text, fmt.Sprintf("Note: the IN USE BY column covers all %s that were running during the scan. "+
-			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
+			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the PQ readiness answer at the top of the report. "+
 			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.%s",
 			wording.Count(total, "process"), more))
 	} else if running.DebugPrivilegeOff {
 		note(text, fmt.Sprintf("Note: the IN USE BY column covers only %d of the %s that were running during the scan. "+
 			"Windows refused Clavesight the other %d, because the debug privilege was not switched on, so it cannot tell which software is unused. "+
-			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
+			"To be safe, all the software listed counts towards the PQ readiness answer at the top of the report. "+
 			"Scan again with --debug-privilege to see more.%s",
 			running.Seen, wording.Count(total+running.Protected, "process"), running.Hidden+running.Protected, more))
 	} else {
 		note(text, fmt.Sprintf("Note: the IN USE BY column covers only %d of the %s that were running during the scan. "+
 			"Clavesight could not look into the other %d, because it was not run as root or administrator, so it cannot tell which software is unused. "+
-			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
+			"To be safe, all the software listed counts towards the PQ readiness answer at the top of the report. "+
 			"Scan as root or administrator to see every process.%s",
 			running.Seen, wording.Count(total, "process"), running.Hidden, more))
 	}

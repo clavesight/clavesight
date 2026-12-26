@@ -97,7 +97,7 @@ func TestUnusedLibraryHelp(t *testing.T) {
 func TestOverviewSections(t *testing.T) {
 	page := written(t, func(out *strings.Builder) error { return WriteReadinessHTML(out, fullEstate()) })
 	checkHTMLIsSafe(t, page)
-	wantInOrder(t, page, `<details class="section" name="overview" open>`, "<h2>Servers (", ">Server<", ">Key exchange<", ">Certificate or host key<", ">Overall<", ">Why<", ">Runs on<",
+	wantInOrder(t, page, `<details class="section" name="overview" open>`, "<h2>Servers (", ">Server<", ">Key exchange<", ">Certificate or host key<", ">PQ readiness<", ">Why<", ">Runs on<",
 		`<details class="section" name="overview">`, "<h2>Machines (")
 	_, images, found := strings.Cut(page, `<h2>Container images (`)
 	images, _, closed := strings.Cut(images, "</details>\n<details class=\"section\"")
@@ -105,7 +105,7 @@ func TestOverviewSections(t *testing.T) {
 		t.Fatalf("no section of images:\n%s", page)
 	}
 	wantInOrder(t, images, ">Image<", ">Key exchange<", ">Why<", ">Checked<")
-	wantNone(t, images, "Certificate or host key", ">Overall<", ">Runs on<")
+	wantNone(t, images, "Certificate or host key", ">PQ readiness<", ">Runs on<")
 	head, body, _ := strings.Cut(images, "</thead>")
 	row, _, _ := strings.Cut(body, "\n</tr>")
 	if columns, cells := strings.Count(head, "<th>"), strings.Count(row, "\n  <td"); columns != 7 || cells != columns {

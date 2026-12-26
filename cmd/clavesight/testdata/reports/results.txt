@@ -16,26 +16,27 @@ KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL
 Machines      0      1                    0        0                   1
 Images        0      0                    1        0                   1
 
-OVERALL   KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
-Servers   0                       1        0                      2      3
-Machines  1                       0        0                      0      1
-Clients   0                       0        0                      1      1
+PQ READINESS  KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
+Servers       0                       1        0                      2      3
+Machines      1                       0        0                      0      1
+Clients       0                       0        0                      1      1
 
 SERVERS
 -------
   This section lists every server in the results file, with the answers of its own summary.
-  SERVER                            SERVICE        KEY EXCHANGE      CERTIFICATE OR HOST KEY  OVERALL
-  172.28.135.60:443 over QUIC on    HTTP/3 (QUIC)  Unknown           Unknown                  Unknown
+  SERVER                                      SERVICE        KEY EXCHANGE      CERTIFICATE OR HOST KEY
+  172.28.135.60:443 over QUIC on              HTTP/3 (QUIC)  Unknown           Unknown
   localhost.localdomain
-      Reason:   no TLS version was accepted
-  172.28.135.60:443 on              HTTPS (TLS)    PQ with fallback  Classical                Ready
-  localhost.localdomain
-      Reason:   X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024; also accepts classical key
-                exchange
-  172.28.135.80:22 on               SSH            PQ with fallback  Classical                Ready
-  localhost.localdomain
-      Reason:   mlkem768nistp256-sha256, mlkem1024nistp384-sha384; also accepts classical key exchange
-      Machine:  localhost.localdomain (PQ in some software)
+      PQ readiness: Unknown   Reason: no TLS version was accepted
+  172.28.135.60:443 on localhost.localdomain  HTTPS (TLS)    PQ with fallback  Classical
+      PQ readiness:  Ready
+      Reason:        X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024; also accepts classical key
+                     exchange
+  172.28.135.80:22 on localhost.localdomain   SSH            PQ with fallback  Classical
+      PQ readiness:  Ready
+      Reason:        mlkem768nistp256-sha256, mlkem1024nistp384-sha384; also accepts classical key
+                     exchange
+      Machine:       localhost.localdomain (PQ in some software)
 
 MACHINES
 --------
@@ -43,7 +44,7 @@ MACHINES
   localhost.localdomain (AlmaLinux 10.0 (Purple Lion))
     Key exchange:               PQ in some software
     Certificates and SSH keys:  Classical
-    Overall:                    Key exchange not ready
+    PQ readiness:               Key exchange not ready
     TLS:                        partly
     SSH:                        ready
     VPN:                        partly
@@ -109,8 +110,9 @@ CONTAINER IMAGES
 CLIENTS
 -------
   This section lists the clients recorded in listening mode, with the answers of their own summaries.
-  CLIENT                                     PROTOCOL  KEY EXCHANGE      CERTIFICATES ACCEPTED  OVERALL
-  client 127.0.0.1 of localhost.localdomain  TLS       PQ with fallback  PQ with fallback       Ready
+  CLIENT                            PROTOCOL  KEY EXCHANGE      CERTIFICATES ACCEPTED  PQ READINESS
+  client 127.0.0.1 of               TLS       PQ with fallback  PQ with fallback       Ready
+  localhost.localdomain
       Reason:   SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024; also accepts classical key
                 exchange
       Machine:  localhost.localdomain (PQ in some software)
@@ -163,8 +165,8 @@ HOW TO READ THIS REPORT
       None found:  it has no certificates of its own, and no SSH server
       Unknown:     the scan could not tell
 
-  Overall
-    Overall puts the two together, judged by the policy named at the top of the report.
+  PQ readiness
+    PQ readiness puts the two together, judged by the policy named at the top of the report.
 
       Ready:                   there is nothing to do under that policy
       Certificate not ready:   the key exchange is ready, but the policy asks for post-quantum
@@ -189,7 +191,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 Key exchange:  PQ with fallback (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024; also accepts
                classical key exchange)
 Certificate:   Classical
-Overall:       Ready
+PQ readiness:  Ready
 HTTP/3:        Unknown (a service of its own: see the QUIC report below)
 
 COMPLIANT FINDINGS
@@ -401,7 +403,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  Unknown (no TLS version was accepted)
 Certificate:   Unknown
-Overall:       Unknown
+PQ readiness:  Unknown
 
 COMPLIANT FINDINGS
 ------------------
@@ -474,7 +476,7 @@ Server banner:  SSH-2.0-OpenSSH_9.9
 Key exchange:  PQ with fallback (mlkem768nistp256-sha256, mlkem1024nistp384-sha384; also accepts
                classical key exchange)
 Host key:      Classical
-Overall:       Ready
+PQ readiness:  Ready
 
 COMPLIANT FINDINGS
 ------------------
@@ -625,7 +627,7 @@ Policy:         Clavesight standard policy, version (date) (built-in)
 
 Key exchange:               PQ in some software (TLS partly, SSH ready, VPN partly)
 Certificates and SSH keys:  Classical
-Overall:                    Key exchange not ready
+PQ readiness:               Key exchange not ready
 
 WHAT WAS SEARCHED
 -----------------
@@ -644,8 +646,9 @@ TLS
     Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
     Note: the IN USE BY column covers all 58 processes that were running during the scan. Software that
           nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
-          towards the overall answer at the top of the report. The exception is software that programs on
-          the disk need ("installed software links to it"): they can start at any time, so it counts.
+          towards the PQ readiness answer at the top of the report. The exception is software that
+          programs on the disk need ("installed software links to it"): they can start at any time, so it
+          counts.
     Note: where "(not from a package)" is shown after a path, that file was not installed by the system's
           package manager, so system updates will not change it. It may have come with another program or
           from another installer (such as pip or a vendor's setup program), or been installed manually.
@@ -1432,7 +1435,7 @@ Application protocols:  h2, http/1.1
 Key exchange:           PQ with fallback (SecP256r1MLKEM768, X25519MLKEM768, SecP384r1MLKEM1024; also
                         accepts classical key exchange)
 Certificates accepted:  PQ with fallback
-Overall:                Ready
+PQ readiness:           Ready
 
 COMPLIANT FINDINGS
 ------------------

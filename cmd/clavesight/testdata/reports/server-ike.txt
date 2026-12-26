@@ -11,7 +11,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  PQ with fallback (ML-KEM-768; also accepts classical key exchange)
 Certificate:   Not checked
-Overall:       Ready (certificate not checked)
+PQ readiness:  Ready (certificate not checked)
 
 COMPLIANT FINDINGS
 ------------------

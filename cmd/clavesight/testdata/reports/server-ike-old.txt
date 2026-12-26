@@ -11,7 +11,7 @@ Policy:     Clavesight standard policy, version (date) (built-in)
 
 Key exchange:  No PQ (IKEv1 has no post-quantum key exchange)
 Certificate:   Not checked
-Overall:       Key exchange not ready
+PQ readiness:  Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------

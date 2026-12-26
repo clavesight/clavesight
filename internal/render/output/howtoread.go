@@ -88,8 +88,8 @@ func guide(of guideFor) []guidePart {
 				{levelUnknown, judgement.ProofNoneFound, "it has no certificates of its own, and no SSH server"},
 				unknown,
 			})},
-		{heading: "Overall",
-			text: "Overall puts the two together, judged by the policy named at the top of the report.",
+		{heading: judgement.StatusLabel,
+			text: "PQ readiness puts the two together, judged by the policy named at the top of the report.",
 			tables: []guideTable{{"", []guideWord{
 				guideAnswer(judgement.Ready, "there is nothing to do under that policy"),
 				guideAnswer(judgement.CertificateNotReady, "the key exchange is ready, but the policy asks for post-quantum certificates and SSH keys too"),

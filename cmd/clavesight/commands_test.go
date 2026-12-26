@@ -106,7 +106,7 @@ func TestScanSaveAndReport(t *testing.T) {
 		"text":     {"CLAVESIGHT READINESS REPORT", "CLAVESIGHT REPORT\n=", "TLS 1.3"},
 		"markdown": {"# Clavesight readiness report", "\n# " + address, "TLS 1.3"},
 		"html":     {"<html", `<a href="#part-1">`, `<h1 id="part-1">`, "TLS 1.3"},
-		"json":     {`"record":"readiness"`, `"servers"`, `"key_exchange"`, `"overall"`, `"answer"`, "\n{\"record\":\"server\"", `"TLS 1.3"`},
+		"json":     {`"record":"readiness"`, `"servers"`, `"key_exchange"`, `"pq_readiness"`, `"answer"`, "\n{\"record\":\"server\"", `"TLS 1.3"`},
 		"cbom":     {"CycloneDX"},
 	} {
 		wantAll(t, "report --full as "+format, runClavesight(t, "report", saved, "--full", "--format", format), pieces...)

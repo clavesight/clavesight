@@ -29,7 +29,7 @@ Clavesight prints a short summary and saves the full result:
 example.com port 443 (TLS)
   Key exchange:          No PQ (no post-quantum key exchange)
   Certificate:           Classical
-  Overall:               Key exchange not ready
+  PQ readiness:          Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name example.com:443
@@ -342,10 +342,10 @@ Clients       0      0                    0                    0        0       
 KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL
 Machines      0      0                    0        0                   0
 
-OVERALL   KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
-Servers   1                       0        0                      1      2
-Machines  0                       0        0                      0      0
-Clients   0                       0        0                      0      0
+PQ READINESS  KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
+Servers       1                       0        0                      1      2
+Machines      0                       0        0                      0      0
+Clients       0                       0        0                      0      0
 ```
 
 It then lists each server, machine and client, from its newest result, with
@@ -363,7 +363,7 @@ them.
 | --- | --- |
 | Key exchange | how two computers agree their encryption keys, which decides whether traffic recorded today could be decrypted later |
 | Certificate or host key | what proves who a system is |
-| Overall | the two together, under your policy |
+| PQ readiness | the two together, under your policy |
 
 The report names the [security policy](POLICIES.md) it was made with. The policy
 decides whether a system with a classical certificate can be *Ready*, and an

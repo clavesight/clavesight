@@ -13,7 +13,7 @@ VNC protocol version:  RFB 3.8
 
 Key exchange:  No PQ (no post-quantum key exchange)
 Certificate:   Unknown
-Overall:       Key exchange not ready
+PQ readiness:  Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------

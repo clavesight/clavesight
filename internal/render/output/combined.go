@@ -8,7 +8,7 @@ package output
 //
 // A Markdown document starts with a title and an overview table: one row
 // per server or client, with its summary lines (key exchange;
-// certificate or host key; overall). The web page is the readiness report's
+// certificate or host key; PQ readiness). The web page is the readiness report's
 // (readiness_full.go). Then come the full reports, one after another, each under
 // a heading that names its server or client. A scan that failed has a
 // row in the table, saying why, and no report.
@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -120,7 +121,7 @@ func writeCombined(text *document, parts []Part) {
 	if clients {
 		proof = "CERTIFICATES ACCEPTED"
 	}
-	names := []string{first, second, "KEY EXCHANGE", proof, "OVERALL"}
+	names := []string{first, second, "KEY EXCHANGE", proof, strings.ToUpper(judgement.StatusLabel)}
 	var rows [][]string
 	for _, part := range withHTTP3(parts) {
 		name, kind, sum := partSummary(text.subjects, part)

@@ -51,7 +51,7 @@ and print results:
 - Every report starts the same way: its title, one line that says what it is
   of and when it was made, the policy that judged it, and the other facts folded
   away under **Machine details**, **Scan details** or **Client details**. The
-  answers (key exchange; the certificate or host key; overall)
+  answers (key exchange; the certificate or host key; PQ readiness)
   are boxes side by side, in the style of the totals at the top of the
   readiness report, which is the same page with its overview in it.
 - A yellow warning at the very top says to share the report with care. Its
@@ -73,7 +73,7 @@ and print results:
   sections that fold away too, with the number of each in the heading. A search or
   a menu opens the sections that have a match and hides the rest.
 - A page of several reports has one toolbar, with its overview. Each report is
-  a card with a stripe on its left edge that gives its overall answer (red, amber
+  a card with a stripe on its left edge that gives its PQ readiness (red, amber
   or green), a title and a link back to the overview, and its own contents.
 - A long list, such as the other copies of a file or the programs that use a
   library, is behind a button with the list's size. Click it to read the list

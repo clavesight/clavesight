@@ -39,7 +39,7 @@ ordinary certificate):
 127.0.0.1 port 8443 (HTTPS (TLS))
   Key exchange:          PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
   Certificate:           Classical
-  Overall:               Ready
+  PQ readiness:          Ready
 
 Nothing was saved (--no-save). To see the full report, scan again with --full.
 ```
@@ -64,7 +64,7 @@ The summary has three lines. This one is from a server with no post-quantum key 
 example.com port 443 (TLS)
   Key exchange:          No PQ (no post-quantum key exchange)
   Certificate:           Classical
-  Overall:               Key exchange not ready
+  PQ readiness:          Key exchange not ready
 ```
 
 "PQ" is short for post-quantum: safe from a future quantum computer. "Classical"
@@ -86,7 +86,7 @@ quantum computer. This is called "harvest now, decrypt later".
 *Classical*, or *PQ with fallback* if it has both. A classical one puts no
 recorded traffic at risk.
 
-**Overall** puts the two together:
+**PQ readiness** puts the two together:
 
 | Answer | Meaning |
 | --- | --- |

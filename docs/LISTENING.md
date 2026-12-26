@@ -31,7 +31,7 @@ Listening on [::]:8443 for 1 client...
 192.0.2.10 port 49792 (TLS client)
   Key exchange:          PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
   Certificates accepted: PQ with fallback
-  Overall:               Ready
+  PQ readiness:          Ready
 ```
 
 **Expect the client to report a failed connection.** That is normal: Clavesight reads what the
@@ -51,7 +51,7 @@ clavesight listen :8443 --count 0   # every client, until Ctrl-C
 Here each client gets one line, so that the list stays easy to scan:
 
 ```text
-192.0.2.10 port 49792 (TLS): key exchange: PQ with fallback; overall: Ready
+192.0.2.10 port 49792 (TLS): key exchange: PQ with fallback; PQ readiness: Ready
 ```
 
 To make one web page with the readiness overview (totals, search and sorting) and then each client's report:
@@ -136,7 +136,7 @@ the key exchange is post-quantum.
 proof will the client take from a server? *PQ*, *Classical*, *PQ with fallback*
 for both, or *Not checked* for VPN (IKE) clients.
 
-**Overall** puts the two together, under your [security policy](POLICIES.md):
+**PQ readiness** puts the two together, under your [security policy](POLICIES.md):
 
 | Answer | Meaning |
 | --- | --- |
