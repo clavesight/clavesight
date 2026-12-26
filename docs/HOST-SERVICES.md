@@ -213,14 +213,14 @@ as root, Clavesight also reads them for the services that run in containers.
 | Redis, Valkey | `tls-protocols`, `tls-groups`, `tls-ciphers`, `tls-ciphersuites` |
 | coturn | `ec-curve-name`, `cipher-list` |
 | Caddy | `curves`, `protocols` and `ciphers` in `tls` blocks of the Caddyfile. For the servers behind it, `tls_curves` |
-| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML files. For the servers behind it, the same in `serversTransports` |
+| Traefik | `curvePreferences`, `minVersion`, `maxVersion` and `cipherSuites` of the TLS options, in YAML and TOML. For the servers behind it, the same in `serversTransports` |
 | Envoy | `ecdh_curves`, `tls_minimum_protocol_version`, `tls_maximum_protocol_version`, `cipher_suites` and `compliance_policies` of its listeners and clusters; for HTTP/3 see below |
 | MongoDB | `net.tls.disabledProtocols`, `opensslCipherConfig`, `opensslCipherSuiteConfig` |
-| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `ssl.versions` of `management`, `web_mqtt`, `web_stomp` |
+| RabbitMQ | `ssl_options.versions`, `ssl_options.supported_groups`, `ssl.versions` of `management`, `prometheus`, `web_mqtt`, `web_stomp` |
 | Prosody | `curveslist`, `protocol`, `options`, `ciphers` and `ciphersuites` in `ssl` tables, and in those of one kind of port, such as `https_ssl` |
 | ejabberd | `c2s_protocol_options`, `s2s_protocol_options`, `c2s_ciphers`, `s2s_ciphers`, `protocol_options` and `ciphers` of its listeners |
 | Samba, as a domain controller | `tls priority` |
-| CUPS | `SSLOptions` |
+| CUPS, servers and clients | `SSLOptions` |
 | stunnel, servers and clients | `curves`, `sslVersion`, `sslVersionMin`, `sslVersionMax`, `ciphers`, `ciphersuites`, and `options` and `config` lines about versions |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against

@@ -33,6 +33,9 @@ const (
 	Ejabberd   = "ejabberd"
 	Samba      = "Samba"
 	CUPS       = "CUPS"
+	// CUPSClient is every program that prints through CUPS's library, and CUPS itself where it
+	// sends a job on to a printer.
+	CUPSClient = "CUPS client"
 )
 
 // MySQLSavedFile is the file in MySQL's data folder with the settings that were saved by
@@ -68,6 +71,8 @@ const (
 	RabbitGroups       = "ssl_options.supported_groups"
 	RabbitVersions     = "ssl_options.versions"
 	RabbitPageVersions = "management.ssl.versions"
+	// RabbitPrometheusVersions is for the page of measurements.
+	RabbitPrometheusVersions = "prometheus.ssl.versions"
 	// RabbitWebMQTTVersions and RabbitWebSTOMPVersions are for messages over WebSocket, in two protocols.
 	RabbitWebMQTTVersions  = "web_mqtt.ssl.versions"
 	RabbitWebSTOMPVersions = "web_stomp.ssl.versions"

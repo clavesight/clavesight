@@ -165,6 +165,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	parts = append(parts, erlangStacks(report)...)
 	parts = append(parts, libsshStacks(report)...)
+	parts = append(parts, sshLibraryStacks(report)...)
 	parts = append(parts, containerPolicyParts(report)...)
 	return append(parts, containerGnuTLSParts(report)...)
 }
@@ -234,6 +235,31 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 			}
 		}
 		part.Bundled = library.FoundBy == "disk search"
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+// sshLibraryStacks gives the readiness parts of the SSH libraries for Python, Node.js and
+// Ruby. A program closes such a file as soon as it has read it, so whether one is in use
+// cannot be seen.
+func sshLibraryStacks(report *hostreport.Report) []subject.StackPart {
+	liboqs := slices.ContainsFunc(report.Libraries, func(l softwarereport.Library) bool { return l.Name == "liboqs" })
+	parts := []subject.StackPart{}
+	for _, library := range report.Libraries {
+		if !catalogue.IsSSHLibrary(library.Name) {
+			continue
+		}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: library.Name, Version: library.UpstreamVersion, What: softwarereport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)},
+			File: library.Path, Idle: subject.IdleNotKnown}
+		switch offer, why := catalogue.SSHLibraryOffer(evidence(library.Name, library.UpstreamVersion, library.LibraryEvidence)); {
+		case offer == catalogue.OfferYes:
+			part.Ready(why)
+		case offer == catalogue.OfferNo, offer == catalogue.OfferWithLiboqs && !liboqs:
+			part.NotReady(why)
+		default:
+			part.NotKnown(why)
+		}
 		parts = append(parts, part)
 	}
 	return parts

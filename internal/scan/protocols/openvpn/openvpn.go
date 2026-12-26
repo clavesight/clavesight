@@ -44,10 +44,12 @@ const (
 
 const (
 	maxPayload = 1000 // TLS bytes in one packet, well within any path
+	// maxPayloadWithKey leaves room for a sealed key, usually of 300 bytes (cryptv2.go).
+	maxPayloadWithKey = 600
 )
 
 // ErrNoReply means nothing answered the opening packet.
-var ErrNoReply = errors.New("no OpenVPN reply: not an OpenVPN server, or one that needs a tls-auth or tls-crypt key")
+var ErrNoReply = errors.New("no OpenVPN reply: not an OpenVPN server, or one that needs a tls-auth, tls-crypt or tls-crypt-v2 key")
 
 // packet is one control channel packet.
 type packet struct {
@@ -129,6 +131,7 @@ type Conn struct {
 	early           map[uint32][]byte // theirs that arrived out of order
 	buffer          []byte            // TLS bytes ready to be read
 	deadline        time.Time
+	keyAgain        bool          // the next packet of ours has to carry the sealed key
 	answered        bool          // some TLS bytes have arrived
 	sent            time.Time     // when TLS bytes were last sent
 	resend, giveUp  time.Duration // the UDP waits, see udppace
@@ -141,6 +144,9 @@ func Connect(conn net.Conn, stream bool, timeout time.Duration, protect *Protect
 	if protect != nil {
 		own := *protect // each connection counts its own packets
 		own.replayID = 0
+		if own.sealed != nil {
+			own.replayID = canSendAgain
+		}
 		protect = &own
 	}
 	c := &Conn{Conn: conn, stream: stream, protect: protect, unacked: map[uint32]packet{}, early: map[uint32][]byte{},
@@ -153,7 +159,11 @@ func Connect(conn net.Conn, stream bool, timeout time.Duration, protect *Protect
 		return nil, err
 	}
 	started := time.Now()
-	if err := c.sendReliably(opHardResetClient, nil); err != nil {
+	reset := byte(opHardResetClient)
+	if protect != nil && protect.sealed != nil {
+		reset = opHardResetClientV3
+	}
+	if err := c.sendReliably(reset, nil); err != nil {
 		return nil, err
 	}
 	for {
@@ -170,6 +180,7 @@ func Connect(conn net.Conn, stream bool, timeout time.Duration, protect *Protect
 		c.remote = p.session
 		c.received = []uint32{p.id}
 		c.nextID = p.id + 1
+		c.keyAgain = protect != nil && protect.sealed != nil && wantsKeyAgain(p.payload)
 		delete(c.unacked, 0)
 		return c, nil
 	}
@@ -256,10 +267,16 @@ func (c *Conn) receive() (packet, error) {
 // Write sends TLS bytes, in as many packets as needed.
 func (c *Conn) Write(data []byte) (int, error) {
 	c.sent = time.Now()
-	for sent := 0; sent < len(data); sent += maxPayload {
-		if err := c.sendReliably(opControl, data[sent:min(sent+maxPayload, len(data))]); err != nil {
+	for sent := 0; sent < len(data); {
+		opcode, size := byte(opControl), maxPayload
+		if c.keyAgain {
+			opcode, size, c.keyAgain = opControlWithKey, maxPayloadWithKey, false
+		}
+		size = min(size, len(data)-sent)
+		if err := c.sendReliably(opcode, data[sent:sent+size]); err != nil {
 			return sent, err
 		}
+		sent += size
 	}
 	return len(data), nil
 }

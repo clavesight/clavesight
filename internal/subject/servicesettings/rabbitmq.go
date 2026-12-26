@@ -26,7 +26,7 @@ import (
 )
 
 // rabbitVersions are the settings that list TLS versions.
-var rabbitVersions = []string{servicereport.RabbitVersions, servicereport.RabbitPageVersions, servicereport.RabbitWebMQTTVersions, servicereport.RabbitWebSTOMPVersions}
+var rabbitVersions = []string{servicereport.RabbitVersions, servicereport.RabbitPageVersions, servicereport.RabbitPrometheusVersions, servicereport.RabbitWebMQTTVersions, servicereport.RabbitWebSTOMPVersions}
 
 var rabbitMQ = service{
 	names:   []string{servicereport.RabbitMQ},

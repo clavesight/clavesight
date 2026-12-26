@@ -36,7 +36,7 @@ func (Carrier) Instead(*netreport.Server, protocol.Target) bool { return false }
 
 // Scan tries UDP (OpenVPN's default) and then TCP on the same port, and
 // scans whichever answers. target.Key is the *Key of a server that uses
-// tls-auth or tls-crypt, or nil.
+// tls-auth, tls-crypt or tls-crypt-v2, or nil.
 func (Carrier) Scan(report *netreport.Server, target protocol.Target) (bool, error) {
 	key, _ := target.Key.(*Key)
 	address := target.Address
@@ -65,7 +65,9 @@ func (Carrier) Scan(report *netreport.Server, target protocol.Target) (bool, err
 		for _, p := range Protections(key) {
 			protections = append(protections, &p)
 		}
-		wait = min(wait, 2*time.Second)
+		if len(protections) > 1 {
+			wait = min(wait, 2*time.Second)
+		}
 	}
 
 	network, failures := "", ""
@@ -86,7 +88,7 @@ search:
 	}
 	if network == "" {
 		if key != nil {
-			return false, fmt.Errorf("no OpenVPN server at %s answered with this key, tried as tls-crypt and tls-auth%s", address, failures)
+			return false, fmt.Errorf("no OpenVPN server at %s answered with this key, tried as %s%s", address, triedAs(protections), failures)
 		}
 		return false, fmt.Errorf("no OpenVPN server at %s%s", address, failures)
 	}
@@ -107,4 +109,12 @@ search:
 		Timeout: target.Timeout, Dial: dialer(network, protect, target.Timeout)}
 	report.TLS = s.Scan()
 	return false, nil
+}
+
+// triedAs names the ways that a key was tried.
+func triedAs(protections []*Protection) string {
+	if len(protections) == 1 {
+		return protections[0].Name
+	}
+	return "tls-crypt and tls-auth"
 }

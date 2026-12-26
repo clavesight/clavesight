@@ -7,8 +7,8 @@ package openvpn
 // Nothing is remembered between packets: each time, the exchange is worked out again from
 // all that the client has sent. Our own session ID is made from the client's for that.
 //
-// A client with a tls-auth or tls-crypt key can be read only with that key. One with
-// tls-crypt-v2 has a key of its own, which only its server can open.
+// A client with a tls-auth or tls-crypt key can be read only with that key, and one with a
+// key of its own (cryptv2.go) with that or its server's.
 
 import (
 	"bufio"
@@ -26,7 +26,7 @@ import (
 
 // Listening reads the OpenVPN clients that connect in listening mode, over UDP or TCP.
 type Listening struct {
-	Key *Key // their tls-auth or tls-crypt key; nil: none was given
+	Key *Key // their key, or their server's; nil: none was given
 }
 
 var _ protocol.Keyed = Listening{}
@@ -47,9 +47,10 @@ func (Listening) PortReason() string {
 }
 
 // StartedBy tells an OpenVPN client over TCP by its first packet: a length of less than
-// 256, then the opcode of a hard reset.
+// 256, then the opcode of a hard reset. A key sent along makes it longer (cryptv2.go).
 func (Listening) StartedBy(first []byte) (detected string, yes bool) {
-	yes = len(first) >= 3 && first[0] == 0 && first[1] >= resetSize && (first[2]>>3 == opHardResetClient || first[2]>>3 == opHardResetClientV3)
+	yes = len(first) >= 3 && (first[0] == 0 && first[1] >= resetSize && first[2]>>3 == opHardResetClient ||
+		first[0] >= 1 && first[0] <= (maxSealed+maxReset)>>8 && first[2]>>3 == opHardResetClientV3)
 	return "detected from the client's first message (an OpenVPN reset)", yes
 }
 
@@ -58,12 +59,11 @@ func (Listening) SilentReason() string  { return "" }
 func (Listening) SilentPorts() []string { return nil }
 
 const (
-	// opHardResetClientV3 opens the exchange of a client with a tls-crypt-v2 key.
-	opHardResetClientV3 = 10
-
 	// resetSize is the size of a hard reset with no protection: opcode, session ID, no
 	// acknowledgements, packet ID.
 	resetSize = 14
+	// maxReset is more than one with any protection, but for a key sent along.
+	maxReset = 128
 
 	// maxPackets is the most read of one client. A ClientHello takes two or three.
 	maxPackets = 200
@@ -79,6 +79,9 @@ type exchange struct {
 	last    *packet     // the last packet, if it is one to answer
 	hello   []byte      // the TLS bytes so far, in order
 }
+
+// errNotTheKey is for a client with another key.
+var errNotTheKey = errors.New("the client's packets do not match the key given with --openvpn-key")
 
 // errNotStart is for a packet that does not start an exchange, but may belong to one that
 // is over.
@@ -115,7 +118,7 @@ func (l Listening) read(packets [][]byte) (*exchange, error) {
 			continue
 		}
 		switch p.opcode {
-		case opHardResetClient: // sent again
+		case opHardResetClient, opHardResetClientV3: // sent again
 			e.last = &p
 		case opControl:
 			e.last = &p
@@ -138,7 +141,19 @@ func (l Listening) readReset(data []byte) (first packet, ways []*Protection, err
 	}
 	switch opcode := data[0] >> 3; {
 	case opcode == opHardResetClientV3:
-		return packet{}, nil, errors.New("the client uses tls-crypt-v2, whose key only its own server can open, so its offer cannot be read")
+		way, err := l.Key.forServer(data)
+		if err != nil {
+			return packet{}, nil, err
+		}
+		plain, err := way.unwrap(data)
+		if err != nil {
+			return packet{}, nil, errNotTheKey
+		}
+		first, err := parse(plain)
+		if err != nil {
+			return packet{}, nil, err
+		}
+		return first, []*Protection{&way}, nil
 	case opcode >= 3 && opcode <= 6, opcode == 9: // a key exchange or data under way
 		return packet{}, nil, errNotStart
 	case opcode != opHardResetClient:
@@ -149,12 +164,11 @@ func (l Listening) readReset(data []byte) (first packet, ways []*Protection, err
 			return p, []*Protection{nil}, nil
 		}
 	}
-	if l.Key == nil {
+	if l.Key == nil || l.Key.server != nil || l.Key.sealed != nil {
 		return packet{}, nil, errors.New("the client protects its packets with a tls-auth or tls-crypt key: give that key with --openvpn-key FILE")
 	}
 	for _, way := range Protections(l.Key) {
-		// The list is for a client: turned round, it is for a server.
-		way.send, way.receive, way.sendC, way.receiveC = way.receive, way.send, way.receiveC, way.sendC
+		way := way.reversed() // the list is for a client
 		if plain, err := way.unwrap(data); err == nil {
 			if p, err := parse(plain); err == nil {
 				first, ways = p, append(ways, &way)
@@ -164,7 +178,7 @@ func (l Listening) readReset(data []byte) (first packet, ways []*Protection, err
 	if len(ways) > 0 {
 		return first, ways, nil
 	}
-	return packet{}, nil, errors.New("the client's packets do not match the key given with --openvpn-key")
+	return packet{}, nil, errNotTheKey
 }
 
 // answer writes one of our packets. number is how many we sent before it: protection has
@@ -197,7 +211,7 @@ func (l Listening) Gather(packets [][]byte) (message []byte, state protocol.Gath
 	}
 	if e.last != nil {
 		p := packet{opcode: opAck, acks: []uint32{e.last.id}}
-		if e.last.opcode == opHardResetClient {
+		if e.last.opcode != opControl {
 			p.opcode = opHardResetServer
 		}
 		reply = e.answer(p, len(packets)-1)

@@ -201,8 +201,8 @@ key ("no OpenVPN reply"). Give the key file:
 clavesight vpn.example.com 1194 --openvpn-key ta.key
 ```
 
-The key is only used to talk to the server and never appears in a report.
-`tls-crypt-v2` is not supported. On port 1194, if nothing answers as OpenVPN
+The key never appears in a report.
+For `tls-crypt-v2`, give a client's key or the server's. On port 1194, if nothing answers as OpenVPN
 and you gave no key, the server is detected as on any other port.
 
 ### QUIC

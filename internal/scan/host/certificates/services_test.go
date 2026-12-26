@@ -383,11 +383,16 @@ func TestProxyServices(t *testing.T) {
 		"/etc/mongod.conf":                 "net:\n  tls:\n    mode: requireTLS\n    certificateKeyFile: /srv/m.pem\n",
 		"/etc/mongos.conf":                 "net:\n  ssl: {mode: disabled, PEMKeyFile: /srv/unused.pem}\n",
 		"/etc/rabbitmq/conf.d/10-tls.conf": "ssl_options.certfile = /srv/r.pem\nssl_options.keyfile = /srv/r.key\n",
+		"/etc/rabbitmq/advanced.config":    "[{rabbitmq_management, [{ssl_config, [{port, 15671}, {certfile, \"/srv/p.pem\"}, {keyfile, \"/srv/p.key\"}]}]}].",
 		"/etc/envoy/envoy.yaml": "a:\n  " + context + "DownstreamTlsContext\n  common_tls_context:\n    tls_certificates:\n    - certificate_chain: { filename: /srv/e1.pem }\n      private_key: { filename: /srv/e1.key }\n" +
 			"b: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client.pem } } ] } }\n" +
 			"b2: { " + context + "QuicUpstreamTransport, upstream_tls_context: { common_tls_context: { tls_certificates: [ { certificate_chain: { filename: /srv/client3.pem } } ] } } }\n" +
 			"c: { \"@type\": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport, downstream_tls_context: { common_tls_context: { " +
-			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n",
+			"tls_certificates: [ { certificate_chain: { filename: /srv/e2.pem }, private_key: { filename: /srv/e2.key } } ] } } }\n" +
+			"d: { " + context + "DownstreamTlsContext, common_tls_context: { tls_certificate_sds_secret_configs: [ { sds_config: { path_config_source: { path: /etc/envoy/sds.yaml } } } ] } }\n" +
+			"e: { " + context + "UpstreamTlsContext, common_tls_context: { tls_certificate_sds_secret_configs: [ { sds_config: { path: /etc/envoy/client.yaml } } ] } }\n",
+		"/etc/envoy/sds.yaml":    "resources:\n- name: s\n  tls_certificate: { certificate_chain: { filename: /srv/e3.pem }, private_key: { filename: /srv/e3.key } }\n",
+		"/etc/envoy/client.yaml": "resources:\n- name: s\n  tls_certificate: { certificate_chain: { filename: /srv/client4.pem }, private_key: { filename: /srv/client4.key } }\n",
 	} {
 		write(t, root, file, []byte(text))
 	}
@@ -401,6 +406,7 @@ func TestProxyServices(t *testing.T) {
 	}
 	want := []string{
 		"RabbitMQ /etc/rabbitmq/conf.d/10-tls.conf /srv/r.pem /srv/r.key",
+		"RabbitMQ /etc/rabbitmq/advanced.config /srv/p.pem /srv/p.key",
 		"Caddy /etc/caddy/Caddyfile /srv/caddy.pem /srv/caddy.key",
 		"Caddy /etc/caddy/Caddyfile " + store + "b.test/b.test.crt " + store + "b.test/b.test.key",
 		"Caddy /etc/caddy/Caddyfile " + store + "wildcard_.c.test/wildcard_.c.test.crt " + store + "wildcard_.c.test/wildcard_.c.test.key",
@@ -409,6 +415,7 @@ func TestProxyServices(t *testing.T) {
 		"Traefik /etc/traefik/dynamic/b.toml /srv/t3.pem /srv/t3.key",
 		"Envoy /etc/envoy/envoy.yaml /srv/e1.pem /srv/e1.key",
 		"Envoy /etc/envoy/envoy.yaml /srv/e2.pem /srv/e2.key",
+		"Envoy /etc/envoy/sds.yaml /srv/e3.pem /srv/e3.key",
 		"MongoDB /etc/mongod.conf /srv/m.pem ",
 	}
 	if !slices.Equal(got, want) {

@@ -183,11 +183,14 @@ defaults of their own that rule it out, so for them the server's version is
 read too, from the data folder. The same goes for Postfix before 3.11: its version and its own
 lists are strings in its libraries, and are read from there. Its `master.cf` can change a
 setting for one port, so each program listed there is judged with the settings it gets, and its tables of TLS rules for single destinations are read. stunnel's
-default list is a string in its program, and is read from there. Envoy's list has
+default list is a string in its program, and is read from there. Files that Envoy's settings name
+by full path, for listeners, clusters and certificates, are read as well. Envoy's list has
 ML-KEM from version 1.40, which its program shows by the name of the switch that came
 with it. Its HTTP/3 has ML-KEM from 1.39 and follows no settings, except that from clients from 1.41 on: other names
 in the program show both. RabbitMQ uses the TLS library of Erlang, whose folder has its version in its name.
 Whether that Erlang was built with ML-KEM is read from its `crypto` library.
+RabbitMQ's `advanced.config`, written in Erlang, is read too: a setting there replaces everything
+`rabbitmq.conf` says under the same name. An old `rabbitmq.config` hides both.
 Prosody's own list is read from its code. Samba's default is a set of GnuTLS's that has no
 ML-KEM, and counts for a domain controller only: a file server does not use TLS.
 An Exim built with GnuTLS asks for the same kind of set by name unless told otherwise, which its

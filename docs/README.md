@@ -207,7 +207,7 @@ Options start with two dashes, and may go before or after the host and port.
 | `--redirect-check MODE` | make the [redirect request](SERVERS.md#https-redirects): `auto` (default), `on` or `off` |
 | `--follow-redirects` | also scan where the server redirects, within its domain |
 | `--quic-check MODE` | scan an advertised [HTTP/3](SERVERS.md#http3) service: `on` (default) or `off` |
-| `--openvpn-key FILE` | an OpenVPN server's `tls-auth` or `tls-crypt` key |
+| `--openvpn-key FILE` | an OpenVPN server's `tls-auth` or `tls-crypt` key, or for `tls-crypt-v2` a client's key or the server's |
 
 The pages on [listening](LISTENING.md#reference) and on
 [scanning a machine](HOST.md#reference) list those commands' options.

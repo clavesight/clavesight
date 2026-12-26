@@ -23,6 +23,35 @@ func TestMongoDB(t *testing.T) {
 }
 
 // RabbitMQ's lists have a line for each value, and Erlang decides the groups.
+// RabbitMQ's settings written in Erlang, and how they go with rabbitmq.conf.
+func TestRabbitMQErlangFiles(t *testing.T) {
+	const program, now = "/opt/rabbitmq/sbin/rabbitmq-server", "/usr/lib/erlang/lib/ssl-11.8/x"
+	const main, advanced, old = "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/advanced.config", "/etc/rabbitmq/rabbitmq.config"
+	with := func(files ...string) map[string]string {
+		all := map[string]string{program: "", now: ""}
+		for i := 0; i < len(files); i += 2 {
+			all[files[i]] = files[i+1]
+		}
+		return all
+	}
+	const conf = "listeners.ssl.default = 5671\nssl_options.versions.1 = tlsv1.2\nssl_options.versions.2 = tlsv1.3\nssl_options.supported_groups.1 = x25519\n"
+	expect(t, "it replaces all of ssl_options", with(main, conf, advanced, "%% ours\n[{rabbit, [{ssl_options, [{versions, ['tlsv1.2']}]}]}]."),
+		"ssl_options.versions tlsv1.2 restricts")
+	expect(t, "it replaces the ports", with(main, conf, advanced, `[{rabbit, [{ssl_listeners, []}]}].`))
+	expect(t, "both count", with(main, conf, advanced, `[{rabbitmq_management, [{ssl_config, [{port, 15671}, {ip, "::1"}, {versions, ['tlsv1.2']}]}]}].`),
+		"ssl_options.versions tlsv1.2 tlsv1.3", "ssl_options.supported_groups x25519 restricts", "management.ssl.versions tlsv1.2 local restricts")
+	expect(t, "alone", with(advanced, `[{rabbit, [{ssl_listeners, [{"127.0.0.1", 5671}, {{127,0,0,1}, 5672}]}, {ssl_options, [{supported_groups, [x25519, secp256r1]}]}]}].`),
+		"ssl_options.supported_groups x25519 secp256r1 local restricts")
+	expect(t, "the old file hides the others", with(main, conf, advanced, `[{rabbit, [{ssl_listeners, [5671]}]}].`, old, `[{rabbit, [{ssl_listeners, [5671]}, {ssl_options, [{versions, ['tlsv1.3']}]}]}].`),
+		"ssl_options.versions tlsv1.3")
+	expect(t, "the pages' older form", with(old, `[{rabbitmq_management, [{listener, [{port, 15671}, {ssl, true}, {ssl_opts, [{versions, ['tlsv1.2']}]}]}]}].`),
+		"management.ssl.versions tlsv1.2 restricts")
+	expect(t, "the pages without TLS", with(old, `[{rabbitmq_management, [{listener, [{port, 15672}, {ssl_opts, [{versions, ['tlsv1.2']}]}]}]}].`))
+	expect(t, "measurements", with(advanced, `[{rabbitmq_prometheus, [{ssl_config, [{port, 15691}, {ssl_opts, [{versions, ['tlsv1.2']}]}]}]}].`),
+		"prometheus.ssl.versions tlsv1.2 restricts")
+	expect(t, "damaged", with(main, conf, advanced, "[{rabbit, [{ssl_options, [{versions"), "ssl_options.versions tlsv1.2 tlsv1.3", "ssl_options.supported_groups x25519 restricts")
+}
+
 func TestRabbitMQ(t *testing.T) {
 	const program, main, more = "/opt/rabbitmq/sbin/rabbitmq-server", "/etc/rabbitmq/rabbitmq.conf", "/etc/rabbitmq/conf.d/90.conf"
 	const old, now = "/opt/erlang/lib/erlang/lib/ssl-11.2.12.16/x", "/usr/lib/erlang/lib/ssl-11.8/x"

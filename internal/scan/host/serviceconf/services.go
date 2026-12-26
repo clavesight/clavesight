@@ -71,6 +71,11 @@ var (
 		Name: servicereport.CUPS, Programs: []string{"cupsd"},
 		Files: []File{{Glob: "/etc/cups/cupsd.conf"}, {Glob: "/usr/local/etc/cups/cupsd.conf"}},
 	}
+	// CUPSClient is what prints. A user's own settings, in ~/.cups, are not read.
+	CUPSClient = Layout{
+		Name:  servicereport.CUPSClient,
+		Files: []File{{Glob: "/etc/cups/client.conf"}, {Glob: "/usr/local/etc/cups/client.conf"}},
+	}
 	Lighttpd = Layout{
 		Name: servicereport.Lighttpd, Programs: []string{"lighttpd"},
 		Files:   []File{{Glob: "/etc/lighttpd/lighttpd.conf"}, {Glob: "/usr/local/etc/lighttpd/lighttpd.conf"}},
@@ -123,7 +128,8 @@ var (
 		},
 		Include: []string{"include", "include_if_exists", "include_dir"}, FolderFiles: ".conf",
 	}
-	// RabbitMQ's files are one configuration, read in this order. It runs in
+	// RabbitMQ's files are one configuration, read in this order; RabbitMQLines reads them, and
+	// two more that are not made of lines (rabbitmq.go). It runs in
 	// Erlang's own program, which other programs written in Erlang use too.
 	RabbitMQ = Layout{
 		Name: servicereport.RabbitMQ, Programs: []string{"beam.smp"},

@@ -55,6 +55,33 @@ func TestCUPS(t *testing.T) {
 	expect(t, "the last counts", map[string]string{program: gnu, main: "SSLOptions MaxTLS1.2\nSSLOptions None\n"}, "ssloptions None")
 	expect(t, "this machine only", map[string]string{program: gnu, main: "Listen localhost:631\nListen /run/cups/cups.sock\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 local restricts")
 	expect(t, "one address for others", map[string]string{program: gnu, main: "Listen localhost:631\nListen *:631\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 restricts")
+
+	// What prints has a file of its own, and needs no server.
+	const library, client = "/usr/lib/x86_64-linux-gnu/libcups.so.2", "/etc/cups/client.conf"
+	expect(t, "a client", map[string]string{library: gnu, client: "ServerName print.example\nSSLOptions NoSystem\nSSLOptions MaxTLS1.2\n"}, "ssloptions MaxTLS1.2 restricts")
+	expect(t, "a client, not the system's", map[string]string{library: gnu, client: "SSLOptions NoSystem\n"}, "ssloptions NoSystem restricts")
+	expect(t, "a client with OpenSSL", map[string]string{library: open, client: "SSLOptions NoSystem\n"})
+	expect(t, "a client with nothing set", map[string]string{library: gnu, client: "ServerName print.example\n"})
+	expect(t, "a client's file left behind", map[string]string{client: "SSLOptions MaxTLS1.2\n"})
+}
+
+// Files that ejabberd's settings include.
+func TestEjabberdIncludes(t *testing.T) {
+	const more = "/etc/ejabberd/tls.yml"
+	with := func(main, file, text string) map[string]string {
+		return map[string]string{"/usr/sbin/ejabberdctl": "", "/etc/ejabberd/ejabberd.yml": main, file: text}
+	}
+	const no3, no2 = "c2s_protocol_options: [no_tlsv1_3]\n", "c2s_protocol_options: [no_tlsv1_2]\n"
+	const restricts = "c2s_protocol_options no_tlsv1_3 restricts"
+	expect(t, "one file", with("include_config_file: "+more+"\n", more, no3), restricts)
+	expect(t, "a list, and both count", with(no2+"include_config_file:\n  - "+more+"\n", more, no3), "c2s_protocol_options no_tlsv1_2", restricts)
+	expect(t, "a name in the database's folder", with("include_config_file: tls.yml\n", "/var/lib/ejabberd/tls.yml", no3), restricts)
+	expect(t, "not allowed", with("include_config_file:\n  "+more+":\n    disallow: [c2s_protocol_options]\n", more, no3+"s2s_protocol_options: [no_tlsv1_3]\n"),
+		"s2s_protocol_options no_tlsv1_3 restricts")
+	expect(t, "only others allowed", with("include_config_file:\n  "+more+":\n    allow_only:\n      - s2s_ciphers\n", more, no3))
+	expect(t, "its macros count all the same", with("c2s_protocol_options: MINE\ninclude_config_file:\n  "+more+":\n    allow_only:\n      - acl\n", more, "define_macro:\n  MINE: [no_tlsv1_3]\n"), restricts)
+	expect(t, "itself", with(no3+"include_config_file: /etc/ejabberd/ejabberd.yml\n", more, ""), restricts)
+	expect(t, "none there", with(no3+"include_config_file: /nowhere.yml\n", more, ""), restricts)
 }
 
 func TestEjabberd(t *testing.T) {

@@ -143,11 +143,8 @@ var (
 // there is no Envoy configuration.
 func envoySites(root string) []site {
 	entry, found := site{}, false
-	for _, file := range envoyFiles {
-		text, ok := proxyFile(root, file)
-		if !ok {
-			continue
-		}
+	for _, file := range envoyTexts(root) {
+		text := file.text
 		found = true
 		for _, match := range envoyPort.FindAllStringSubmatch(text, -1) {
 			if port, err := strconv.Atoi(match[1]); err == nil && port > 0 && port < 65536 {

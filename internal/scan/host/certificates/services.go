@@ -57,6 +57,9 @@ type ServiceUse struct {
 // certificates and keys.
 type serviceSpec struct {
 	layout serviceconf.Layout
+	// lines gives the settings, for a service whose files do not all consist of lines; nil:
+	// the layout is enough.
+	lines func(root string) []serviceconf.PlacedLine
 
 	// The words (lower case) that start a line of each kind.
 	cert  []string // names the service's own certificate file
@@ -216,10 +219,10 @@ var serviceSpecs = []serviceSpec{
 		cert:   []string{"tlscertificatefile"}, chain: []string{"tlscacertificatefile"}, key: []string{"tlscertificatekeyfile"},
 	},
 	{
-		// For its messages, its management pages and its two WebSocket ports.
-		layout: serviceconf.RabbitMQ,
-		cert:   []string{"ssl_options.certfile", "management.ssl.certfile", "web_mqtt.ssl.certfile", "web_stomp.ssl.certfile"},
-		key:    []string{"ssl_options.keyfile", "management.ssl.keyfile", "web_mqtt.ssl.keyfile", "web_stomp.ssl.keyfile"},
+		// For its messages, its two kinds of pages and its two WebSocket ports.
+		layout: serviceconf.RabbitMQ, lines: serviceconf.RabbitMQLines,
+		cert: []string{"ssl_options.certfile", "management.ssl.certfile", "prometheus.ssl.certfile", "web_mqtt.ssl.certfile", "web_stomp.ssl.certfile"},
+		key:  []string{"ssl_options.keyfile", "management.ssl.keyfile", "prometheus.ssl.keyfile", "web_mqtt.ssl.keyfile", "web_stomp.ssl.keyfile"},
 	},
 	{
 		// The certificate and key are named in an "ssl = {...}" table,
@@ -251,6 +254,10 @@ func redisSpec(layout serviceconf.Layout) serviceSpec {
 func ReadServices(root string) []ServiceUse {
 	uses := []ServiceUse{}
 	for _, spec := range serviceSpecs {
+		if spec.lines != nil {
+			uses = append(uses, fromLines(root, spec)...)
+			continue
+		}
 		named := []ServiceUse{}
 		for _, config := range spec.layout.Open(root) {
 			reader := &serviceReader{root: root, spec: spec, config: config}
@@ -275,6 +282,25 @@ func ReadServices(root string) []ServiceUse {
 	uses = append(uses, readOwnForms(root)...)
 	uses = addMadeFiles(root, uses)
 	return addProsodyFolder(root, uses)
+}
+
+// fromLines reads the certificates of a service whose spec gives its lines. The lines of one
+// file are read together, so that a certificate finds its key.
+func fromLines(root string, spec serviceSpec) []ServiceUse {
+	files, lines := []string{}, map[string][]serviceconf.Line{}
+	for _, line := range spec.lines(root) {
+		if _, known := lines[line.Path]; !known {
+			files = append(files, line.Path)
+		}
+		lines[line.Path] = append(lines[line.Path], line.Line)
+	}
+	found := []ServiceUse{}
+	for _, file := range files {
+		reader := &serviceReader{root: root, spec: spec, config: &serviceconf.Config{Main: file, Base: filepath.ToSlash(filepath.Dir(file))}}
+		reader.readFile(file, lines[file])
+		found = append(found, reader.result()...)
+	}
+	return found
 }
 
 // addMadeFiles adds the files a service makes for itself (serviceSpec.existing)

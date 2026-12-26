@@ -69,6 +69,7 @@ var packageNames = map[string][]string{
 	"liboqs": {"liboqs"}, "Mbed TLS": {"mbed"}, "Botan": {"botan"}, "wolfSSL": {"wolfssl"},
 	// Erlang's package has the version of Erlang, never that of its ssl or ssh.
 	catalogue.ErlangTLS: {}, catalogue.ErlangSSH: {},
+	catalogue.Paramiko: {"paramiko"}, catalogue.AsyncSSH: {"asyncssh"}, catalogue.NodeSSH2: {"ssh2"}, catalogue.NetSSH: {"net-ssh"},
 }
 
 // packageVersionIsLibrarys says whether a package's version can stand for

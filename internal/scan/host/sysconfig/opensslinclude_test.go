@@ -41,7 +41,15 @@ func TestOpenSSLIncludes(t *testing.T) {
 		"includedir": {".pragma includedir:/x\n" + opensslChain + ".include a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
 		"a relative name": {opensslChain + ".include a.cnf\n", map[string]string{"/ssl/a.cnf": "Groups = X25519\n"}, nil,
 			"`a.cnf`, which `/ssl/openssl.cnf` includes, was not read: its name is not a full path"},
-		"a variable": {"d = /x\n" + opensslChain + ".include $d/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, nil, "has a variable in it"},
+		"a variable":         {"d = /x\n" + opensslChain + ".include $d/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, []string{"Groups = X25519 @/x/a.cnf"}, ""},
+		"a variable not set": {opensslChain + ".include $d/a.cnf\n", map[string]string{"/x/a.cnf": "Groups = X25519\n"}, nil, "has a variable in it"},
+		"a variable's value": {"g = X25519\n" + opensslChain + "Groups = X448:${g}\n[default]\ng = P-256\n", nil, []string{"Groups = X448:X25519" + own}, ""},
+		"in round brackets":  {"g = X25519\n" + opensslChain + "Groups = $(g)\n", nil, []string{"Groups = X25519" + own}, ""},
+		"of its own section": {"g = X25519\n" + opensslChain + "g = X448\nGroups = $g\n", nil, []string{"Groups = X448" + own}, ""},
+		"of another section": {"[o]\ng = X25519\n[default]\n" + opensslChain + "Groups = $o::g:${o::g}\n", nil, []string{"Groups = X25519:X25519" + own}, ""},
+		"set later":          {opensslChain + "Groups = $g\ng = X25519\n", nil, []string{"Groups = $g" + own}, ""},
+		"in quotes":          {"g = X25519\n" + opensslChain + "Groups = \"$g\"\n", nil, []string{"Groups = $g" + own}, ""},
+		"dollars in names":   {".pragma dollarid:on\ng = X25519\n" + opensslChain + "Groups = $g:${g}\n", nil, []string{"Groups = $g:X25519" + own}, ""},
 		"another section's setting, and a line in two parts": {opensslChain + "[z]\nc::Groups = X25519:\\\nX448\n", nil, []string{"Groups = X25519:X448" + own}, ""},
 		// Red Hat's policy file ends in a section of its own, and what comes before the
 		// line is set again by the policy.

@@ -8,6 +8,7 @@ package servicesettings
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"io"
 	"slices"
@@ -49,7 +50,7 @@ func readEnvoy(root string) []servicereport.Setting {
 	}
 	for _, config := range configs {
 		add := func(option serviceconf.EnvoyOption, isDefault bool) {
-			found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: config.Path, Line: option.Line,
+			found = append(found, servicereport.Setting{Service: layout.Name, Programs: layout.Programs, File: cmp.Or(option.Path, config.Path), Line: option.Line,
 				Name: option.Name, Value: strings.Join(option.Values, " "), Default: isDefault, LocalOnly: config.LocalOnly})
 		}
 		for _, option := range config.TCP.Options {
@@ -101,9 +102,17 @@ func readEnvoy(root string) []servicereport.Setting {
 			}
 		}
 		if (switched || upstreamSwitched) && config.Switch != nil {
-			add(*config.Switch, false)
-			local := &found[len(found)-1].LocalOnly
-			*local = (!switched || config.LocalOnly) && (!upstreamSwitched || config.UpstreamLocal)
+			local := (!switched || config.LocalOnly) && (!upstreamSwitched || config.UpstreamLocal)
+			// Several files can be under one switch, which is listed once.
+			at := slices.IndexFunc(found, func(s servicereport.Setting) bool {
+				return s.Name == servicereport.EnvoySwitch && s.File == cmp.Or(config.Switch.Path, config.Path)
+			})
+			if at < 0 {
+				add(*config.Switch, false)
+				found[len(found)-1].LocalOnly = local
+			} else {
+				found[at].LocalOnly = found[at].LocalOnly && local
+			}
 		}
 	}
 	return found
