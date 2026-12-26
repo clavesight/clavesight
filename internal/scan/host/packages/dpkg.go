@@ -157,13 +157,19 @@ func (d *Dpkg) Prefetch(paths []string) {
 	}
 }
 
-// parseDpkgList reads dpkg-query's output in dpkgFormat, keeping only
-// installed packages (the second status letter is "i").
+// dpkgInPlace are the second status letters of packages whose files are all there: installed,
+// unpacked (U), and those whose set-up failed (F) or waits for another package's (W, t). A
+// service's set-up often fails in a container without systemd, and the service runs all the
+// same. Left out are "c" (only the settings are left), "H" (half unpacked) and "n".
+const dpkgInPlace = "iUFWt"
+
+// parseDpkgList reads dpkg-query's output in dpkgFormat, keeping only packages whose files
+// are in place.
 func parseDpkgList(output, distro string) []Package {
 	list := []Package{}
 	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Split(strings.TrimRight(line, "\r"), "\t")
-		if len(fields) != 4 || len(fields[0]) < 2 || fields[0][1] != 'i' {
+		if len(fields) != 4 || len(fields[0]) < 2 || !strings.ContainsRune(dpkgInPlace, rune(fields[0][1])) {
 			continue
 		}
 		epoch, version, revision := splitDebianVersion(fields[2])

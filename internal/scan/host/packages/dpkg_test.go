@@ -109,3 +109,18 @@ func TestDebianCryptoPackages(t *testing.T) {
 		}
 	}
 }
+
+// Which states count: tried with NetBird, whose set-up fails in a container without systemd.
+func TestDpkgStates(t *testing.T) {
+	output := ""
+	for _, state := range []string{"ii ", "iF ", "iU ", "iW ", "it ", "iHR", "rc ", "un ", "i"} {
+		output += state + "\t" + state + "\t1\tall\n"
+	}
+	names := []string{}
+	for _, p := range parseDpkgList(output, "debian") {
+		names = append(names, strings.TrimSpace(p.Name))
+	}
+	if got := strings.Join(names, ","); got != "ii,iF,iU,iW,it" {
+		t.Errorf("got %s", got)
+	}
+}

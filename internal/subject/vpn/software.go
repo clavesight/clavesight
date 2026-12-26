@@ -16,17 +16,20 @@ package vpn
 //     mode it refuses ML-KEM altogether.
 //   - Tailscale and NetBird build WireGuard's tunnels themselves, and have added
 //     ML-KEM to it: Tailscale from 1.106, by itself between two devices that
-//     have it, and NetBird from 0.85, if NB_ENABLE_PQ_MLKEM is set. NetBird's settings
-//     are not read: its file holds the machine's private keys too.
+//     have it, and NetBird from 0.85, if it is switched on: by NB_ENABLE_PQ_MLKEM, which is
+//     read from a running one, or by a saved setting, which is not: its file holds the
+//     machine's private keys too.
 //   - WireGuard alone has no such software to judge: it is X25519 always, and
 //     what matters is each tunnel's pre-shared key (the settings).
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
@@ -38,8 +41,17 @@ const LibreswanPackage = "libreswan"
 // from the package version "5.4.2-1.el10_3", "4.12" from FreeBSD's
 // "4.12_4"), and whether the package was found. The version is "" if
 // there is no package.
+//
+// The report has a package beside the program that it brought, if the disk search recognised
+// that, and only otherwise in the list of packages. Tailscale and NetBird are Go programs.
 func PackageVersion(report *hostreport.Report, name string) (string, bool) {
-	for _, p := range report.Packages {
+	all := slices.Clone(report.Packages)
+	for _, program := range report.GoPrograms {
+		if program.Package != nil {
+			all = append(all, *program.Package)
+		}
+	}
+	for _, p := range all {
 		if p.Name != name {
 			continue
 		}
@@ -78,7 +90,15 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 		case program.Name == "Libreswan" && fips:
 			part.NotReady("in FIPS mode Libreswan refuses ML-KEM")
 		case program.Name == "NetBird":
-			part.NotKnown("its ML-KEM is off unless NB_ENABLE_PQ_MLKEM is set to true, which is not looked at")
+			switch program.MLKEMSetting {
+			case vpnreport.On:
+				part.Ready("its ML-KEM is switched on, and is used with every device that has it on too")
+			case vpnreport.Off:
+				part.NotReady("its ML-KEM is switched off (`NB_ENABLE_PQ_MLKEM`)")
+			default:
+				part.NotKnown("its ML-KEM is off unless switched on, with `NB_ENABLE_PQ_MLKEM=true` or `netbird up --enable-pq-mlkem`. " +
+					"The first was not seen, and the second is not read, as that file holds private keys")
+			}
 		case program.Name == "Tailscale":
 			part.Ready("uses ML-KEM with every device that has Tailscale " + catalogue.Since(program.Name, catalogue.MLKEM) + " or later")
 		default:

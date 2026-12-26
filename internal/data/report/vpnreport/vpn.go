@@ -16,6 +16,12 @@ type Settings struct {
 	NotRead []string `json:"not_read"`
 }
 
+// What Program.MLKEMSetting says.
+const (
+	On  = "on"
+	Off = "off"
+)
+
 // Program is VPN software found on the machine: what it is, which
 // version, and the daemon that runs it.
 type Program struct {
@@ -26,6 +32,9 @@ type Program struct {
 	// Program is the daemon's file, which a running program is seen to use.
 	// Empty if only the package was found.
 	Program string `json:"program,omitempty"`
+	// MLKEMSetting is On or Off if the running program was told to use ML-KEM or not to
+	// (NetBird), "" if nothing says.
+	MLKEMSetting string `json:"mlkem_setting,omitempty"`
 }
 
 // IPsecConnection is one strongSwan or Libreswan connection.
