@@ -340,7 +340,7 @@ The disk search looks for software that does not use the system's libraries:
 | Rust programs (rustls) | ready depends on how it was built |
 | Chrome, Edge and Electron apps | BoringSSL |
 | Erlang's TLS (RabbitMQ, CouchDB) | ready depends on its version and the OpenSSL it was built with |
-| SSH libraries for Python, Node.js and Ruby | Paramiko, AsyncSSH, ssh2, Net::SSH |
+| SSH libraries for Python, Node.js, Ruby, PHP and .NET | Paramiko, AsyncSSH, ssh2, Net::SSH, phpseclib, SSH.NET |
 | Go programs | version, whether they use TLS, and their TLS defaults |
 | SSH programs | PuTTY, WinSCP, FileZilla, MobaXterm, Dropbear, Windows' `ssh.exe` |
 | Java archives | Bouncy Castle, Conscrypt, Tink and others |
@@ -374,8 +374,7 @@ so it is slow.
 - **A Java archive with far more packed inside it than its own size** is read
   only in part, and counted under "Not readable" in WHAT WAS SEARCHED. Clavesight
   unpacks at most 16 times an archive's size (plus 4 MB) from it, so that a
-  file made to unpack to gigabytes cannot hold up the scan. Ordinary archives
-  unpack to little more than their own size.
+  file made to unpack to gigabytes cannot hold up the scan.
 - **Windows users who are not logged on** are not looked at.
 - **macOS libraries** are not read.
 - **FIPS mode inside a container** is the host machine's setting.

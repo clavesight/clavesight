@@ -1,6 +1,7 @@
 package libfiles
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +9,21 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 )
+
+// fixedVersion is a version as Windows programs hold it.
+func fixedVersion(major, minor, patch uint16) string {
+	b := []byte{0xbd, 0x04, 0xef, 0xfe, 0, 0, 1, 0}
+	for _, n := range []uint16{minor, major, 1, patch} {
+		b = binary.LittleEndian.AppendUint16(b, n)
+	}
+	return string(b)
+}
+
+func FuzzComposerVersion(f *testing.F) {
+	f.Add([]byte(`{"packages": [{"name": "phpseclib/phpseclib", "version": "3.0.60"}]}`))
+	f.Add([]byte(`[{"name": "phpseclib/phpseclib", "version": "v2.0.47"}]`))
+	f.Fuzz(func(t *testing.T, list []byte) { composerVersion(list, "phpseclib/phpseclib") })
+}
 
 func TestSSHLibraries(t *testing.T) {
 	const crypto = "OpenSSL 4.1.1 1 Dec 2026"
@@ -26,6 +42,13 @@ func TestSSHLibraries(t *testing.T) {
 		"AsyncSSH":                     {map[string]string{"asyncssh/kex_dh.py": "register_kex_alg(", "asyncssh/version.py": "__author__ = 'x'\n__version__ = '2.25.0'\n"}, "asyncssh/kex_dh.py", catalogue.AsyncSSH, "2.25.0"},
 		"ssh2":                         {map[string]string{"node_modules/ssh2/lib/protocol/constants.js": "const DEFAULT_KEX = [", "node_modules/ssh2/package.json": "{ \"name\": \"ssh2\", \"version\": \"1.17.0\" }"}, "node_modules/ssh2/lib/protocol/constants.js", catalogue.NodeSSH2, "1.17.0"},
 		"Net::SSH":                     {map[string]string{"lib/net/ssh/transport/algorithms.rb": "DEFAULT_ALGORITHMS = {", "lib/net/ssh/version.rb": "MAJOR = 8\n # x\n MINOR = 3\n TINY  = 1\n"}, "lib/net/ssh/transport/algorithms.rb", catalogue.NetSSH, "8.3.1"},
+		"phpseclib by Composer":        {map[string]string{"vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php": "'SSH-2.0-phpseclib_3.0'", "vendor/composer/installed.json": `{"packages": [{"name": "a/b", "version": "1"}, {"name": "phpseclib/phpseclib", "version": "3.0.60", "x": {}}]}`}, "vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php", catalogue.PHPSecLib, "3.0.60"},
+		"phpseclib by Composer 1":      {map[string]string{"vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php": "'SSH-2.0-phpseclib_2.0'", "vendor/composer/installed.json": `[{"name": "phpseclib/phpseclib", "version": "v2.0.47"}]`}, "vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php", catalogue.PHPSecLib, "2.0.47"},
+		"a development phpseclib":      {map[string]string{"vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php": "'SSH-2.0-phpseclib_3.0'", "vendor/composer/installed.json": `[{"name": "phpseclib/phpseclib", "version": "dev-master"}]`}, "vendor/phpseclib/phpseclib/phpseclib/Net/SSH2.php", catalogue.PHPSecLib, "3.0"},
+		"phpseclib of Debian":          {map[string]string{"php/phpseclib3/Net/SSH2.php": "'SSH-2.0-phpseclib_3.0'"}, "php/phpseclib3/Net/SSH2.php", catalogue.PHPSecLib, "3.0"},
+		"a later phpseclib":            {map[string]string{"php/phpseclib/Net/SSH2.php": "'SSH-2.0-phpseclib_5.0' 'mlkem768x25519-sha256'"}, "php/phpseclib/Net/SSH2.php", catalogue.PHPSecLib, "5.0 has ML-KEM"},
+		"SSH.NET 2024.2":               {map[string]string{"app/Renci.SshNet.dll": "MZ" + utf16le("SSH-2.0-Renci.SshNet.SshClient") + fixedVersion(2024, 2, 0)}, "app/Renci.SshNet.dll", catalogue.SSHNET, "2024.2.0"},
+		"SSH.NET 2025.1":               {map[string]string{"app/Renci.SshNet.dll": "MZ" + utf16le("SSH-2.0-Renci.SshNet.SshClient mlkem768x25519-sha256") + fixedVersion(2025, 1, 0)}, "app/Renci.SshNet.dll", catalogue.SSHNET, "2025.1.0 has ML-KEM"},
 		"no version":                   {map[string]string{"net/ssh/transport/algorithms.rb": "DEFAULT_ALGORITHMS = {"}, "net/ssh/transport/algorithms.rb", catalogue.NetSSH, ""},
 		"something else with the name": {map[string]string{"paramiko/transport.py": "bus = 1"}, "paramiko/transport.py", "", ""},
 	} {
@@ -52,6 +75,9 @@ func TestSSHLibraries(t *testing.T) {
 		for _, part := range got.BuiltWith {
 			seen += " " + part
 		}
+		for _, algorithm := range got.FoundInFile {
+			seen += " has " + algorithm
+		}
 		if got.Name != c.library || seen != c.seen {
 			t.Errorf("%s: %s %q, want %s %q", name, got.Name, seen, c.library, c.seen)
 		}
@@ -68,7 +94,7 @@ func TestSSHLibraries(t *testing.T) {
 			t.Errorf("the catalogue has no rule for %s", library.name)
 		}
 	}
-	if len(slices.Compact(slices.Sorted(slices.Values(names)))) != 4 {
+	if len(slices.Compact(slices.Sorted(slices.Values(names)))) != 6 {
 		t.Errorf("%q", names)
 	}
 }
