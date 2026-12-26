@@ -6,6 +6,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -125,5 +126,20 @@ func TestWebRequestIsADetail(t *testing.T) {
 	}
 	if n := strings.Count(page, "HTTPS request</h2>"); n != 1 {
 		t.Errorf("%d sections on the web request, want 1", n)
+	}
+}
+
+// A machine's leftover findings follow every one of its details, so each part
+// is there once.
+func TestMachinePartsAreNotRepeated(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{},
+		// Not used for TLS or SSH, so it is among the other libraries, the last of the details.
+		Libraries: []softwarereport.Library{{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib/libgcrypt.so.20"}},
+		Verdicts:  &judgement.Report{NonCompliant: []string{"Something new: x"}}}
+	page := written(t, func(out *strings.Builder) error { return WriteHostHTML(list.All(), out, report) })
+	checkHTMLIsSafe(t, page)
+	wantInOrder(t, page, `<p class="part">Details</p>`, "Other cryptography libraries</h2>", `<p class="part">Notes and problems</p>`, "Other non-compliant findings</h2>", "Problems</h2>")
+	if n := strings.Count(page, `<p class="part">`); n != 2 {
+		t.Errorf("%d parts, want 2", n)
 	}
 }

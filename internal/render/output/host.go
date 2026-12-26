@@ -111,8 +111,10 @@ func writeHostReport(text *document, report *hostreport.Report) {
 		}
 		endTopic(text)
 	}
-	writeOtherFindings(text, report, found.findings)
+	// The last of the details, then what is left over: a web page has them in
+	// parts of their own (partOf).
 	writeOtherLibraries(text, found.others)
+	writeOtherFindings(text, report, found.findings)
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
 	writeList(text, "PROBLEMS", "This section lists what the scan could not do. The report may be incomplete there.", report.Problems)
 }
