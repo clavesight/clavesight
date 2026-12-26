@@ -17,14 +17,19 @@ func TestCollectSoftware(t *testing.T) {
 	}
 	root := t.TempDir()
 	writeFile(t, root, "/usr/lib/ipsec/charon", "")
+	writeFile(t, root, "/usr/sbin/tailscaled", "")
 	report := &hostreport.Report{Packages: []softwarereport.Package{
 		{Manager: "dpkg", Name: "strongswan", Version: "1:6.0.1+dfsg-2ubuntu1"},
+		{Manager: "dpkg", Name: "tailscale", Version: "1.106.6"},
+		{Manager: "dpkg", Name: "netbird", Version: "0.85.2"},
 		{Manager: "dpkg", Name: "libreswan", Version: "4.12-1"}, // the package only: no program
 	}}
 	collectSoftware(report, root)
 	want := []vpnreport.Program{
 		{Name: "Libreswan", Version: "4.12"},
 		{Name: "strongSwan", Version: "6.0.1", Program: "/usr/lib/ipsec/charon"},
+		{Name: "Tailscale", Version: "1.106.6", Program: "/usr/sbin/tailscaled"},
+		{Name: "NetBird", Version: "0.85.2"},
 	}
 	if len(report.VPNSoftware) != len(want) {
 		t.Fatalf("found %+v", report.VPNSoftware)
@@ -38,7 +43,7 @@ func TestCollectSoftware(t *testing.T) {
 	// A program built from source has no package, so no version.
 	report = &hostreport.Report{}
 	collectSoftware(report, root)
-	if len(report.VPNSoftware) != 1 || report.VPNSoftware[0].Version != "" {
+	if len(report.VPNSoftware) != 2 || report.VPNSoftware[0].Version != "" || report.VPNSoftware[1].Version != "" {
 		t.Errorf("no package: %+v", report.VPNSoftware)
 	}
 

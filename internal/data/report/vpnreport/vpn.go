@@ -16,10 +16,10 @@ type Settings struct {
 	NotRead []string `json:"not_read"`
 }
 
-// Program is IPsec software found on the machine: what it is, which
+// Program is VPN software found on the machine: what it is, which
 // version, and the daemon that runs it.
 type Program struct {
-	Name string `json:"name"` // "strongSwan" or "Libreswan"
+	Name string `json:"name"` // "strongSwan", "Libreswan", "Tailscale" or "NetBird"
 	// Version is the software's own version ("5.4.2"), from its package.
 	// Empty if no package was found (built from source).
 	Version string `json:"version,omitempty"`

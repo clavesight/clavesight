@@ -660,7 +660,7 @@ wireguard: The WireGuard tunnels.
 not_read: Settings files or folders that exist but could not be read.
 
 == vpnreport.Program: IPsec software found.
-name: The software. {strongSwan|Libreswan}
+name: The software. {strongSwan|Libreswan|Tailscale|NetBird}
 version: Its version, from its package.
 program: The daemon's file; empty if only the package was found.
 

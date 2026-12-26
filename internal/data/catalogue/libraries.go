@@ -181,7 +181,11 @@ var products = map[string]product{
 
 	// The IPsec software. Its settings are judged by the VPN subject.
 	"strongSwan": {can: []ability{{name: MLKEM, since: []int{6, 0}}}},
-	"Libreswan":  {can: []ability{{name: MLKEM, since: []int{5, 4}}}},
+	// Tailscale's own documentation, read 2026-12-26: between two devices of 1.106 or later.
+	"Tailscale": {can: []ability{{name: MLKEM, since: []int{1, 106}}}},
+	// NetBird's: experimental, and off unless switched on.
+	"NetBird":   {can: []ability{{name: MLKEM, since: []int{0, 85}}}},
+	"Libreswan": {can: []ability{{name: MLKEM, since: []int{5, 4}}}},
 }
 
 // Names that other packages use too.

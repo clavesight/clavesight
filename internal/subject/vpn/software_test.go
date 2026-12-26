@@ -24,6 +24,11 @@ func TestSoftwareParts(t *testing.T) {
 		{"Libreswan", "5.4.2", hostreport.ReadyYes, false},
 		{"Libreswan", "5.4.2", hostreport.ReadyNo, true}, // FIPS mode rules it out
 		{"Libreswan", "", hostreport.ReadyUnknown, false},
+		{"Tailscale", "1.104.2", hostreport.ReadyNo, false},
+		{"Tailscale", "1.106.6", hostreport.ReadyYes, false},
+		{"Tailscale", "", hostreport.ReadyUnknown, false},
+		{"NetBird", "0.84.1", hostreport.ReadyNo, false},
+		{"NetBird", "0.85.2", hostreport.ReadyUnknown, false}, // off unless switched on
 	}
 	for _, test := range tests {
 		mode := scalar.No

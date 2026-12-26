@@ -38,8 +38,11 @@ VPN checks work on Linux and FreeBSD. The answer covers two things: the
 | --- | --- |
 | strongSwan | 6.0 |
 | Libreswan | 5.4 (use 5.4.2, which fixes CVE-2026-115846); never in FIPS mode |
+| Tailscale | 1.106, between two devices that both have it. Nothing to set |
+| NetBird | 0.85, if `NB_ENABLE_PQ_MLKEM` is set to `true` on both devices |
 
-An older one is **not ready** even before a connection is set up. Copies that nothing runs are ignored when a running copy exists.
+Clavesight cannot see whether NetBird's setting is on, so a new enough NetBird is
+"unknown". An older one is **not ready** even before a connection is set up. Copies that nothing runs are ignored when a running copy exists.
 
 ### IPsec connections (strongSwan, Libreswan)
 
@@ -137,7 +140,10 @@ It is for information only and changes no answer.
 - **VPN on Windows** is not looked at.
 - **OpenVPN** is not in the VPN section, as it uses TLS: its settings are under
   [Services' TLS settings](HOST-SERVICES.md#services-tls-settings).
-- **Mesh VPNs** (such as Tailscale) are not looked for on the machine.
+- **Other mesh VPNs** (such as Nebula and ZeroTier) are not looked for on the machine.
+- **NetBird with Rosenpass** before 0.85 shows as not ready, as that setting is not read.
+- **Tailscale's link to its own control server** still uses classical keys. The answer is about
+  the traffic between devices.
 - **Without root on Linux**, only unlocked disks are listed, as "unknown".
 - **BitLocker is read with PowerShell.** Where PowerShell is restricted, the
   answer is "unknown".
