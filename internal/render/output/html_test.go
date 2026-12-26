@@ -59,7 +59,7 @@ var (
 		"part": true, "part outcome": true, "reports": true, // the parts of a report, and the heading over the reports of a page
 		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
-		"path": true,                                                // a cell of a column of paths
+		"path": true, "name": true, // a path, or a column of them; an exact name (names.go)
 		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
@@ -181,7 +181,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 		`<p class="meta">example.test port 443 (IP address 192.0.2.1) · `,
 		"<summary><h2>2. Non-compliant findings</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">This section lists everything that does not follow the policy, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
 		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">compliant</span> (not preferred)</td></tr>`,
-		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>Hybrid post-quantum</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>`,
+		`<tr><td class="ref">4.1</td><td><span class="name">X25519MLKEM768</span></td><td>Hybrid post-quantum</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>`,
 		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th>`,
 		`<th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td>`,
 		`<h3>TLS 1.2 and older: ECDHE curves</h3>`, `<p class="note">(none found)</p>`,

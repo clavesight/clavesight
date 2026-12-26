@@ -18,8 +18,8 @@ p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%; }
 table.list td { overflow-wrap: anywhere; }
-code, .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
-td.path .path { font-size: 1em; }
+code, .path, .name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+td.path .path, td.path .name { font-size: 1em; }
 .fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
 code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
@@ -233,7 +233,7 @@ nav.contents a { color: inherit; }
 <p>Search shows only the rows that hold the words you type. The menus beside it choose rows by their answers, and the contents list jumps to a section.</p>
 </details>
 <div class="boxes">
-<div class="box"><div class="what">Key exchange</div><div class="says"><span class="good">PQ with fallback</span> (X25519MLKEM768; also accepts classical key exchange)</div></div>
+<div class="box"><div class="what">Key exchange</div><div class="says"><span class="good">PQ with fallback</span> (<span class="name">X25519MLKEM768</span>; also accepts classical key exchange)</div></div>
 <div class="box"><div class="what">Certificate</div><div class="says"><span class="fair">Classical</span></div></div>
 <div class="box"><div class="what">PQ readiness</div><div class="says"><span class="good">Ready</span></div></div>
 </div>
@@ -268,20 +268,20 @@ nav.contents a { color: inherit; }
 <table class="list">
 <tbody>
 <tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">compliant</span>)</td></tr>
-<tr><td class="ref mark-good">1.2</td><td>TLS 1.3 key exchange group: X25519MLKEM768 (<span class="good">compliant</span>)</td></tr>
-<tr><td class="ref mark-good">1.3</td><td>2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (<span class="good">compliant</span>)</td></tr>
+<tr><td class="ref mark-good">1.2</td><td>TLS 1.3 key exchange group: <span class="name">X25519MLKEM768</span> (<span class="good">compliant</span>)</td></tr>
+<tr><td class="ref mark-good">1.3</td><td>2 TLS 1.3 cipher suites: <span class="name">TLS_AES_256_GCM_SHA384</span>, <span class="name">TLS_CHACHA20_POLY1305_SHA256</span> (<span class="good">compliant</span>)</td></tr>
 <tr><td class="ref mark-fair">1.4</td><td>Protocol version: TLS 1.2 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref mark-fair">1.5</td><td>7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref mark-fair">1.6</td><td>5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.5</td><td>7 TLS 1.3 key exchange groups: <span class="name">x25519</span>, <span class="name">x448</span>, <span class="name">secp256r1</span> (P-256), <span class="name">secp384r1</span> (P-384), <span class="name">secp521r1</span> (P-521), <span class="name">ffdhe2048</span>, <span class="name">ffdhe3072</span> (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.6</td><td>5 TLS 1.2 ECDHE curves: <span class="name">x25519</span>, <span class="name">x448</span>, <span class="name">secp256r1</span> (P-256), <span class="name">secp384r1</span> (P-384), <span class="name">secp521r1</span> (P-521) (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref mark-fair">1.7</td><td>TLS 1.2 DHE group: 2048-bit prime (<span class="fair">compliant</span>; FFDH-2048: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref mark-fair">1.8</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref mark-fair">1.9</td><td>3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref mark-fair">1.10</td><td>3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref mark-fair">1.11</td><td>TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
-<tr><td class="ref mark-fair">1.12</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref mark-fair">1.13</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
-<tr><td class="ref mark-fair">1.14</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref mark-fair">1.15</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref mark-fair">1.8</td><td>3 TLS 1.3 signature schemes: <span class="name">rsa_pss_rsae_sha256</span>, <span class="name">rsa_pss_rsae_sha384</span>, <span class="name">rsa_pss_rsae_sha512</span> (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.9</td><td>3 TLS 1.2 signature schemes: <span class="name">rsa_pss_rsae_sha256</span>, <span class="name">rsa_pss_rsae_sha384</span>, <span class="name">rsa_pss_rsae_sha512</span> (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.10</td><td>3 TLS 1.2 signature schemes: <span class="name">rsa_pkcs1_sha256</span>, <span class="name">rsa_pkcs1_sha384</span>, <span class="name">rsa_pkcs1_sha512</span> (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.11</td><td>TLS 1.3 cipher suite: <span class="name">TLS_AES_128_GCM_SHA256</span> (<span class="fair">compliant</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.12</td><td>4 TLS 1.2 cipher suites: <span class="name">TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384</span>, <span class="name">TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256</span>, <span class="name">TLS_DHE_RSA_WITH_AES_256_GCM_SHA384</span>, <span class="name">TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256</span> (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.13</td><td>2 TLS 1.2 cipher suites: <span class="name">TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256</span>, <span class="name">TLS_DHE_RSA_WITH_AES_128_GCM_SHA256</span> (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.14</td><td>2 TLS 1.2 cipher suites: <span class="name">TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384</span>, <span class="name">TLS_DHE_RSA_WITH_AES_256_CBC_SHA256</span> (<span class="fair">compliant</span>; fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref mark-fair">1.15</td><td>2 TLS 1.2 cipher suites: <span class="name">TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256</span>, <span class="name">TLS_DHE_RSA_WITH_AES_128_CBC_SHA256</span> (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
 <tr><td class="ref mark-fair">1.16</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
@@ -293,10 +293,10 @@ nav.contents a { color: inherit; }
 <p class="note">This section lists everything that does not follow the policy, with the reason.</p>
 <table class="list">
 <tbody>
-<tr><td class="ref mark-bad">2.1</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
-<tr><td class="ref mark-bad">2.2</td><td>4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.3</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref mark-bad">2.4</td><td>2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref mark-bad">2.1</td><td>TLS 1.2 signature scheme: <span class="name">rsa_pkcs1_sha224</span> (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref mark-bad">2.2</td><td>4 TLS 1.2 cipher suites: <span class="name">TLS_RSA_WITH_AES_256_GCM_SHA384</span>, <span class="name">TLS_RSA_WITH_AES_128_GCM_SHA256</span>, <span class="name">TLS_RSA_WITH_AES_256_CBC_SHA256</span>, <span class="name">TLS_RSA_WITH_AES_128_CBC_SHA256</span> (RSA-key-transport: no forward secrecy; quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.3</td><td>4 TLS 1.2 cipher suites: <span class="name">TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA</span>, <span class="name">TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA</span>, <span class="name">TLS_DHE_RSA_WITH_AES_256_CBC_SHA</span>, <span class="name">TLS_DHE_RSA_WITH_AES_128_CBC_SHA</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref mark-bad">2.4</td><td>2 TLS 1.2 cipher suites: <span class="name">TLS_RSA_WITH_AES_256_CBC_SHA</span>, <span class="name">TLS_RSA_WITH_AES_128_CBC_SHA</span> (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 </tbody>
 </table>
 </div>
@@ -328,14 +328,14 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>Hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>
-<tr><td class="ref">4.2</td><td>x25519</td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.4</td><td>x448</td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>Finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>Finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="fair">compliant</span> (FFDH-3072: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.1</td><td><span class="name">X25519MLKEM768</span></td><td>Hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">4.2</td><td><span class="name">x25519</span></td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.3</td><td><span class="name">secp256r1</span> (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.4</td><td><span class="name">x448</span></td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.5</td><td><span class="name">secp384r1</span> (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.6</td><td><span class="name">secp521r1</span> (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.7</td><td><span class="name">ffdhe2048</span></td><td>Finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.8</td><td><span class="name">ffdhe3072</span></td><td>Finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="fair">compliant</span> (FFDH-3072: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: ECDHE curves</h3>
@@ -343,11 +343,11 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.9</td><td>x25519</td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.10</td><td>x448</td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.9</td><td><span class="name">x25519</span></td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.10</td><td><span class="name">x448</span></td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.11</td><td><span class="name">secp256r1</span> (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.12</td><td><span class="name">secp384r1</span> (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.13</td><td><span class="name">secp521r1</span> (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: DHE prime sizes</h3>
@@ -372,9 +372,9 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th><th scope="col">Authentication</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">5.1</td><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">compliant</span></td></tr>
-<tr><td class="ref">5.2</td><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">compliant</span></td></tr>
-<tr><td class="ref">5.3</td><td>TLS_AES_128_GCM_SHA2<wbr>56</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">compliant</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.1</td><td><span class="name">TLS_AES_256_GCM_SHA3<wbr>84</span></td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">5.2</td><td><span class="name">TLS_CHACHA20_POLY130<wbr>5_SHA256</span></td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">5.3</td><td><span class="name">TLS_AES_128_GCM_SHA2<wbr>56</span></td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">compliant</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
@@ -382,26 +382,26 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th><th scope="col">Authentication</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">5.4</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">5.5</td><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">5.6</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
-<tr><td class="ref">5.7</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">5.8</td><td>TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">5.9</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
-<tr><td class="ref">5.10</td><td>TLS_RSA_WITH_AES_256<wbr>_GCM_SHA384</td><td>RSA</td><td>RSA</td><td>0x009D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.11</td><td>TLS_RSA_WITH_AES_128<wbr>_GCM_SHA256</td><td>RSA</td><td>RSA</td><td>0x009C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.12</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref">5.13</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref">5.14</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref">5.15</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref">5.16</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.17</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.18</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.19</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.20</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.21</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.22</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x0035</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.23</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x002F</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.4</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</span></td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.5</td><td><span class="name">TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</span></td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.6</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</span></td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.7</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</span></td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.8</td><td><span class="name">TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</span></td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.9</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</span></td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.10</td><td><span class="name">TLS_RSA_WITH_AES_256<wbr>_GCM_SHA384</span></td><td>RSA</td><td>RSA</td><td>0x009D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.11</td><td><span class="name">TLS_RSA_WITH_AES_128<wbr>_GCM_SHA256</span></td><td>RSA</td><td>RSA</td><td>0x009C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.12</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</span></td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.13</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</span></td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.14</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</span></td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.15</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</span></td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.16</td><td><span class="name">TLS_RSA_WITH_AES_256<wbr>_CBC_SHA256</span></td><td>RSA</td><td>RSA</td><td>0x003D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.17</td><td><span class="name">TLS_RSA_WITH_AES_128<wbr>_CBC_SHA256</span></td><td>RSA</td><td>RSA</td><td>0x003C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.18</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</span></td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.19</td><td><span class="name">TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</span></td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.20</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</span></td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.21</td><td><span class="name">TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</span></td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.22</td><td><span class="name">TLS_RSA_WITH_AES_256<wbr>_CBC_SHA</span></td><td>RSA</td><td>RSA</td><td>0x0035</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.23</td><td><span class="name">TLS_RSA_WITH_AES_128<wbr>_CBC_SHA</span></td><td>RSA</td><td>RSA</td><td>0x002F</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 </tbody>
 </table>
 </div>
@@ -415,22 +415,22 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.1</td><td><span class="name">rsa_pss_rsae_sha256</span></td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.2</td><td><span class="name">rsa_pss_rsae_sha384</span></td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.3</td><td><span class="name">rsa_pss_rsae_sha512</span></td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref">6.10</td><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref">6.4</td><td><span class="name">rsa_pss_rsae_sha256</span></td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.5</td><td><span class="name">rsa_pss_rsae_sha384</span></td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.6</td><td><span class="name">rsa_pss_rsae_sha512</span></td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.7</td><td><span class="name">rsa_pkcs1_sha256</span></td><td>0x0401</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.8</td><td><span class="name">rsa_pkcs1_sha384</span></td><td>0x0501</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.9</td><td><span class="name">rsa_pkcs1_sha512</span></td><td>0x0601</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.10</td><td><span class="name">rsa_pkcs1_sha224</span> (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
 </tbody>
 </table>
 </div>

@@ -1,6 +1,7 @@
 package output
 
 import (
+	"html"
 	"strings"
 	"testing"
 
@@ -101,7 +102,7 @@ func TestHelpAtTheEndOfACell(t *testing.T) {
 		"not seen running":                                                                                      "could look into only some",
 	} {
 		got := htmlCell(said)
-		if strings.Count(got, `class="help"`) != 1 || !strings.Contains(got, want) || !strings.HasPrefix(got, said) {
+		if strings.Count(got, `class="help"`) != 1 || !strings.Contains(got, want) || !strings.HasPrefix(got, markNames(said, html.EscapeString)) {
 			t.Errorf("%q: want one button at the end explaining %q, got %s", said, want, got)
 		}
 	}

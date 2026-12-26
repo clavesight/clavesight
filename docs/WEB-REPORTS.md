@@ -42,6 +42,9 @@ and print results:
   settings are in a monospace font, as are the commands, settings and files that
   Clavesight names in its own messages, so they stand out from the words
   around them.
+- The exact name of an algorithm, as you would type it in a settings file
+  (`aes256-gcm@openssh.com`, `X25519MLKEM768`), is in that font too. A general
+  name, such as AES-256, is in the ordinary font.
 - Every section folds away, and opening one closes the others, so you read a
   section at a time. A report starts with its first section open (the host
   report starts with all of them closed, and the contents links open the section

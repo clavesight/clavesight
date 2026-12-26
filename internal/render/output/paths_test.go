@@ -7,7 +7,7 @@ import (
 )
 
 // Each text has its paths between brackets, as they are to be drawn.
-func TestMarkPaths(t *testing.T) {
+func TestMarkExactPaths(t *testing.T) {
 	for _, want := range []string{
 		"[/etc/ssl/openssl.cnf]",
 		"[/usr/sbin/sshd] (OpenSSH 10.6)",
@@ -42,13 +42,13 @@ func TestMarkPaths(t *testing.T) {
 			want = "[/opt/]<b>/x" // a name of no real use: what is left is drawn as words, and escaped
 		}
 		text := strings.NewReplacer("[", "", "]", "").Replace(want)
-		got := markPaths(text, func(s string) string { return s })
+		got := markExact(text, func(s string) string { return s })
 		got = strings.NewReplacer(pathStart, "[", pathEnd, "]").Replace(got)
 		if got != want {
 			t.Errorf("got  %s\nwant %s", got, want)
 		}
 	}
-	if got := markPaths(`<i> /a&b/<script>`, html.EscapeString); got != `&lt;i&gt; <span class="path">/a&amp;b/</span>&lt;script&gt;` {
+	if got := markExact(`<i> /a&b/<script>`, html.EscapeString); got != `&lt;i&gt; <span class="path">/a&amp;b/</span>&lt;script&gt;` {
 		t.Errorf("not escaped: %s", got)
 	}
 }
