@@ -1,6 +1,6 @@
 // Package signingkeys reads the keys the machine trusts to sign the software it
 // installs or starts, for the subject of the same name: package-signing keys
-// (apt.go, rpm.go, pkg.go, openpgp.go), Secure Boot's (secureboot_*.go, efi.go) and
+// (apt.go, rpm.go, pkg.go, apk.go, pacman.go, flatpak.go, openpgp.go), Secure Boot's (secureboot_*.go, efi.go) and
 // the kernel's (kernel*.go). collect.go puts them in the report. They are an
 // inventory, graded with the policy's "software-signing" rules, and give no
 // readiness answer of their own (the user's choice, 2026-12-13): nearly
@@ -65,6 +65,11 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 		keyrings = append(keyrings, pkg.Keyrings...)
 		report.UnsignedRepositories = append(report.UnsignedRepositories, pkg.Unsigned...)
 	}
+	for _, read := range []func(string) ([]Keyring, []string){ApkKeyrings, PacmanKeyrings, FlatpakKeyrings} {
+		found, unsigned := read(root)
+		keyrings = append(keyrings, found...)
+		report.UnsignedRepositories = append(report.UnsignedRepositories, unsigned...)
+	}
 	report.SigningKeys = signingKeysFrom(root, keyrings, now)
 
 	if report.Machine.OS == "linux" {
@@ -108,6 +113,10 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []signingre
 				NotRead: "only its SHA-256 fingerprint is kept on the machine; the repository sends the key itself"}, source)
 			continue
 		}
+		if keyring.Problem != "" {
+			add(signingreport.Key{Manager: keyring.Manager, NotRead: keyring.Problem}, source)
+			continue
+		}
 		data := keyring.Inline
 		if data == nil {
 			var err error
@@ -121,9 +130,9 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []signingre
 				continue
 			}
 		}
-		if keyring.Manager == "pkg" { // a "pubkey" file: a PEM public key
+		if keyring.Manager == "pkg" || keyring.Manager == "apk" { // a file with one PEM public key
 			algorithm, bits, curve, err := ReadPEMPublicKey(data)
-			key := signingreport.Key{Manager: "pkg", Algorithm: algorithm, Bits: scalar.Bits(bits), Curve: curve}
+			key := signingreport.Key{Manager: keyring.Manager, Algorithm: algorithm, Bits: scalar.Bits(bits), Curve: curve}
 			if err != nil {
 				key.NotRead = "not read: " + err.Error()
 			}
@@ -135,6 +144,9 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []signingre
 			add(signingreport.Key{Manager: keyring.Manager, NotRead: "not read: " + err.Error()}, source)
 		}
 		for _, k := range found {
+			if keyring.Trusted != nil && !keyring.Trusted[k.Fingerprint] && !keyring.Trusted[k.Primary] {
+				continue
+			}
 			add(signingreport.Key{
 				Manager: keyring.Manager, Algorithm: k.Algorithm, Bits: scalar.Bits(k.Bits), Curve: k.Curve,
 				Fingerprint: k.Fingerprint, Name: k.UserID, Subkey: k.Subkey,

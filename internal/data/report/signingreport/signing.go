@@ -11,10 +11,10 @@ import (
 )
 
 // Key is one key a package manager trusts: an OpenPGP key (apt,
-// rpm), its signing subkeys listed on their own, or one of FreeBSD pkg's
-// trusted keys.
+// rpm, pacman, Flatpak), its signing subkeys listed on their own, or one of FreeBSD
+// pkg's or Alpine apk's trusted keys.
 type Key struct {
-	// Manager is "apt", "rpm" or "pkg".
+	// Manager is "apt", "rpm", "pkg", "apk", "pacman" or "flatpak".
 	Manager string `json:"manager"`
 
 	// Algorithm is "RSA", "DSA", "ECDSA" (with Curve), "Ed25519",
