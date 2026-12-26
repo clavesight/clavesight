@@ -98,6 +98,12 @@ type Report struct {
 	// ContainerCryptoPolicies are those of images and running containers.
 	ContainerCryptoPolicies []cryptopolicyreport.InContainers `json:"container_crypto_policies"`
 
+	// ContainerTrustStores are the trust stores of images and containers, by the
+	// fingerprints of their roots. ContainerRoots describes those roots that no list in
+	// TrustStores has, and those added locally in an image or container.
+	ContainerTrustStores []trustreport.InContainers `json:"container_trust_stores"`
+	ContainerRoots       []trustreport.Root         `json:"container_roots"`
+
 	// SSHServers are the OpenSSH server settings files found.
 	SSHServers []opensshreport.Server `json:"ssh_servers"`
 	// SSHClients are the OpenSSH clients found, with their ssh_config.

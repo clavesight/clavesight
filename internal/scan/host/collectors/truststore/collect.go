@@ -20,6 +20,7 @@ package truststore
 
 import (
 	"cmp"
+	"crypto/x509"
 	"encoding/hex"
 	"runtime"
 	"slices"
@@ -160,33 +161,21 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 				entry.ExpiredLeftOut++
 				continue
 			}
-			trusted := trustreport.Root{
-				Subject:            certinfo.DistinguishedName(certificate.Subject),
-				SHA256Fingerprint:  fingerprint,
-				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
-				NotBefore:          certificate.NotBefore.UTC(),
-				NotAfter:           certificate.NotAfter.UTC(),
-				SignatureAlgorithm: certinfo.SignatureAlgorithmName(certificate),
-				PublicKey:          certinfo.DescribePublicKey(certificate),
-				// Only when the certificate says so: old version 1 roots
-				// have no basic constraints at all, and are CAs.
-				NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
-				Source: trustreport.SourceDistribution,
-			}
+			source, addedFrom := trustreport.SourceDistribution, ""
 			if file, added := read.AddedLocally[fingerprint]; added {
-				trusted.Source, trusted.AddedFrom = trustreport.SourceAddedLocally, file
+				source, addedFrom = trustreport.SourceAddedLocally, file
 			}
 			// Windows says itself where each root came from.
-			if details, found := store.Windows[fingerprint]; found {
-				trusted.Source = details.Source
-				trusted.FriendlyName, trusted.TrustedFor, trusted.Limits = details.FriendlyName, details.TrustedFor, details.Limits
-				if trusted.Source != trustreport.SourceAddedLocally {
-					trusted.AddedFrom = ""
+			details, fromWindows := store.Windows[fingerprint]
+			if fromWindows {
+				source = details.Source
+				if source != trustreport.SourceAddedLocally {
+					addedFrom = ""
 				}
 			}
-			if trusted.Source != trustreport.SourceDistribution || trusted.NotACA {
-				details := certinfo.DescribeDetails(certificate)
-				trusted.SerialNumber, trusted.Details = certificate.SerialNumber.Text(16), &details
+			trusted := describeRoot(certificate, source, addedFrom)
+			if fromWindows {
+				trusted.FriendlyName, trusted.TrustedFor, trusted.Limits = details.FriendlyName, details.TrustedFor, details.Limits
 			}
 			if trusted.Source == trustreport.SourceAddedLocally {
 				entry.AddedLocally++
@@ -295,6 +284,28 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 				"the store is only remade by update-ca-trust (Red Hat family), update-ca-certificates (Debian, Ubuntu, Alpine, SUSE) or certctl rehash (FreeBSD).")
 		}
 	}
+}
+
+// describeRoot turns a root into the report's entry for it.
+func describeRoot(certificate *x509.Certificate, source, addedFrom string) trustreport.Root {
+	root := trustreport.Root{
+		Subject:            certinfo.DistinguishedName(certificate.Subject),
+		SHA256Fingerprint:  certread.Fingerprint(certificate),
+		SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
+		NotBefore:          certificate.NotBefore.UTC(),
+		NotAfter:           certificate.NotAfter.UTC(),
+		SignatureAlgorithm: certinfo.SignatureAlgorithmName(certificate),
+		PublicKey:          certinfo.DescribePublicKey(certificate),
+		// Only when the certificate says so: old version 1 roots
+		// have no basic constraints at all, and are CAs.
+		NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
+		Source: source, AddedFrom: addedFrom,
+	}
+	if source != trustreport.SourceDistribution || root.NotACA {
+		details := certinfo.DescribeDetails(certificate)
+		root.SerialNumber, root.Details = certificate.SerialNumber.Text(16), &details
+	}
+	return root
 }
 
 // uniqueNames removes repeats from a sorted list.

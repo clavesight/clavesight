@@ -182,6 +182,7 @@ For a server the values are `yes` or `no`, and for a client `offered` or
 | `certificate-file`, `key-file` | a certificate or private key in a file |
 | `store-certificate` | a certificate in another Windows store |
 | `trust-store` | a list of trusted authorities |
+| `container-trust-store` | the list in images or a container |
 | `trusted-root` | an authority in such a list |
 | `refused-cas` | how many authorities a list refuses on purpose |
 | `software-signing-key` | a key trusted to sign packages |

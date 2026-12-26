@@ -500,6 +500,8 @@ packages: Cryptography packages installed that are not already listed with a lib
 fips_mode: Whether the system runs in FIPS mode; null if not known.
 crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
 container_crypto_policies: The crypto policies of images, and of containers whose policy is not their image's.
+container_trust_stores: The trust stores of images and containers.
+container_roots: The roots of those lists that no list in `trust_stores` has, and those added locally there.
 ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
 container_ssh: The OpenSSH servers and clients in images and containers, with their key exchange settings.
@@ -1085,6 +1087,18 @@ expired_left_out: Expired certificates not listed.
 not_self_signed_left_out: Certificates that are not self-signed, not listed.
 not_in_system_store: Roots trusted here that the system store does not trust.
 missing_added_locally: Locally added authorities that this Java list does not have.
+
+== trustreport.InContainers: The system's trust store of images or a container.
+path: The file: its place on the machine for one in images or a container's own files, and in the container for one that `container` names.
+container: The container, if something is mounted over the store there; absent otherwise.
+roots: The trusted roots, by SHA-256 fingerprint. Each is described in `trust_stores` or `container_roots`.
+added_locally: The roots among them that were added to the distribution's list.
+expired_left_out: How many expired certificates are left out.
+not_self_signed_left_out: How many certificates are left out as they are not roots.
+
+== trustreport.AddedRoot: A root added in an image or a container.
+sha256_fingerprint: The root's SHA-256 fingerprint.
+added_from: The file there that it was added from.
 
 == trustreport.MissingRoot: A locally added authority missing from a Java list.
 added_in: The file it was added from.

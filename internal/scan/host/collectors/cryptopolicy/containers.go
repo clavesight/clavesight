@@ -8,7 +8,6 @@ package cryptopolicy
 // Package libraries says what follows for the libraries.
 
 import (
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -71,7 +70,7 @@ func collectImages(report *hostreport.Report, root string) {
 			continue
 		}
 		view := image.View(root)
-		name := onMachine(root, view.Place(cryptopolicyreport.StateFile))
+		name := containers.OnMachine(root, view.Place(cryptopolicyreport.StateFile))
 		if name == "" {
 			continue // no crypto policy
 		}
@@ -91,7 +90,7 @@ func collectImages(report *hostreport.Report, root string) {
 		}
 		p := &report.ContainerCryptoPolicies[i]
 		read, _ := image.Start.OpenSSLConfig(openSSLConfig)
-		config := onMachine(root, view.Place(read))
+		config := containers.OnMachine(root, view.Place(read))
 		switch {
 		case !bringsIn(view, read):
 			if image.Start.HasOpenSSLConf {
@@ -107,7 +106,7 @@ func collectImages(report *hostreport.Report, root string) {
 // that follows it. paths are those of all the libraries.
 func addChanged(report *hostreport.Report, root string, container containers.Image, paths []string) {
 	view := container.View(root)
-	name := onMachine(root, view.Place(cryptopolicyreport.StateFile))
+	name := containers.OnMachine(root, view.Place(cryptopolicyreport.StateFile))
 	if len(container.Below) == 0 || !slices.Contains(container.Layers, containerpaths.Top(name)) {
 		return
 	}
@@ -116,7 +115,7 @@ func addChanged(report *hostreport.Report, root string, container containers.Ima
 	for _, library := range report.Libraries {
 		top := containerpaths.Top(library.Path)
 		if !slices.Contains(paths, library.Path) || !slices.Contains(container.Layers, top) && !slices.Contains(container.Below, top) ||
-			onMachine(root, view.Locate(strings.TrimPrefix(library.Path, top))) != library.Path || // replaced or deleted above
+			containers.OnMachine(root, view.Locate(strings.TrimPrefix(library.Path, top))) != library.Path || // replaced or deleted above
 			library.Name == "OpenSSL" && !bringsIn(view, read) || slices.Contains(libraries, library.Name) {
 			continue
 		}
@@ -145,14 +144,6 @@ func bringsIn(view *containers.View, file string) bool {
 	}
 	config, err := sysconfig.ReadOpenSSLConfigIn(view, file)
 	return err == nil && config != nil && config.UsesCryptoPolicy
-}
-
-// onMachine gives a place under root as the machine's own path, "" for none.
-func onMachine(root, place string) string {
-	if place == "" || root == "/" {
-		return filepath.ToSlash(place)
-	}
-	return strings.TrimPrefix(filepath.ToSlash(place), filepath.ToSlash(filepath.Clean(root)))
 }
 
 // addRunning reads the policy of a running container as it is there, and adds it if

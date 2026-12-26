@@ -8,7 +8,6 @@ package gnutlssettings
 // it. A container that deleted its image's file is not noticed.
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/policyfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/gnutlssettings"
 )
@@ -52,7 +50,7 @@ func collectImages(report *hostreport.Report, root string) {
 		copies := slices.DeleteFunc(slices.Clone(paths), func(file string) bool {
 			top := containerpaths.Top(file)
 			return !slices.Contains(image.Layers, top) && !slices.Contains(image.Below, top) ||
-				onMachine(root, view.Locate(inside(file))) != file // replaced or deleted above
+				containers.OnMachine(root, view.Locate(inside(file))) != file // replaced or deleted above
 		})
 		if len(copies) == 0 {
 			continue
@@ -63,7 +61,7 @@ func collectImages(report *hostreport.Report, root string) {
 		}
 		config := readPlace(place)
 		config.SystemDefault = usesPolicy(view)
-		at := onMachine(root, place)
+		at := containers.OnMachine(root, place)
 		switch top := containerpaths.Top(at); {
 		case !image.Container && top != "":
 			addImage(report, at, image.Layers, config)
@@ -148,12 +146,4 @@ func readPlace(place string) gnutlsreport.InContainers {
 		config.Read, config.Settings = true, settingsIn(string(data))
 	}
 	return config
-}
-
-// onMachine gives a place under root as the machine's own path.
-func onMachine(root, place string) string {
-	if place == "" || rootfs.OwnMachine(root) {
-		return filepath.ToSlash(place)
-	}
-	return strings.TrimPrefix(filepath.ToSlash(place), filepath.ToSlash(filepath.Clean(root)))
 }
