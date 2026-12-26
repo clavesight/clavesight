@@ -11,7 +11,8 @@
 //
 // How the files are read was tried 2026-12-26 with 1.19, 1.21 and 1.22:
 //
-//   - the first value of a setting in [libdefaults] is the one used, but in a realm the last;
+//   - the first value of a setting in [libdefaults] is the one used, but in a realm the last
+//     (and a server reads krb5.conf after its own file: see readServer);
 //   - "include FILE" and "includedir FOLDER" count only at the very start of a line, wherever
 //     it is. A file that is brought in starts outside any section, and the file it came from
 //     then goes on in the section it was in;
@@ -45,48 +46,82 @@ const (
 type Value struct {
 	Name  string // one of kerberosreport's
 	File  string
-	Realm string
-	Text  string
+	Realm string // "" for a setting that is not a realm's
+	// Server is true for one that only a server goes by.
+	Server bool
+	Text   string
 }
 
-// Read gives the settings about encryption types that are set under root.
+// Read gives the settings about encryption types that are set under root: those of everything
+// that uses Kerberos, then those of its servers.
 func Read(root string) []Value {
 	found := []Value{}
 	for _, file := range ClientFiles {
-		r := &reader{root: root}
-		r.read(file, 0)
+		lines := linesOf(root, file)
 		for _, name := range []string{kerberosreport.Permitted, kerberosreport.Login, kerberosreport.Service} {
-			at := slices.IndexFunc(r.lines, func(l line) bool { return l.name == name && slices.Equal(l.in, []string{"libdefaults"}) })
-			if at >= 0 {
-				found = append(found, Value{Name: name, File: r.lines[at].file, Text: r.lines[at].value})
+			if l := firstOf(lines, name); l != nil {
+				found = append(found, Value{Name: name, File: l.file, Text: l.value})
 			}
 		}
 	}
 	for _, file := range ServerFiles {
-		r := &reader{root: root}
-		r.read(file, 0)
-		first := len(found)
-		for _, l := range r.lines {
-			if len(l.in) != 2 || l.in[0] != "realms" || l.name != kerberosreport.Keys && l.name != kerberosreport.MasterKey {
-				continue
-			}
-			value := Value{Name: l.name, File: l.file, Realm: l.in[1], Text: l.value}
-			same := slices.IndexFunc(found[first:], func(v Value) bool { return v.Name == value.Name && v.Realm == value.Realm })
-			if same >= 0 {
-				found[first+same] = value
-			} else {
-				found = append(found, value)
-			}
+		found = append(found, readServer(root, file)...)
+	}
+	return found
+}
+
+// readServer gives the settings of the server that has this file of its own, none if it is not
+// there: a krb5.conf often has a server's settings in it on machines that are none.
+//
+// A server reads its own file and then krb5.conf, as if they were one. The first value in
+// [libdefaults] is thus its own file's, but a realm's last is krb5.conf's (tried 2026-12-26
+// with 1.21 on Debian 13 and AlmaLinux 9).
+func readServer(root, file string) []Value {
+	own := linesOf(root, file)
+	if len(own) == 0 {
+		return nil
+	}
+	found := []Value{}
+	if l := firstOf(own, kerberosreport.Permitted); l != nil {
+		found = append(found, Value{Name: l.name, File: l.file, Server: true, Text: l.value})
+	}
+	shared := linesOf(root, ClientFiles[0])
+	if strings.HasPrefix(file, "/usr/local/") { // only FreeBSD's package reads the second
+		shared = append(shared, linesOf(root, ClientFiles[1])...)
+	}
+	// The realms it serves: those in its file, and the default one. krb5.conf can name others.
+	serves := map[string]bool{}
+	for _, l := range own {
+		if realm := l.realm(); realm != "" {
+			serves[realm] = true
+		}
+	}
+	all := append(own, shared...)
+	if l := firstOf(all, "default_realm"); l != nil {
+		serves[l.value] = true
+	}
+	first := len(found)
+	for _, l := range all {
+		realm := l.realm()
+		if !serves[realm] || l.name != kerberosreport.Keys && l.name != kerberosreport.MasterKey {
+			continue
+		}
+		value := Value{Name: l.name, File: l.file, Realm: realm, Server: true, Text: l.value}
+		same := slices.IndexFunc(found[first:], func(v Value) bool { return v.Name == value.Name && v.Realm == value.Realm })
+		if same >= 0 {
+			found[first+same] = value
+		} else {
+			found = append(found, value)
 		}
 	}
 	return found
 }
 
 // Permits gives the file with the permitted_enctypes that the system's own Kerberos uses, ""
-// if none sets it.
+// if none sets it. A server's own does not count.
 func Permits(root string) string {
 	for _, value := range Read(root) {
-		if value.Name == kerberosreport.Permitted {
+		if value.Name == kerberosreport.Permitted && !value.Server {
 			return value.File
 		}
 	}
@@ -108,6 +143,31 @@ func Reads(name string) bool {
 type line struct {
 	file, name, value string
 	in                []string
+}
+
+// realm is the realm that a setting is for, "" if it is not a realm's.
+func (l line) realm() string {
+	if len(l.in) == 2 && l.in[0] == "realms" {
+		return l.in[1]
+	}
+	return ""
+}
+
+// firstOf gives the first setting with a name in [libdefaults], nil if there is none.
+func firstOf(lines []line, name string) *line {
+	for i, l := range lines {
+		if l.name == name && slices.Equal(l.in, []string{"libdefaults"}) {
+			return &lines[i]
+		}
+	}
+	return nil
+}
+
+// linesOf gives the settings of a file, with those of the files it brings in at their place.
+func linesOf(root, file string) []line {
+	r := &reader{root: root}
+	r.read(file, 0)
+	return r.lines
 }
 
 type reader struct {

@@ -37,4 +37,11 @@ func TestCollect(t *testing.T) {
 	if keys.Realm != "A" || len(keys.Types) != 1 || keys.Types[0].Name != "aes256-cts-hmac-sha384-192" {
 		t.Errorf("keys: %+v", keys)
 	}
+	if login.Server || !keys.Server || login.Container != "" {
+		t.Errorf("whose they are: %+v %+v", login, keys)
+	}
+	collectFrom(report, root, "Docker container kdc")
+	if len(report.Kerberos) != 4 || report.Kerberos[3].Container != "Docker container kdc" {
+		t.Errorf("a container's: %+v", report.Kerberos)
+	}
 }

@@ -485,6 +485,54 @@
       ]
     },
     {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:aes128-cts-hmac-sha1-96",
+      "name": "aes128-cts-hmac-sha1-96",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "128",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-128, HMAC-SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:kerberos:Docker container kdc:/etc/krb5kdc/kdc.conf::permitted_enctypes",
+      "name": "Kerberos (permitted_enctypes in /etc/krb5kdc/kdc.conf in Docker container kdc)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "version": "5",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:aes128-cts-hmac-sha1-96"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/krb5kdc/kdc.conf"
+        }
+      ]
+    },
+    {
       "type": "library",
       "bom-ref": "library:C:\\Windows\\System32\\bcryptprimitives.dll@10.0.26100.1",
       "publisher": "Microsoft Corporation",
