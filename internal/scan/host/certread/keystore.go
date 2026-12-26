@@ -261,7 +261,7 @@ func parsePKCS12(data []byte) ([]*x509.Certificate, error) {
 // parsePKCS12), and counts its private keys.
 func readPKCS12(data []byte, password string) (keystoreContents, error) {
 	var contents keystoreContents
-	pfx, err := Children(data, 1)
+	pfx, err := Children(toDER(data), 1) // some programs write BER
 	if err != nil {
 		return contents, err
 	}
@@ -273,7 +273,7 @@ func readPKCS12(data []byte, password string) (keystoreContents, error) {
 	if err != nil {
 		return contents, err
 	}
-	safes, err := Children(authSafe, 0) // the AuthenticatedSafe sequence
+	safes, err := Children(toDER(authSafe), 0) // the AuthenticatedSafe sequence
 	if err != nil || len(safes) == 0 {
 		return contents, errors.New("no contents")
 	}
@@ -291,7 +291,7 @@ func readPKCS12(data []byte, password string) (keystoreContents, error) {
 		if err != nil {
 			return contents, err
 		}
-		bags, err := Children(safeContents, 1)
+		bags, err := Children(toDER(safeContents), 1)
 		if err != nil {
 			return contents, err
 		}
@@ -431,15 +431,17 @@ func openEncryptedData(explicit asn1.RawValue, password string) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	if info[2].Class != asn1.ClassContextSpecific || info[2].IsCompound {
-		return nil, errors.New("encrypted contents not in DER form")
+	encrypted, err := joined(info[2])
+	if err != nil || info[2].Class != asn1.ClassContextSpecific {
+		return nil, errors.New("encrypted contents in an unknown form")
 	}
-	plain, err := decryptWithPassword(info[1], info[2].Bytes, password)
+	plain, err := decryptWithPassword(info[1], encrypted, password)
 	if err != nil {
 		return nil, err
 	}
 	// What is inside must be a SEQUENCE: if not, the password was wrong
 	// though the padding looked right.
+	plain = toDER(plain)
 	var check asn1.RawValue
 	if _, err := asn1.Unmarshal(plain, &check); err != nil || check.Tag != asn1.TagSequence {
 		return nil, ErrWrongPassword

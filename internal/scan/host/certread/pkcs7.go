@@ -14,12 +14,13 @@ var ErrNotPKCS7 = errors.New("not a PKCS #7 file")
 var oidSignedData = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 2}
 
 // ReadPKCS7 reads the certificates of a PKCS #7 message (RFC 2315, and CMS,
-// RFC 5652) in DER, such as a .p7b file that an authority sends with a new
+// RFC 5652) in DER or BER, such as a .p7b file that an authority sends with a new
 // certificate and those above it. bad counts the certificates in it that could
 // not be read. Signatures in it are not checked: only the list is read.
 //
 //	ContentInfo { signedData, [0] { version, digests, content, [0] certificates, ... } }
 func ReadPKCS7(der []byte) (certificates []*x509.Certificate, bad int, err error) {
+	der = toDER(der)
 	var message struct {
 		Type    asn1.ObjectIdentifier
 		Content asn1.RawValue `asn1:"tag:0,explicit,optional"`

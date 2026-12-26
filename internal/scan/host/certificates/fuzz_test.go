@@ -35,6 +35,14 @@ func FuzzCertificateFile(f *testing.F) {
 	} else {
 		f.Add(list)
 	}
+	// And keystores and lists in BER.
+	for _, name := range []string{"nss-ber.p12", "openssl-streamed.p7b"} {
+		if data, err := os.ReadFile(filepath.Join("..", "certread", "testdata", name)); err != nil {
+			f.Fatal(err)
+		} else {
+			f.Add(data)
+		}
+	}
 	folder := f.TempDir()
 	f.Fuzz(func(t *testing.T, data []byte) {
 		for _, name := range []string{"server.pem", "server.crt", "store.p12", "store.jks"} {
