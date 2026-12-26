@@ -1191,12 +1191,13 @@
           "examples": [
             "LUKS1",
             "LUKS2",
-            "BitLocker"
+            "BitLocker",
+            "GELI"
           ],
           "type": "string"
         },
         "key_bits": {
-          "description": "The key size in bits.",
+          "description": "The key size in bits, as the volume gives it.",
           "type": [
             "integer",
             "null"

@@ -31,3 +31,26 @@ func TestCipherName(t *testing.T) {
 		}
 	}
 }
+
+func TestGELICipherName(t *testing.T) {
+	for _, test := range []struct {
+		cipher, check    string
+		bits             int
+		name, primitives string
+	}{
+		{"", "", 0, "", ""},
+		{"AES-XTS", "", 128, "AES-128-XTS", "AES-128,XTS"},
+		{"AES-XTS", "HMAC/SHA256", 256, "AES-256-XTS with HMAC-SHA-256", "AES-256,XTS,HMAC-SHA-256"},
+		{"AES-CBC", "HMAC/MD5", 192, "AES-192-CBC with HMAC-MD5", "AES-192,CBC,HMAC-MD5"},
+		{"CAMELLIA-CBC", "", 128, "Camellia-128-CBC", "Camellia-128,CBC"},
+		{"3DES-CBC", "", 192, "3DES-CBC", "3DES,CBC"},
+		{"Blowfish-CBC", "", 128, "Blowfish-CBC", "Blowfish,CBC"},
+		{"NULL", "", 512, "no encryption", "NULL-cipher"},
+		{"unknown", "", 256, "unknown", "unknown"},
+	} {
+		name, primitives := GELICipherName(test.cipher, test.check, test.bits)
+		if name != test.name || strings.Join(primitives, ",") != test.primitives {
+			t.Errorf("%s, %s with %d bits: %q %q", test.cipher, test.check, test.bits, name, primitives)
+		}
+	}
+}

@@ -23,14 +23,17 @@ var _ subject.Collecting = Collector{}
 // only at the real machine (root "/" on Linux, "" on Windows), never at the
 // sample files of a test.
 func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
-	if !(runtime.GOOS == "linux" && root == "/") && !(runtime.GOOS == "windows" && root == "") {
+	if !(runtime.GOOS == "linux" && root == "/") && !(runtime.GOOS == "windows" && root == "") && !(runtime.GOOS == "freebsd" && root == "/") {
 		return
 	}
 	var result diskcrypt.Result
 	var err error
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		result, err = diskcrypt.ReadBitLocker()
-	} else {
+	case "freebsd":
+		result, err = diskcrypt.ReadGELI()
+	default:
 		result, err = diskcrypt.Read(root)
 	}
 	record(report, result, err)
@@ -50,7 +53,11 @@ func record(report *hostreport.Report, result diskcrypt.Result, err error) {
 	for _, found := range result.Volumes {
 		volume := diskreport.Volume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
 			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []diskreport.UnlockMethod{}}
-		volume.Algorithm, volume.Primitives = diskreport.CipherName(found.Cipher, found.KeyBits)
+		if found.Format == diskreport.GELI {
+			volume.Algorithm, volume.Primitives = diskreport.GELICipherName(found.Cipher, found.Check, found.KeyBits)
+		} else {
+			volume.Algorithm, volume.Primitives = diskreport.CipherName(found.Cipher, found.KeyBits)
+		}
 		for _, m := range found.Unlock {
 			method := diskreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}
 			switch {

@@ -1,5 +1,5 @@
-// Package diskcrypt finds encrypted volumes, LUKS (Linux) and BitLocker
-// (Windows, bitlocker.go), with each one's cipher and the ways it can be
+// Package diskcrypt finds encrypted volumes, LUKS (Linux), BitLocker
+// (Windows, bitlocker.go) and GELI (FreeBSD, geli.go), with each one's cipher and the ways it can be
 // unlocked. LUKS is read from the volume's header.
 //
 // What matters for post-quantum readiness is the unlock methods. The data
@@ -28,12 +28,13 @@ import (
 type Volume struct {
 	Device   string // for example /dev/sda3
 	MappedAs string // the name it is open under, if it is: "root"
-	Format   string // "LUKS1", "LUKS2" or "BitLocker"
+	Format   string // "LUKS1", "LUKS2", "BitLocker" or "GELI"
 	// Unprotected: encrypted, but protection is switched off, so the key
 	// is stored on the disk (BitLocker "suspended").
 	Unprotected bool
 	Cipher      string // as the header writes it: "aes-xts-plain64"
-	KeyBits     int    // of the volume key; XTS uses two halves
+	KeyBits     int    // of the volume key; XTS uses two halves, and GELI gives the size of one
+	Check       string // how GELI checks the data for changes ("HMAC/SHA256"), "" if it does not
 	Unlock      []Method
 
 	// Unread says why the header could not be read (Cipher and Unlock are
@@ -61,6 +62,7 @@ const (
 	MethodTPM        = "TPM"
 	MethodTang       = "network unlock (Clevis and Tang)"
 	MethodSmartCard  = "smart card (PKCS #11)"
+	MethodRandom     = "random key, new each time"
 	MethodOther      = "other"
 )
 

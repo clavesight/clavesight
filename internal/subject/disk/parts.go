@@ -44,6 +44,8 @@ func diskParts(d *diskreport.Encryption) []hostreport.PQPart {
 		switch {
 		case v.Unprotected:
 			part.NotReady("protection is switched off, so the key is on the disk for anyone to read")
+		case slices.Contains(v.Primitives, "NULL-cipher"):
+			part.NotReady("its cipher is `NULL`, which encrypts nothing")
 		case v.Unread != "":
 			part.NotKnown(v.Unread)
 		case len(exposed) > 0:
