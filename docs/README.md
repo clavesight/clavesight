@@ -174,6 +174,11 @@ authorities, so another machine may see a different result. A server of a kind
 [not yet tried](TESTED.md) may behave in a new way; reports of such servers are
 welcome.
 
+### Keep your reports private
+
+Keep reports and results files private, and share them with care. They name your systems
+and say where each is weak, which would help an attacker as much as it helps you.
+
 ## All options
 
 Clavesight has a command for each job, and each command has its own options.

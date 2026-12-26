@@ -62,6 +62,8 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	for _, container := range inContainers {
 		named[container.root+"|"+container.name] = container.named
 	}
+	// The sites that containers' labels give to Traefik, wherever it runs itself.
+	fromLabels := serviceconf.TraefikLabelNames(containers.RunningLabels(root, serviceconf.IsTraefikLabel))
 	// Each folder's names are read once.
 	names := map[string]map[int]*serviceconf.WebPort{}
 	for i := range targets {
@@ -84,7 +86,14 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		what := "checking the service on " + net.JoinHostPort(service.Address, strconv.Itoa(service.Port))
 		if !guard(report, what, func() {
 			refused := probeService(service, report.Machine.HostName)
-			if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
+			ports := names[roots[i]+"|"+service.Container]
+			if len(fromLabels) > 0 && slices.Contains(service.Programs, serviceconf.TraefikProgram) {
+				if ports[service.Port] == nil {
+					ports[service.Port] = &serviceconf.WebPort{Port: service.Port}
+				}
+				ports[service.Port].Add(fromLabels)
+			}
+			if web := ports[service.Port]; web != nil {
 				service.NamesSkipped = web.Skipped
 				probeSites(service, web.Names, report.Machine.HostName, refused)
 			}

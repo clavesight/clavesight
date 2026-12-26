@@ -91,7 +91,7 @@ func (n *Names) ImagesWith(paths []string) []Image {
 // Read collects the layer folders. root is "/" except in tests.
 func Read(root string) *Names {
 	n := &Names{folders: map[string][]string{}}
-	n.docker(root, "/var/lib/docker")
+	n.docker(root, dockerBase)
 	for _, base := range containerdBases {
 		n.containerd(root, base) // containerd.go
 	}

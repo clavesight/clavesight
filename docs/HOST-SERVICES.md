@@ -91,12 +91,12 @@ then the other names it can find:
 | --- | --- |
 | nginx, Apache | `server_name`, `ServerName`, `ServerAlias` |
 | Caddy, HAProxy | Caddyfile addresses; `ssl_fc_sni` and `req.ssl_sni` rules, and `crt-list` files |
-| Traefik, Envoy | `Host()`, `HostSNI()` rules; `server_names` |
+| Traefik, Envoy | `Host()`, `HostSNI()` rules (files, Docker labels); `server_names` |
 | Prosody, ejabberd | the chat domains: `VirtualHost`, `Component`; `hosts` |
 | certificates | the names each service's certificate lists |
 | Windows | IIS and HTTP.sys bindings that use SNI (server name indication) |
 
-It tries up to ten names a port. A site that answers differently gets its own
+It tries up to ten names a port. A site that answers differently gets a
 row, marked "for *name*", and counts towards the answer. Wildcards, patterns,
 variables and IP addresses cannot be sent, and are listed as skipped.
 
@@ -324,8 +324,8 @@ FIPS mode. Versions and cipher suites are judged by your
 - **Settings files are looked for in their usual places,** and those of
   Docker's official images. Others are missed, unless found as above.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
-- **Some sites are not found:** from Traefik's Docker labels, command line or
-  Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), and
+- **Some sites are not found:** from Traefik's Podman, Swarm or
+  Kubernetes settings, Envoy's control plane, HAProxy pattern files (`-f`), and
   some one-line or brace-less Caddyfiles.
 - **A port open only inside a container** is not checked.
 
