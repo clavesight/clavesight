@@ -98,6 +98,12 @@ func TestMarkUseOther(t *testing.T) {
 	if got := report.Certificates[0].UsedBy[0].Use; got != "" {
 		t.Errorf("with hidden processes: %q, want nothing", got)
 	}
+	// Something with neither a program nor a port cannot be looked for, even if all was seen.
+	host.Hidden, kept.signs = 0, [][]serviceSigns{{{}}}
+	Collector{}.MarkUse(report, work, host)
+	if got := report.Certificates[0].UsedBy[0].Use; got != "" {
+		t.Errorf("with nothing to know it by: %q, want nothing", got)
+	}
 	// Nothing was collected: nothing to mark.
 	Collector{}.MarkUse(report, subject.NewWorkspace(), host)
 }

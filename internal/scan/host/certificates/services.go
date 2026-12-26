@@ -390,7 +390,8 @@ func readCockpit(root string) []ServiceUse {
 }
 
 // readOwnForms says which certificates Caddy, Traefik, Envoy, MongoDB and ejabberd use, and
-// Postfix for one port. Their files are not lines that name one (see serviceconf/proxycerts.go,
+// Postfix for one port; and those that the machine or its users log in with
+// (serviceconf/identities.go). Their files are not lines that name one (see serviceconf/proxycerts.go,
 // mongodb.go, ejabberd.go and postfixmaster.go).
 func readOwnForms(root string) []ServiceUse {
 	uses := []ServiceUse{}
@@ -405,6 +406,10 @@ func readOwnForms(root string) []ServiceUse {
 	add(serviceconf.MongoDB, serviceconf.MongoDBCertificates(root))
 	add(serviceconf.Ejabberd, serviceconf.EjabberdCertificates(root))
 	add(serviceconf.Postfix, serviceconf.PostfixCertificates(root))
+	add(serviceconf.NetworkManager, serviceconf.NetworkManagerCertificates(root))
+	add(serviceconf.WPASupplicant, serviceconf.WPASupplicantCertificates(root))
+	add(serviceconf.KerberosServer, serviceconf.KerberosServerCertificates(root))
+	add(serviceconf.KerberosClient, serviceconf.KerberosClientCertificates(root))
 	return uses
 }
 
