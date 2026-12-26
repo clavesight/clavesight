@@ -21,7 +21,7 @@ import (
 
 // collectPackages asks the package manager which package each library
 // and each Java came from, and lists the other cryptography packages
-// installed. rpm, dpkg, apk and FreeBSD's pkg are supported so far (see
+// installed. rpm, dpkg, apk, pacman and FreeBSD's pkg are supported so far (see
 // packages.FindManager).
 func collectPackages(report *hostreport.Report) {
 	if runtime.GOOS == "windows" {
