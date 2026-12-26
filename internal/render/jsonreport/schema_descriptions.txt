@@ -652,6 +652,7 @@ algorithm: The data cipher by its real strength, such as "AES-256-XTS".
 unlock: The ways you can unlock the volume.
 unread: A sentence saying why Clavesight could not read the details.
 same_key: Other ZFS datasets that the same key and cipher encrypt.
+header_file: The file or disk that holds the volume's LUKS header, if the volume itself does not.
 
 == diskreport.UnlockMethod: A way to unlock an encrypted volume.
 type: The kind of method, in words.

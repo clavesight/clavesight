@@ -26,6 +26,9 @@ type Volume struct {
 	Unlock     []UnlockMethod `json:"unlock"`
 	Unread     string         `json:"unread,omitempty"`
 
+	// HeaderFile is where the volume's LUKS header is, if not on the volume.
+	HeaderFile string `json:"header_file,omitempty"`
+
 	// SameKey are other datasets of ZFS with the same key and cipher, by name.
 	SameKey []string `json:"same_key,omitempty"`
 }

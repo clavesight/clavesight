@@ -1198,6 +1198,10 @@
           ],
           "type": "string"
         },
+        "header_file": {
+          "description": "The file or disk that holds the volume's LUKS header, if the volume itself does not.",
+          "type": "string"
+        },
         "key_bits": {
           "description": "The key size in bits, as the volume gives it.",
           "type": [

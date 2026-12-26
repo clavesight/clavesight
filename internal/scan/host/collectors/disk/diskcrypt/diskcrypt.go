@@ -34,6 +34,7 @@ type Volume struct {
 	Unprotected bool
 	Cipher      string // as the header writes it: "aes-xts-plain64"
 	KeyBits     int    // of the volume key; XTS uses two halves, and GELI gives the size of one
+	HeaderFile  string // where its LUKS header is, if not on the volume
 	Check       string // how GELI checks the data for changes ("HMAC/SHA256"), "" if it does not
 	Unlock      []Method
 	SameKey     []string // other ZFS datasets with this key and cipher
@@ -84,6 +85,7 @@ func Read(root string) (Result, error) {
 		return result, err
 	}
 	open := openVolumes(root)
+	elsewhere := headersElsewhere(root)
 
 	for _, line := range strings.Split(string(partitions), "\n") {
 		// "major minor blocks name"; the first line is the heading.
@@ -94,6 +96,13 @@ func Read(root string) (Result, error) {
 		device := "/dev/" + fields[3]
 		mapped, isOpen := open[fields[3]]
 		volume, found, err := readHeader(filepath.Join(root, device))
+		if !found && !errors.Is(err, fs.ErrPermission) {
+			if header := elsewhere.of(fields[3], mapped.name); header != "" {
+				if volume, found, err = readHeader(filepath.Join(root, header)); found {
+					volume.HeaderFile = header
+				}
+			}
+		}
 		switch {
 		case errors.Is(err, fs.ErrPermission):
 			// The kernel still says which volumes are open.
@@ -106,7 +115,7 @@ func Read(root string) (Result, error) {
 			volume.Unread = err.Error()
 		case !found && isOpen:
 			// cryptsetup can keep the header in a file or on another disk
-			// (--header), and the kernel does not say where.
+			// (--header), and the kernel does not say where. It is not in crypttab.
 			volume = Volume{Format: mapped.format, Unread: "its header is not on this disk (it is kept elsewhere, or damaged)"}
 		case !found:
 			continue // not encrypted, or no medium in the drive

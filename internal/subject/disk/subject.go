@@ -142,6 +142,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		}
 		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", volume.Algorithm, volume.Cipher, volume.KeyBits) +
 			d.VerdictSuffix(v.Of(diskreport.PartDiskVolume, volume.Device))})
+		if volume.HeaderFile != "" {
+			rows = append(rows, []string{"Header:", volume.HeaderFile})
+		}
 		if len(volume.SameKey) > 0 {
 			rows = append(rows, []string{"Same key:", firstFew(volume.SameKey)})
 		}
@@ -183,6 +186,9 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		if len(v.SameKey) > 0 {
 			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "the same key encrypts: " + strings.Join(v.SameKey, ", ")})
+		}
+		if v.HeaderFile != "" {
+			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "its header is in " + v.HeaderFile})
 		}
 		if v.Unprotected {
 			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "protection is off: the key is stored on the disk"})
