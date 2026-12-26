@@ -141,6 +141,9 @@ The names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
 Windows the host name of each HTTP.sys SNI binding is added too. 
 
+A web server or proxy that was told of its settings file when it started, as with
+`nginx -c`, has the names in that file tried as well.
+
 A Java program's command line says whether it is Tomcat, Jetty or WildFly (only the
 name and home folder are kept), and (on Windows too, through the process's command line, or the service wrapper's settings for Tomcat) Tomcat's server.xml gives its TLS ports and
 site names. The settings of Jetty (`start.d`), Tomcat (`server.xml`), WildFly (`standalone.xml`), Spring Boot and Quarkus (`application.properties`; for Keycloak, which runs on Quarkus, also `keycloak.conf`) give the keystore and the password for

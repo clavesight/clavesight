@@ -132,7 +132,7 @@ func TestNginxSites(t *testing.T) {
 		root := t.TempDir()
 		write(t, root, "/etc/nginx/nginx.conf", "listen 1 ssl;\nserver { listen 2 ssl; }\nhttp { include hidden/*; "+c.http+"\n}")
 		write(t, root, "/etc/nginx/hidden/.x", "server { listen 3 ssl; }")
-		if got := describe(WebHosts(root)); !reflect.DeepEqual(got, c.want) {
+		if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -161,7 +161,7 @@ func TestApacheSites(t *testing.T) {
 	} {
 		root := t.TempDir()
 		write(t, root, "/etc/apache2/apache2.conf", c.text)
-		if got := describe(WebHosts(root)); !reflect.DeepEqual(got, c.want) {
+		if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -184,7 +184,7 @@ func TestCaddySites(t *testing.T) {
 	} {
 		root := t.TempDir()
 		write(t, root, "/etc/caddy/Caddyfile", c.text)
-		if got := describe(WebHosts(root)); !reflect.DeepEqual(got, c.want) {
+		if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -210,7 +210,7 @@ func TestHAProxySites(t *testing.T) {
 		root := t.TempDir()
 		write(t, root, "/etc/haproxy/haproxy.cfg", "bind :1 ssl\nfrontend f\n"+c.text)
 		write(t, root, "/list", "/a.pem no.test\n")
-		if got := describe(WebHosts(root)); !reflect.DeepEqual(got, c.want) {
+		if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -225,14 +225,14 @@ func TestTraefikAndEnvoyDetails(t *testing.T) {
 	write(t, root, "/etc/traefik/conf.d/folder.yml/x", "")
 	write(t, root, "/etc/envoy/envoy.yaml", "port_value: 9443\nport_value: 9443\nport_value: 0\nport_value: 65536\nport_value: 99999999999999999999\n  server_names:\n  # note\n\n  - a.test\n  - \"b.test\" # note\n  other:\n  - no.test\n  server_names:\n- no.test\n")
 	want := []string{"8443: one.test two.test a.test", "9443: a.test b.test"}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 	// Names with no port give nothing, and nor do names with no main file.
 	for _, name := range []string{"/etc/traefik/traefik.yml", "/etc/envoy/envoy.yaml", "/etc/traefik/dynamic/x.yml"} {
 		root := t.TempDir()
 		write(t, root, name, "Host(`a.test`)\nserver_names: [a.test]\n")
-		if got := WebHosts(root); len(got) != 0 {
+		if got := WebHosts(root, nil); len(got) != 0 {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
@@ -469,7 +469,7 @@ func TestNotReadable(t *testing.T) {
 	for _, name := range []string{"/etc/nginx/nginx.conf", "/etc/traefik/traefik.yml", "/w/configuration/standalone.xml", "/w/conf/server.xml", "/w/start.ini", "/w/application.properties", "/w/w.jar"} {
 		write(t, root, name+"/x", "")
 	}
-	if len(WebHosts(root)) != 0 || WildFlyPorts(root, "/w") != nil || TomcatPorts(root, "/w") != nil || JettyPorts(root, "/w") != nil ||
+	if len(WebHosts(root, nil)) != 0 || WildFlyPorts(root, "/w") != nil || TomcatPorts(root, "/w") != nil || JettyPorts(root, "/w") != nil ||
 		SpringBootPorts(root, "/w/w.jar") != nil || QuarkusPorts(root, "/w/w.jar") != nil {
 		t.Error("a folder gave a port")
 	}

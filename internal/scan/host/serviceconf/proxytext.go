@@ -127,12 +127,6 @@ func traefikSites(root string) []site {
 	return []site{entry}
 }
 
-// envoyFiles are the bootstrap files.
-var envoyFiles = []string{
-	"/etc/envoy/envoy.yaml", "/etc/envoy/envoy.yml", "/etc/envoy/envoy.json",
-	"/usr/local/etc/envoy/envoy.yaml", "/usr/local/etc/envoy/envoy.yml",
-}
-
 var (
 	envoyPort      = regexp.MustCompile(`"?port_value"?\s*:\s*(\d+)`)
 	envoyFlowNames = regexp.MustCompile(`"?server_names"?\s*:\s*\[([^\]]*)\]`)
@@ -141,9 +135,9 @@ var (
 
 // envoySites gives Envoy's one site: all its names on all its ports. nil if
 // there is no Envoy configuration.
-func envoySites(root string) []site {
+func envoySites(root string, layout Layout) []site {
 	entry, found := site{}, false
-	for _, file := range envoyTexts(root) {
+	for _, file := range envoyTexts(root, layout) {
 		text := file.text
 		found = true
 		for _, match := range envoyPort.FindAllStringSubmatch(text, -1) {

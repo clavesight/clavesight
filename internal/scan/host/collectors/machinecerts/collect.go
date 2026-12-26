@@ -33,6 +33,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/truststore"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -73,6 +74,14 @@ func (Collector) Collect(report *hostreport.Report, root string, work *subject.W
 			pool = append(pool, store.Certificates...)
 		}
 		read = certificates.ReadFiles(root, pool)
+		if root == "/" { // not for the tests' sample files
+			// The programs are read again later, once the disks have been searched. The
+			// search leaves out the certificates found here, so these cannot wait for that.
+			// If the programs cannot be read, the later reading says so.
+			if processes, err := running.Read(serviceconf.NamedSettings()); err == nil {
+				read.AddNamed(root, serviceconf.NamedIn(processes.Processes))
+			}
+		}
 	}
 	report.Problems = append(report.Problems, read.Problems...)
 	kept := &state{containerRuns: map[string]*processreport.Result{}}
@@ -95,6 +104,10 @@ func collectContainerCertificates(report *hostreport.Report, kept *state, root s
 	runningContainers := containers.FindRunning()
 	for _, container := range runningContainers {
 		read := certificates.ReadFiles(container.Root, pool)
+		processes, unread := running.ReadContainer(container.Pid, serviceconf.NamedSettings())
+		if unread == nil {
+			read.AddNamed(container.Root, serviceconf.NamedIn(processes.Processes))
+		}
 		for _, problem := range read.Problems {
 			report.Problems = append(report.Problems, container.Name+": "+problem)
 		}
@@ -104,7 +117,7 @@ func collectContainerCertificates(report *hostreport.Report, kept *state, root s
 		}
 		report.Certificates = append(report.Certificates, entries...)
 		kept.signs = append(kept.signs, signs...)
-		if processes, err := running.ReadContainer(container.Pid, nil); err == nil {
+		if unread == nil {
 			kept.containerRuns[container.Name] = &processes
 		}
 	}

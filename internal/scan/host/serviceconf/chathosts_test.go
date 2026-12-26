@@ -8,7 +8,7 @@ import (
 // chatNames gives the names for each port as "5222 [a b] 5223 ...".
 func chatNames(root string) string {
 	text := ""
-	for _, port := range WebHosts(root) {
+	for _, port := range WebHosts(root, nil) {
 		text += fmt.Sprintf("%d %v ", port.Port, port.Names)
 	}
 	return text

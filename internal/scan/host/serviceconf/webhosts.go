@@ -48,10 +48,17 @@ type WebPort struct {
 // WebHosts reads the configurations of web and chat servers under root and gives
 // the names for each TLS port, in port order. A port with sites but no usable
 // name has an empty list, so the caller knows the port has sites it could not
-// name.
-func WebHosts(root string) []WebPort {
+// name. named are the files that running services were told of, which are read as well.
+func WebHosts(root string, named Named) []WebPort {
 	found := map[int]*WebPort{}
+	layouts, sitesOfEnvoy := []Layout{}, envoySites(root, Envoy)
 	for _, layout := range []Layout{Nginx, Apache, Caddy, HAProxy} {
+		layouts = append(append(layouts, layout), named.Layouts(root, layout)...)
+	}
+	for _, layout := range named.Layouts(root, Envoy) {
+		sitesOfEnvoy = append(sitesOfEnvoy, envoySites(root, layout)...)
+	}
+	for _, layout := range layouts {
 		for _, config := range layout.Open(root) {
 			var configured []site
 			switch layout.Name {
@@ -76,7 +83,7 @@ func WebHosts(root string) []WebPort {
 			}
 		}
 	}
-	for _, sites := range [][]site{traefikSites(root), envoySites(root), chatSites(root)} {
+	for _, sites := range [][]site{traefikSites(root), sitesOfEnvoy, chatSites(root)} {
 		for _, site := range sites {
 			for _, port := range site.ports {
 				entry := found[port]

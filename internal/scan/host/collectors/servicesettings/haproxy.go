@@ -29,10 +29,9 @@ var haproxyWords = []string{"curves", "ciphers", "ciphersuites", "ssl-min-ver", 
 
 // readHAProxy gives the TLS settings of an HAProxy that takes TLS
 // connections, or makes them.
-func readHAProxy(root string) []servicereport.Setting {
+func readHAProxy(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	layout := serviceconf.HAProxy
-	if !installed(root, layout.Programs) {
+	if len(programFilesOf(root, layout)) == 0 {
 		return found
 	}
 	for _, config := range layout.Open(root) {

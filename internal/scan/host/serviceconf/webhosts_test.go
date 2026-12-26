@@ -63,7 +63,7 @@ server {
 		"443: shop.example.com example.org www.example.com example.com | skipped: a name that is a regular expression; a wildcard name; a name made from a variable; an IP address, which cannot be sent as a name",
 		"8443: ",
 	}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
@@ -95,7 +95,7 @@ func TestWebHostsApache(t *testing.T) {
 		"443: www.example.com example.com shop.example.com",
 		"8443: alt.example.com",
 	}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
@@ -109,7 +109,7 @@ func TestWebHostsLimit(t *testing.T) {
 		names = append(names, fmt.Sprintf("h%d.example.com", i))
 	}
 	write(t, root, "/etc/nginx/nginx.conf", "http {\nserver {\nlisten 443 ssl;\nserver_name "+strings.Join(names, " ")+";\n}\n}\n")
-	ports := WebHosts(root)
+	ports := WebHosts(root, nil)
 	if len(ports) != 1 || len(ports[0].Names) != maxWebNames || ports[0].Names[0] != "h0.example.com" ||
 		!strings.Contains(strings.Join(ports[0].Skipped, ";"), "more than 10 names") {
 		t.Errorf("got %+v", ports)
@@ -117,7 +117,7 @@ func TestWebHostsLimit(t *testing.T) {
 }
 
 func TestWebHostsNothing(t *testing.T) {
-	if got := WebHosts(t.TempDir()); len(got) != 0 {
+	if got := WebHosts(t.TempDir(), nil); len(got) != 0 {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -138,7 +138,7 @@ func FuzzWebHosts(f *testing.F) {
 		write(t, root, "/etc/envoy/envoy.yaml", proxy)
 		write(t, root, "/etc/prosody/prosody.cfg.lua", caddy)
 		write(t, root, "/etc/ejabberd/ejabberd.yml", proxy)
-		for _, port := range WebHosts(root) {
+		for _, port := range WebHosts(root, nil) {
 			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
 				t.Fatalf("bad result %+v", port)
 			}
@@ -187,13 +187,13 @@ http://plain.example.com {
 		"8443: shop.example.com",
 		"9443: ",
 	}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 
 	// The global option https_port moves the default.
 	write(t, root, "/etc/caddy/Caddyfile", "{\n    https_port 4443\n}\nexample.com {\n    respond ok\n}\n")
-	if got, want := describe(WebHosts(root)), []string{"4443: example.com"}; !reflect.DeepEqual(got, want) {
+	if got, want := describe(WebHosts(root, nil)), []string{"4443: example.com"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("https_port: got %q want %q", got, want)
 	}
 }
@@ -235,7 +235,7 @@ listen plain
 	// The names belong to the frontend, so each of its TLS ports gets them all.
 	names := "list.example.com shop.example.com tail.example.com blog.example.com news.example.com | skipped: a wildcard name; a name that is a regular expression"
 	want := []string{"443: " + names, "8443: " + names, "9000: " + names}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
@@ -258,7 +258,7 @@ providers:
 		"80: shop.example.com www.example.com example.com mail.example.com | skipped: a wildcard name",
 		"443: shop.example.com www.example.com example.com mail.example.com | skipped: a wildcard name",
 	}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
@@ -287,7 +287,7 @@ admin:
 `)
 	names := "shop.example.com blog.example.com api.example.com list.example.com other.example.com | skipped: a wildcard name"
 	want := []string{"8443: " + names, "9901: " + names}
-	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+	if got := describe(WebHosts(root, nil)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

@@ -28,13 +28,13 @@ var (
 // readers list each program's settings under root, if it is installed, in the report's
 // order.
 var readers = []func(root string) []servicereport.Setting{
-	readNginx,
+	usual(serviceconf.Nginx, readNginx),
 	readApache,
 	readPostgreSQL,
 	readMySQL,
 	readPostfix,
 	readDovecot,
-	readHAProxy,
+	usual(serviceconf.HAProxy, readHAProxy),
 	readExim,
 	readProFTPD,
 	readVsftpd,
@@ -43,18 +43,37 @@ var readers = []func(root string) []servicereport.Setting{
 	readStunnel,
 	readLighttpd,
 	readSquid,
-	func(root string) []servicereport.Setting { return readRedis(root, serviceconf.Redis) },
-	func(root string) []servicereport.Setting { return readRedis(root, serviceconf.Valkey) },
+	usual(serviceconf.Redis, readRedis),
+	usual(serviceconf.Valkey, readRedis),
 	readCoturn,
-	readCaddy,
+	usual(serviceconf.Caddy, readCaddy),
 	readTraefik,
-	readEnvoy,
+	usual(serviceconf.Envoy, readEnvoy),
 	readMongoDB,
 	readRabbitMQ,
 	readProsody,
 	readEjabberd,
 	readSamba,
 	readCUPS,
+}
+
+// nameable are the programs that can be told of their settings files when they are started,
+// in the report's order: those of serviceconf/named.go.
+var nameable = []struct {
+	layout serviceconf.Layout
+	read   func(root string, layout serviceconf.Layout) []servicereport.Setting
+}{
+	{serviceconf.Nginx, readNginx},
+	{serviceconf.HAProxy, readHAProxy},
+	{serviceconf.Redis, readRedis},
+	{serviceconf.Valkey, readRedis},
+	{serviceconf.Caddy, readCaddy},
+	{serviceconf.Envoy, readEnvoy},
+}
+
+// usual reads one of them from its usual places.
+func usual(layout serviceconf.Layout, read func(string, serviceconf.Layout) []servicereport.Setting) func(root string) []servicereport.Setting {
+	return func(root string) []servicereport.Setting { return read(root, layout) }
 }
 
 // Collect reads the settings. Windows' services use SChannel, whose settings
@@ -71,12 +90,17 @@ func read(root string) []servicereport.Setting {
 	for _, list := range readers {
 		found = append(found, list(root)...)
 	}
+	return withLists(found)
+}
+
+// withLists makes each missing list an empty one, as the JSON has it.
+func withLists(found []servicereport.Setting) []servicereport.Setting {
 	for i := range found {
 		if found[i].CipherLists == nil {
 			found[i].CipherLists = []string{}
 		}
 		if found[i].Ports == nil {
-			found[i].Ports = []int{} // an empty list in the JSON
+			found[i].Ports = []int{}
 		}
 	}
 	return found

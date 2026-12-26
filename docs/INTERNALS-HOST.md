@@ -100,7 +100,9 @@ finds:
   by the default they give to programs that choose nothing themselves, and by what they
   switch off for all. Traefik's `--configFile`, and its
   `--providers.file.directory` and `--providers.file.filename` or their variables,
-  say where its TLS options are. All of these are read in running
+  say where its TLS options are. The names of settings files are read from the command
+  lines of nginx, HAProxy, Envoy, Caddy, Redis and Valkey; in a container, such a file
+  takes the place of the usual one. All of these are read in running
   containers too, where a file's name, and any link it leads to, is the container's;
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit

@@ -254,34 +254,57 @@ func redisSpec(layout serviceconf.Layout) serviceSpec {
 func ReadServices(root string) []ServiceUse {
 	uses := []ServiceUse{}
 	for _, spec := range serviceSpecs {
-		if spec.lines != nil {
-			uses = append(uses, fromLines(root, spec)...)
-			continue
-		}
-		named := []ServiceUse{}
-		for _, config := range spec.layout.Open(root) {
-			reader := &serviceReader{root: root, spec: spec, config: config}
-			if spec.lastWins {
-				// Line by line, as which is last goes across the files.
-				lines := config.InOrder()
-				reader.readLines(lines)
-				if spec.overrides != "" {
-					reader.readLines(spec.layout.File(root, reader.folder()+"/"+spec.overrides).InOrder())
-				}
-			} else {
-				config.Read(reader.readFile)
-			}
-			named = append(named, reader.result()...)
-		}
-		if spec.saved != "" {
-			named = withSavedMySQL(root, spec, named)
-		}
-		uses = append(uses, named...)
+		uses = append(uses, spec.read(root)...)
 	}
 	uses = append(uses, readCockpit(root)...)
 	uses = append(uses, readOwnForms(root)...)
 	uses = addMadeFiles(root, uses)
 	return addProsodyFolder(root, uses)
+}
+
+// readNamed lists the certificate files that are named in the settings files which running
+// services were told of when they were started.
+func readNamed(root string, named serviceconf.Named) []ServiceUse {
+	uses := []ServiceUse{}
+	for _, spec := range serviceSpecs {
+		for _, layout := range named.Layouts(root, spec.layout) {
+			spec.layout = layout
+			uses = append(uses, spec.read(root)...)
+		}
+	}
+	for _, layout := range named.Layouts(root, serviceconf.Caddy) {
+		uses = append(uses, usesOf(layout, serviceconf.CaddyCertificates(root, layout))...)
+	}
+	for _, layout := range named.Layouts(root, serviceconf.Envoy) {
+		uses = append(uses, usesOf(layout, serviceconf.EnvoyCertificates(root, layout))...)
+	}
+	return uses
+}
+
+// read lists the certificate files that one service's configuration names.
+func (spec serviceSpec) read(root string) []ServiceUse {
+	if spec.lines != nil {
+		return fromLines(root, spec)
+	}
+	named := []ServiceUse{}
+	for _, config := range spec.layout.Open(root) {
+		reader := &serviceReader{root: root, spec: spec, config: config}
+		if spec.lastWins {
+			// Line by line, as which is last goes across the files.
+			lines := config.InOrder()
+			reader.readLines(lines)
+			if spec.overrides != "" {
+				reader.readLines(spec.layout.File(root, reader.folder()+"/"+spec.overrides).InOrder())
+			}
+		} else {
+			config.Read(reader.readFile)
+		}
+		named = append(named, reader.result()...)
+	}
+	if spec.saved != "" {
+		named = withSavedMySQL(root, spec, named)
+	}
+	return named
 }
 
 // fromLines reads the certificates of a service whose spec gives its lines. The lines of one
@@ -396,13 +419,11 @@ func readCockpit(root string) []ServiceUse {
 func readOwnForms(root string) []ServiceUse {
 	uses := []ServiceUse{}
 	add := func(layout serviceconf.Layout, named []serviceconf.NamedCertificate) {
-		for _, n := range named {
-			uses = append(uses, ServiceUse{Service: layout.Name, Config: n.Config, Programs: layout.Programs, Certificate: n.Certificate, Key: n.Key})
-		}
+		uses = append(uses, usesOf(layout, named)...)
 	}
-	add(serviceconf.Caddy, serviceconf.CaddyCertificates(root))
+	add(serviceconf.Caddy, serviceconf.CaddyCertificates(root, serviceconf.Caddy))
 	add(serviceconf.Traefik, serviceconf.TraefikCertificates(root))
-	add(serviceconf.Envoy, serviceconf.EnvoyCertificates(root))
+	add(serviceconf.Envoy, serviceconf.EnvoyCertificates(root, serviceconf.Envoy))
 	add(serviceconf.MongoDB, serviceconf.MongoDBCertificates(root))
 	add(serviceconf.Ejabberd, serviceconf.EjabberdCertificates(root))
 	add(serviceconf.Postfix, serviceconf.PostfixCertificates(root))
@@ -410,6 +431,15 @@ func readOwnForms(root string) []ServiceUse {
 	add(serviceconf.WPASupplicant, serviceconf.WPASupplicantCertificates(root))
 	add(serviceconf.KerberosServer, serviceconf.KerberosServerCertificates(root))
 	add(serviceconf.KerberosClient, serviceconf.KerberosClientCertificates(root))
+	return uses
+}
+
+// usesOf says that a service uses these certificates.
+func usesOf(layout serviceconf.Layout, named []serviceconf.NamedCertificate) []ServiceUse {
+	uses := []ServiceUse{}
+	for _, n := range named {
+		uses = append(uses, ServiceUse{Service: layout.Name, Config: n.Config, Programs: layout.Programs, Certificate: n.Certificate, Key: n.Key})
+	}
 	return uses
 }
 

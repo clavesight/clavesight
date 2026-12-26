@@ -28,7 +28,14 @@ import (
 )
 
 // Envoy is what the settings are listed as.
-var Envoy = Layout{Name: servicereport.Envoy, Programs: []string{"envoy"}}
+var Envoy = Layout{
+	Name: servicereport.Envoy, Programs: []string{"envoy"},
+	// The bootstrap files.
+	Files: []File{
+		{Glob: "/etc/envoy/envoy.yaml"}, {Glob: "/etc/envoy/envoy.yml"}, {Glob: "/etc/envoy/envoy.json"},
+		{Glob: "/usr/local/etc/envoy/envoy.yaml"}, {Glob: "/usr/local/etc/envoy/envoy.yml"},
+	},
+}
 
 const envoyCiphers = "cipher_suites"
 
@@ -79,10 +86,11 @@ type EnvoyConfig struct {
 }
 
 // EnvoyConfigs reads Envoy's files that have a TLS context for a listener or a cluster.
-func EnvoyConfigs(root string) []EnvoyConfig {
+// layout is Envoy, or one from Named.Layouts.
+func EnvoyConfigs(root string, layout Layout) []EnvoyConfig {
 	found := []EnvoyConfig{}
 	mains := map[string]EnvoyConfig{}
-	for _, file := range envoyTexts(root) {
+	for _, file := range envoyTexts(root, layout) {
 		config, hasTLS := envoyConfig(file.text)
 		config.Path = file.path
 		if file.path == file.main {

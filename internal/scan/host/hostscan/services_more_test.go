@@ -50,7 +50,7 @@ func TestWebNamesOfCertificates(t *testing.T) {
 	names := webNames(t.TempDir(), []certreport.MachineCertificate{
 		certificate("", "a.example", hostreport.UseListening, ""), certificate("", "b.example", hostreport.UseListening, "site.example"),
 		certificate("", "stopped.example", hostreport.UseNotSeen, ""), certificate("web", "inside.example", hostreport.UseListening, ""),
-	}, "", nil)
+	}, "", nil, nil)
 	if len(names) != 1 || fmt.Sprint(names[443].Names) != "[a.example b.example site.example]" {
 		t.Errorf("got %+v", names[443])
 	}

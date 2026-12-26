@@ -27,9 +27,9 @@ const maxProgram = 32 << 20
 
 // readNginx gives nginx's TLS settings, and its default where that rules
 // TLS 1.3 out.
-func readNginx(root string) []servicereport.Setting {
-	version := nginxVersion(root)
-	server := webServer{layout: serviceconf.Nginx, settings: []string{"ssl_protocols", "ssl_ecdh_curve", "ssl_ciphers"},
+func readNginx(root string, layout serviceconf.Layout) []servicereport.Setting {
+	version := nginxVersion(root, layout)
+	server := webServer{layout: layout, settings: []string{"ssl_protocols", "ssl_ecdh_curve", "ssl_ciphers"},
 		command: "ssl_conf_command", servers: serviceconf.NginxServers, place: nginxPlace,
 		first: []string{"ssl_ecdh_curve", groupsKind, maxProtocolKind}, commandsReplace: true, groups: "ssl_ecdh_curve"}
 	if version != "" && vercmp.Before(version, 1, 29, 2) {
@@ -90,9 +90,9 @@ func (c *webConfig) withoutProtocols(root string) (ports []int, local, without b
 	return nil, false, tls && !written
 }
 
-// nginxVersion is the installed version, "" if it cannot be read.
-func nginxVersion(root string) string {
-	for _, program := range programFiles(root, serviceconf.Nginx.Programs) {
+// nginxVersion is the version of the program, "" if it cannot be read.
+func nginxVersion(root string, layout serviceconf.Layout) string {
+	for _, program := range programFilesOf(root, layout) {
 		data, err := rootfs.ReadFile(root, program, maxProgram)
 		if found := nginxVersionText.FindSubmatch(data); err == nil && found != nil {
 			return string(found[1])

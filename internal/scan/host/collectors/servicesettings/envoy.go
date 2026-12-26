@@ -33,14 +33,13 @@ const envoyUpstreamMaximum = "TLSv1_2"
 
 // readEnvoy gives the TLS settings of Envoy's listeners and clusters, and what its own lists of
 // curves do where the settings name none, or are not followed.
-func readEnvoy(root string) []servicereport.Setting {
+func readEnvoy(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	layout := serviceconf.Envoy
-	programs := programFiles(root, layout.Programs)
+	programs := programFilesOf(root, layout)
 	if len(programs) == 0 {
 		return found
 	}
-	configs := serviceconf.EnvoyConfigs(root)
+	configs := serviceconf.EnvoyConfigs(root, layout)
 	release := envoyAge{}
 	// The program is large, and is read only if something depends on its release.
 	if slices.ContainsFunc(configs, func(c serviceconf.EnvoyConfig) bool {

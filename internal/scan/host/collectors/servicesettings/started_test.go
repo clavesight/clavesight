@@ -3,6 +3,7 @@
 package servicesettings
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
@@ -50,7 +52,9 @@ func TestTraefikCommandLine(t *testing.T) {
 			for _, variable := range setting.Variables { // as the scan does: its own only
 				start.Variables[variable] = test.variables[variable]
 			}
-			got = append(got, setting.Value(start))
+			if strings.HasPrefix(setting.Name, "providers.") || setting.Name == traefikConfigOption { // Traefik's
+				got = append(got, setting.Value(start))
+			}
 		}
 		if strings.Join(got, "|") != test.want {
 			t.Errorf("%s %v: got %q, want %q", test.line, test.variables, got, test.want)
@@ -58,7 +62,7 @@ func TestTraefikCommandLine(t *testing.T) {
 	}
 	for name, want := range map[string]bool{"traefik": true, "nginx": false, "traefik-helper": false} {
 		for _, setting := range (Collector{}).StartSettings() {
-			if setting.UsedBy(processreport.Program{Name: name}) != want {
+			if others := strings.Contains(setting.Name, " "); !others && setting.UsedBy(processreport.Program{Name: name}) != want {
 				t.Errorf("%s is asked of %s: %v", setting.Name, name, !want)
 			}
 		}
@@ -227,5 +231,111 @@ func TestServicesInContainers(t *testing.T) {
 	}
 	if got := len(servicesettings.Restrictions(report)); got != len(want) {
 		t.Errorf("%d of the %d are held against the machine", got, len(want))
+	}
+}
+
+// named is a running program that was told of these files when it was started.
+func named(program, option string, files ...string) processreport.Process {
+	text, _ := json.Marshal(files)
+	return processreport.Process{Program: program, Settings: map[string]string{option: string(text)}}
+}
+
+// The machine's own services, with their files anywhere. The program need not be in a
+// usual place either.
+func TestNamedFiles(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	put := func(name, text string) string {
+		write(t, folder, name, text)
+		return folder + "/" + name
+	}
+	tls12 := put("h.cfg", "global\n  ssl-default-bind-options ssl-max-ver TLSv1.2\n")
+	binds := put("d/20.cfg", "frontend f\n  bind :8443 ssl crt /c.pem\n")
+	local := put("local.cfg", "frontend f\n  bind 127.0.0.1:8444 ssl crt /c.pem\n")
+	own := put("own.cfg", "frontend f\n  bind :8445 ssl crt /c.pem ssl-max-ver TLSv1.3\n")
+	report := startedReport(subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
+		// Neither HAProxy file says anything alone. The second copy never uses the default.
+		named("/opt/haproxy", "haproxy -f", tls12, own),
+		named("/opt/haproxy", "haproxy -f", tls12, folder+"/d"),
+		named("/opt/haproxy", "haproxy -f", tls12, local),
+		named("/opt/haproxy", "haproxy -f", binds, tls12, "/not/there"),
+		named("/opt/nginx", "nginx -c", put("n.conf", "http { server { listen 443 ssl; ssl_ecdh_curve X25519; } }")),
+		named("/opt/redis-server", "redis-server FILE", put("r.conf", "tls-port 6379\ntls-protocols TLSv1.2\n")),
+		named("/opt/valkey-server", "valkey-server FILE", put("v.conf", "tls-port 6379\ntls-protocols TLSv1.2\n")),
+		named("/opt/caddy", "caddy --config", put("site", "https://a.example {\n  tls {\n    curves x25519\n  }\n}\n")),
+		named("/opt/caddy", "caddy --config", put("caddy.json", `{"apps": {}}`)),
+		named("/opt/envoy", "envoy -c", put("e.yaml", weakEnvoy)),
+	}}})
+	want := []string{
+		"ssl_ecdh_curve X25519 " + folder + "/n.conf line 1",
+		"ssl-max-ver TLSv1.2 " + tls12 + " line 2",
+		"bind ssl-max-ver TLSv1.3 " + own + " line 2",
+		"tls-protocols TLSv1.2 " + folder + "/r.conf line 2",
+		"tls-protocols TLSv1.2 " + folder + "/v.conf line 2",
+		"curves x25519 " + folder + "/site line 3",
+		"ecdh_curves X25519 " + folder + "/e.yaml line 7",
+	}
+	got := []string{}
+	for _, line := range listed(report) {
+		if strings.Contains(line, folder) {
+			got = append(got, line)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	for _, s := range report.ServiceSettings {
+		if s.File == tls12 && (s.Unused != "" || s.LocalOnly || !slices.Equal(s.Ports, []int{8443, 8444})) {
+			t.Errorf("HAProxy's default is used on 8443 and 8444, by two copies: %+v", s)
+		}
+	}
+}
+
+const weakEnvoy = `static_resources:
+  listeners:
+  - filter_chains:
+    - transport_socket:
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context: { tls_params: { ecdh_curves: [X25519] } }
+`
+
+// What the service was told to read takes the place of the same setting from the usual
+// places, where one file of several was read alone.
+func TestNamedFilesWinOverUsual(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	write(t, folder, "h.cfg", "defaults\n  ssl-default-bind-curves X25519\nfrontend f\n  bind :1 ssl crt /c.pem\n")
+	write(t, folder, "z.cfg", "global\n  ssl-default-bind-curves X25519MLKEM768:X25519\n")
+	main := folder + "/h.cfg"
+	report := &hostreport.Report{ServiceSettings: readHAProxy("/", serviceconf.Named{"HAProxy": {{Program: "/opt/haproxy", Files: []string{main}}}}.Layouts("/", serviceconf.HAProxy)[0])}
+	if len(report.ServiceSettings) != 1 || report.ServiceSettings[0].Unused != "" {
+		t.Fatalf("alone, the setting is used: %+v", report.ServiceSettings)
+	}
+	Collector{}.MarkStarted(report, subject.StartedPrograms{System: "linux", Result: &processreport.Result{Processes: []processreport.Process{
+		named("/opt/haproxy", "haproxy -f", main, folder+"/z.cfg")}}})
+	if got := report.ServiceSettings; len(got) != 2 || got[0].File != main || got[0].Unused == "" || got[1].Unused != "" {
+		t.Errorf("the second file's setting comes later and wins: %+v", got)
+	}
+}
+
+// In a container the usual file is not read if the service was told of another.
+func TestNamedFilesInContainers(t *testing.T) {
+	t.Parallel()
+	container := func(name string, process processreport.Process) subject.StartedContainer {
+		root := t.TempDir()
+		write(t, root, "/usr/sbin/nginx", "")
+		for _, file := range []string{"/etc/nginx/nginx.conf", "/s/n.conf"} {
+			write(t, root, file, "http { server { listen 443 ssl; ssl_ecdh_curve X25519; } }")
+		}
+		return subject.StartedContainer{Name: name, Root: root, Result: processreport.Result{Processes: []processreport.Process{process, {Program: "/usr/sbin/nginx"}}}}
+	}
+	report := startedReport(subject.StartedPrograms{Containers: []subject.StartedContainer{
+		container("told", named("/usr/sbin/nginx", "nginx -c", "/s/n.conf")),
+		container("gone", named("/usr/sbin/nginx", "nginx -c", "/s/gone.conf")),
+	}})
+	want := []string{"ssl_ecdh_curve X25519 /s/n.conf line 1 in told", "ssl_ecdh_curve X25519 /etc/nginx/nginx.conf line 1 in gone"}
+	if got := listed(report); !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

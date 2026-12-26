@@ -40,6 +40,15 @@ func installed(root string, programs []string) bool {
 	return len(programFiles(root, programs)) > 0
 }
 
+// programFilesOf lists where a service's programs are. For settings that a running program was
+// told of it is that program, which can be anywhere.
+func programFilesOf(root string, layout serviceconf.Layout) []string {
+	if layout.Program != "" {
+		return []string{layout.Program}
+	}
+	return programFiles(root, layout.Programs)
+}
+
 // usesGnuTLS says whether one of the programs or libraries is built with
 // GnuTLS, which ignores the settings made for OpenSSL. It reads the list of
 // libraries each needs; nothing is run.
