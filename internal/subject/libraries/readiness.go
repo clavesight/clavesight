@@ -252,8 +252,8 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 	return parts
 }
 
-// sshLibraryStacks gives the readiness parts of the SSH libraries for Python, Node.js and
-// Ruby. A program closes such a file as soon as it has read it, so whether one is in use
+// sshLibraryStacks gives the readiness parts of the SSH libraries for Python, Node.js,
+// Ruby, PHP and .NET. A program closes such a file as soon as it has read it, so whether one is in use
 // cannot be seen.
 func sshLibraryStacks(report *hostreport.Report) []subject.StackPart {
 	liboqs := slices.ContainsFunc(report.Libraries, func(l softwarereport.Library) bool { return l.Name == "liboqs" })

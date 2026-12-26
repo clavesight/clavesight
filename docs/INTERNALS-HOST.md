@@ -70,10 +70,10 @@ finds:
   it (`ssl.app`). It has ML-KEM only if Erlang was built with OpenSSL 3.5 or later,
   which the names in Erlang's `crypto` library show. Erlang's SSH is listed but not
   judged, as it comes with every Erlang and few programs use it;
-- **SSH libraries for Python (Paramiko, AsyncSSH), Node.js (ssh2) and Ruby (Net::SSH)**, by
-  one of their own files. The two for Python take ML-KEM from the package `cryptography`
-  beside them, whose version and OpenSSL are read too. The other two take it from what runs
-  them, which cannot be told, so a new version of those is *Unknown*;
+- **SSH libraries** for Python (Paramiko, AsyncSSH), Node.js (ssh2), Ruby (Net::SSH), PHP
+  (phpseclib) and .NET (SSH.NET), by a file of their own. Python's take ML-KEM from the
+  package `cryptography`, whose version and OpenSSL are read too. ssh2 and Net::SSH take it
+  from what runs them, so new versions are *Unknown*;
 - **Go programs**, from the build information every Go program carries: the
   Go version, whether it uses TLS, and any settings that undo Go's
   post-quantum defaults, and the `GODEBUG` setting in the
