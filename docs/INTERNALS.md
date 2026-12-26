@@ -36,8 +36,8 @@ more pages explain each kind of scan:
 - **Never run what it finds.** On a machine, programs such as `java`,
   `openssl`, `sshd` or `node` are only read as files, never started. The
   only programs it runs are fixed system tools, from fixed system folders,
-  never found through `PATH`: the package managers; `zfs` on Linux, to list
-  the datasets of stopped containers; `procstat`, `sockstat` and `devinfo`
+  never found through `PATH`: the package managers; `zfs`, to list
+  encrypted datasets and, on Linux, those of stopped containers; `procstat`, `sockstat` and `devinfo`
   on FreeBSD; `ioreg` on macOS; and PowerShell on Windows, to ask about
   BitLocker.
 - **Few connections.** Some servers block a client that opens too many

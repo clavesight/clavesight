@@ -1,5 +1,5 @@
 // Package diskcrypt finds encrypted volumes, LUKS (Linux), BitLocker
-// (Windows, bitlocker.go) and GELI (FreeBSD, geli.go), with each one's cipher and the ways it can be
+// (Windows, bitlocker.go), GELI (FreeBSD, geli.go) and that of ZFS (zfs.go), with each one's cipher and the ways it can be
 // unlocked. LUKS is read from the volume's header.
 //
 // What matters for post-quantum readiness is the unlock methods. The data
@@ -28,7 +28,7 @@ import (
 type Volume struct {
 	Device   string // for example /dev/sda3
 	MappedAs string // the name it is open under, if it is: "root"
-	Format   string // "LUKS1", "LUKS2", "BitLocker" or "GELI"
+	Format   string // "LUKS1", "LUKS2", "BitLocker", "GELI" or "ZFS"
 	// Unprotected: encrypted, but protection is switched off, so the key
 	// is stored on the disk (BitLocker "suspended").
 	Unprotected bool
@@ -36,6 +36,7 @@ type Volume struct {
 	KeyBits     int    // of the volume key; XTS uses two halves, and GELI gives the size of one
 	Check       string // how GELI checks the data for changes ("HMAC/SHA256"), "" if it does not
 	Unlock      []Method
+	SameKey     []string // other ZFS datasets with this key and cipher
 
 	// Unread says why the header could not be read (Cipher and Unlock are
 	// then empty): normally that the scan was not run as root.

@@ -3,6 +3,8 @@ package diskreport
 import (
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // CipherName turns LUKS's "aes-xts-plain64" and key length into a name and
@@ -45,6 +47,21 @@ func CipherName(cipher string, keyBits int) (string, []string) {
 // GELI is the format of FreeBSD's encrypted volumes (Volume.Format).
 const GELI = "GELI"
 
+// ZFS is the format of datasets that ZFS encrypts itself.
+const ZFS = "ZFS"
+
+// ZFSCipherName is CipherName for ZFS's own names, such as "aes-256-gcm". It gives the size
+// of the key too.
+func ZFSCipherName(cipher string) (string, []string, scalar.Bits) {
+	parts := strings.Split(strings.ToUpper(cipher), "-")
+	if len(parts) == 3 && parts[0] == "AES" && (parts[2] == "GCM" || parts[2] == "CCM") {
+		if bits, err := strconv.Atoi(parts[1]); err == nil && (bits == 128 || bits == 192 || bits == 256) {
+			return strings.Join(parts, "-"), []string{"AES-" + parts[1], parts[2]}, scalar.Bits(bits)
+		}
+	}
+	return cipher, []string{cipher}, 0 // the policy will say it is not covered
+}
+
 // NotEncrypted is the algorithm of a GELI volume with the cipher "NULL".
 const NotEncrypted = "no encryption"
 
@@ -81,10 +98,10 @@ func GELICipherName(cipher, check string, keyBits int) (string, []string) {
 var geliChecks = map[string]string{"HMAC/MD5": "HMAC-MD5", "HMAC/SHA1": "HMAC-SHA-1", "HMAC/RIPEMD160": "HMAC-RIPEMD-160",
 	"HMAC/SHA256": "HMAC-SHA-256", "HMAC/SHA384": "HMAC-SHA-384", "HMAC/SHA512": "HMAC-SHA-512"}
 
-// AllPrimitives lists the primitives CipherName and GELICipherName can give, for the test
+// AllPrimitives lists the primitives that the functions above can give, for the test
 // that the built-in policy covers everything.
 func AllPrimitives() []string {
 	return []string{"AES-128", "AES-192", "AES-256", "XTS", "CBC", "CBC-plain", "Serpent", "Twofish",
-		"Camellia-128", "Camellia-192", "Camellia-256", "3DES", "Blowfish", "NULL-cipher",
+		"Camellia-128", "Camellia-192", "Camellia-256", "3DES", "Blowfish", "NULL-cipher", "GCM", "CCM",
 		"HMAC-MD5", "HMAC-SHA-1", "HMAC-RIPEMD-160", "HMAC-SHA-256", "HMAC-SHA-384", "HMAC-SHA-512"}
 }

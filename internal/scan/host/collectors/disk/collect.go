@@ -5,6 +5,7 @@ package disk
 
 import (
 	"errors"
+	"io/fs"
 	"runtime"
 
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
@@ -36,7 +37,20 @@ func (Collector) Collect(report *hostreport.Report, root string, _ *subject.Work
 	default:
 		result, err = diskcrypt.Read(root)
 	}
+	encrypted, zfsErr := diskcrypt.ReadZFS()
+	addZFS(report, &result, encrypted, zfsErr)
 	record(report, result, err)
+}
+
+// addZFS adds the encrypted datasets, or says that they could not be listed.
+func addZFS(report *hostreport.Report, result *diskcrypt.Result, encrypted []diskcrypt.Volume, err error) {
+	result.Volumes = append(result.Volumes, encrypted...)
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		result.Unreadable++
+	case err != nil:
+		report.Problems = append(report.Problems, "could not list the encrypted ZFS datasets: "+err.Error())
+	}
 }
 
 // record puts what was read in the report. It is apart from Collect so that a
@@ -53,9 +67,13 @@ func record(report *hostreport.Report, result diskcrypt.Result, err error) {
 	for _, found := range result.Volumes {
 		volume := diskreport.Volume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
 			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []diskreport.UnlockMethod{}}
-		if found.Format == diskreport.GELI {
+		switch found.Format {
+		case diskreport.ZFS:
+			volume.SameKey = found.SameKey
+			volume.Algorithm, volume.Primitives, volume.KeyBits = diskreport.ZFSCipherName(found.Cipher)
+		case diskreport.GELI:
 			volume.Algorithm, volume.Primitives = diskreport.GELICipherName(found.Cipher, found.Check, found.KeyBits)
-		} else {
+		default:
 			volume.Algorithm, volume.Primitives = diskreport.CipherName(found.Cipher, found.KeyBits)
 		}
 		for _, m := range found.Unlock {

@@ -1192,7 +1192,8 @@
             "LUKS1",
             "LUKS2",
             "BitLocker",
-            "GELI"
+            "GELI",
+            "ZFS"
           ],
           "type": "string"
         },
@@ -1209,6 +1210,13 @@
         },
         "primitives": {
           "description": "The building blocks this uses, by the names a policy judges.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "same_key": {
+          "description": "Other ZFS datasets that the same key and cipher encrypt.",
           "items": {
             "type": "string"
           },

@@ -1,5 +1,5 @@
 // Package disk is the disk encryption subject (see package subject): the
-// encrypted volumes of the machine (LUKS on Linux, BitLocker on Windows, GELI on FreeBSD),
+// encrypted volumes of the machine (LUKS on Linux, BitLocker on Windows, GELI on FreeBSD, ZFS),
 // their data cipher, and whether any can be unlocked with public-key
 // cryptography, which a quantum computer could break.
 //
@@ -11,6 +11,7 @@ package disk
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -122,7 +123,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 	d.Table(2, append(rows, []string{"Encrypted disks:", found}))
 	for _, volume := range disks.Volumes {
 		name := volume.Device + " (" + volume.Format
-		if volume.MappedAs != "" {
+		switch volume.MappedAs {
+		case "":
+		case volume.Device:
+			name += ", open"
+		default:
 			name += ", open as " + volume.MappedAs
 		}
 		d.Subheading(name + ")")
@@ -137,6 +142,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		}
 		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", volume.Algorithm, volume.Cipher, volume.KeyBits) +
 			d.VerdictSuffix(v.Of(diskreport.PartDiskVolume, volume.Device))})
+		if len(volume.SameKey) > 0 {
+			rows = append(rows, []string{"Same key:", firstFew(volume.SameKey)})
+		}
 		d.Table(4, rows)
 		d.Label(4, "Unlocked by:")
 		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", d.VerdictColumn(), "DETAIL"}}
@@ -152,6 +160,15 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 	}
 }
 
+// firstFew names the first datasets of a list, which can have hundreds.
+func firstFew(names []string) string {
+	const most = 5
+	if len(names) <= most+1 {
+		return strings.Join(names, ", ")
+	}
+	return strings.Join(names[:most], ", ") + fmt.Sprintf(" and %d more", len(names)-most)
+}
+
 // AddToCBOM adds each encrypted volume as a protocol of type "other",
 // pointing at its data cipher; how it is unlocked is kept in properties.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
@@ -163,6 +180,9 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 				text += " (" + m.Detail + ")"
 			}
 			properties = append(properties, subject.Property{Name: "clavesight:disk-unlock", Value: text})
+		}
+		if len(v.SameKey) > 0 {
+			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "the same key encrypts: " + strings.Join(v.SameKey, ", ")})
 		}
 		if v.Unprotected {
 			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "protection is off: the key is stored on the disk"})
