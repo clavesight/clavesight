@@ -30,6 +30,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 // More Key... words, for certificate files.
@@ -157,6 +158,16 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 	}
 	result.addServices(root, ReadServices(root), position)
 	return result
+}
+
+// AddNamed adds the certificates named in the settings files that running services were told
+// of when they were started.
+func (r *Result) AddNamed(root string, named serviceconf.Named) {
+	position := map[string]int{}
+	for i, own := range r.Certificates {
+		position[certread.Fingerprint(own.Certificate)] = i
+	}
+	r.addServices(root, readNamed(root, named), position)
 }
 
 // addServices reads the certificate files the services name. A certificate

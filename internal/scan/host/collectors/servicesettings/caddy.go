@@ -32,10 +32,9 @@ import (
 )
 
 // readCaddy gives the TLS settings of each "tls" block.
-func readCaddy(root string) []servicereport.Setting {
+func readCaddy(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	layout := serviceconf.Caddy
-	if !installed(root, layout.Programs) {
+	if len(programFilesOf(root, layout)) == 0 {
 		return found
 	}
 	for _, config := range layout.Open(root) {

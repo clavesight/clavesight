@@ -36,7 +36,7 @@ var (
 		Include: []string{"!include", "!include_try"},
 	}
 	HAProxy = Layout{
-		Name: servicereport.HAProxy, Programs: []string{"haproxy"},
+		Name: servicereport.HAProxy, Programs: []string{"haproxy"}, NamedFolder: ".cfg",
 		Files: []File{{Glob: "/etc/haproxy/haproxy.cfg"}, {Glob: "/usr/local/etc/haproxy.conf"},
 			{Glob: "/usr/local/etc/haproxy/haproxy.cfg"}}, // Docker's official image
 	}

@@ -18,7 +18,7 @@ var redisSettings = []string{"tls-protocols", "tls-groups", "tls-ciphers", "tls-
 // last of a setting given twice counts.
 func readRedis(root string, layout serviceconf.Layout) []servicereport.Setting {
 	found := []servicereport.Setting{}
-	if !installed(root, layout.Programs) {
+	if len(programFilesOf(root, layout)) == 0 {
 		return found
 	}
 	for _, config := range layout.Open(root) {

@@ -57,6 +57,11 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	for _, container := range inContainers {
 		add(container.services, container.name, container.root, container.shared)
 	}
+	// The settings files that running services were told of, as names has its keys.
+	named := map[string]serviceconf.Named{root + "|": serviceconf.NamedIn(processes.Processes)}
+	for _, container := range inContainers {
+		named[container.root+"|"+container.name] = container.named
+	}
 	// Each folder's names are read once.
 	names := map[string]map[int]*serviceconf.WebPort{}
 	for i := range targets {
@@ -65,7 +70,7 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 			continue
 		}
 		if names[roots[i]+"|"+service.Container] == nil {
-			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container, map[string][]string{
+			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container, named[roots[i]+"|"+service.Container], map[string][]string{
 				"Tomcat":      javaHomes(targets, roots, roots[i], service.Container, "Tomcat"),
 				"Jetty":       javaHomes(targets, roots, roots[i], service.Container, "Jetty"),
 				"WildFly":     javaHomes(targets, roots, roots[i], service.Container, "WildFly"),
@@ -151,6 +156,7 @@ type containerServices struct {
 	name     string
 	root     string
 	services []subject.ProbeTarget
+	named    serviceconf.Named // the settings files its services were told of
 
 	// shared is true if the container uses this machine's own network
 	// (--network host), so that its ports are the machine's.
@@ -187,7 +193,7 @@ func containerTargets(root string, report *hostreport.Report) (found []container
 		return nil, leave
 	}
 	for _, container := range containers.FindRunning() {
-		processes, err := running.ReadContainer(container.Pid, nil)
+		processes, err := running.ReadContainer(container.Pid, serviceconf.NamedSettings())
 		if err != nil {
 			report.Problems = append(report.Problems, "the services of container "+container.Name+
 				" were not checked: its programs could not be read: "+err.Error())
@@ -198,7 +204,7 @@ func containerTargets(root string, report *hostreport.Report) (found []container
 			continue
 		}
 		// A port open to the container only (127.0.0.1) is not in the list.
-		inContainer := containerServices{name: container.Name, root: container.Root, services: services}
+		inContainer := containerServices{name: container.Name, root: container.Root, services: services, named: serviceconf.NamedIn(processes.Processes)}
 		network, err := connect.OpenNamespace("/proc/" + strconv.Itoa(container.Pid) + "/ns/net")
 		switch {
 		case err != nil:
@@ -236,7 +242,7 @@ func notEntered(err error) string {
 // for). The names in the certificates the services use are added for the
 // ports those services listen on: whatever the proxy, they are the names
 // clients ask for.
-func webNames(root string, certificates []certreport.MachineCertificate, container string, homes map[string][]string) map[int]*serviceconf.WebPort {
+func webNames(root string, certificates []certreport.MachineCertificate, container string, named serviceconf.Named, homes map[string][]string) map[int]*serviceconf.WebPort {
 	names := map[int]*serviceconf.WebPort{}
 	entry := func(port int) *serviceconf.WebPort {
 		if names[port] == nil {
@@ -244,7 +250,7 @@ func webNames(root string, certificates []certreport.MachineCertificate, contain
 		}
 		return names[port]
 	}
-	for _, port := range serviceconf.WebHosts(root) {
+	for _, port := range serviceconf.WebHosts(root, named) {
 		port := port
 		names[port.Port] = &port
 	}

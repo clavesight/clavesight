@@ -29,7 +29,7 @@ type envoySource struct {
 }
 
 // envoyTexts reads the bootstrap files that are there, each before the files it names.
-func envoyTexts(root string) []envoySource {
+func envoyTexts(root string, layout Layout) []envoySource {
 	found := []envoySource{}
 	seen := map[string]bool{}
 	var read func(file, main string, upstream bool)
@@ -53,8 +53,8 @@ func envoyTexts(root string) []envoySource {
 			read(path.Clean(s.values[0]), main, inUpstream)
 		}
 	}
-	for _, file := range envoyFiles {
-		read(file, file, false)
+	for _, config := range layout.Open(root) {
+		read(config.Main, config.Main, false)
 	}
 	return found
 }

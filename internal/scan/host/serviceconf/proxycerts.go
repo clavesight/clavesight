@@ -22,9 +22,9 @@ type NamedCertificate struct {
 // EnvoyCertificates gives those of Envoy's listeners ("tls_certificates"), HTTP/3's
 // too, but not the one it shows to the servers behind it. Those it gets as secrets from a control plane, or that are written into the
 // file, are not files.
-func EnvoyCertificates(root string) []NamedCertificate {
+func EnvoyCertificates(root string, layout Layout) []NamedCertificate {
 	found := []NamedCertificate{}
-	for _, file := range envoyTexts(root) {
+	for _, file := range envoyTexts(root, layout) {
 		settings := yamlSettings(file.text)
 		contexts, order := envoyContexts(settings)
 		listeners := slices.DeleteFunc(order, func(id int) bool { return contexts[id].upstream })
@@ -93,9 +93,9 @@ var caddyStores = []string{"/var/lib/caddy/.local/share/caddy", "/var/db/caddy/d
 // CaddyCertificates gives those that a "tls" line names, and those that Caddy got by
 // itself for the names of its sites. A site that was taken away can leave one of its
 // own behind, so the others in that folder are not given.
-func CaddyCertificates(root string) []NamedCertificate {
+func CaddyCertificates(root string, layout Layout) []NamedCertificate {
 	found := []NamedCertificate{}
-	for _, config := range Caddy.Open(root) {
+	for _, config := range layout.Open(root) {
 		for _, line := range ReadCaddy(config).Lines {
 			if line.Word == "tls" && len(line.Values) >= 2 && path.IsAbs(line.Values[0]) && path.IsAbs(line.Values[1]) &&
 				!strings.ContainsAny(line.Values[0]+line.Values[1], "{}") {

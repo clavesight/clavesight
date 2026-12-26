@@ -83,7 +83,7 @@ type webConfig struct {
 // read lists the server's settings, if it is installed, with the ports they are for.
 func (s webServer) read(root string) []*webConfig {
 	configs := []*webConfig{}
-	if !installed(root, s.layout.Programs) {
+	if len(programFilesOf(root, s.layout)) == 0 {
 		return configs
 	}
 	for _, config := range s.layout.Open(root) {

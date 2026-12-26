@@ -34,6 +34,13 @@ type Layout struct {
 
 	// Files are the main configuration files.
 	Files []File
+	// NamedFolder is how the names end of the files that count in a folder that the
+	// service was told of when it was started. "" if it takes files only.
+	NamedFolder string
+	// Program is the file of the running program that was told of the files to read, and
+	// named are those files: see named.go. Both are empty for the usual places.
+	Program string
+	named   []string
 	// Include are the words (lower case) that start a line naming more
 	// files to read.
 	Include []string
@@ -161,6 +168,7 @@ type Config struct {
 	Main string // the main configuration file
 	Base string // the folder relative names are under
 
+	more     []string // files read after the main one, as part of the same configuration
 	root     string
 	layout   Layout
 	seen     map[inclusion]bool  // what has been read already
@@ -212,9 +220,17 @@ const (
 )
 
 // Open finds the service's configurations under root: one for each main
-// file there.
+// file there. Files that it was told of when it was started are one together.
 func (l Layout) Open(root string) []*Config {
 	configs := []*Config{}
+	if len(l.named) > 0 {
+		if l.Name == Caddy.Name && notCaddyfile(root, l.named[0]) {
+			return configs
+		}
+		config := l.File(root, l.named[0])
+		config.more = l.named[1:]
+		return append(configs, config)
+	}
 	for _, file := range l.Files {
 		for _, path := range rootfs.Glob(root, file.Glob) {
 			base := file.Base
@@ -239,12 +255,20 @@ func (l Layout) File(root, path string) *Config {
 // that several blocks include, only the first is told here; InOrder has them all.
 func (c *Config) Read(visit func(path string, lines []Line)) {
 	visited := map[string]bool{}
-	c.read(c.Main, 0, nil, func(path string, lines []Line) {
+	c.readAll(func(path string, lines []Line) {
 		if !visited[path] {
 			visited[path] = true
 			visit(path, lines)
 		}
 	})
+}
+
+// readAll reads the main file and any that belong with it, one after another.
+func (c *Config) readAll(visit func(string, []Line)) {
+	c.read(c.Main, 0, nil, visit)
+	for _, file := range c.more {
+		c.read(file, 0, nil, visit)
+	}
 }
 
 // PlacedLine is a line and the file it is in.
@@ -261,7 +285,7 @@ type PlacedLine struct {
 // are there once for each.
 func (c *Config) InOrder() []PlacedLine {
 	all := []PlacedLine{}
-	c.read(c.Main, 0, nil, func(path string, lines []Line) {
+	c.readAll(func(path string, lines []Line) {
 		for _, line := range lines {
 			all = append(all, PlacedLine{Path: path, Line: line})
 		}

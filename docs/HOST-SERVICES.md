@@ -237,11 +237,11 @@ some servers then do not start. Where the fix offers to
 remove the line instead, that is the safe choice. Caddy, Traefik and Envoy do not
 use OpenSSL: they know the name from Caddy 2.10, Traefik 3.5 and Envoy 1.33.
 
-**Traefik can be told where its settings are when it starts,** as is usual in a
-container. Clavesight follows `--configFile`, `--providers.file.directory` and
-`--providers.file.filename`, and the variables `TRAEFIK_PROVIDERS_FILE_DIRECTORY`
-and `TRAEFIK_PROVIDERS_FILE_FILENAME`. Traefik has to be running, and Clavesight
-has to run as root to see another user's.
+**A service can be told where its settings are when it starts.** Clavesight follows
+this for nginx, HAProxy, Caddy, Envoy, Redis, Valkey and Traefik, by
+[these options](HOST.md#settings-given-to-running-programs). It has to be running, and seeing
+another user's needs root. Redis and Valkey hide the name, unless
+`set-proc-title no` is set.
 
 ### Exceptions to know
 
@@ -321,9 +321,8 @@ FIPS mode. Versions and cipher suites are judged by your
 - **A service that turns away every known name** is listed as not checked.
 - **Settings are matched to ports for nginx, Apache, HAProxy, Caddy and lighttpd only.**
   Elsewhere every setting counts, even an overridden one.
-- **Settings files are looked for in their usual places,** which include those of
-  Docker's official images. A file elsewhere, named when a service starts, is missed,
-  except Traefik's.
+- **Settings files are looked for in their usual places,** and those of
+  Docker's official images. A file elsewhere is missed, unless named as above.
 - **Envoy's settings from a control plane** (as in a service mesh) are not read.
 - **Some sites are not found:** from Traefik's Docker labels, command line or
   Kubernetes resources, Envoy's control plane, HAProxy pattern files (`-f`), Caddy's JSON

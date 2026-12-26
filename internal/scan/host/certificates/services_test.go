@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 // TestServices: certificates named in services' configuration are found
@@ -420,5 +422,33 @@ func TestProxyServices(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestNamedFiles: certificates that are named in settings files a service was told of when
+// it was started. One found already gets the service, and is not listed twice.
+func TestNamedFiles(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/ssl/certs/known.pem", certPEM(t, "known.example.test", false))
+	write(t, root, "/s/other.pem", certPEM(t, "other.example.test", false))
+	write(t, root, "/s/other.key", []byte("not read"))
+	write(t, root, "/s/n.conf", []byte("http { server { ssl_certificate /etc/ssl/certs/known.pem; } }"))
+	write(t, root, "/s/caddy", []byte("https://a.example {\n  tls /s/other.pem /s/other.key\n}\n"))
+	write(t, root, "/s/e.yaml", []byte("static_resources:\n  listeners:\n  - filter_chains:\n    - transport_socket:\n        typed_config:\n          \"@type\": x.DownstreamTlsContext\n"+
+		"          common_tls_context:\n            tls_certificates:\n            - certificate_chain: { filename: /s/other.pem }\n"))
+	start := func(file string) []serviceconf.NamedStart { return []serviceconf.NamedStart{{Files: []string{file}}} }
+	result := ReadFiles(root, nil)
+	result.AddNamed(root, serviceconf.Named{"nginx": start("/s/n.conf"), "Caddy": start("/s/caddy"), "Envoy": start("/s/e.yaml")})
+	got := []string{}
+	for _, own := range result.Certificates {
+		line := own.Certificate.Subject.CommonName + " " + own.Key
+		for _, use := range own.Services {
+			line += " " + use.Service + " " + use.Config
+		}
+		got = append(got, line)
+	}
+	want := []string{"known.example.test no key file found next to it nginx /s/n.conf", "other.example.test " + KeyFile + " Caddy /s/caddy Envoy /s/e.yaml"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
