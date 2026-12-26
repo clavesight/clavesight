@@ -17,9 +17,8 @@ package serviceconf
 // report, so the cost is a few more connections. A port that is not TLS
 // (Traefik's port 80) is never connected to.
 //
-// Not read: settings made by Docker labels, Kubernetes resources or a
-// control plane, which are not files; and files inside a container, whose
-// ports a probe from the host cannot reach unless they are published.
+// The names in Docker's labels are read in traefiklabels.go. Not read: Kubernetes
+// resources and what a control plane sets, which are not files.
 
 import (
 	"os"
@@ -130,12 +129,7 @@ func traefikSitesIn(files []textFile) []site {
 				entry.ports = appendNew(entry.ports, port)
 			}
 		}
-		for _, rule := range traefikRule.FindAllStringSubmatch(file.text, -1) {
-			for _, name := range quoted.FindAllStringSubmatch(rule[1], -1) {
-				// In a TOML string the quotes are themselves escaped (\").
-				entry.names = append(entry.names, strings.TrimSuffix(name[1], `\`))
-			}
-		}
+		entry.names = append(entry.names, namesInRule(file.text)...)
 	}
 	if len(entry.ports) == 0 {
 		return nil

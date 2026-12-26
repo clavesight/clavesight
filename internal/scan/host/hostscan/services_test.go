@@ -384,6 +384,30 @@ func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
 	}
 }
 
+// Traefik is asked for the sites in the labels of Docker's containers. Another web server on
+// the machine is not: the labels are not for it.
+func TestProbeServicesTraefikLabels(t *testing.T) {
+	t.Parallel()
+	_, port := startTwoSites(t)
+	root := t.TempDir()
+	file := filepath.Join(root, "var/lib/docker/containers/c1/config.v2.json")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	labels := "{\"State\":{\"Running\":true},\"Config\":{\"Labels\":{\"traefik.http.routers.old.rule\":\"Host(`old.example.com`)\"}}}"
+	if err := os.WriteFile(file, []byte(labels), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for program, want := range map[string]int{"/usr/local/bin/traefik": 1, "/usr/sbin/nginx": 0} {
+		report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+		probeServices(report, root, &processreport.Result{Processes: []processreport.Process{{Program: program, Ports: []int{port}}}})
+		service := report.ServiceCheck.Services[0]
+		if service.TLS == nil || len(service.Sites) != want || want == 1 && service.Sites[0].Name != "old.example.com" {
+			t.Errorf("%s: sites %+v", program, service.Sites)
+		}
+	}
+}
+
 // A Tomcat is connected to on its TLS port, with the site names its
 // server.xml gives, found from the folder on its command line.
 func TestProbeServicesTomcat(t *testing.T) {

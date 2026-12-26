@@ -142,6 +142,11 @@ The names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
 Windows the host name of each HTTP.sys SNI binding is added too. 
 
+Traefik usually learns its sites from the labels of Docker's containers. They are in the file
+that Docker starts each container from (`config.v2.json`), beside variables and labels that can
+hold passwords. Only the labels with a router's rule, and `traefik.enable`, are kept as the file
+is read. The names are tried on the ports of every Traefik on the machine.
+
 A web server or proxy that was told of its settings file when it started, as with
 `nginx -c`, has the names in that file tried as well.
 
