@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/kerberosreport"
 	"github.com/clavesight/clavesight/internal/data/report/nodereport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
@@ -143,6 +144,9 @@ type Report struct {
 	// describes Windows' cryptography files and the algorithms CNG
 	// offers. Both are absent on other systems.
 	SChannel *windowsreport.SChannel `json:"schannel"`
+
+	// Kerberos are the encryption types that Kerberos's own settings name.
+	Kerberos []kerberosreport.Setting `json:"kerberos"`
 
 	// DotNet is the .NET Framework and its TLS settings (Windows).
 	DotNet *dotnetreport.Framework `json:"dotnet_framework"`

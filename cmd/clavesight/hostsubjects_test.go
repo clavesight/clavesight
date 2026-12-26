@@ -21,6 +21,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/gnutlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/kerberosreport"
 	"github.com/clavesight/clavesight/internal/data/report/nodereport"
 	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
@@ -55,7 +56,7 @@ var unjudgedSubjects = map[string]bool{"dotnet-framework": true,
 	"openssl-settings": true, "gnutls-settings": true, "nodejs": true, "winhttp": true, "macos-tls": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "kerberos": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true, "macos-tls": true}
@@ -139,6 +140,10 @@ var hostSamples = []hostSample{
 			Port: 8443, Address: "127.0.0.1", Programs: []string{"sample-web"}, Service: "HTTPS (TLS)",
 			TLS: &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}}}},
 		}}}
+	}},
+	{"kerberos", "SAMPLE.REALM", func(r *hostreport.Report) {
+		r.Kerberos = []kerberosreport.Setting{{Name: kerberosreport.Keys, File: "/etc/krb5kdc/kdc.conf", Realm: "SAMPLE.REALM",
+			Types: []settingreport.Algorithm{{Name: "arcfour-hmac", Primitives: []string{"RC4", "HMAC-MD5"}}}}}
 	}},
 	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
 		r.WinHTTP = []windowsreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}

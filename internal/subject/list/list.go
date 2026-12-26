@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/installed"
 	"github.com/clavesight/clavesight/internal/subject/java"
+	"github.com/clavesight/clavesight/internal/subject/kerberos"
 	"github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/macostls"
@@ -88,6 +89,7 @@ var hosts = []subject.Host{
 	vpn.Subject{},
 	schannel.Subject{},
 	dotnet.Subject{},
+	kerberos.Subject{},
 	winhttp.Subject{},
 	macostls.Subject{},
 	wincrypto.Subject{},

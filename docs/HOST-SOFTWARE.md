@@ -73,7 +73,7 @@ The machine gets one answer for TLS and one for SSH: **ready** (all can),
 **partly** (some can), **not ready** (none can) or **none found**. The JSON
 report uses `yes`, `partly`, `no`, `unknown` and `none`.
 
-A library can have ML-KEM and still not be ready. On RHEL 9, for example,
+A library can have ML-KEM and still not be ready. On RHEL 9,
 OpenSSL 3.5 and GnuTLS 3.8.10 have it, but the `DEFAULT` crypto policy (the
 system-wide list of what is allowed) does not allow it.
 
@@ -97,7 +97,8 @@ The **policy compliance** column is what your [security policy](POLICIES.md) say
 about each item. It gives a reason when there is more to say than "no
 post-quantum key exchange", such as *end of life*. For Java and Go it also
 says what else is allowed, such as SHA-1 signatures. Kerberos goes by its
-crypto policy list.
+crypto policy list, or by its own settings (`krb5.conf`, and a server's `kdc.conf`). If
+neither sets a list, nothing is shown.
 
 ### Where software came from
 
@@ -108,20 +109,20 @@ crypto policy list.
 | `(not from a package)` | installed by hand or by other software; system updates miss it |
 | `(and 148 more names)` | one file with several names (hard links), listed once |
 
-FreeBSD's `/rescue` tools, for example, are one file, listed once. The JSON report has every name, in
-`other_paths`. Files inside containers and images are listed by each name.
+FreeBSD's `/rescue` tools are an example. The JSON report has every name, in
+`other_paths`. In containers and images, each name is listed.
 
 ### The order, and the second table
 
-The best come first: ready, then unknown, then not ready.
+The order is ready, unknown, not ready.
 
 **Other cryptography libraries**, near the end of the report, lists what does
 not count towards the answers: building blocks, copies not used for TLS and
 libraries inside Java archives. They are still judged by the policy.
 
-Botan and Mbed TLS hold both ordinary cryptography and TLS, and many programs
-use only the first. KeePassXC, for example, encrypts its database with Botan.
-Clavesight lists such a copy here, but only when it can show that:
+Botan and Mbed TLS also hold ordinary cryptography, and many programs
+use only that: KeePassXC encrypts its database with Botan.
+Clavesight lists a copy here only when it can show that:
 
 | Library | Shown to be unused for TLS when |
 | --- | --- |

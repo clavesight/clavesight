@@ -28,6 +28,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/gnutlssettings"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/goprog"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/java"
+	"github.com/clavesight/clavesight/internal/scan/host/collectors/kerberos"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/libraries"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/machinecerts"
 	"github.com/clavesight/clavesight/internal/scan/host/collectors/openssh"
@@ -49,6 +50,7 @@ import (
 	gnutlssettingssubject "github.com/clavesight/clavesight/internal/subject/gnutlssettings"
 	goprogsubject "github.com/clavesight/clavesight/internal/subject/goprog"
 	javasubject "github.com/clavesight/clavesight/internal/subject/java"
+	kerberossubject "github.com/clavesight/clavesight/internal/subject/kerberos"
 	librariessubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	machinecertssubject "github.com/clavesight/clavesight/internal/subject/machinecerts"
 	opensshsubject "github.com/clavesight/clavesight/internal/subject/openssh"
@@ -82,6 +84,7 @@ var bySubject = map[string]any{
 	goprogsubject.Name:            goprog.Collector{},
 	javasubject.InstallationsName: java.Installations{},
 	javasubject.LibraryName:       java.Libraries{},
+	kerberossubject.Name:          kerberos.Collector{},
 	librariessubject.Name:         libraries.Collector{},
 	servicesettingssubject.Name:   servicesettings.Collector{},
 	servicessubject.Name:          services.Collector{},

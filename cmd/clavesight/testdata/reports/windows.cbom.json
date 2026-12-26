@@ -386,6 +386,105 @@
       ]
     },
     {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:aes256-cts-hmac-sha384-192",
+      "name": "aes256-cts-hmac-sha384-192",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, HMAC-SHA-384"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:arcfour-hmac",
+      "name": "arcfour-hmac",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.3.4",
+        "algorithmProperties": {
+          "primitive": "stream-cipher",
+          "algorithmFamily": "RC4",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RC4, HMAC-MD5"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:kerberos:/usr/local/etc/krb5.conf::permitted_enctypes",
+      "name": "Kerberos (permitted_enctypes in /usr/local/etc/krb5.conf)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "version": "5",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:aes256-cts-hmac-sha384-192"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:arcfour-hmac"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/usr/local/etc/krb5.conf"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:kerberos:/etc/krb5kdc/kdc.conf:EXAMPLE.COM:supported_enctypes",
+      "name": "Kerberos (supported_enctypes of realm EXAMPLE.COM in /etc/krb5kdc/kdc.conf)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "version": "5",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:aes256-cts-hmac-sha384-192"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/krb5kdc/kdc.conf"
+        }
+      ]
+    },
+    {
       "type": "library",
       "bom-ref": "library:C:\\Windows\\System32\\bcryptprimitives.dll@10.0.26100.1",
       "publisher": "Microsoft Corporation",

@@ -156,7 +156,7 @@ Settings often say more than versions do.
 
 - **FIPS mode**, and **Red Hat's crypto policy**: its name, and the groups,
   signature schemes and SSH algorithms it gives each library. Kerberos's encryption types
-  are read where its `krb5.conf` brings the policy in.
+  come from the policy or from `krb5.conf`, whichever comes first.
 - **`openssl.cnf`**: which providers are switched on, whether the crypto
   policy is brought in, and any TLS settings for every connection. The files and
   folders it includes are read the way OpenSSL reads them, as though their text

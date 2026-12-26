@@ -98,6 +98,22 @@ PLATFORMS
     Other SChannel settings (shown, not applied above)
       EventLogging = 1
 
+  KERBEROS
+    Many networks log in with Kerberos. This section lists the encryption types that its own settings
+    name, for its tickets and messages. None of them uses a public key, so quantum computers do not break
+    them.
+
+    Encryption types that Kerberos may use
+      Setting:  `permitted_enctypes` in /usr/local/etc/krb5.conf
+      NAME                        POLICY COMPLIANCE
+      aes256-cts-hmac-sha384-192  compliant
+      arcfour-hmac                non-compliant (RC4: broken; prohibited by RFC 7465; HMAC-MD5: broken)
+
+    Keys that the server makes for its accounts
+      Setting:  `supported_enctypes` of realm EXAMPLE.COM in /etc/krb5kdc/kdc.conf
+      NAME                        POLICY COMPLIANCE
+      aes256-cts-hmac-sha384-192  compliant
+
   WINDOWS CRYPTOGRAPHY
     CNG is Windows' own cryptography, which SChannel and many programs use.
 

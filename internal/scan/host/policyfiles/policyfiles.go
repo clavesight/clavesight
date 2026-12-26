@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
+	"github.com/clavesight/clavesight/internal/scan/host/kerberosconf"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -103,7 +104,12 @@ const (
 // on a system without crypto policies. Back-end files that are missing
 // leave their settings empty.
 func Read(root string) (*Policy, error) {
-	return ReadFrom(func(name string) string { return filepath.Join(root, name) })
+	policy, err := ReadFrom(func(name string) string { return filepath.Join(root, name) })
+	if policy != nil && policy.KerberosSet && kerberosconf.Permits(root) != kerberosLink {
+		// A file before the link in the folder has its own list.
+		policy.KerberosTypes, policy.KerberosSet, policy.KerberosSettingsFile = []string{}, false, ""
+	}
+	return policy, err
 }
 
 // ReadFrom is Read for files that are found by locate, which gives where on this
@@ -219,6 +225,8 @@ const (
 	kerberosSettings = "/etc/krb5.conf"
 	kerberosFolder   = "/etc/krb5.conf.d"
 	kerberosLink     = kerberosFolder + "/crypto-policies"
+	// KerberosLink is where Kerberos finds what the policy gives it.
+	KerberosLink = kerberosLink
 )
 
 // readKerberos reads what Kerberos may use, if it follows the policy:
@@ -227,8 +235,8 @@ const (
 //	permitted_enctypes = aes256-cts-hmac-sha384-192 aes128-cts-hmac-sha256-128
 //
 // The first value that Kerberos finds is the one it uses, so a krb5.conf that sets its own
-// before the line that brings the folder in does not follow the policy. (Another file in the
-// folder could do the same; that is not looked for.)
+// before the line that brings the folder in does not follow the policy. Another file in the
+// folder could do the same, which only Read looks for: not in images and containers.
 func readKerberos(locate func(name string) string, policy *Policy) {
 	policy.KerberosTypes = []string{}
 	settings, err := regularfile.Read(locate(kerberosSettings))
@@ -247,11 +255,11 @@ func readKerberos(locate func(name string) string, policy *Policy) {
 }
 
 // bringsIn says whether a krb5.conf brings a folder in before any permitted_enctypes of
-// its own.
+// its own. Kerberos knows the word only at the very start of a line.
 func bringsIn(text, folder string) bool {
 	for _, line := range strings.Split(text, "\n") {
 		words := strings.Fields(line)
-		if len(words) == 2 && words[0] == "includedir" && strings.TrimRight(words[1], "/") == folder {
+		if len(words) == 2 && strings.HasPrefix(line, "includedir") && words[0] == "includedir" && strings.TrimRight(words[1], "/") == folder {
 			return true
 		}
 		if key, _, found := strings.Cut(line, "="); found && strings.TrimSpace(key) == "permitted_enctypes" {
