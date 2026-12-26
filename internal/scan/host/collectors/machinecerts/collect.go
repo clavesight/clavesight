@@ -90,7 +90,7 @@ func (Collector) Collect(report *hostreport.Report, root string, work *subject.W
 // "/" mean its own files. What each runs is read the same way (the programs
 // sharing its file system, and the ports of its network), so a certificate
 // says whether its service runs. The chain is followed through the host's
-// certificates only: a container's own trust store is not read.
+// certificates only: the container's own trust store (collectors/truststore) is not used.
 func collectContainerCertificates(report *hostreport.Report, kept *state, root string, pool []*x509.Certificate, now time.Time) {
 	if runtime.GOOS != "linux" || root != "/" {
 		return

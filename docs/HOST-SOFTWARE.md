@@ -96,7 +96,8 @@ still use ML-KEM.
 The **compliance** column is what your [security policy](POLICIES.md) says
 about each item. It gives a reason when there is more to say than "no
 post-quantum key exchange", such as *end of life*. For Java and Go it also
-says what else is allowed, such as old SHA-1 signatures.
+says what else is allowed, such as old SHA-1 signatures. Kerberos goes by its
+crypto policy list.
 
 ### Where software came from
 
@@ -107,8 +108,7 @@ says what else is allowed, such as old SHA-1 signatures.
 | `(not from a package)` | installed by hand or by other software; system updates miss it |
 | `(and 148 more names)` | one file with several names (hard links), listed once |
 
-FreeBSD's recovery tools in `/rescue`, for example, are a
-single file, so Clavesight lists it once. The JSON report has every name, in
+FreeBSD's `/rescue` tools, for example, are one file, listed once. The JSON report has every name, in
 `other_paths`. Files inside containers and images are listed by each name.
 
 ### The order, and the second table
