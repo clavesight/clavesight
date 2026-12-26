@@ -1,5 +1,5 @@
 // Package disk is the disk encryption subject (see package subject): the
-// encrypted volumes of the machine (LUKS on Linux, BitLocker on Windows),
+// encrypted volumes of the machine (LUKS on Linux, BitLocker on Windows, GELI on FreeBSD),
 // their data cipher, and whether any can be unlocked with public-key
 // cryptography, which a quantum computer could break.
 //

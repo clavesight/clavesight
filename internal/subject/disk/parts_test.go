@@ -36,6 +36,8 @@ func TestParts(t *testing.T) {
 			hostreport.ReadyUnknown, "a; b"},
 		"known to be exposed, and more": {diskreport.Volume{Unlock: []diskreport.UnlockMethod{method("other", "a", scalar.Unknown), method("tang", "", scalar.Yes)}},
 			hostreport.ReadyNo, "can be unlocked using public-key cryptography: tang"},
+		"encrypts nothing": {diskreport.Volume{Algorithm: diskreport.NotEncrypted, Primitives: []string{"NULL-cipher"}, Unlock: []diskreport.UnlockMethod{method("passphrase", "", scalar.No)}},
+			hostreport.ReadyNo, "its cipher is `NULL`"},
 		"not read":     {diskreport.Volume{Unread: "locked"}, hostreport.ReadyUnknown, "locked"},
 		"switched off": {diskreport.Volume{Unprotected: true, Unread: "locked"}, hostreport.ReadyNo, "protection is switched off"},
 	} {
