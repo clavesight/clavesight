@@ -184,7 +184,7 @@ The host scan also reads the TLS settings of nginx, Apache, PostgreSQL,
 MariaDB, MySQL, Postfix, Dovecot, HAProxy, Exim, ProFTPD, vsftpd, OpenLDAP,
 OpenVPN, stunnel, lighttpd, Squid, Redis, Valkey, coturn, MongoDB, RabbitMQ, Caddy,
 Traefik, Envoy, Prosody, ejabberd, Samba and CUPS from their configuration files. A part of Apache's or ProFTPD's that is
-known to be switched off (`<IfDefine>`) is left out. Exim's file is read line by line as Exim does, with its macros and `.ifdef` parts. Only what rules post-quantum key
+known to be switched off (`<IfDefine>`, or `<IfModule>` for a module that is neither loaded nor in the program) is left out. Exim's file is read line by line as Exim does, with its macros and `.ifdef` parts. Only what rules post-quantum key
 exchange out changes an answer. For most of them that takes a setting, as
 their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is

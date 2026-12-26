@@ -21,6 +21,7 @@ var (
 			{Glob: "/usr/local/apache2/conf/httpd.conf", Base: "/usr/local/apache2"},
 		},
 		Include: []string{"include", "includeoptional"}, Blocks: BlocksTags, Backslash: true,
+		Modules: apacheModules,
 		Conditions: []Start{
 			{Unit: "httpd", Program: "httpd", Options: []string{"/etc/sysconfig/httpd"}, Variables: []string{"OPTIONS"}},                               // Red Hat family
 			{Unit: "apache2", Also: []string{"httpd"}, Program: "apachectl", Sourced: "/etc/apache2/envvars", Variables: []string{"APACHE_ARGUMENTS"}}, // Debian, Ubuntu
@@ -53,6 +54,7 @@ var (
 		Name: servicereport.ProFTPD, Programs: []string{"proftpd"},
 		Files:   []File{{Glob: "/etc/proftpd/proftpd.conf"}, {Glob: "/etc/proftpd.conf"}, {Glob: "/usr/local/etc/proftpd.conf"}},
 		Include: []string{"include"},
+		Modules: proftpdModules,
 		Conditions: []Start{{Unit: "proftpd", Program: "proftpd", Variables: []string{"PROFTPD_OPTIONS", "OPTIONS"},
 			Options: []string{"/etc/sysconfig/proftpd", "/etc/default/proftpd"}}}, // Red Hat family; Debian, Ubuntu
 	}

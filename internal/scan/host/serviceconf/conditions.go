@@ -55,6 +55,8 @@ type conditions struct {
 	names map[string]defined
 	// others is what a name that is not in names is: no if all the options are known.
 	others defined
+	// modules are the modules loaded so far, nil for a service that has none.
+	modules *moduleState
 }
 
 // newConditions reads what is defined outside a configuration, whose main file is given.
@@ -215,8 +217,8 @@ func (p parts) state() defined {
 	return state
 }
 
-// conditionTag gives the name of a tag with a condition, "" for another. Only <IfDefine>'s is
-// worked out: which modules there are (<IfModule>) is not known, and so on. What a <Macro>
+// conditionTag gives the name of a tag with a condition, "" for another. Those of
+// <IfDefine> and <IfModule> are worked out (modules.go), and not <IfFile> and so on. What a <Macro>
 // holds counts where it is used.
 func conditionTag(word string) string {
 	tag := strings.Trim(word, "</>")
@@ -243,7 +245,9 @@ func (c *conditions) follow(open *parts, word string, values []string) (skip boo
 		if len(*open) < maxBlockDepth {
 			on := maybe
 			if tag == "ifdefine" {
-				on = c.holds(strings.Join(values, " "))
+				on = holds(strings.Join(values, " "), c.is)
+			} else if tag == "ifmodule" && c.modules != nil {
+				on = holds(strings.Join(values, " "), c.modules.has)
 			}
 			*open = append(*open, part{tag: tag, on: on})
 		}
@@ -255,6 +259,10 @@ func (c *conditions) follow(open *parts, word string, values []string) (skip boo
 			c.define(values[0], state)
 		case "undefine":
 			c.undefine(values[0], state)
+		case "loadmodule":
+			if c.modules != nil {
+				c.modules.load(values, state)
+			}
 		}
 	}
 	return state == no
@@ -291,15 +299,22 @@ func (c *conditions) is(name string) defined {
 	return c.others
 }
 
-// holds says whether the condition of a part does: "TLS>" or "!TLS>".
-func (c *conditions) holds(condition string) defined {
+// holds says whether the condition of a part does: "TLS>" or "!TLS>". is tells it of a name.
+func holds(condition string, is func(name string) defined) defined {
 	condition = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(condition), ">"))
 	name, not := strings.CutPrefix(strings.Trim(condition, `"'`), "!")
 	if name = strings.Trim(name, `"' `); name == "" || strings.Contains(name, "$") {
 		return maybe
 	}
 	if not {
-		return yes - c.is(name)
+		return yes - is(name)
 	}
-	return c.is(name)
+	return is(name)
+}
+
+// unread takes in that some of the configuration could not be read.
+func (c *conditions) unread() {
+	if c != nil && c.modules != nil {
+		c.modules.unsure = true
+	}
 }

@@ -319,6 +319,10 @@ an RSA key, so such a key is judged as RSA alone.
   cannot tell, as in most containers, the part counts. It does not see a `-D` option that
   was typed by hand. Exim's `.ifdef` parts are treated the same, except that a name found
   nowhere in the settings counts as not defined.
+
+  A part for a module (`<IfModule mod_ssl.c>`) is left out if the server does not have that
+  module: no `LoadModule` line before the part loads it, and it is not built into the
+  program. If Clavesight could not read all the settings or the program, the part counts.
 - **A few very old Windows certificates** cannot be read, and are listed so.
 
 ## Reference
