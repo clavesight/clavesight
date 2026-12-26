@@ -27,19 +27,21 @@ SSH
     Host keys, which prove who the server is, are under SERVER SETTINGS.
 
     Programs (2 of 5 ready)
-      NAME                 FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      NAME                 FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY
       OpenSSH server 10.6  SSH  ready         compliant
       OpenSSH client 10.0  SSH  ready         compliant
       OpenSSH client       SSH  unknown       not assessed
-          Reason:      ssh's default key exchanges apply, and its version is not known; 1 other setting
-                       applies only to some hosts
-          Path:        /opt/unknown/ssh_config
+          Reason:             ssh's default key exchanges apply, and its version is not known; 1 other
+                              setting applies only to some hosts
+          Path:               /opt/unknown/ssh_config
       OpenSSH server       SSH  not ready     non-compliant
-          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /etc/ssh/sshd_config)
-          Path:        /etc/ssh/sshd_config
+          Reason:             `KexAlgorithms` lists no post-quantum key exchange (set in
+                              /etc/ssh/sshd_config)
+          Path:               /etc/ssh/sshd_config
       OpenSSH client 10.6  SSH  not ready     non-compliant
-          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /opt/ssh/ssh_config)
-          Path:        /opt/ssh/ssh_config
+          Reason:             `KexAlgorithms` lists no post-quantum key exchange (set in
+                              /opt/ssh/ssh_config)
+          Path:               /opt/ssh/ssh_config
 
   SERVER SETTINGS
     This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
@@ -66,13 +68,13 @@ SSH
       MACs:                         -hmac-sha1
       Set in:                       /etc/ssh/sshd_config
       Algorithms the settings above allow:
-        NAME                                      COMPLIANCE
+        NAME                                      POLICY COMPLIANCE
         curve25519-sha256                         non-compliant (X25519: quantum-vulnerable)
-        rsa-sha2-512 (login key algorithm)        compliant (RSA: post-quantum certificates and keys are
-                                                  not yet widely available; PKCS1-v1.5: older RSA
-                                                  signature padding; RSA-PSS is preferred)
-        ssh-ed25519 (host-based login algorithm)  compliant (Ed25519: post-quantum certificates and keys
-                                                  are not yet widely available)
+        rsa-sha2-512 (login key algorithm)        compliant (as PQ certs and keys are not yet widely
+                                                  available; PKCS1-v1.5: older RSA signature padding;
+                                                  RSA-PSS is preferred)
+        ssh-ed25519 (host-based login algorithm)  compliant (as PQ certs and keys are not yet widely
+                                                  available)
         aes128-cbc (cipher)                       compliant (AES-128: Grover's algorithm halves its
                                                   strength, so AES-256 is preferred; CBC: the mode does
                                                   not check integrity itself; AEAD modes are preferred)
@@ -81,34 +83,33 @@ SSH
       These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
       quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not.
       Host keys may be incomplete: could not read /etc/ssh/keys.conf.
-      FILE            COMPLIANCE     FINGERPRINT
-      /etc/ssh/rsa    non-compliant  SHA256:one
-          Key:         RSA 1024 bits
-          Compliance:  (SHA-1: deprecated; not offered, because it is shorter than `RequiredRSASize`
-                       allows)
-      /etc/ssh/ecdsa  compliant      SHA256:two
-          Key:         ECDSA P-256
-          Compliance:  (ECDSA, P-256: post-quantum certificates and keys are not yet widely available;
-                       not offered, because `HostKeyAlgorithms` leaves it out)
+      FILE            POLICY COMPLIANCE  FINGERPRINT
+      /etc/ssh/rsa    non-compliant      SHA256:one
+          Key:                RSA 1024 bits
+          Policy compliance:  (SHA-1: deprecated; not offered, because it is shorter than
+                              `RequiredRSASize` allows)
+      /etc/ssh/ecdsa  compliant          SHA256:two
+          Key:                ECDSA P-256
+          Policy compliance:  (as PQ certs and keys are not yet widely available; not offered, because
+                              `HostKeyAlgorithms` leaves it out)
       /etc/ssh/lost
-          Key:         no public key beside it
+          Key:                no public key beside it
 
     Host certificates (HostCertificate) (/etc/ssh/sshd_config)
       Host certificate /etc/ssh/lost-cert.pub: not found
       /etc/ssh/ecdsa-cert.pub
-        Key:              ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are
-                          not yet widely available)]
+        Key:              ECDSA P-256 [compliant (as PQ certs and keys are not yet widely available)]
         Certificate ID:   web
         Valid for names:  (none)
         Valid:            2020-01-02 to 2021-01-02 (expired)
-        Signed by key:    Ed25519, SHA256:ca [compliant (Ed25519: post-quantum certificates and keys are
-                          not yet widely available)]
+        Signed by key:    Ed25519, SHA256:ca [compliant (as PQ certs and keys are not yet widely
+                          available)]
 
     Trusted user certificate authorities (TrustedUserCAKeys) (/etc/ssh/sshd_config)
-      FOR                   KEY                    COMPLIANCE
+      FOR                   KEY                    POLICY COMPLIANCE
       /etc/ssh/lost-ca.pub  not found
-      (any user)            Ed25519, SHA256:users  compliant (Ed25519: post-quantum certificates and keys
-                                                   are not yet widely available)
+      (any user)            Ed25519, SHA256:users  compliant (as PQ certs and keys are not yet widely
+                                                   available)
       Certificates signed by these keys are not accepted, because `CASignatureAlgorithms` leaves out
       their kind: SHA256:users.
 
@@ -118,18 +119,17 @@ SSH
       key. Only keys the policy rejects for another reason are listed by user; the key files of 1 user
       could not be read (run as root); more keys come from AuthorizedKeysCommand (/usr/bin/keys), which
       is not run, so they are not known.
-      KEY            KEYS  USERS  COMPLIANCE
+      KEY            KEYS  USERS  POLICY COMPLIANCE
       RSA 1024 bits  2     1      non-compliant (RSA-1024: RSA key too small; not accepted, because it is
                                   shorter than `RequiredRSASize` allows)
-      Ed25519        1     1      compliant (Ed25519: post-quantum certificates and keys are not yet
-                                  widely available; not accepted, because `PubkeyAcceptedAlgorithms`
-                                  leaves it out)
+      Ed25519        1     1      compliant (as PQ certs and keys are not yet widely available; not
+                                  accepted, because `PubkeyAcceptedAlgorithms` leaves it out)
       Keys the policy rejects for another reason, by user:
-        USER  POOR KEYS          COMPLIANCE
+        USER  POOR KEYS          POLICY COMPLIANCE
         ann   2 × RSA 1024 bits  non-compliant (RSA key too small)
-            Where:       /home/ann/.ssh/authorized_keys (line 1, 4)
+            Where:              /home/ann/.ssh/authorized_keys (line 1, 4)
       Certificate authorities trusted for logging in (cert-authority lines):
-        USER  AUTHORITY KEY  WHERE                                    COMPLIANCE
+        USER  AUTHORITY KEY  WHERE                                    POLICY COMPLIANCE
         bob   Ed25519        /home/bob/.ssh/authorized_keys (line 3)  compliant (not preferred; not
                                                                       accepted, because
                                                                       `CASignatureAlgorithms` leaves it
@@ -156,9 +156,8 @@ SSH
       1 key for 1 user. Files: .ssh/authorized_keys.
       Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every
       key. Only keys the policy rejects for another reason are listed by user.
-      KEY      KEYS  USERS  COMPLIANCE
-      Ed25519  1     1      compliant (Ed25519: post-quantum certificates and keys are not yet widely
-                            available)
+      KEY      KEYS  USERS  POLICY COMPLIANCE
+      Ed25519  1     1      compliant (as PQ certs and keys are not yet widely available)
 
   CLIENT SETTINGS
     This section shows how this machine's SSH client is set up: the key exchanges it offers when it
@@ -177,14 +176,14 @@ SSH
       MACs:                   hmac-sha2-256
       Set in:                 /etc/ssh/ssh_config
       Algorithms the settings above allow:
-        NAME                          COMPLIANCE
+        NAME                          POLICY COMPLIANCE
         ssh-rsa (host key algorithm)  non-compliant (SHA-1: deprecated)
         aes256-ctr (cipher)           compliant
         hmac-sha2-256 (MAC)           compliant
       Trusted host certificate authorities (@cert-authority):
-        FOR                        KEY                    COMPLIANCE
-        *.example.com              Ed25519, SHA256:hosts  compliant (Ed25519: post-quantum certificates
-                                                          and keys are not yet widely available)
+        FOR                        KEY                    POLICY COMPLIANCE
+        *.example.com              Ed25519, SHA256:hosts  compliant (as PQ certs and keys are not yet
+                                                          widely available)
         /etc/ssh/ssh_known_hosts2  damaged
       Certificates signed by these keys are not accepted, because `CASignatureAlgorithms` leaves out
       their kind: SHA256:hosts.
@@ -205,10 +204,9 @@ SSH
       Ciphers:                   not set: ssh's default list applies
       MACs:                      not set: ssh's default list applies
       Algorithms the settings above allow:
-        NAME                               COMPLIANCE
+        NAME                               POLICY COMPLIANCE
         curve25519-sha256                  non-compliant (X25519: quantum-vulnerable)
-        ssh-ed25519 (login key algorithm)  compliant (Ed25519: post-quantum certificates and keys are not
-                                           yet widely available)
+        ssh-ed25519 (login key algorithm)  compliant (as PQ certs and keys are not yet widely available)
 
     /opt/unknown/ssh_config
       Program:        /opt/unknown/ssh (version not known)
@@ -282,7 +280,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -301,7 +299,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -347,7 +345,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -361,7 +359,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -374,7 +372,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -387,7 +385,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -413,7 +411,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -439,7 +437,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -509,7 +507,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -522,7 +520,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     }

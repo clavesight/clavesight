@@ -18,9 +18,9 @@ var sshFeatureColumns = []string{"NAME", "MEANING"}
 func SSHKeyExchange(d subject.Drawing, algorithms []sshreport.AlgorithmReport, v *judgement.Report) {
 	rows := [][]string{}
 	for _, kex := range algorithms {
-		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, d.VerdictCell(v.Of(sshreport.PartKeyExchange, kex.Name))})
+		rows = append(rows, []string{kex.Name, typeCell(kex.Type), kex.Description, d.VerdictCell(v.Of(sshreport.PartKeyExchange, kex.Name))})
 	}
-	d.NamedTable(2, []string{"NAME", "TYPE", "ALGORITHM", d.VerdictColumn()}, rows)
+	d.NamedTable(2, KeyExchangeColumns(d, "ALGORITHM"), rows)
 }
 
 // SSHSymmetric writes the ENCRYPTION, INTEGRITY (MAC) and COMPRESSION

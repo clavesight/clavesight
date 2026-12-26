@@ -36,7 +36,7 @@ SSH
       Ciphers:            not set: sshd's default list applies
       MACs:               not set: sshd's default list applies
       Algorithms the settings above allow:
-        NAME                              COMPLIANCE
+        NAME                              POLICY COMPLIANCE
         ssh-ed25519 (host key algorithm)  non-compliant (Ed25519: quantum-vulnerable)
 
     Host keys

@@ -34,7 +34,7 @@ func TestHTMLTables(t *testing.T) {
 	wantText(t, "a table with no names", drawn(page, func(d *document) { table(d, 0, [][]string{{"a", "b"}}) }),
 		"<table>\n<tbody>\n<tr><td class=\"ref\">1</td><td>a</td><td>b</td></tr>\n</tbody>\n</table>\n")
 	wantText(t, "a named table that looks like labels, with a long row", drawn(page, func(d *document) { headedTable(d, 0, [][]string{{"PATH:", "PATH"}, {"a:", "/b", "extra"}}) }),
-		"<table>\n<thead><tr><th scope=\"col\" class=\"ref\">Ref</th><th scope=\"col\">PATH:</th><th scope=\"col\">PATH</th></tr></thead>\n<tbody>\n"+
+		"<table>\n<thead><tr><th scope=\"col\" class=\"ref\">Ref</th><th scope=\"col\">Path:</th><th scope=\"col\">Path</th></tr></thead>\n<tbody>\n"+
 			"<tr><td class=\"ref\">1</td><td>a:</td><td class=\"path\">/<wbr>b</td><td>extra</td></tr>\n</tbody>\n</table>\n")
 	wantText(t, "an empty table", drawn(page, func(d *document) { table(d, 0, nil) }), "<p class=\"note\">(none found)</p>\n")
 }
@@ -109,9 +109,9 @@ func TestHTMLSections(t *testing.T) {
 	closeSection(d)
 	got := d.String()
 	wantInOrder(t, got, `<div class="toolbar">`,
-		"<details class=\"section\" name=\"sections-1\" open>\n<summary><h2>1. ONE</h2></summary>\n<div class=\"section-body\" id=\"section-1\">\n", `<td class="ref">1.1</td>`, "</table>\n</div>\n</details>\n",
-		"<details class=\"section\" name=\"sections-1\">\n<summary><h2>2. TWO</h2>", "</div>\n</details>\n<h1>Next</h1>\n",
-		"<details class=\"section\" name=\"sections-2\" open>\n<summary><h2>3. THREE</h2>", `<td class="ref">3.1</td>`)
+		"<details class=\"section\" name=\"sections-1\" open>\n<summary><h2>1. One</h2></summary>\n<div class=\"section-body\" id=\"section-1\">\n", `<td class="ref">1.1</td>`, "</table>\n</div>\n</details>\n",
+		"<details class=\"section\" name=\"sections-1\">\n<summary><h2>2. Two</h2>", "</div>\n</details>\n</section>\n<h1>Next</h1>\n",
+		"<details class=\"section\" name=\"sections-2\" open>\n<summary><h2>3. Three</h2>", `<td class="ref">3.1</td>`)
 	if len(d.blocks) != 2 || len(d.blocks[0].entries) != 2 || len(d.blocks[1].entries) != 1 {
 		t.Errorf("each report should have a contents of its own: %+v", d.blocks)
 	}
@@ -126,7 +126,7 @@ func TestHTMLSections(t *testing.T) {
 	heading(d, "ONE")
 	bullet(d, "a")
 	partHeading(d, 3, "db")
-	wantInOrder(t, d.String(), `<h1 id="part-2">web</h1>`, `<td class="ref">1</td>`, "2.1. ONE", `<td class="ref">2.1.1</td>`, "</div>\n</details>\n<h1 id=\"part-3\">db</h1>")
+	wantInOrder(t, d.String(), `<h1 id="part-2">web</h1>`, `<td class="ref">1</td>`, "2.1. One", `<td class="ref">2.1.1</td>`, "</div>\n</details>\n</section>\n<h1 id=\"part-3\">db</h1>")
 	if d.refSection != 0 || d.refPart != 3 {
 		t.Error("the numbers do not start again")
 	}

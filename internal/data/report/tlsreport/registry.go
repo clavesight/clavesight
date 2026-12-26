@@ -375,7 +375,7 @@ type GroupInfo struct {
 // Group type descriptions used in the report.
 const (
 	groupEllipticCurve   = "elliptic curve"
-	groupFiniteField     = "finite-field Diffie-Hellman"
+	TypeFiniteField      = "finite-field Diffie-Hellman"
 	groupHybridPQ        = "hybrid post-quantum (ML-KEM + elliptic curve)"
 	groupPostQuantum     = "post-quantum (ML-KEM only)"
 	groupObsoleteDraftPQ = "obsolete draft post-quantum hybrid"
@@ -404,11 +404,11 @@ var TLS13Groups = []GroupInfo{
 	// The obsolete draft is offered after the sound classical groups: a careful
 	// client would not put it first.
 	{0x6399, "X25519Kyber768Draft00", groupObsoleteDraftPQ, []string{"X25519", "Kyber-draft"}},
-	{0x0100, "ffdhe2048", groupFiniteField, []string{"FFDH-2048"}},
-	{0x0101, "ffdhe3072", groupFiniteField, []string{"FFDH-3072"}},
-	{0x0102, "ffdhe4096", groupFiniteField, []string{"FFDH-4096"}},
-	{0x0103, "ffdhe6144", groupFiniteField, []string{"FFDH-6144"}},
-	{0x0104, "ffdhe8192", groupFiniteField, []string{"FFDH-8192"}},
+	{0x0100, "ffdhe2048", TypeFiniteField, []string{"FFDH-2048"}},
+	{0x0101, "ffdhe3072", TypeFiniteField, []string{"FFDH-3072"}},
+	{0x0102, "ffdhe4096", TypeFiniteField, []string{"FFDH-4096"}},
+	{0x0103, "ffdhe6144", TypeFiniteField, []string{"FFDH-6144"}},
+	{0x0104, "ffdhe8192", TypeFiniteField, []string{"FFDH-8192"}},
 }
 
 // LegacyCurves are the elliptic curves we test for ECDHE in TLS 1.0 to 1.2.

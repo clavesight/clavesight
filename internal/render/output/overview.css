@@ -9,11 +9,15 @@
               --no: #f85149; --partly: #d29922; --unknown: #8b949e; --yes: #3fb950; }
 }
 .overview h2 { font-size: 1.15rem; margin: 1.8rem 0 0.5rem; padding: 0; border: 0; }
+.overview div.section-body { padding-left: 0; }
+/* The reports that follow are set well apart from the overview's last section. */
+.overview h2.reports { font-size: 1.5rem; margin: 3.5rem 0 0; padding-top: 1.2rem; border-top: 3px solid var(--line); }
 .overview .muted { color: var(--muted); }
 .overview .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
 .overview .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
 .overview .total b { display: block; margin-bottom: 4px; }
 .overview .total span { margin-right: 12px; white-space: nowrap; }
+.overview .total span.unknown { font-weight: 400; }
 .overview .scroll { overflow-x: auto; }
 /* A fixed layout, so that opening a list does not change the columns. The answer
    columns (overview.html) are wide enough at this least width for "exchange",

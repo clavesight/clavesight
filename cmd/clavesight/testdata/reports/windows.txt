@@ -32,10 +32,10 @@ TLS
           overall answer at the top of the report. Scan as root or administrator to see every process.
 
     Libraries (1 of 2 ready)
-      NAME                            FOR  POST-QUANTUM  COMPLIANCE    IN USE BY         PATH
-      Windows SChannel (build 26100)  TLS  ready         not assessed  Not seen running
+      NAME                            FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY         PATH
+      Windows SChannel (build 26100)  TLS  ready         not assessed       Not seen running
       WinHTTP (32-bit programs)       TLS  not ready     not assessed
-          Reason:      DefaultSecureProtocols allows only TLS 1.0, so they do not use TLS 1.3
+          Reason:             DefaultSecureProtocols allows only TLS 1.0, so they do not use TLS 1.3
 
 PLATFORMS
 ---------
@@ -58,7 +58,7 @@ PLATFORMS
     Read from:     SCHANNEL
 
     Protocol versions (server / client)
-      VERSION  COMPLIANCE
+      VERSION  POLICY COMPLIANCE
       SSL 2.0
           Server: not supported by this Windows   Client: not supported by this Windows
       TLS 1.0  non-compliant (TLS-1.0: deprecated by RFC 8996)
@@ -72,26 +72,27 @@ PLATFORMS
       TLS 1.1 (server): Enabled=0 in SCHANNEL\TLS 1.1
 
     Cipher suites, in order (from group policy)
-      NAME                      COMPLIANCE    STATUS
+      NAME                      POLICY COMPLIANCE  STATUS
       TLS_AES_256_GCM_SHA384    compliant
-      TLS_RSA_WITH_NULL_SHA256  not assessed  disabled
-      TLS_RSA_WITH_RC4_128_SHA  not assessed  disabled: Enabled=0 in SCHANNEL\TLS_RSA_WITH_RC4_128_SHA
+      TLS_RSA_WITH_NULL_SHA256  not assessed       disabled
+      TLS_RSA_WITH_RC4_128_SHA  not assessed       disabled: Enabled=0 in
+                                                   SCHANNEL\TLS_RSA_WITH_RC4_128_SHA
 
     Groups (key exchange), in order (from Windows default)
-      NAME                          COMPLIANCE                                                    STATUS
+      NAME                          POLICY COMPLIANCE                                             STATUS
       X25519MLKEM768                compliant
       secp256r1 (P-256) [NistP256]  compliant (P-256: fallback for clients without post-quantum)
 
     Signature schemes (from Windows default)
-      NAME                 COMPLIANCE         STATUS
+      NAME                 POLICY COMPLIANCE  STATUS
       rsa_pss_rsae_sha256  not covered (PSS)
 
     Smallest keys accepted
-      ALGORITHM                      SMALLEST   COMPLIANCE
+      ALGORITHM                      SMALLEST   POLICY COMPLIANCE
       Diffie-Hellman, as a client    1024 bits  non-compliant (FFDH-1024: Diffie-Hellman group too small)
-          Setting:     Windows default (build 26100)
+          Setting:            Windows default (build 26100)
       RSA key exchange, as a client  1024 bits  not assessed (no suites using it are on)
-          Setting:     Windows default (build 26100)
+          Setting:            Windows default (build 26100)
 
     Other SChannel settings (shown, not applied above)
       EventLogging = 1
@@ -125,13 +126,13 @@ CERTIFICATES AND KEYS
     are an inventory, like CERTIFICATE FILES. They do not change the answer for the machine's own
     certificates.
     Certificates left out: 12 Windows' own; 1 expired.
-    STORE                       KEY            SIGNATURE         VALID TO    PRIVATE KEY   COMPLIANCE
-    LocalMachine\CA             RSA 2048 bits  RSA with SHA-256  2029-06-01                compliant
-        Subject:     Store Issuing (CA) (Issuing)
-        Compliance:  (post-quantum certificates and keys are not yet widely available; older RSA
-                     signature padding; RSA-PSS is preferred)
-    LocalMachine\TrustedPeople  RSA 2048 bits  self-signed       2029-06-01  in the store  compliant
-        Subject: Peer   Compliance: (post-quantum certificates and keys are not yet widely available)
+    STORE                       KEY            SIGNATURE         VALID TO    PRIVATE KEY
+    LocalMachine\CA             RSA 2048 bits  RSA with SHA-256  2029-06-01
+        Subject:            Store Issuing (CA) (Issuing)
+        Policy compliance:  compliant (as PQ certs and keys are not yet widely available; older RSA
+                            signature padding; RSA-PSS is preferred)
+    LocalMachine\TrustedPeople  RSA 2048 bits  self-signed       2029-06-01  in the store
+        Subject: Peer   Policy compliance: compliant (as PQ certs and keys are not yet widely available)
 
 DISK AND BOOT
 -------------
@@ -148,7 +149,7 @@ DISK AND BOOT
       Cipher:      AES-128-XTS (XTS-AES 128, 256-bit key) [compliant (AES-128: Grover's algorithm halves
                    its strength, so AES-256 is preferred)]
       Unlocked by:
-        METHOD     PUBLIC-KEY?  COMPLIANCE  DETAIL
+        METHOD     PUBLIC-KEY?  POLICY COMPLIANCE  DETAIL
         clear key  no
 
   SECURE BOOT

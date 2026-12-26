@@ -49,16 +49,16 @@ CERTIFICATES AND KEYS
     C:\jdk\cacerts     java    1                    1
 
     Non-compliant root certificates (a weak key, or one a policy rule refuses):
-      ROOT            KEY            UNTIL       COMPLIANCE
+      ROOT            KEY            UNTIL       POLICY COMPLIANCE
       CN=Only Root    RSA 4096 bits  2040-01-02  non-compliant
-          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
-          In stores:   LocalMachine\Root, C:\jdk\cacerts
+          Policy compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:          LocalMachine\Root, C:\jdk\cacerts
       CN=Policy Root  RSA 4096 bits  2040-01-02  non-compliant
-          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
-          In stores:   LocalMachine\Root
+          Policy compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:          LocalMachine\Root
       CN=Domain Root  ECDSA P-256    2040-01-02  non-compliant
-          Compliance:  (quantum-vulnerable, and only the CA can replace the key)
-          In stores:   LocalMachine\Root
+          Policy compliance:  (quantum-vulnerable, and only the CA can replace the key)
+          In stores:          LocalMachine\Root
 
     Root certificates added locally, by group policy or by Active Directory:
       The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its
@@ -67,24 +67,24 @@ CERTIFICATES AND KEYS
       own copy, which nothing updates. Java programs using these stores will not trust the root: import
       it into them with `keytool`, or have the program use a store that has it (such as Windows' own,
       with -Djavax.net.ssl.trustStoreType=Windows-ROOT).
-      ROOT            KEY            UNTIL       COMPLIANCE     FROM              IN STORES
-      CN=Policy Root  RSA 4096 bits  2040-01-02  non-compliant  group policy      LocalMachine\Root
-          Compliance:          (quantum-vulnerable, and only the CA can replace the key)
+      ROOT            KEY            UNTIL       POLICY COMPLIANCE  FROM              IN STORES
+      CN=Policy Root  RSA 4096 bits  2040-01-02  non-compliant      group policy      LocalMachine\Root
+          Policy compliance:   (quantum-vulnerable, and only the CA can replace the key)
           Not in Java stores:  C:\jdk\cacerts
-      CN=Domain Root  ECDSA P-256    2040-01-02  non-compliant  Active Directory  LocalMachine\Root
-          Compliance:          (quantum-vulnerable, and only the CA can replace the key)
+      CN=Domain Root  ECDSA P-256    2040-01-02  non-compliant      Active Directory  LocalMachine\Root
+          Policy compliance:   (quantum-vulnerable, and only the CA can replace the key)
 
   CERTIFICATE FILES
     The disk search found these certificates in files. They are an inventory of what is on disk, beyond
     the certificates the machine presents. They do not change the answer for the machine's own
     certificates.
-    PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  COMPLIANCE
+    PATH         OWNER    KEY            SIGNATURE    VALID TO    PRIVATE KEY  POLICY COMPLIANCE
     C:\one.crt   machine  RSA 4096 bits  self-signed  2040-01-02               non-compliant
-        Subject:     File Root One (root CA)
-        Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+        Subject:            File Root One (root CA)
+        Policy compliance:  (quantum-vulnerable, and only the CA can replace the key)
     C:\copy.crt  machine  RSA 4096 bits  self-signed  2040-01-02               non-compliant
-        Subject:     File Root One (root CA)
-        Compliance:  (quantum-vulnerable, and only the CA can replace the key)
+        Subject:            File Root One (root CA)
+        Policy compliance:  (quantum-vulnerable, and only the CA can replace the key)
 
   WINDOWS CERTIFICATE STORES
     These certificates are in the machine's other certificate stores (users' stores are not read). They
@@ -92,13 +92,13 @@ CERTIFICATES AND KEYS
     certificates.
     STORE                  KEY            SIGNATURE       VALID TO              PRIVATE KEY
     LocalMachine\AuthRoot  RSA 4096 bits  self-signed     2040-01-02
-        Subject:     Store Root One (root CA)
-        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+        Subject:            Store Root One (root CA)
+        Policy compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
     LocalMachine\AuthRoot  ECDSA P-256    self-signed     2040-01-02
-        Subject:     Store Root Two (root CA)
-        Compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
+        Subject:            Store Root Two (root CA)
+        Policy compliance:  non-compliant (quantum-vulnerable, and only the CA can replace the key)
     LocalMachine\CA        RSA 1024 bits  RSA with SHA-1  2021-01-02 (expired)  in the store
-        Subject: Expired   Compliance: not assessed (expired)
+        Subject: Expired   Policy compliance: not assessed (expired)
 
   PACKAGE-SIGNING KEYS
     The package manager trusts these keys to sign the packages it installs. Whoever holds one can have

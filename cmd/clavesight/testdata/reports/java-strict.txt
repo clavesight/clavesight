@@ -34,83 +34,86 @@ TLS
           from another installer (such as pip or a vendor's setup program), or been installed manually.
 
     Libraries (2 of 4 ready)
-      NAME                                   FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
-      Bouncy Castle TLS 1.87 (bctls)         TLS  ready         compliant      Not seen running
-      Bouncy Castle TLS 1.85 (bctls)         TLS  ready         compliant      Not seen running
-          Compliance:  (only a server that prefers ML-KEM uses it)
-      Bouncy Castle TLS 1.70 (bctls)         TLS  not ready     non-compliant  Not seen running
-          Reason:      No X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)
-          Path:        /opt/without.jar
-      Bouncy Castle TLS 2.1.25 (bctls-fips)  TLS  not ready     non-compliant  Not seen running
+      NAME                                   FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY
+      Bouncy Castle TLS 1.87 (bctls)         TLS  ready         compliant          Not seen running
+      Bouncy Castle TLS 1.85 (bctls)         TLS  ready         compliant          Not seen running
+          Policy compliance:  (only a server that prefers ML-KEM uses it)
+      Bouncy Castle TLS 1.70 (bctls)         TLS  not ready     non-compliant      Not seen running
+          Reason:             No X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)
+          Path:               /opt/without.jar
+      Bouncy Castle TLS 2.1.25 (bctls-fips)  TLS  not ready     non-compliant      Not seen running
           Reason: The FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM   Path: /opt/fips.jar
 
     Programs (4, answered by the Java they run on)
-      NAME                                        FOR  POST-QUANTUM  COMPLIANCE  PATH
-      Java program shop (on Java 21.0.13)         TLS  not ready                 /opt/shop.war
-          Reason:      Runs on Java 21.0.13, so its post-quantum answer is that Java's (see Runtimes),
-                       and is not counted again. The name is from the manifest of its jar.
-          In use by:   Running, listening on 8080, 8443
-      Java program Apache Kafka (on Java 27.0.1)  TLS  ready                     /opt/jdk27
-      Java program tool                           TLS  unknown                   /opt/tool.jar
-          Reason:      The Java installation it runs on was not found, so its answer is not known. The
-                       name is from the file name of its jar.
-          In use by:   Running
-      Java program com.example.Main (on Java 28)  TLS  not ready                 /opt/jdk28-off
-          Reason:      Runs on Java 28, so its post-quantum answer is that Java's (see Runtimes), and is
-                       not counted again. The name is the class it starts from.
-          In use by:   Running
+      NAME                                        FOR  POST-QUANTUM  POLICY COMPLIANCE  PATH
+      Java program shop (on Java 21.0.13)         TLS  not ready                        /opt/shop.war
+          Reason:             Runs on Java 21.0.13, so its post-quantum answer is that Java's (see
+                              Runtimes), and is not counted again. The name is from the manifest of its
+                              jar.
+          In use by:          Running, listening on 8080, 8443
+      Java program Apache Kafka (on Java 27.0.1)  TLS  ready                            /opt/jdk27
+      Java program tool                           TLS  unknown                          /opt/tool.jar
+          Reason:             The Java installation it runs on was not found, so its answer is not known.
+                              The name is from the file name of its jar.
+          In use by:          Running
+      Java program com.example.Main (on Java 28)  TLS  not ready                        /opt/jdk28-off
+          Reason:             Runs on Java 28, so its post-quantum answer is that Java's (see Runtimes),
+                              and is not counted again. The name is the class it starts from.
+          In use by:          Running
 
     Runtimes (2 of 9 ready)
       Each runtime's own settings, trust store and security providers are in Platforms.
-      NAME            FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
-      Java 27.0.1     TLS  ready         compliant      Not seen running
-          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-      Java 27.0.2     TLS  ready         compliant      Not seen running
-          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-      Java 17.0.22    TLS  unknown       non-compliant  Not seen running
-          Reason:      X25519MLKEM768 backported into this Java; whether it is on by default is not known
-          Compliance:  (post-quantum key exchange backported, but not known to be on by default; to see,
-                       scan a server that runs on this Java, or point a client at clavesight listen);
-                       also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-          Path:        /opt/jdk17-new
-      Java            TLS  unknown       not assessed   Not seen running
+      NAME            FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY
+      Java 27.0.1     TLS  ready         compliant          Not seen running
+          Policy compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                              signatures, SHA-1 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+      Java 27.0.2     TLS  ready         compliant          Not seen running
+          Policy compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                              signatures, SHA-1 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+      Java 17.0.22    TLS  unknown       non-compliant      Not seen running
+          Reason:             X25519MLKEM768 backported into this Java; whether it is on by default is
+                              not known
+          Policy compliance:  (post-quantum key exchange backported, but not known to be on by default;
+                              to see, scan a server that runs on this Java, or point a client at
+                              clavesight listen); also allows: Diffie-Hellman groups under 2048 bits,
+                              SHA-1 handshake signatures, SHA-1 certificate signatures, RSA certificate
+                              keys under 2048 bits, EC certificate keys under 256 bits
+          Path:               /opt/jdk17-new
+      Java            TLS  unknown       not assessed       Not seen running
           Reason: Neither this Java's version nor its TLS code could be read   Path: /opt/unknown
-      Java 17.0.12    TLS  not ready     non-compliant  Not seen running
-          Reason:      X25519MLKEM768 is not in this Java's TLS code
-          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-          Path:        /opt/jdk17 (not from a package)
-      Java 1.8.0_202  TLS  not ready     non-compliant  Not seen running
-          Reason:      X25519MLKEM768 is not in this Java's TLS code
-          Compliance:  also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange (TLS_RSA_* cipher
-                       suites), Static ECDH key exchange, Anonymous key exchange, Diffie-Hellman groups
-                       under 2048 bits, SHA-1 handshake signatures, SHA-1 certificate signatures, MD5
-                       certificate signatures, RSA certificate keys under 2048 bits, EC certificate keys
-                       under 256 bits
-          Path:        /opt/jre8
-      Java 17.0.12    TLS  not ready     non-compliant  Not seen running
-          Reason:      No X25519MLKEM768 before Java 27 (going by the version: the Java's files could not
-                       be searched)
-          Path:        /opt/jlinked
-      Java 28         TLS  not ready     non-compliant  Not seen running
-          Reason:      `jdk.tls.disabledAlgorithms` refuses X25519MLKEM768, so TLS offers no ML-KEM
-          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-          Path:        /opt/jdk28-off
-      Java 21.0.13    TLS  not ready     non-compliant  Not seen running
-          Reason:      X25519MLKEM768 is not in this Java's TLS code
-          Compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake signatures,
-                       SHA-1 certificate signatures, RSA certificate keys under 2048 bits, EC certificate
-                       keys under 256 bits
-          Path:        /usr/lib/jvm/java-21
+      Java 17.0.12    TLS  not ready     non-compliant      Not seen running
+          Reason:             X25519MLKEM768 is not in this Java's TLS code
+          Policy compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                              signatures, SHA-1 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+          Path:               /opt/jdk17 (not from a package)
+      Java 1.8.0_202  TLS  not ready     non-compliant      Not seen running
+          Reason:             X25519MLKEM768 is not in this Java's TLS code
+          Policy compliance:  also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange (TLS_RSA_* cipher
+                              suites), Static ECDH key exchange, Anonymous key exchange, Diffie-Hellman
+                              groups under 2048 bits, SHA-1 handshake signatures, SHA-1 certificate
+                              signatures, MD5 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+          Path:               /opt/jre8
+      Java 17.0.12    TLS  not ready     non-compliant      Not seen running
+          Reason:             No X25519MLKEM768 before Java 27 (going by the version: the Java's files
+                              could not be searched)
+          Path:               /opt/jlinked
+      Java 28         TLS  not ready     non-compliant      Not seen running
+          Reason:             `jdk.tls.disabledAlgorithms` refuses X25519MLKEM768, so TLS offers no
+                              ML-KEM
+          Policy compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                              signatures, SHA-1 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+          Path:               /opt/jdk28-off
+      Java 21.0.13    TLS  not ready     non-compliant      Not seen running
+          Reason:             X25519MLKEM768 is not in this Java's TLS code
+          Policy compliance:  also allows: Diffie-Hellman groups under 2048 bits, SHA-1 handshake
+                              signatures, SHA-1 certificate signatures, RSA certificate keys under 2048
+                              bits, EC certificate keys under 256 bits
+          Path:               /usr/lib/jvm/java-21
 
 PLATFORMS
 ---------
@@ -124,29 +127,29 @@ PLATFORMS
     Java has its own TLS code and its own list of trusted root certificate authorities, so each
     installation is assessed on its own. A Java program follows the installation it runs on. The TLS
     section lists each installation's post-quantum answer as well.
-    JAVA                                    COMPLIANCE     PATH                  SECURITY PROVIDERS
-    Java 27.0.2 (JDK)                       compliant      /opt/jdk27-newer      (none)
+    JAVA                                    POLICY COMPLIANCE  PATH                  SECURITY PROVIDERS
+    Java 27.0.2 (JDK)                       compliant          /opt/jdk27-newer      (none)
         Post-quantum:                  ready (TLS offers X25519MLKEM768)
-        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+        Policy compliance:             also allows: Diffie-Hellman groups under 2048 bits, SHA-1
                                        handshake signatures, SHA-1 certificate signatures, RSA
                                        certificate keys under 2048 bits, EC certificate keys under 256
                                        bits
         Package:                       (none)
         Follows system crypto policy:  no
         Trust store:                   (none)
-    Java 27.0.1 (Oracle Corporation, JDK)   compliant      /opt/jdk27            SUN, SunJSSE
+    Java 27.0.1 (Oracle Corporation, JDK)   compliant          /opt/jdk27            SUN, SunJSSE
         Post-quantum:                  ready (TLS offers X25519MLKEM768)
-        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+        Policy compliance:             also allows: Diffie-Hellman groups under 2048 bits, SHA-1
                                        handshake signatures, SHA-1 certificate signatures, RSA
                                        certificate keys under 2048 bits, EC certificate keys under 256
                                        bits
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   /opt/jdk27/lib/security/cacerts
-    Java 17.0.22 (Oracle Corporation, JDK)  non-compliant  /opt/jdk17-new        (none)
+    Java 17.0.22 (Oracle Corporation, JDK)  non-compliant      /opt/jdk17-new        (none)
         Post-quantum:                  unknown (X25519MLKEM768 backported into this Java; whether it is
                                        on by default is not known)
-        Compliance:                    (post-quantum key exchange backported, but not known to be on by
+        Policy compliance:             (post-quantum key exchange backported, but not known to be on by
                                        default; to see, scan a server that runs on this Java, or point a
                                        client at clavesight listen); also allows: Diffie-Hellman groups
                                        under 2048 bits, SHA-1 handshake signatures, SHA-1 certificate
@@ -155,49 +158,49 @@ PLATFORMS
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   (none)
-    Java                                    not assessed   /opt/unknown          (none)
+    Java                                    not assessed       /opt/unknown          (none)
         Post-quantum:                  unknown (neither this Java's version nor its TLS code could be
                                        read)
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   (none)
-    Java 28 (JDK)                           non-compliant  /opt/jdk28-off        (none)
+    Java 28 (JDK)                           non-compliant      /opt/jdk28-off        (none)
         Post-quantum:                  not ready (`jdk.tls.disabledAlgorithms` refuses X25519MLKEM768, so
                                        TLS offers no ML-KEM)
-        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+        Policy compliance:             also allows: Diffie-Hellman groups under 2048 bits, SHA-1
                                        handshake signatures, SHA-1 certificate signatures, RSA
                                        certificate keys under 2048 bits, EC certificate keys under 256
                                        bits
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   (none)
-    Java 21.0.13 (Red Hat, Inc., JDK)       non-compliant  /usr/lib/jvm/java-21  SUN (in FIPS mode)
+    Java 21.0.13 (Red Hat, Inc., JDK)       non-compliant      /usr/lib/jvm/java-21  SUN (in FIPS mode)
         Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
-        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+        Policy compliance:             also allows: Diffie-Hellman groups under 2048 bits, SHA-1
                                        handshake signatures, SHA-1 certificate signatures, RSA
                                        certificate keys under 2048 bits, EC certificate keys under 256
                                        bits
         Package:                       java-21-openjdk 1:21.0.13
         Follows system crypto policy:  yes, through an include line
         Trust store:                   (none)
-    Java 17.0.12 (JDK)                      non-compliant  /opt/jdk17            (none)
+    Java 17.0.12 (JDK)                      non-compliant      /opt/jdk17            (none)
         Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
-        Compliance:                    also allows: Diffie-Hellman groups under 2048 bits, SHA-1
+        Policy compliance:             also allows: Diffie-Hellman groups under 2048 bits, SHA-1
                                        handshake signatures, SHA-1 certificate signatures, RSA
                                        certificate keys under 2048 bits, EC certificate keys under 256
                                        bits
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   (none)
-    Java 17.0.12                            non-compliant  /opt/jlinked          (none)
+    Java 17.0.12                            non-compliant      /opt/jlinked          (none)
         Post-quantum:                  not ready (no X25519MLKEM768 before Java 27 (going by the version:
                                        the Java's files could not be searched))
         Package:                       (none)
         Follows system crypto policy:  not applicable
         Trust store:                   (none)
-    Java 1.8.0_202 (JRE)                    non-compliant  /opt/jre8             (none)
+    Java 1.8.0_202 (JRE)                    non-compliant      /opt/jre8             (none)
         Post-quantum:                  not ready (X25519MLKEM768 is not in this Java's TLS code)
-        Compliance:                    also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange
+        Policy compliance:             also allows: SSL 3.0, TLS 1.0, TLS 1.1, RSA key exchange
                                        (TLS_RSA_* cipher suites), Static ECDH key exchange, Anonymous key
                                        exchange, Diffie-Hellman groups under 2048 bits, SHA-1 handshake
                                        signatures, SHA-1 certificate signatures, MD5 certificate
@@ -210,10 +213,10 @@ PLATFORMS
 OTHER CRYPTOGRAPHY LIBRARIES
 ----------------------------
   These are not used for TLS or SSH, and are therefore not part of the "Key exchange" answer.
-  NAME                         COMPLIANCE
+  NAME                         POLICY COMPLIANCE
   Bouncy Castle 1.87 (bcprov)  compliant
-      What it is:  inside a Java archive; the algorithms; can do: ML-KEM
-      Path:        /opt/shop.war!WEB-INF/lib/bcprov.jar
+      What it is:         inside a Java archive; the algorithms; can do: ML-KEM
+      Path:               /opt/shop.war!WEB-INF/lib/bcprov.jar
   Bouncy Castle                not assessed
       What it is: inside a Java archive   Path: /opt/packed.jar
   Tink                         not assessed

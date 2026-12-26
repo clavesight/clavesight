@@ -14,8 +14,7 @@ Overall:       Key exchange not ready
 
 COMPLIANT FINDINGS
 ------------------
-  This section lists everything that follows the policy. Where something else would be better, the reason
-  says why.
+  This section lists everything that follows the policy.
   (none found, but the scan had problems: see PROBLEMS below)
 
 NON-COMPLIANT FINDINGS
@@ -50,7 +49,7 @@ PROBLEMS
 {
   "Policy": {
     "name": "Clavesight standard policy",
-    "version": "2026-12-22",
+    "version": "2026-12-26",
     "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
     "source": "built-in",
     "do_not_trust": []

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-0tHGNEJQFoX3OeM1Y5Ylub+xEe2P0KmqKUbqKMBUQOE='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-aRRXiaMu2QCMW68BfhSBXnPmyt87faMMNiSZy2GKHf8='">
 <title>Clavesight report</title>
 <style>
 body { font-family: system-ui, sans-serif; line-height: 1.4; max-width: 70rem; margin: 1.5rem auto; padding: 0 1rem; color: #1b1f24; background: #fff; }
@@ -17,6 +17,7 @@ table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%; }
+table.list td { overflow-wrap: anywhere; }
 code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
 .fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
@@ -31,6 +32,11 @@ td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
 td.mark-good { color: #1a7f37; }
 td.mark-fair { color: #9a6700; }
 td.mark-bad { color: #cf222e; }
+section.part { margin: 1.4rem 0; }
+section.part:not(:has(> details.section:not([hidden]))) { display: none; }
+section.part > p.part { margin: 0 0 0.2rem; font-size: 1.3rem; font-weight: 700; }
+section.outcome { padding: 0.7rem 1rem 0.4rem; background: #f3f6fa; border-radius: 0.6rem; }
+section.outcome > details.section:last-child { border-bottom: 0; }
 details.section { border-bottom: 1px solid #c8ccd0; }
 details.section > summary { cursor: pointer; padding: 0.55rem 0; }
 details.section > summary h2 { display: inline; margin: 0; padding: 0; border: 0; font-size: 1.15rem; }
@@ -99,11 +105,15 @@ div.card > div.band a { font-size: 0.85rem; color: inherit; white-space: nowrap;
               --no: #f85149; --partly: #d29922; --unknown: #8b949e; --yes: #3fb950; }
 }
 .overview h2 { font-size: 1.15rem; margin: 1.8rem 0 0.5rem; padding: 0; border: 0; }
+.overview div.section-body { padding-left: 0; }
+/* The reports that follow are set well apart from the overview's last section. */
+.overview h2.reports { font-size: 1.5rem; margin: 3.5rem 0 0; padding-top: 1.2rem; border-top: 3px solid var(--line); }
 .overview .muted { color: var(--muted); }
 .overview .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
 .overview .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
 .overview .total b { display: block; margin-bottom: 4px; }
 .overview .total span { margin-right: 12px; white-space: nowrap; }
+.overview .total span.unknown { font-weight: 400; }
 .overview .scroll { overflow-x: auto; }
 /* A fixed layout, so that opening a list does not change the columns. The answer
    columns (overview.html) are wide enough at this least width for "exchange",
@@ -139,6 +149,7 @@ nav.contents a { color: inherit; }
   div.toolbar { background: #0d1117; } div.card { border-left-color: #8b949e; }
   div.card.no { border-left-color: #f85149; } div.card.partly { border-left-color: #d29922; } div.card.yes { border-left-color: #3fb950; }
   p.meta, details.facts > summary, div.toolbar .count { color: #8b949e; }
+  section.outcome { background: #161b22; }
   div.warning { background: #3a2f0b; border-color: #8a6d1b; }
   div.box .what { color: #8b949e; }
   p.note, details.guide p.whose { color: #8b949e; }
@@ -174,7 +185,7 @@ nav.contents a { color: inherit; }
 <div class="warning" data-random="yes"><span class="icon" aria-hidden="true">⚠</span> <span class="words"><strong>Share with care.</strong> This report describes weaknesses in the systems it covers, so think before sharing or saving.</span></div>
 <h1>Clavesight report</h1>
 <p class="meta">127.0.0.1 port 14443 (IP address 127.0.0.1) · TLS · scanned 2026-12-19 19:32:06 UTC, took 0.1 seconds</p>
-<p class="policy"><strong>Policy:</strong> Clavesight standard policy, version 2026-12-22 (built-in)</p>
+<p class="policy"><strong>Policy:</strong> Clavesight standard policy, version 2026-12-26 (built-in)</p>
 <details class="facts"><summary>Scan details</summary>
 <table class="details">
 <tr><th scope="row">Detection:</th><td>chosen by user</td></tr>
@@ -209,7 +220,7 @@ nav.contents a { color: inherit; }
 <p>Overall puts the two together, judged by the policy named at the top of the report.</p>
 <table>
 <tr><th scope="row"><span class="good">Ready</span></th><td>there is nothing to do under that policy</td></tr>
-<tr><th scope="row"><span class="fair">Certificate not ready</span></th><td>the key exchange is ready, but the policy asks for a post-quantum certificate</td></tr>
+<tr><th scope="row"><span class="fair">Certificate not ready</span></th><td>the key exchange is ready, but the policy asks for post-quantum certificates and SSH keys too</td></tr>
 <tr><th scope="row"><span class="bad">Key exchange not ready</span></th><td>the key exchange has to change first</td></tr>
 <tr><th scope="row"><span class="unknown">Unknown</span></th><td>one of the two is not known, and the answer depends on it</td></tr>
 </table>
@@ -242,15 +253,17 @@ nav.contents a { color: inherit; }
 <li><a href="#section-5">5. Cipher suites</a></li>
 <li><a href="#section-6">6. Signature schemes</a></li>
 <li><a href="#section-7">7. Certificates</a></li>
-<li><a href="#section-8">8. Notes</a></li>
-<li><a href="#section-9">9. Problems</a></li>
-<li><a href="#section-10">10. HTTPS request</a></li>
+<li><a href="#section-8">8. HTTPS request</a></li>
+<li><a href="#section-9">9. Notes</a></li>
+<li><a href="#section-10">10. Problems</a></li>
 </ul>
 </nav>
+<section class="part outcome">
+<p class="part">Findings</p>
 <details class="section" name="sections-1" open>
-<summary><h2>1. COMPLIANT FINDINGS</h2></summary>
+<summary><h2>1. Compliant findings</h2></summary>
 <div class="section-body" id="section-1">
-<p class="note">This section lists everything that follows the policy. Where something else would be better, the reason says why.</p>
+<p class="note">This section lists everything that follows the policy.</p>
 <table class="list">
 <tbody>
 <tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">compliant</span>)</td></tr>
@@ -260,21 +273,21 @@ nav.contents a { color: inherit; }
 <tr><td class="ref mark-fair">1.5</td><td>7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref mark-fair">1.6</td><td>5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref mark-fair">1.7</td><td>TLS 1.2 DHE group: 2048-bit prime (<span class="fair">compliant</span>; FFDH-2048: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref mark-fair">1.8</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref mark-fair">1.9</td><td>3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref mark-fair">1.10</td><td>3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.8</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.9</td><td>3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.10</td><td>3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
 <tr><td class="ref mark-fair">1.11</td><td>TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 <tr><td class="ref mark-fair">1.12</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref mark-fair">1.13</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 <tr><td class="ref mark-fair">1.14</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
 <tr><td class="ref mark-fair">1.15</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
-<tr><td class="ref mark-fair">1.16</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (<span class="fair">compliant</span>; RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.16</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (<span class="fair">compliant</span>, as PQ certs and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>
+<summary><h2>2. Non-compliant findings</h2></summary>
 <div class="section-body" id="section-2">
 <p class="note">This section lists everything that does not follow the policy, with the reason.</p>
 <table class="list">
@@ -287,12 +300,15 @@ nav.contents a { color: inherit; }
 </table>
 </div>
 </details>
+</section>
+<section class="part">
+<p class="part">Details</p>
 <details class="section" name="sections-1">
-<summary><h2>3. PROTOCOL VERSIONS</h2></summary>
+<summary><h2>3. Protocol versions</h2></summary>
 <div class="section-body" id="section-3">
 <p class="note">This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Version</th><th scope="col">Offered</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
 <tr><td class="ref">3.1</td><td>TLS 1.3</td><td>yes</td><td><span class="good">compliant</span></td></tr>
 <tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">compliant</span> (fallback for clients without post-quantum)</td></tr>
@@ -303,41 +319,41 @@ nav.contents a { color: inherit; }
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>4. KEY EXCHANGE</h2></summary>
+<summary><h2>4. Key exchange</h2></summary>
 <div class="section-body" id="section-4">
 <p class="note">Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum to protect traffic recorded today.</p>
 <h3>TLS 1.3 groups</h3>
 <p class="note">The server enforces its own order: this is its preference.</p>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">TYPE</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>
-<tr><td class="ref">4.2</td><td>x25519</td><td>elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.4</td><td>x448</td><td>elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="fair">compliant</span> (FFDH-3072: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>Hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">4.2</td><td>x25519</td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.4</td><td>x448</td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>Finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>Finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="fair">compliant</span> (FFDH-3072: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: ECDHE curves</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.9</td><td>x25519</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.10</td><td>x448</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
-<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.9</td><td>x25519</td><td>Elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.10</td><td>x448</td><td>Elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>Elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>Elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>Elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: DHE prime sizes</h3>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">SIZE</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Size</th><th scope="col">Type</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.14</td><td>2048 bits</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.14</td><td>2048 bits</td><td>Finite-field Diffie-Hellman</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: other</h3>
@@ -347,13 +363,13 @@ nav.contents a { color: inherit; }
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>5. CIPHER SUITES</h2></summary>
+<summary><h2>5. Cipher suites</h2></summary>
 <div class="section-body" id="section-5">
 <p class="note">A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it includes the key exchange; in TLS 1.3 only the encryption.</p>
 <h3>TLS 1.3</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th><th scope="col">Authentication</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
 <tr><td class="ref">5.1</td><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">compliant</span></td></tr>
 <tr><td class="ref">5.2</td><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">compliant</span></td></tr>
@@ -363,7 +379,7 @@ nav.contents a { color: inherit; }
 <h3>TLS 1.2</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th><th scope="col">Authentication</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
 <tr><td class="ref">5.4</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref">5.5</td><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
@@ -390,36 +406,36 @@ nav.contents a { color: inherit; }
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>6. SIGNATURE SCHEMES</h2></summary>
+<summary><h2>6. Signature schemes</h2></summary>
 <div class="section-body" id="section-6">
 <p class="note">Signature schemes are the algorithms that prove a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
 <p class="note">No post-quantum certificate was presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
 <h3>TLS 1.3</h3>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
 <table>
-<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Policy compliance</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
-<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
-<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="fair">compliant</span> (as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
 <tr><td class="ref">6.10</td><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
 </tbody>
 </table>
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>7. CERTIFICATES</h2></summary>
+<summary><h2>7. Certificates</h2></summary>
 <div class="section-body" id="section-7">
 <p class="note">This section lists the certificates the server sent, and the certificate authorities above each one.</p>
 <h3>Certificate 1</h3>
@@ -428,7 +444,7 @@ nav.contents a { color: inherit; }
 <tr><th scope="row">Issuer:</th><td>CN=server.example.com</td></tr>
 <tr><th scope="row">Host names:</th><td>server.example.com</td></tr>
 <tr><th scope="row">Valid:</th><td>2026-12-19 to 2027-03-19</td></tr>
-<tr><th scope="row">Public key:</th><td>RSA 2048 bits [<span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)]</td></tr>
+<tr><th scope="row">Public key:</th><td>RSA 2048 bits [<span class="fair">compliant</span> (as PQ certs and keys are not yet widely available)]</td></tr>
 <tr><th scope="row">Signed with:</th><td>RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)</td></tr>
 <tr><th scope="row">SHA-256:</th><td>5246a99a3cc3b64fbcdc231d4c55c4ead78caba914fe69574e6f390c98cca2f0</td></tr>
 <tr><th scope="row">Issuer found:</th><td>(self-signed)</td></tr>
@@ -439,35 +455,39 @@ nav.contents a { color: inherit; }
 </div>
 </details>
 <details class="section" name="sections-1">
-<summary><h2>8. NOTES</h2></summary>
+<summary><h2>8. HTTPS request</h2></summary>
 <div class="section-body" id="section-8">
-<p class="note">This section lists other things the scan found, which may be worth knowing.</p>
-<table class="list">
-<tbody>
-<tr><td class="ref">8.1</td><td>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</td></tr>
-<tr><td class="ref">8.2</td><td>The line under each cipher suite list says whether the order is the server&#39;s own preference or only the order Clavesight offered them in.</td></tr>
-<tr><td class="ref">8.3</td><td>Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.</td></tr>
-<tr><td class="ref">8.4</td><td>SSL 2.0 and SSL 3.0 are not tested.</td></tr>
-</tbody>
-</table>
-</div>
-</details>
-<details class="section" name="sections-1">
-<summary><h2>9. PROBLEMS</h2></summary>
-<div class="section-body" id="section-9">
-<p class="note">This section lists what the scan could not do. The report may be incomplete there.</p>
-<p class="note">(none)</p>
-</div>
-</details>
-<details class="section" name="sections-1">
-<summary><h2>10. HTTPS REQUEST</h2></summary>
-<div class="section-body" id="section-10">
 <p class="note">A web server can send visitors to another address, which may need scanning too.</p>
 <table class="details">
 <tr><th scope="row">Not made:</th><td>no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it</td></tr>
 </table>
 </div>
 </details>
+</section>
+<section class="part outcome">
+<p class="part">Notes and problems</p>
+<details class="section" name="sections-1">
+<summary><h2>9. Notes</h2></summary>
+<div class="section-body" id="section-9">
+<p class="note">This section lists other things the scan found, which may be worth knowing.</p>
+<table class="list">
+<tbody>
+<tr><td class="ref">9.1</td><td>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</td></tr>
+<tr><td class="ref">9.2</td><td>The line under each cipher suite list says whether the order is the server&#39;s own preference or only the order Clavesight offered them in.</td></tr>
+<tr><td class="ref">9.3</td><td>Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.</td></tr>
+<tr><td class="ref">9.4</td><td>SSL 2.0 and SSL 3.0 are not tested.</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>10. Problems</h2></summary>
+<div class="section-body" id="section-10">
+<p class="note">This section lists what the scan could not do. The report may be incomplete there.</p>
+<p class="note">(none)</p>
+</div>
+</details>
+</section>
 <script>
 (function () {
   var LINES = 4, made = 0, timer;
@@ -561,6 +581,44 @@ nav.contents a { color: inherit; }
     return row.querySelector(".yes") ? "ready" : "";
   }
 
+  // The overview's sections (Servers, Machines ...) are one group, of which a
+  // browser keeps one open. While something is filtered, every section with a
+  // row to show is open, and one with none is hidden, with its line of the
+  // contents. Afterwards they are put back as they were.
+  var sections = Array.from(document.querySelectorAll(".overview details.section"));
+  var count = document.querySelector(".overview .toolbar .count");
+  var saved = null;
+  // menus says that a menu is filtering, and text is what is searched for: a
+  // section with no table (Not scanned) has only its words to go by.
+  function arrange(menus, text) {
+    var filtering = menus || text !== "";
+    if (filtering && saved === null) {
+      saved = sections.map(function (section) {
+        var name = section.getAttribute("name");
+        section.removeAttribute("name");
+        return { open: section.open, name: name };
+      });
+    }
+    var shown = 0, total = 0;
+    sections.forEach(function (section, i) {
+      var rows = Array.from(section.querySelectorAll(".scroll > table > tbody > tr"));
+      var matching = rows.filter(function (row) { return !row.hidden; }).length;
+      shown += matching;
+      total += rows.length;
+      if (rows.length === 0 && !menus && section.textContent.toLowerCase().includes(text)) { matching = 1; }
+      section.hidden = filtering && matching === 0;
+      if (filtering) { section.open = matching > 0; }
+      else if (saved !== null) {
+        section.open = saved[i].open;
+        section.setAttribute("name", saved[i].name);
+      }
+      var link = document.querySelector('.overview nav.contents a[href="#' + section.querySelector(".section-body").id + '"]');
+      if (link) { link.parentNode.hidden = section.hidden; }
+    });
+    if (!filtering) { saved = null; }
+    if (count) { count.textContent = filtering ? shown + " of " + total + " rows" : ""; }
+  }
+
   function filter() {
     var text = search.value.toLowerCase();
     var keyExchange = document.getElementById("key-exchange").value;
@@ -578,6 +636,7 @@ nav.contents a { color: inherit; }
       var link = row.querySelector('a[href^="#part-"]');
       if (link && !row.hidden) { shown[link.getAttribute("href").slice(6)] = true; }
     });
+    arrange(level !== "" || keyExchange !== "" || overall !== "" || site !== "", text);
     // On a page with the reports after the overview, a report goes with its row.
     document.querySelectorAll("div.report").forEach(function (report) {
       report.hidden = !shown[report.dataset.part];

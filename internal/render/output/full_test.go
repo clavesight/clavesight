@@ -39,13 +39,14 @@ func TestFullReport(t *testing.T) {
 	checkHTMLIsSafe(t, page)
 	wantInOrder(t, page, `class="overview"`, `<a href="#part-1">old.example:443</a>`, `<a href="#part-2">box</a>`, `<a href="#part-3">client 192.0.2.7</a>`,
 		"<div class=\"report card no\" data-part=\"1\">\n<div class=\"band\">\n<h1 id=\"part-1\">old.example:443</h1>\n<a href=\"#overview\">↑ Overview</a>\n</div>\n",
-		`<h2>1.1. `, "</div>\n</details>\n</div>\n<div class=\"report card partly\" data-part=\"2\">", `<h2>2.1. `, "</div>\n</details>\n</div>\n<div class=\"report card yes\" data-part=\"3\">",
-		`<h2>3.1. `, "</div>\n</details>\n</div>\n<script>")
+		`<h2>1.1. `, "</div>\n</details>\n</section>\n</div>\n<div class=\"report card partly\" data-part=\"2\">", `<h2>2.1. `, "</div>\n</details>\n</section>\n</div>\n<div class=\"report card yes\" data-part=\"3\">",
+		`<h2>3.1. `, "</div>\n</details>\n</section>\n</div>\n<script>")
 	// The machine's sections all start closed; the first of each of the others is open.
-	if n := strings.Count(page, ` open>`); n != 2 {
-		t.Errorf("%d sections are open, want the first of the server's and of the client's", n)
+	if n := strings.Count(page, ` open>`); n != 3 {
+		t.Errorf("%d sections are open, want the first of the overview's, of the server's and of the client's", n)
 	}
-	if strings.Count(page, "<div") != strings.Count(page, "</div>") || strings.Count(page, "<details") != strings.Count(page, "</details>") {
+	if strings.Count(page, "<div") != strings.Count(page, "</div>") || strings.Count(page, "<details") != strings.Count(page, "</details>") ||
+		strings.Count(page, "<section") != strings.Count(page, "</section>") {
 		t.Error("the page's elements are not balanced")
 	}
 }

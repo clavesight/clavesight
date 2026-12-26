@@ -73,6 +73,7 @@ table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
+table.list td { overflow-wrap: anywhere; }
 code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
 .fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
@@ -87,6 +88,11 @@ td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
 td.mark-good { color: #1a7f37; }
 td.mark-fair { color: #9a6700; }
 td.mark-bad { color: #cf222e; }
+section.part { margin: 1.4rem 0; }
+section.part:not(:has(> details.section:not([hidden]))) { display: none; }
+section.part > p.part { margin: 0 0 0.2rem; font-size: 1.3rem; font-weight: 700; }
+section.outcome { padding: 0.7rem 1rem 0.4rem; background: #f3f6fa; border-radius: 0.6rem; }
+section.outcome > details.section:last-child { border-bottom: 0; }
 details.section { border-bottom: 1px solid #c8ccd0; }
 details.section > summary { cursor: pointer; padding: 0.55rem 0; }
 details.section > summary h2 { display: inline; margin: 0; padding: 0; border: 0; font-size: 1.15rem; }
@@ -155,6 +161,7 @@ nav.contents a { color: inherit; }
   div.toolbar { background: #0d1117; } div.card { border-left-color: #8b949e; }
   div.card.no { border-left-color: #f85149; } div.card.partly { border-left-color: #d29922; } div.card.yes { border-left-color: #3fb950; }
   p.meta, details.facts > summary, div.toolbar .count { color: #8b949e; }
+  section.outcome { background: #161b22; }
   div.warning { background: #3a2f0b; border-color: #8a6d1b; }
   div.box .what { color: #8b949e; }
   p.note, details.guide p.whose { color: #8b949e; }
@@ -194,7 +201,7 @@ var pageEnd = "<script>" + pageScript + "</script>\n</body>\n</html>\n"
 // writeHTMLPage writes the finished report between the start and end of
 // the page.
 func writeHTMLPage(w io.Writer, text *document) error {
-	closeSection(text)
+	closePart(text)
 	title := text.pageTitle
 	if title == "" {
 		title = "Clavesight report"
@@ -330,6 +337,8 @@ func sectionRef(text *document) string {
 }
 
 // htmlHeading writes a heading of the given level (1 is the largest).
+// A section's title is given in capitals, as plain text writes it, and shown in
+// sentence case, as every heading of a web page is.
 // Each section heading (level 2) gets an id for the contents of its report
 // to link to: "section-1", "section-2" and so on, counted over the page,
 // numbers rather than words, so nothing from the scan goes into one.
@@ -341,6 +350,11 @@ func htmlHeading(text *document, level int, title string) {
 	}
 	if level == 2 { // a new section: its rows are numbered afresh
 		closeSection(text)
+		part := partOf(text, title)
+		if text.inPart != part {
+			closePart(text)
+		}
+		title = sentenceCase(title)
 		text.refSection++
 		text.refItem = 0
 		ref := sectionRef(text)
@@ -352,17 +366,68 @@ func htmlHeading(text *document, level int, title string) {
 		}
 		text.sectionIDs++
 		text.block.entries = append(text.block.entries, contentsEntry{ref: ref, title: title, id: text.sectionIDs})
+		openPart(text, part)
 		openSection(text, html.EscapeString(numbered), text.sectionIDs)
 		return
 	}
 	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(numbered), level)
 }
 
+// The parts of a web report. The sections of a report are of two kinds: some
+// are the outcome (what follows the policy, what does not, what to know about
+// the scan) and the rest are the details behind it. Each run of one kind is a
+// part with a name over it, so that a reader sees which is which. The other
+// formats have no parts: they have no way to set one apart that is not one more
+// heading.
+const (
+	partFindings = "Findings"
+	partDetails  = "Details"
+	partNotes    = "Notes and problems"
+)
+
+// partOf is the part that the section with this title (in capitals) is in. A
+// machine's report shows its findings with what they are about, and lists after
+// the details only those that have no such place, so they go with the notes.
+func partOf(text *document, title string) string {
+	switch title {
+	case "COMPLIANT FINDINGS", "NON-COMPLIANT FINDINGS", "OTHER NON-COMPLIANT FINDINGS", "COULD NOT BE JUDGED", "NOT COVERED BY POLICY":
+		if text.machine {
+			return partNotes
+		}
+		return partFindings
+	case "NOTES", "PROBLEMS":
+		return partNotes
+	}
+	return partDetails
+}
+
+// openPart starts a part, unless it is open already.
+func openPart(text *document, part string) {
+	if text.inPart == part {
+		return
+	}
+	class := "part"
+	if part != partDetails {
+		class += " outcome"
+	}
+	fmt.Fprintf(text, "<section class=\"%s\">\n<p class=\"part\">%s</p>\n", class, part)
+	text.inPart = part
+}
+
+// closePart ends the open part, if there is one, with its last section.
+func closePart(text *document) {
+	closeSection(text)
+	if text.inPart != "" {
+		fmt.Fprintln(text, "</section>")
+		text.inPart = ""
+	}
+}
+
 // startGroup ends the sections of the report before, so that the next
 // sections are a group of their own: the browser keeps one open at a time
 // per group.
 func startGroup(text *document) {
-	closeSection(text)
+	closePart(text)
 	text.block = nil // the next section is the first of a new report
 	text.sectionGroup++
 	text.sectionsInGroup = 0
@@ -511,7 +576,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 	fmt.Fprintln(text, "<table>")
 	if headed {
 		fmt.Fprint(text, "<thead><tr><th scope=\"col\" class=\"ref\">Ref</th>")
-		for _, cell := range rows[0] {
+		for _, cell := range columnNames(rows[0]) {
 			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(cell)))
 		}
 		fmt.Fprintln(text, "</tr></thead>")

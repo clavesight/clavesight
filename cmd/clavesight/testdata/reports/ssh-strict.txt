@@ -27,19 +27,21 @@ SSH
     Host keys, which prove who the server is, are under SERVER SETTINGS.
 
     Programs (2 of 5 ready)
-      NAME                 FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      NAME                 FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY
       OpenSSH server 10.6  SSH  ready         compliant
       OpenSSH client 10.0  SSH  ready         compliant
       OpenSSH client       SSH  unknown       not assessed
-          Reason:      ssh's default key exchanges apply, and its version is not known; 1 other setting
-                       applies only to some hosts
-          Path:        /opt/unknown/ssh_config
+          Reason:             ssh's default key exchanges apply, and its version is not known; 1 other
+                              setting applies only to some hosts
+          Path:               /opt/unknown/ssh_config
       OpenSSH server       SSH  not ready     non-compliant
-          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /etc/ssh/sshd_config)
-          Path:        /etc/ssh/sshd_config
+          Reason:             `KexAlgorithms` lists no post-quantum key exchange (set in
+                              /etc/ssh/sshd_config)
+          Path:               /etc/ssh/sshd_config
       OpenSSH client 10.6  SSH  not ready     non-compliant
-          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in /opt/ssh/ssh_config)
-          Path:        /opt/ssh/ssh_config
+          Reason:             `KexAlgorithms` lists no post-quantum key exchange (set in
+                              /opt/ssh/ssh_config)
+          Path:               /opt/ssh/ssh_config
 
   SERVER SETTINGS
     This section shows how this machine's SSH server is set up: the key exchanges it offers, and the host
@@ -66,7 +68,7 @@ SSH
       MACs:                         -hmac-sha1
       Set in:                       /etc/ssh/sshd_config
       Algorithms the settings above allow:
-        NAME                                      COMPLIANCE
+        NAME                                      POLICY COMPLIANCE
         curve25519-sha256                         non-compliant (X25519: quantum-vulnerable)
         rsa-sha2-512 (login key algorithm)        non-compliant (RSA: quantum-vulnerable)
         ssh-ed25519 (host-based login algorithm)  non-compliant (Ed25519: quantum-vulnerable)
@@ -78,17 +80,17 @@ SSH
       These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are
       quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not.
       Host keys may be incomplete: could not read /etc/ssh/keys.conf.
-      FILE            COMPLIANCE     FINGERPRINT
-      /etc/ssh/rsa    non-compliant  SHA256:one
-          Key:         RSA 1024 bits
-          Compliance:  (RSA: quantum-vulnerable; SHA-1: deprecated; not offered, because it is shorter
-                       than `RequiredRSASize` allows)
-      /etc/ssh/ecdsa  non-compliant  SHA256:two
-          Key:         ECDSA P-256
-          Compliance:  (ECDSA, P-256: quantum-vulnerable; not offered, because `HostKeyAlgorithms` leaves
-                       it out)
+      FILE            POLICY COMPLIANCE  FINGERPRINT
+      /etc/ssh/rsa    non-compliant      SHA256:one
+          Key:                RSA 1024 bits
+          Policy compliance:  (RSA: quantum-vulnerable; SHA-1: deprecated; not offered, because it is
+                              shorter than `RequiredRSASize` allows)
+      /etc/ssh/ecdsa  non-compliant      SHA256:two
+          Key:                ECDSA P-256
+          Policy compliance:  (ECDSA, P-256: quantum-vulnerable; not offered, because `HostKeyAlgorithms`
+                              leaves it out)
       /etc/ssh/lost
-          Key:         no public key beside it
+          Key:                no public key beside it
 
     Host certificates (HostCertificate) (/etc/ssh/sshd_config)
       Host certificate /etc/ssh/lost-cert.pub: not found
@@ -101,7 +103,7 @@ SSH
                           can replace the key)]
 
     Trusted user certificate authorities (TrustedUserCAKeys) (/etc/ssh/sshd_config)
-      FOR                   KEY                    COMPLIANCE
+      FOR                   KEY                    POLICY COMPLIANCE
       /etc/ssh/lost-ca.pub  not found
       (any user)            Ed25519, SHA256:users  non-compliant (Ed25519: quantum-vulnerable, and only
                                                    the CA can replace the key)
@@ -114,17 +116,17 @@ SSH
       key. Only keys the policy rejects for another reason are listed by user; the key files of 1 user
       could not be read (run as root); more keys come from AuthorizedKeysCommand (/usr/bin/keys), which
       is not run, so they are not known.
-      KEY            KEYS  USERS  COMPLIANCE
+      KEY            KEYS  USERS  POLICY COMPLIANCE
       RSA 1024 bits  2     1      non-compliant (RSA: quantum-vulnerable; RSA-1024: RSA key too small;
                                   not accepted, because it is shorter than `RequiredRSASize` allows)
       Ed25519        1     1      non-compliant (Ed25519: quantum-vulnerable; not accepted, because
                                   `PubkeyAcceptedAlgorithms` leaves it out)
       Keys the policy rejects for another reason, by user:
-        USER  POOR KEYS          COMPLIANCE
+        USER  POOR KEYS          POLICY COMPLIANCE
         ann   2 × RSA 1024 bits  non-compliant (quantum-vulnerable; RSA key too small)
-            Where:       /home/ann/.ssh/authorized_keys (line 1, 4)
+            Where:              /home/ann/.ssh/authorized_keys (line 1, 4)
       Certificate authorities trusted for logging in (cert-authority lines):
-        USER  AUTHORITY KEY  WHERE                                    COMPLIANCE
+        USER  AUTHORITY KEY  WHERE                                    POLICY COMPLIANCE
         bob   Ed25519        /home/bob/.ssh/authorized_keys (line 3)  non-compliant (quantum-vulnerable,
                                                                       and only the CA can replace the
                                                                       key; not accepted, because
@@ -152,7 +154,7 @@ SSH
       1 key for 1 user. Files: .ssh/authorized_keys.
       Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every
       key. Only keys the policy rejects for another reason are listed by user.
-      KEY      KEYS  USERS  COMPLIANCE
+      KEY      KEYS  USERS  POLICY COMPLIANCE
       Ed25519  1     1      non-compliant (Ed25519: quantum-vulnerable)
 
   CLIENT SETTINGS
@@ -172,12 +174,12 @@ SSH
       MACs:                   hmac-sha2-256
       Set in:                 /etc/ssh/ssh_config
       Algorithms the settings above allow:
-        NAME                          COMPLIANCE
+        NAME                          POLICY COMPLIANCE
         ssh-rsa (host key algorithm)  non-compliant (RSA: quantum-vulnerable; SHA-1: deprecated)
         aes256-ctr (cipher)           compliant
         hmac-sha2-256 (MAC)           compliant
       Trusted host certificate authorities (@cert-authority):
-        FOR                        KEY                    COMPLIANCE
+        FOR                        KEY                    POLICY COMPLIANCE
         *.example.com              Ed25519, SHA256:hosts  non-compliant (Ed25519: quantum-vulnerable, and
                                                           only the CA can replace the key)
         /etc/ssh/ssh_known_hosts2  damaged
@@ -200,7 +202,7 @@ SSH
       Ciphers:                   not set: ssh's default list applies
       MACs:                      not set: ssh's default list applies
       Algorithms the settings above allow:
-        NAME                               COMPLIANCE
+        NAME                               POLICY COMPLIANCE
         curve25519-sha256                  non-compliant (X25519: quantum-vulnerable)
         ssh-ed25519 (login key algorithm)  non-compliant (Ed25519: quantum-vulnerable)
 

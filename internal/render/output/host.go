@@ -92,6 +92,7 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
 	text.machine = true
+	defer func() { text.machine = false }() // a client's report can follow on the same page
 	summaryLines(text, summariseHost(text.subjects, report))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.

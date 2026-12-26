@@ -36,9 +36,8 @@ SSH
       Ciphers:            not set: sshd's default list applies
       MACs:               not set: sshd's default list applies
       Algorithms the settings above allow:
-        NAME                              COMPLIANCE
-        ssh-ed25519 (host key algorithm)  compliant (Ed25519: post-quantum certificates and keys are not
-                                          yet widely available)
+        NAME                              POLICY COMPLIANCE
+        ssh-ed25519 (host key algorithm)  compliant (as PQ certs and keys are not yet widely available)
 
     Host keys
       Host keys may be incomplete: could not read /etc/ssh/sshd_config.
@@ -85,7 +84,7 @@ PROBLEMS
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     }

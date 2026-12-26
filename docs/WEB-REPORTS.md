@@ -31,6 +31,12 @@ and print results:
 - Every section has a number, and every row has a reference that starts with
   it: row 7 of section 4 is 4.7. With several targets, the target's number
   comes first: 2.4.7.
+- A report on a server or client is in three parts. **Findings** says what
+  follows the policy and what does not, **Details** holds everything behind
+  those findings, and **Notes and problems** says what else to know about the
+  scan. The first and last have a tinted background, so the outcome stands out
+  from the detail. A machine's report has no **Findings** part, because each
+  finding is in the details, beside the software or key it is about.
 - It prints landscape, in colour, with column names repeated on each page.
 - Long paths wrap at their folders, so tables fit the window. Paths, files and
   settings are in a monospace font, as are the commands, settings and files that
@@ -62,7 +68,10 @@ and print results:
   that is not green) or the rows that are ready. Clearing the box and the menu
   puts the page back as it was.
 - A report with more than four sections has a contents list under the
-  toolbar. The readiness report's lists its tables.
+  toolbar. The readiness report's lists its sections.
+- The readiness report's servers, machines, container images and clients are
+  sections that fold away too, with the number of each in the heading. A search or
+  a menu opens the sections that have a match and hides the rest.
 - A page of several reports has one toolbar, with its overview. Each report is
   a card with a stripe on its left edge that gives its overall answer (red, amber
   or green), a title and a link back to the overview, and its own contents.
@@ -83,6 +92,9 @@ and print results:
 The folding needs a recent browser (Chrome or Edge 120, Safari 17.2 or Firefox
 130 and newer). In an older one the page shows every section and list at once,
 which is longer but complete. With scripts turned off, long cells show in full. Text, Markdown and JSON reports are not folded.
+
+Headings and column names are in sentence case on the web page and in Markdown.
+Plain text has them in capitals, as it has no other way to mark a heading.
 
 In **Markdown**, everything taken from a server is escaped, so it cannot add
 links, images or HTML. Commands, settings and files that Clavesight names are

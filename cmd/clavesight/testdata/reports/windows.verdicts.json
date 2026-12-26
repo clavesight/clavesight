@@ -135,7 +135,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -148,7 +148,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -167,7 +167,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     }

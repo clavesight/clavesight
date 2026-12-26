@@ -93,10 +93,10 @@ still use ML-KEM.
 
 ### Compliance
 
-The **compliance** column is what your [security policy](POLICIES.md) says
+The **policy compliance** column is what your [security policy](POLICIES.md) says
 about each item. It gives a reason when there is more to say than "no
 post-quantum key exchange", such as *end of life*. For Java and Go it also
-says what else is allowed, such as old SHA-1 signatures. Kerberos goes by its
+says what else is allowed, such as SHA-1 signatures. Kerberos goes by its
 crypto policy list.
 
 ### Where software came from

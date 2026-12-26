@@ -107,7 +107,7 @@ func TestDTLSNames(t *testing.T) {
 		r.SignatureSchemes.TLS13 = []tlsreport.SchemeReport{{Name: "ed25519"}}
 	})
 	check("DTLS 1.3", full, []string{"part|DTLS 1.3 groups\nnote|The server follows the client's order", "part|DTLS 1.3\nrow|ed25519",
-		"ECDHE curves\nnote|The server enforces its own order", "row|2048 bits|<>"}, nil)
+		"ECDHE curves\nnote|The server enforces its own order", "row|2048 bits|Finite-field Diffie-Hellman|<>"}, nil)
 }
 
 func TestCertificateDetails(t *testing.T) {

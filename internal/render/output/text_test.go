@@ -89,7 +89,7 @@ func TestWriteTextTLS(t *testing.T) {
 		"TLS 1.0  no",
 		"X25519MLKEM768",
 		"TLS 1.2 and older: DHE prime sizes",
-		"2048 bits  compliant (not preferred)",
+		"2048 bits  Finite-field Diffie-Hellman  compliant (not preferred)",
 		"Policy:     Test policy, version 1 (built-in)",
 		"NON-COMPLIANT FINDINGS\n----------------------\n  This section lists everything that does not follow the policy, with the reason.\n  * Certificate key: ECDSA P-256",
 		"NOT COVERED BY POLICY\n---------------------\n  This section lists the items that the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
@@ -242,7 +242,7 @@ func TestWriteTextSSH(t *testing.T) {
 
 	for _, want := range []string{
 		"SSH-2.0-OpenSSH_10.0",
-		"mlkem768x25519-sha256  hybrid post-quantum",
+		"mlkem768x25519-sha256  Hybrid post-quantum",
 		"RSA 3072 bits",
 		"rsa-sha2-512, rsa-sha2-256",
 		"PROBLEMS\n--------\n  This section lists what the scan could not do. The report may be incomplete there.\n  (none)",
@@ -751,7 +751,7 @@ func TestHostJavaTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, want := range []string{"JAVA          POST-QUANTUM                                               COMPLIANCE",
+	for _, want := range []string{"JAVA          POST-QUANTUM                                               POLICY COMPLIANCE",
 		"Java 11.0.20  not ready (X25519MLKEM768 is not in this Java's TLS code)  non-compliant; also allows: RSA key exchange  /usr/lib/jvm/java-11",
 		"Java 27.0.1   ready (TLS offers ML-KEM)", "compliant", "SUN, SunEC", "TRUST STORE"} {
 		if !strings.Contains(text, want) {
