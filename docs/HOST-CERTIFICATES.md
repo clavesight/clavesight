@@ -328,7 +328,9 @@ an RSA key, so such a key is judged as RSA alone.
 Clavesight reads the settings of nginx, Apache, Postfix, Dovecot, HAProxy, OpenVPN,
 PostgreSQL, MariaDB, MySQL, Exim, OpenLDAP, Prosody, ejabberd, Cockpit, coturn, Mosquitto,
 vsftpd, ProFTPD, Samba, Squid, stunnel, lighttpd, Redis, Valkey, MongoDB,
-RabbitMQ, Caddy, Traefik and Envoy. For Caddy, that includes the certificates it gets by itself. On Windows, it reads
+RabbitMQ, Caddy, Traefik and Envoy. For Caddy, that includes the certificates it gets by itself. A short name in the settings
+of Caddy, Traefik or Envoy starts from the folder the program was started in, and is followed
+only while the program runs. On Windows, it reads
 those of Remote Desktop, IIS and other users of HTTP.sys.
 
 Certificates that a machine or its users log in with are found too:

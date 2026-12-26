@@ -92,6 +92,13 @@ var namedOptions = []namedOption{
 	{service: MariaDB.Name, programs: MariaDB.Programs, setting: "mysqld --defaults-file", files: mysqlNamed},
 }
 
+// folderOptions are the services where names inside the settings start from the folder that the
+// program was started in, and what that folder is kept under. (Traefik's is in traefikstart.go.)
+var folderOptions = []struct{ service, program, setting string }{
+	{Envoy.Name, "envoy", "envoy folder"},
+	{Caddy.Name, "caddy", "caddy folder"},
+}
+
 // NamedSettings asks for the names of the files, of the services above, and for the settings
 // of given.go.
 func NamedSettings() []processreport.StartSetting {
@@ -100,6 +107,11 @@ func NamedSettings() []processreport.StartSetting {
 		settings = append(settings, processreport.StartSetting{Name: option.setting, Variables: option.variables, Arguments: true, InContainers: true,
 			UsedBy: func(program processreport.Program) bool { return slices.Contains(option.programs, program.Name) },
 			Value:  option.value})
+	}
+	for _, option := range folderOptions {
+		settings = append(settings, processreport.StartSetting{Name: option.setting, InContainers: true,
+			UsedBy: func(program processreport.Program) bool { return program.Name == option.program },
+			Value:  func(start processreport.Start) string { return start.Folder }})
 	}
 	return append(settings, givenSettings()...)
 }
@@ -302,6 +314,8 @@ type Named map[string][]NamedStart
 type NamedStart struct {
 	Program string   // the program's file
 	Files   []string // files and folders, in full
+	// Folder is where it was started, for the services of folderOptions, "" if not known.
+	Folder string
 	// Given are the settings from the command line itself (given.go), in their order.
 	Given []Given
 	// Defined are the names it defines for conditions, nil if that is not known.
@@ -340,6 +354,11 @@ func NamedIn(processes []processreport.Process) Named {
 		for _, option := range givenOptions {
 			take(option.service, option.setting, option.take)
 		}
+		for _, option := range folderOptions {
+			if start := started[option.service]; start != nil {
+				start.Folder = process.Settings[option.setting]
+			}
+		}
 		if start := traefikStart(process); start != nil {
 			started[Traefik.Name] = &NamedStart{Program: process.Program, traefik: start}
 		}
@@ -365,6 +384,7 @@ func (n Named) Layouts(root string, layout Layout) []Layout {
 		}
 		named := layout
 		named.Program, named.given, named.defined, named.envoy = start.Program, start.Given, start.Defined, start.envoy
+		named.started = start.Folder
 		switch {
 		case len(files) > 0:
 			if layout.Name == Caddy.Name {

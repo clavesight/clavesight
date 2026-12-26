@@ -43,6 +43,9 @@ type Layout struct {
 	named   []string
 	// namedBase is the folder that names in those files start from, "" for that of the first.
 	namedBase string
+	// started is the folder that program was started in, for a service where names in the
+	// files start from there: see folderOptions. "" if it is another, or not known.
+	started string
 	// given are the settings of that program's command line, which win over the files, and
 	// defined the names it defines for conditions (nil: not known). envoy is Envoy's.
 	given   []Given

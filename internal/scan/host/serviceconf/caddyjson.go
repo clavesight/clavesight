@@ -24,6 +24,7 @@ package serviceconf
 
 import (
 	"encoding/json"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,9 @@ type CaddyOption struct {
 
 // caddyPolicyOptions are the settings of a policy that are kept.
 var caddyPolicyOptions = []string{"curves", "protocol_min", "protocol_max", "cipher_suites"}
+
+// maxCaddyFolders is how many folders inside each other are looked into for certificates.
+const maxCaddyFolders = 10
 
 // caddyServer is one of the servers in the JSON.
 type caddyServer struct {
@@ -237,6 +241,39 @@ func (f *caddyJSON) sites() []site {
 		// One without names tells nothing that connecting to it would not.
 		if len(one.ports) > 0 && len(one.names) > 0 && (server.policies || !server.manual) {
 			found = append(found, one)
+		}
+	}
+	return found
+}
+
+// inFolders gives the certificates in the folders that "load_folders" names. Caddy takes each
+// file in them, and in the folders below, that ends in ".pem" and holds its key as well.
+func (f *caddyJSON) inFolders(names namesFrom) []NamedCertificate {
+	found := []NamedCertificate{}
+	var look func(folder string, depth int)
+	look = func(folder string, depth int) {
+		entries, err := rootfs.ReadDir(names.root, folder)
+		if err != nil || depth > maxCaddyFolders {
+			return
+		}
+		for _, entry := range entries {
+			file := path.Join(folder, entry.Name())
+			switch {
+			case entry.IsDir():
+				look(file, depth+1)
+			case strings.HasSuffix(entry.Name(), ".pem") && len(found) < maxFiles:
+				found = append(found, NamedCertificate{Config: f.path, Certificate: file, Key: file})
+			}
+		}
+	}
+	for _, s := range f.settings {
+		if !keysAre(s.keys, "apps", "tls", "certificates", "load_folders") {
+			continue
+		}
+		for _, name := range s.values {
+			if folder := names.full(name); folder != "" && folder != "/" { // "/" is every file there is
+				look(folder, 0)
+			}
 		}
 	}
 	return found

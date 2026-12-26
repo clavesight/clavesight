@@ -12,7 +12,6 @@ package serviceconf
 // says, and is not followed. What Envoy gets from a control plane is in no file.
 
 import (
-	"path"
 	"slices"
 	"strings"
 )
@@ -32,6 +31,7 @@ type envoySource struct {
 func envoyTexts(root string, layout Layout) []envoySource {
 	found := []envoySource{}
 	seen := map[string]bool{}
+	names := namesFrom{root, layout.started}
 	var read func(file, main string, upstream bool)
 	read = func(file, main string, upstream bool) {
 		if seen[file] || len(found) >= maxFiles {
@@ -46,11 +46,15 @@ func envoyTexts(root string, layout Layout) []envoySource {
 		settings := yamlSettings(text)
 		contexts, _ := envoyContexts(settings)
 		for _, s := range settings {
-			if s.unread || len(s.values) != 1 || !path.IsAbs(s.values[0]) || !envoyNamesFile(s.keys) {
+			if s.unread || len(s.values) != 1 || !envoyNamesFile(s.keys) {
+				continue
+			}
+			name := names.full(s.values[0])
+			if name == "" {
 				continue
 			}
 			inUpstream := slices.ContainsFunc(s.ids, func(id int) bool { return contexts[id] != nil && contexts[id].upstream })
-			read(path.Clean(s.values[0]), main, inUpstream)
+			read(name, main, inUpstream)
 		}
 	}
 	for _, config := range layout.Open(root) {
