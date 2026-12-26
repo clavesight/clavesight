@@ -44,19 +44,18 @@ func readHeader(path string) (volume Volume, found bool, err error) {
 	}
 	switch binary.BigEndian.Uint16(start[6:8]) {
 	case 1:
-		volume = readLUKS1(start)
 		// Clevis keeps its settings for LUKS1 in a "luksmeta" area between
 		// the header and the data (whose start, in 512-byte sectors, is at
 		// byte 104).
+		var meta []byte
 		if size := 512 * int64(binary.BigEndian.Uint32(start[104:108])); size > 4096 && size <= maxHeader {
 			area := make([]byte, size-4096)
 			n, _ := io.ReadFull(file, area)
-			if bytes.Contains(area[:n], []byte("LUKSMETA")) {
-				volume.add(Method{Type: MethodOther, Unknown: true,
-					Detail: "has a luksmeta area, which LUKS1 uses for network unlock (not read)"})
+			if at := bytes.Index(area[:n], luksmetaMagic); at >= 0 {
+				meta = area[at:n]
 			}
 		}
-		return volume, true, nil
+		return readLUKS1(start, meta), true, nil
 	case 2:
 		size := binary.BigEndian.Uint64(start[8:16])
 		if size <= 4096 || size > maxHeader {
@@ -80,30 +79,74 @@ func text(field []byte) string {
 
 // readLUKS1 reads the older format: cipher name at byte 8, mode at 40,
 // hash at 72, key length at 108, and eight 48-byte key slots from 208,
-// each starting 00 AC 71 F3 when in use.
-func readLUKS1(header []byte) Volume {
+// each starting 00 AC 71 F3 when in use. meta starts with the luksmeta area, nil if there
+// is none.
+func readLUKS1(header, meta []byte) Volume {
 	volume := Volume{
 		Format:  "LUKS1",
 		Cipher:  text(header[8:40]) + "-" + text(header[40:72]),
 		KeyBits: 8 * int(binary.BigEndian.Uint32(header[108:112])),
 	}
-	inUse := 0
+	typed := 0           // the key slots in use that nothing more is said of
+	clevis := []Method{} // what luksmeta says of the others
 	for slot := 0; slot < 8; slot++ {
-		if binary.BigEndian.Uint32(header[208+48*slot:]) == 0x00AC71F3 {
-			inUse++
+		if binary.BigEndian.Uint32(header[208+48*slot:]) != 0x00AC71F3 {
+			continue
+		}
+		if methods := luksmetaMethods(meta, slot); len(methods) > 0 {
+			clevis = append(clevis, methods...)
+		} else {
+			typed++
 		}
 	}
-	if inUse > 0 {
+	if typed > 0 {
 		volume.Unlock = append(volume.Unlock, Method{Type: MethodPassphrase,
 			Detail: "PBKDF2 with " + text(header[72:104])})
 	}
+	volume.add(clevis...)
 	// LUKS1 has no tokens, so a second key slot may be something other
 	// than a passphrase.
-	if inUse > 1 {
+	if typed > 1 {
 		volume.Unlock = append(volume.Unlock, Method{Type: MethodOther, Unknown: true,
 			Detail: "LUKS1 does not say what its other key slots are for (it could be network unlock)"})
 	}
 	return volume
+}
+
+// luksmetaMagic starts a luksmeta area.
+var luksmetaMagic = []byte("LUKSMETA")
+
+// clevisID marks what Clevis has put in a luksmeta slot.
+var clevisID = []byte{0xcb, 0x6e, 0x89, 0x04, 0x81, 0xff, 0x40, 0xda, 0xa8, 0x4a, 0x07, 0xab, 0x9a, 0xb5, 0x71, 0x5e}
+
+// luksmetaMethods says what a luksmeta area holds for a LUKS1 key slot, nothing if it is
+// empty. After the magic and 8 more bytes come eight descriptions of 32 bytes, one for each
+// key slot: whose data it is (16 bytes, zeros for none), where it is from the start of the
+// area, how long it is, and two more numbers. Clevis's data is a whole JWE, whose first part
+// is what clevisMethods reads. (Seen with luksmeta 11 and Clevis 25.)
+func luksmetaMethods(meta []byte, slot int) []Method {
+	at := 16 + 32*slot
+	if len(meta) == 0 {
+		return nil
+	}
+	if len(meta) < at+32 {
+		return []Method{{Type: MethodOther, Detail: "its luksmeta area could not be read", Unknown: true}}
+	}
+	owner := meta[at : at+16]
+	if bytes.Equal(owner, make([]byte, 16)) {
+		return nil
+	}
+	if !bytes.Equal(owner, clevisID) {
+		return []Method{{Type: MethodOther, Detail: "a program that keeps its settings in luksmeta", Unknown: true}}
+	}
+	// As 64-bit numbers their sum cannot overflow.
+	start := uint64(binary.BigEndian.Uint32(meta[at+16:]))
+	end := start + uint64(binary.BigEndian.Uint32(meta[at+20:]))
+	if end > uint64(len(meta)) {
+		return clevisMethods("", 0) // says that it was not understood
+	}
+	protected, _, _ := strings.Cut(string(meta[start:end]), ".")
+	return clevisMethods(protected, 0)
 }
 
 // luks2 is the part of the JSON that is needed.

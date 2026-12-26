@@ -1,9 +1,11 @@
 package diskcrypt
 
 import (
+	"compress/gzip"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -143,10 +145,14 @@ func TestReadHeader(t *testing.T) {
 		"no key slot":                  {luks1Image(0, 8, ""), "LUKS1 aes-xts-plain64/512", false},
 		"two key slots":                {luks1Image(2, 8, ""), "LUKS1 aes-xts-plain64/512" + pass + meta, false},
 		"all eight key slots":          {luks1Image(8, 8, ""), "LUKS1 aes-xts-plain64/512" + pass + meta, false},
-		"luksmeta":                     {luks1Image(1, 16, "...LUKSMETA"), "LUKS1 aes-xts-plain64/512" + pass + meta, false},
+		"luksmeta, cut short":          {luks1Image(1, 16, "...LUKSMETA"), "LUKS1 aes-xts-plain64/512" + meta, false},
+		"luksmeta with nothing in it":  {luks1Image(1, 16, "LUKSMETA"+strings.Repeat("\x00", 8+8*32)), "LUKS1 aes-xts-plain64/512" + pass, false},
+		"luksmeta of another program":  {luks1Image(1, 16, "LUKSMETA"+strings.Repeat("\x00", 8)+strings.Repeat("x", 32)), "LUKS1 aes-xts-plain64/512" + meta, false},
+		"luksmeta, data past its end":  {luks1Image(1, 16, "LUKSMETA"+strings.Repeat("\x00", 8)+string(clevisID)+strings.Repeat("\xff", 16)), "LUKS1 aes-xts-plain64/512" + meta, false},
+		"luksmeta, slot not in use":    {luks1Image(1, 16, "LUKSMETA"+strings.Repeat("\x00", 8+32)+string(clevisID)+strings.Repeat("\xff", 16+6*32)), "LUKS1 aes-xts-plain64/512" + pass, false},
 		"nothing in the area":          {luks1Image(1, 16, "..."), "LUKS1 aes-xts-plain64/512" + pass, false},
 		"the name is in the data":      {luks1Image(1, 8, "LUKSMETA"), "LUKS1 aes-xts-plain64/512" + pass, false},
-		"data starts at 4 MiB":         {luks1Image(1, maxHeader/512, "LUKSMETA"), "LUKS1 aes-xts-plain64/512" + pass + meta, false},
+		"data starts at 4 MiB":         {luks1Image(1, maxHeader/512, "LUKSMETA"), "LUKS1 aes-xts-plain64/512" + meta, false},
 		"data starts too far in":       {luks1Image(1, maxHeader/512+1, "LUKSMETA"), "LUKS1 aes-xts-plain64/512" + pass, false},
 		"LUKS2":                        {luks2Image(`{"segments":{"0":{"encryption":"aes-xts-plain64"}}}`), "LUKS2 aes-xts-plain64/0", false},
 		"LUKS2, not JSON":              {luks2Image(`{"segm`), "LUKS2 /0", true},
@@ -244,5 +250,35 @@ func TestKeySlots(t *testing.T) {
 		"segments":{"0":{"encryption":"aes-cbc-plain64"}}}`))
 	if got, want := words(volume), ` "" LUKS2 aes-cbc-plain64/256; recovery key; passphrase or key file; unread: `; err != nil || got != want {
 		t.Errorf("%v\ngot  %s\nwant %s", err, got, want)
+	}
+}
+
+// A real LUKS1 volume with a passphrase, Tang, and an "sss" of one Tang server (luksmeta 11,
+// Clevis 25, Fedora 45), its key material replaced by zeros.
+func TestLUKS1WithClevis(t *testing.T) {
+	file, err := os.Open("testdata/luks1-clevis.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	unpacked, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	image, err := io.ReadAll(unpacked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	volume, found, err := readHeader(diskFile(t, t.TempDir(), "disk", image))
+	if !found || err != nil || len(volume.Unlock) != 3 {
+		t.Fatalf("%v %v %+v", found, err, volume)
+	}
+	if first := volume.Unlock[0]; first.Type != MethodPassphrase || first.Unknown {
+		t.Errorf("the passphrase: %+v", first)
+	}
+	for _, m := range volume.Unlock[1:] {
+		if m.Type != MethodTang || !m.PublicKey || m.Unknown || m.Primitive != "P-521" {
+			t.Errorf("network unlock: %+v", m)
+		}
 	}
 }
