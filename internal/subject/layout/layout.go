@@ -11,7 +11,11 @@
 package layout
 
 import (
+	"unicode"
+	"unicode/utf8"
+
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -25,6 +29,35 @@ func AlgorithmRows(d subject.Drawing, names []string, suffix string, v *judgemen
 		rows = append(rows, []string{name + " " + suffix, d.VerdictCell(v.Of(part, name))})
 	}
 	return rows
+}
+
+// typeCell is a key exchange's type as its cell in a TYPE column: the
+// report's words (which the JSON keeps as they are), starting with a capital.
+func typeCell(kind string) string {
+	first, size := utf8.DecodeRuneInString(kind)
+	if size == 0 {
+		return kind
+	}
+	return string(unicode.ToUpper(first)) + kind[size:]
+}
+
+// KeyExchangeColumns are the column names of every table of key exchanges
+// that says what kind each is: the name, its kind, then the column that only
+// this protocol has (TLS has a number for each, SSH a description), and the
+// verdict. TLS and SSH reports use the same ones, in the same order, so that one
+// reads like the other.
+func KeyExchangeColumns(d subject.Drawing, own string) []string {
+	return []string{"NAME", "TYPE", own, d.VerdictColumn()}
+}
+
+// GroupTable writes a table of TLS key exchange groups or curves, with their
+// verdicts from v, judged in the given part.
+func GroupTable(d subject.Drawing, groups []tlsreport.GroupReport, v *judgement.Report, part string) {
+	rows := [][]string{}
+	for _, group := range groups {
+		rows = append(rows, []string{group.Name, typeCell(group.Type), group.ID, d.VerdictCell(v.Of(part, group.Name))})
+	}
+	d.NamedTable(4, KeyExchangeColumns(d, "ID"), rows)
 }
 
 // AlgorithmColumns are the column names of a table of algorithms and their

@@ -58,7 +58,7 @@ func TestCombinedServers(t *testing.T) {
 	failed := Part{Name: "down.example port 443", Failure: "refused"}
 	text := combinedMarkdown(t, failed, Part{Server: tlsExample()}, failed)
 	wantInOrder(t, text, "# Clavesight report\n", "- **Targets:** 1 scanned, 2 failed\n", "- **Policy:** Test policy, version 1 (built-in)\n",
-		"## Overview\n", "| TARGET | SERVICE | KEY EXCHANGE | CERTIFICATE OR HOST KEY | OVERALL |\n|---|---|---|---|---|\n",
+		"## Overview\n", "| Target | Service | Key exchange | Certificate or host key | Overall |\n|---|---|---|---|---|\n",
 		"| down.example port 443 | scan failed: refused | ", "| example.test port 443 | TLS | ", "| down.example",
 		"\n# example.test port 443\n", "- **Target:** example.test port 443")
 	if n := strings.Count(text, "**Policy:**"); n != 2 { // over the overview, and in the report itself
@@ -71,7 +71,7 @@ func TestCombinedServers(t *testing.T) {
 func TestCombinedClients(t *testing.T) {
 	text := combinedMarkdown(t, Part{Client: tlsClientExample()}, Part{Client: tlsClientExample()})
 	wantInOrder(t, text, "# Clavesight client report\n", "- **Clients:** 2\n", "- **Policy:** Test policy (built-in)\n",
-		"| CLIENT | PROTOCOL | KEY EXCHANGE | CERTIFICATES ACCEPTED | OVERALL |", "| 192.0.2.7 port 50000 | TLS | ",
+		"| Client | Protocol | Key exchange | Certificates accepted | Overall |", "| 192.0.2.7 port 50000 | TLS | ",
 		"\n# 192.0.2.7 port 50000\n", "- **Client:** 192.0.2.7 port 50000")
 	wantNone(t, text, "**Targets:**", "**Results:**")
 }
@@ -82,7 +82,7 @@ func TestCombinedServersAndClients(t *testing.T) {
 		{{Server: tlsExample()}, {Client: tlsClientExample()}},
 	} {
 		text := combinedMarkdown(t, parts...)
-		wantInOrder(t, text, "# Clavesight report\n", "- **Results:** 2\n", "| TARGET | SERVICE |", "CERTIFICATE OR HOST KEY")
+		wantInOrder(t, text, "# Clavesight report\n", "- **Results:** 2\n", "| Target | Service |", "Certificate or host key")
 		wantNone(t, text, "**Targets:**", "**Clients:**")
 	}
 }

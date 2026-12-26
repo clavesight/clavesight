@@ -17,15 +17,13 @@ Overall:       Ready
 
 COMPLIANT FINDINGS
 ------------------
-  This section lists everything that follows the policy. Where something else would be better, the reason
-  says why.
+  This section lists everything that follows the policy.
   * Key exchange: mlkem768x25519-sha256 (compliant)
   * Encryption: aes256-gcm@openssh.com (compliant)
   * Integrity: hmac-sha2-256 (compliant)
-  * Host key algorithm: ssh-ed25519 (compliant; Ed25519: post-quantum certificates and keys are not yet
-    widely available)
-  * Host certificate authority key: Ed25519 SHA256:ca (compliant; Ed25519: post-quantum certificates and
-    keys are not yet widely available)
+  * Host key algorithm: ssh-ed25519 (compliant, as PQ certs and keys are not yet widely available)
+  * Host certificate authority key: Ed25519 SHA256:ca (compliant, as PQ certs and keys are not yet widely
+    available)
 
 NON-COMPLIANT FINDINGS
 ----------------------
@@ -40,17 +38,17 @@ KEY EXCHANGE
 ------------
   Key exchange is how the two sides agree the keys that encrypt the connection. It must be post-quantum
   to protect traffic recorded today.
-  NAME                         ALGORITHM  COMPLIANCE
+  NAME                         ALGORITHM  POLICY COMPLIANCE
   mlkem768x25519-sha256                   compliant
-      Type:        hybrid post-quantum (post-quantum + elliptic curve)
+      Type:               Hybrid post-quantum (post-quantum + elliptic curve)
   diffie-hellman-group14-sha1             non-compliant (SHA-1: deprecated)
-      Type:        finite-field Diffie-Hellman
+      Type:               Finite-field Diffie-Hellman
 
 ENCRYPTION
 ----------
   This section lists the ciphers that can encrypt the messages. They do not need to change for
   post-quantum readiness, apart from preferring 256-bit keys.
-  NAME                    ALGORITHM                                 COMPLIANCE
+  NAME                    ALGORITHM                                 POLICY COMPLIANCE
   aes256-gcm@openssh.com  AES-256 in GCM mode                       compliant
   3des-cbc                3DES in CBC mode (server to client only)  non-compliant (3DES: 64-bit block
                                                                     size; deprecated; CBC: a weak MAC can
@@ -60,7 +58,7 @@ INTEGRITY (MAC)
 ---------------
   This section lists the algorithms that check each message for tampering, when the cipher does not do it
   itself.
-  NAME           ALGORITHM     COMPLIANCE
+  NAME           ALGORITHM     POLICY COMPLIANCE
   hmac-sha2-256  HMAC-SHA-256  compliant
   hmac-md5       HMAC-MD5      non-compliant (HMAC-MD5: broken)
 
@@ -73,9 +71,8 @@ COMPRESSION
 HOST KEY ALGORITHMS
 -------------------
   This section lists the kinds of host key that can prove the server's identity.
-  NAME         ALGORITHM  COMPLIANCE
-  ssh-ed25519             compliant (Ed25519: post-quantum certificates and keys are not yet widely
-                          available)
+  NAME         ALGORITHM  POLICY COMPLIANCE
+  ssh-ed25519             compliant (as PQ certs and keys are not yet widely available)
   ssh-rsa                 non-compliant (SHA-1: deprecated)
 
 PROTOCOL FEATURES SIGNALLED
@@ -96,8 +93,8 @@ HOST KEYS
     Certificate serial:  9
     Valid for names:     web.example
     Valid:               2026-01-01 to 2027-01-01
-    Signed by key:       Ed25519, SHA256:ca [compliant (Ed25519: post-quantum certificates and keys are
-                         not yet widely available)]
+    Signed by key:       Ed25519, SHA256:ca [compliant (as PQ certs and keys are not yet widely
+                         available)]
 
 NOTES
 -----
@@ -113,7 +110,7 @@ PROBLEMS
 {
   "Policy": {
     "name": "Clavesight standard policy",
-    "version": "2026-12-22",
+    "version": "2026-12-26",
     "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
     "source": "built-in",
     "do_not_trust": []
@@ -149,7 +146,7 @@ PROBLEMS
               "primitives": [
                 "Ed25519"
               ],
-              "text": "post-quantum certificates and keys are not yet widely available"
+              "text": "as PQ certs and keys are not yet widely available"
             }
           ]
         },
@@ -232,7 +229,7 @@ PROBLEMS
               "primitives": [
                 "Ed25519"
               ],
-              "text": "post-quantum certificates and keys are not yet widely available"
+              "text": "as PQ certs and keys are not yet widely available"
             }
           ]
         }
@@ -241,8 +238,8 @@ PROBLEMS
         "Key exchange: mlkem768x25519-sha256 (compliant)",
         "Encryption: aes256-gcm@openssh.com (compliant)",
         "Integrity: hmac-sha2-256 (compliant)",
-        "Host key algorithm: ssh-ed25519 (compliant-not-preferred; Ed25519: post-quantum certificates and keys are not yet widely available)",
-        "Host certificate authority key: Ed25519 SHA256:ca (compliant-not-preferred; Ed25519: post-quantum certificates and keys are not yet widely available)"
+        "Host key algorithm: ssh-ed25519 (compliant-not-preferred; as PQ certs and keys are not yet widely available)",
+        "Host certificate authority key: Ed25519 SHA256:ca (compliant-not-preferred; as PQ certs and keys are not yet widely available)"
       ],
       "non_compliant": [
         "Key exchange: diffie-hellman-group14-sha1 (SHA-1: deprecated)",

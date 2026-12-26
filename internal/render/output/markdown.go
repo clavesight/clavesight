@@ -14,6 +14,7 @@ package output
 import (
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -98,7 +99,14 @@ var headingWords = map[string]string{
 	"HTTPS": "HTTPS", "PRF": "PRF", "CNG": "CNG", "IDS": "IDs",
 	".NET": ".NET", "NET": "Net", "ORACLE": "Oracle", "OPENSSL": "OpenSSL",
 	"SCHANNEL": "SChannel", "JAVA": "Java", "WINDOWS": "Windows", "QUIC": "QUIC",
+	"ID": "ID", "PQ": "PQ",
+	// Windows registry values, which are columns of the .NET Framework's table.
+	"SYSTEMDEFAULTTLSVERSIONS": "SystemDefaultTlsVersions", "SCHUSESTRONGCRYPTO": "SchUseStrongCrypto",
 }
+
+// headingNames are the headings that are a name as a whole, though their words
+// are ordinary ones in other headings ("Disk and boot").
+var headingNames = map[string]string{"SECURE BOOT": "Secure Boot", ".NET FRAMEWORK": ".NET Framework"}
 
 // sentenceCase turns a heading in capitals into sentence case: the first
 // word starts with a capital, the others are in small letters, except the
@@ -106,6 +114,9 @@ var headingWords = map[string]string{
 // all in small letters, such as "TLS 1.3 groups") and any words in brackets (such as "(SMTP)" or "(key
 // derivation)") are left as they are.
 func sentenceCase(title string) string {
+	if name, found := headingNames[title]; found {
+		return name
+	}
 	words, brackets, hasBrackets := strings.Cut(title, " (")
 	list := strings.Fields(words)
 	for _, word := range list {
@@ -131,6 +142,33 @@ func sentenceCase(title string) string {
 		result += " (" + brackets
 	}
 	return result
+}
+
+// columnNames gives a table's column names as Markdown and the web page write
+// them. The code writes them in capitals, which is how plain text marks them; a
+// format with headings of its own has every heading in sentence case, a table's
+// like a section's.
+func columnNames(names []string) []string {
+	out := make([]string, len(names))
+	for i, name := range names {
+		out[i] = sentenceCase(name)
+	}
+	return out
+}
+
+// namedInText finds the headings and columns that Clavesight's own sentences
+// name in capitals ("see PROBLEMS", "the IN USE BY column").
+var namedInText = regexp.MustCompile(`\b(?:PROBLEMS|SERVER SETTINGS|CERTIFICATES AND KEYS|WHAT WAS SEARCHED|IN USE BY|PATH column|REASON column)\b`)
+
+// namesInSentenceCase writes those as the headings they name are written in
+// Markdown and on the web page ("see Problems"), so that they can be found.
+func namesInSentenceCase(sentence string) string {
+	return namedInText.ReplaceAllStringFunc(sentence, func(name string) string {
+		if column, found := strings.CutSuffix(name, " column"); found {
+			return sentenceCase(column) + " column"
+		}
+		return sentenceCase(name)
+	})
 }
 
 // mdTable writes rows as Markdown. A list of "label: value" rows becomes a
@@ -167,7 +205,7 @@ func mdTable(text *document, rows [][]string, headed bool) {
 	}
 	fmt.Fprintln(text)
 	if headed {
-		line(rows[0])
+		line(columnNames(rows[0]))
 		rows = rows[1:]
 	} else {
 		line(nil)

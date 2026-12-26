@@ -29,20 +29,20 @@ SSH
           count.
 
     Programs (1 of 4 ready)
-      NAME                                        FOR  POST-QUANTUM  COMPLIANCE     IN USE BY
+      NAME                                        FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY
       OpenSSH client 9.9                          SSH  ready         compliant
       OpenSSH server 9.9                          SSH  unknown       not assessed
-          Reason:      Its settings are not known: it is in a container's own files
-          Path:        [Docker container box] /var/lib/docker/overlay2/other/diff/usr/sbin/sshd
+          Reason:             Its settings are not known: it is in a container's own files
+          Path:               [Docker container box] /var/lib/docker/overlay2/other/diff/usr/sbin/sshd
       OpenSSH server 9.9                          SSH  not ready     non-compliant
-          Reason:      In 1 of the 2 images that have it, `KexAlgorithms` lists no post-quantum key
-                       exchange (set in /etc/crypto-policies/back-ends/opensshserver.config)
-          Path:        [a layer of Docker images base:1, top:1]
-                       /var/lib/docker/overlay2/base/diff/usr/sbin/sshd
+          Reason:             In 1 of the 2 images that have it, `KexAlgorithms` lists no post-quantum
+                              key exchange (set in /etc/crypto-policies/back-ends/opensshserver.config)
+          Path:               [a layer of Docker images base:1, top:1]
+                              /var/lib/docker/overlay2/base/diff/usr/sbin/sshd
       OpenSSH server 9.9 in Docker container web  SSH  not ready     non-compliant
-          Reason:      `KexAlgorithms` lists no post-quantum key exchange (set in
-                       /etc/crypto-policies/back-ends/opensshserver.config)
-          Path:        /usr/sbin/sshd
+          Reason:             `KexAlgorithms` lists no post-quantum key exchange (set in
+                              /etc/crypto-policies/back-ends/opensshserver.config)
+          Path:               /usr/sbin/sshd
 
 PLATFORMS
 ---------

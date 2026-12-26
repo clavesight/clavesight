@@ -27,79 +27,82 @@ TLS
     Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS.
 
     Libraries (1 of 4 ready)
-      NAME           FOR  POST-QUANTUM  COMPLIANCE     IN USE BY  PATH
-      OpenSSL 3.5.1  TLS  ready         compliant                 /lib/OpenSSL-3.5.1
-      Botan 3.7.1    TLS  unknown       compliant                 /lib/Botan-3.7.1
-          Reason:      Has ML-KEM and lists it, but sends a classical key share first, so a server that
-                       accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only with a
-                       server that insists, or a program that asks
-      GnuTLS 3.8.14  TLS  not ready     compliant                 /lib/GnuTLS-3.8.14
-          Reason:      Has ML-KEM, but offers it only when a setting asks for it
-      OpenSSL 3.0.2  TLS  not ready     non-compliant             /lib/OpenSSL-3.0.2
-          Reason:      No ML-KEM before OpenSSL 3.5
+      NAME           FOR  POST-QUANTUM  POLICY COMPLIANCE  IN USE BY  PATH
+      OpenSSL 3.5.1  TLS  ready         compliant                     /lib/OpenSSL-3.5.1
+      Botan 3.7.1    TLS  unknown       compliant                     /lib/Botan-3.7.1
+          Reason:             Has ML-KEM and lists it, but sends a classical key share first, so a server
+                              that accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only
+                              with a server that insists, or a program that asks
+      GnuTLS 3.8.14  TLS  not ready     compliant                     /lib/GnuTLS-3.8.14
+          Reason:             Has ML-KEM, but offers it only when a setting asks for it
+      OpenSSL 3.0.2  TLS  not ready     non-compliant                 /lib/OpenSSL-3.0.2
+          Reason:             No ML-KEM before OpenSSL 3.5
 
     Services (2 of 13 ready)
-      NAME                                                  FOR  POST-QUANTUM  COMPLIANCE     PATH
+      NAME                                                  FOR  POST-QUANTUM  POLICY COMPLIANCE  PATH
       service on port 443 (nginx)                           TLS  ready         not assessed
       service on port 1008 (strict)                         TLS  ready         not assessed
       service on port 443 (nginx) for old.example           TLS  not ready     non-compliant
-          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
-                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
-                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
-                       other ports): `ssl_protocols` at /etc/nginx/nginx.conf line 5: to fix, allow
-                       `TLSv1.3`, or remove the line if nginx is 1.23.4 or later; `ssl_ecdh_curve` at
-                       /etc/nginx/sites/new line 7: to fix, remove the line, or add `X25519MLKEM768` (or
-                       `SecP256r1MLKEM768`) to it if its TLS library is OpenSSL 3.5 or later (an older
-                       one does not know the name, and the server may not start)
-          In use by:   nginx; listening on 443
+          Reason:             No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange
+                              needs. Cause: its settings or the service itself, not the library (OpenSSL
+                              3.5.1 can do ML-KEM). Settings of this program that rule ML-KEM out (some
+                              may belong to its other ports): `ssl_protocols` at /etc/nginx/nginx.conf
+                              line 5: to fix, allow `TLSv1.3`, or remove the line if nginx is 1.23.4 or
+                              later; `ssl_ecdh_curve` at /etc/nginx/sites/new line 7: to fix, remove the
+                              line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its TLS
+                              library is OpenSSL 3.5 or later (an older one does not know the name, and
+                              the server may not start)
+          In use by:          nginx; listening on 443
       service on port 1001 (haproxy)                        TLS  not ready     non-compliant
-          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
-                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
-                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
-                       other ports): `bind no-tlsv13` at /etc/haproxy/haproxy.cfg line 8: to fix, remove
-                       it
-          In use by:   haproxy; listening on 1001
+          Reason:             No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange
+                              needs. Cause: its settings or the service itself, not the library (OpenSSL
+                              3.5.1 can do ML-KEM). Settings of this program that rule ML-KEM out (some
+                              may belong to its other ports): `bind no-tlsv13` at
+                              /etc/haproxy/haproxy.cfg line 8: to fix, remove it
+          In use by:          haproxy; listening on 1001
       service on port 1002 (old)                            TLS  not ready     non-compliant
-          Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
-                       Cause: the library (OpenSSL 3.0.2 cannot do ML-KEM here)
-          In use by:   old; listening on 1002
+          Reason:             No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange
+                              needs. Cause: the library (OpenSSL 3.0.2 cannot do ML-KEM here)
+          In use by:          old; listening on 1002
       service on port 8080 (nginx) in Podman container web  TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the service is in a
-                       container, whose libraries and settings are not compared
-          In use by:   nginx; listening on 8080
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: the service is in a
+                              container, whose libraries and settings are not compared
+          In use by:          nginx; listening on 8080
       service on port 1003 (gnu)                            TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause: the library's settings (GnuTLS
-                       3.8.14 does not offer ML-KEM as set up)
-          In use by:   gnu; listening on 1003
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause: the library's settings
+                              (GnuTLS 3.8.14 does not offer ML-KEM as set up)
+          In use by:          gnu; listening on 1003
       service on port 1004 (botan)                          TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded Botan 3.7.1,
-                       which may not offer ML-KEM as it is used here
-          In use by:   botan; listening on 1004
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded Botan
+                              3.7.1, which may not offer ML-KEM as it is used here
+          In use by:          botan; listening on 1004
       service on port 1005 (two-unknown)                    TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL 3.5.1,
-                       Botan 3.7.1, and not all of them are sure to offer ML-KEM as they are used here
-          In use by:   two-unknown; listening on 1005
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL
+                              3.5.1, Botan 3.7.1, and not all of them are sure to offer ML-KEM as they
+                              are used here
+          In use by:          two-unknown; listening on 1005
       service on port 1006 (mixed)                          TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL 3.5.1,
-                       OpenSSL 3.0.2, and not all of them can do ML-KEM
-          In use by:   mixed; listening on 1006
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: it has loaded OpenSSL
+                              3.5.1, OpenSSL 3.0.2, and not all of them can do ML-KEM
+          In use by:          mixed; listening on 1006
       service on port 1007 (nothing-known)                  TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
-                       not identified
-          In use by:   nothing-known; listening on 1007
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it
+                              uses was not identified
+          In use by:          nothing-known; listening on 1007
       service on port 3306 (mysqld)                         TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
-                       not identified. Settings of this program that rule ML-KEM out (some may belong to
-                       its other ports): its built-in key exchange groups at /usr/sbin/mysqld: to fix,
-                       upgrade to MySQL 26.7 or later
-          In use by:   mysqld; listening on 3306
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it
+                              uses was not identified. Settings of this program that rule ML-KEM out
+                              (some may belong to its other ports): its built-in key exchange groups at
+                              /usr/sbin/mysqld: to fix, upgrade to MySQL 26.7 or later
+          In use by:          mysqld; listening on 3306
       service on port 5432 (postgres)                       TLS  not ready     not assessed
-          Reason:      TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it uses was
-                       not identified. Settings of this program that rule ML-KEM out (some may belong to
-                       its other ports): `ssl_ecdh_curve` (not set) at /etc/postgresql/16/main: to fix,
-                       upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and set `ssl_groups =
-                       'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
-          In use by:   postgres; listening on 5432
+          Reason:             TLS 1.3, but no ML-KEM group accepted. Cause unknown: the TLS library it
+                              uses was not identified. Settings of this program that rule ML-KEM out
+                              (some may belong to its other ports): `ssl_ecdh_curve` (not set) at
+                              /etc/postgresql/16/main: to fix, upgrade to PostgreSQL 18 or later with
+                              OpenSSL 3.5 or later, and set `ssl_groups =
+                              'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`
+          In use by:          postgres; listening on 5432
 
     Settings (6 holding back post-quantum key exchange, 7 with no effect seen)
       These settings were read from the configuration of each installed service. A setting that is not

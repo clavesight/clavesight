@@ -15,8 +15,7 @@ Overall:       Ready (certificate not checked)
 
 COMPLIANT FINDINGS
 ------------------
-  This section lists everything that follows the policy. Where something else would be better, the reason
-  says why.
+  This section lists everything that follows the policy.
   * Post-quantum key exchange: ML-KEM-768 (compliant)
   * PRF: HMAC-SHA-256 (compliant)
   * Signature hash: SHA-256 (compliant)
@@ -48,10 +47,10 @@ KEY EXCHANGE
   These are the settings for a caller the server does not know. It may have others for the VPN's own
   users.
   Additional key exchange (post-quantum)
-    NAME        COMPLIANCE
+    NAME        POLICY COMPLIANCE
     ML-KEM-768  compliant
   First key exchange
-    NAME                  COMPLIANCE
+    NAME                  POLICY COMPLIANCE
     ECP-384 (NIST P-384)  compliant (P-384: fallback for clients without post-quantum)
     MODP-1024             non-compliant (FFDH-1024: Diffie-Hellman group too small)
 
@@ -59,7 +58,7 @@ ENCRYPTION
 ----------
   This section lists the ciphers that can encrypt the messages. They do not need to change for
   post-quantum readiness, apart from preferring 256-bit keys.
-  NAME                  COMPLIANCE
+  NAME                  POLICY COMPLIANCE
   AES-CBC, 256-bit key  non-compliant (CBC: a weak MAC can be chosen with it)
   3DES                  non-compliant (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be chosen
                         with it)
@@ -67,14 +66,14 @@ ENCRYPTION
 PRF (key derivation)
 --------------------
   A PRF (pseudorandom function) derives the keys from the agreed secret.
-  NAME          COMPLIANCE
+  NAME          POLICY COMPLIANCE
   HMAC-SHA-256  compliant
 
 INTEGRITY (used with non-AEAD encryption)
 -----------------------------------------
   This section lists the algorithms that check each message for tampering, when the cipher does not do it
   itself.
-  NAME        COMPLIANCE
+  NAME        POLICY COMPLIANCE
   HMAC-SHA-1  non-compliant (HMAC-SHA-1: deprecated)
 
 AUTHENTICATION
@@ -82,7 +81,7 @@ AUTHENTICATION
   Authentication is how the two sides prove who they are.
   Server asks for certificates:  yes (2 certificate authorities named)
   Signature hash algorithms
-    NAME     COMPLIANCE
+    NAME     POLICY COMPLIANCE
     SHA-256  compliant
     SHA-1    non-compliant (SHA-1: deprecated)
 
@@ -113,7 +112,7 @@ PROBLEMS
 {
   "Policy": {
     "name": "Clavesight standard policy",
-    "version": "2026-12-22",
+    "version": "2026-12-26",
     "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
     "source": "built-in",
     "do_not_trust": []

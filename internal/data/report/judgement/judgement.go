@@ -34,8 +34,10 @@ const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
 
 // ClassicalCertificateReason is the reason the standard policy gives for a
 // sound classical certificate, host key or signature: compliant, but not
-// preferred.
-const ClassicalCertificateReason = "post-quantum certificates and keys are not yet widely available"
+// preferred. It reads on from the verdict ("compliant (as PQ certs ...)") and is
+// true of every classical algorithm alike, so it is written without their names
+// (Reason.String).
+const ClassicalCertificateReason = "as PQ certs and keys are not yet widely available"
 
 // PublisherKeyReason is RootKeyReason for a key that signs software (a
 // package, Secure Boot or the kernel): only its publisher can replace it.
@@ -59,7 +61,7 @@ type Reason struct {
 
 // String is the reason as people read it: "ECDSA, P-256: quantum-vulnerable".
 func (r Reason) String() string {
-	if len(r.Primitives) == 0 {
+	if len(r.Primitives) == 0 || r.Text == ClassicalCertificateReason {
 		return r.Text
 	}
 	return strings.Join(r.Primitives, ", ") + ": " + r.Text

@@ -80,9 +80,11 @@ func nestedHeading(text *document, title string, level int) {
 		text.topic.shift = 2
 	}
 	switch {
+	case text.html && level == 3: // a section's title, in capitals
+		htmlHeading(text, level, sentenceCase(title))
 	case text.html:
 		htmlHeading(text, level, title)
-	case text.markdown && level == 3: // a section's title, in capitals
+	case text.markdown && level == 3:
 		mdHeading(text, level, sentenceCase(title))
 	case text.markdown:
 		mdHeading(text, level, title)

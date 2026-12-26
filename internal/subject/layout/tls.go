@@ -78,27 +78,19 @@ func TLSDetails(d subject.Drawing, report *tlsreport.Report, v *judgement.Report
 	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
 		d.Subheading(name + " 1.3 groups")
 		orderNote(d, report.KeyExchange.TLS13GroupsPreference)
-		rows = [][]string{}
-		for _, group := range report.KeyExchange.TLS13Groups {
-			rows = append(rows, []string{group.Name, group.Type, group.ID, d.VerdictCell(v.Of(tlsreport.PartTLS13Group, group.Name))})
-		}
-		d.NamedTable(4, []string{"NAME", "TYPE", "ID", d.VerdictColumn()}, rows)
+		GroupTable(d, report.KeyExchange.TLS13Groups, v, tlsreport.PartTLS13Group)
 	}
 
 	d.Subheading(older + ": ECDHE curves")
 	orderNote(d, report.KeyExchange.LegacyECDHECurvesPreference)
-	rows = [][]string{}
-	for _, curve := range report.KeyExchange.LegacyECDHECurves {
-		rows = append(rows, []string{curve.Name, curve.ID, d.VerdictCell(v.Of(tlsreport.PartECDHECurve, curve.Name))})
-	}
-	d.NamedTable(4, []string{"NAME", "ID", d.VerdictColumn()}, rows)
+	GroupTable(d, report.KeyExchange.LegacyECDHECurves, v, tlsreport.PartECDHECurve)
 
 	d.Subheading(older + ": DHE prime sizes")
 	rows = [][]string{}
 	for _, group := range report.KeyExchange.LegacyDHEGroups {
-		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), d.VerdictCell(v.Of(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(group.Bits)))})
+		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), typeCell(tlsreport.TypeFiniteField), d.VerdictCell(v.Of(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(group.Bits)))})
 	}
-	d.NamedTable(4, []string{"SIZE", d.VerdictColumn()}, rows)
+	d.NamedTable(4, []string{"SIZE", "TYPE", d.VerdictColumn()}, rows)
 
 	d.Subheading(older + ": other")
 	d.Table(4, [][]string{

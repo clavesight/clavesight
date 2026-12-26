@@ -67,7 +67,7 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 			// filters can hide the reports of the rows they hide.
 			// The box is a card with a stripe that says the overall answer
 			// and a band with its title, and a way back to the overview.
-			closeSection(text)
+			closePart(text)
 			fmt.Fprintf(text, "<div class=\"report card %s\" data-part=\"%d\">\n<div class=\"band\">\n", overallClass(item), i+1)
 		}
 		if text.html || text.markdown {
@@ -89,7 +89,7 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 		}
 		text.combined = false
 		if text.html {
-			closeSection(text)
+			closePart(text)
 			fmt.Fprintln(text, "</div>")
 		}
 	}

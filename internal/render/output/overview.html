@@ -33,9 +33,7 @@
     {{- range .Sites}}<option>{{.}}</option>{{end}}
   </select>
   {{- end}}
-  {{- if .Parts}}
   <label><input type="checkbox" id="showall"> Expand all sections and lists</label>
-  {{- end}}
   <span class="count"></span>
 </div>
 
@@ -49,25 +47,39 @@
 <li><a href="#overview-N">Not scanned ({{len .Report.NotScanned}})</a></li>
 {{- end}}
 {{- if .Parts}}
-<li><a href="#part-1">The reports ({{.ReportCount}})</a></li>
+<li><a href="#reports">The reports ({{.ReportCount}})</a></li>
 {{- end}}
 </ul>
 </nav>
-{{range .Sections}}
-<h2 id="overview-{{.Prefix}}">{{.Title}}</h2>
+{{range $n, $section := .Sections}}
+<details class="section" name="overview"{{if eq $n 0}} open{{end}}>
+<summary><h2>{{.Title}} ({{len .Items}})</h2></summary>
+<div class="section-body" id="overview-{{.Prefix}}">
+{{- if eq .Prefix "I"}}
+<p class="note">Each container image is judged on the key exchange of its own software. Clavesight does not judge an image's certificates, so an image has no overall answer.</p>
+{{- end}}
 {{- if .Items}}
 <div class="scroll"><table>
-<colgroup><col style="width:4%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:15%"><col style="width:5%"><col style="width:9%"><col style="width:19%"><col style="width:9%"><col style="width:9%"></colgroup>
+{{- /* The answers stand together, beside the reasons for them. */}}
+{{- if .Certificates}}
+<colgroup><col style="width:4%"><col style="width:15%"><col style="width:5%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:19%"><col style="width:9%"><col style="width:9%"></colgroup>
+{{- else}}
+<colgroup><col style="width:4%"><col style="width:26%"><col style="width:5%"><col style="width:12%"><col style="width:12%"><col style="width:32%"><col style="width:9%"></colgroup>
+{{- end}}
 <thead><tr>
   <th><button type="button">Ref</button></th>
-  <th><button type="button">Key exchange</button></th>
-  <th><button type="button">Certificate or host key</button></th>
-  <th><button type="button">Overall</button></th>
   <th><button type="button">{{.NameHeading}}</button></th>
   <th><button type="button">Site</button></th>
   <th><button type="button">{{.ServiceHeading}}</button></th>
+  <th><button type="button">Key exchange</button></th>
+  {{- if .Certificates}}
+  <th><button type="button">Certificate or host key</button></th>
+  <th><button type="button">Overall</button></th>
+  {{- end}}
   <th><button type="button">Why</button></th>
+  {{- if .Links}}
   <th><button type="button">{{if eq .Title "Machines"}}Serves{{else}}Runs on{{end}}</button></th>
+  {{- end}}
   <th><button type="button">Checked</button></th>
 </tr></thead>
 <tbody>
@@ -77,12 +89,14 @@
 {{- $ref := ref $prefix $i}}
 <tr data-key-exchange="{{.KeyExchange}}" data-overall="{{.Overall}}" data-site="{{.Site}}">
   <td class="ref">{{$ref}}</td>
-  <td class="answer {{mark .KeyExchange}}" data-sort="{{keyExchangeRank .KeyExchange}}">{{.KeyExchange}}</td>
-  <td{{with .Proof}} class="{{mark .}}"{{end}}>{{.Proof}}</td>
-  <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
   <td>{{with part $.Parts $prefix $i}}<a href="#part-{{.}}">{{$item.Name}}</a>{{else}}{{.Name}}{{end}}</td>
   <td>{{.Site}}</td>
   <td>{{.Service}}</td>
+  <td class="answer {{mark .KeyExchange}}" data-sort="{{keyExchangeRank .KeyExchange}}">{{.KeyExchange}}</td>
+  {{- if $section.Certificates}}
+  <td{{with .Proof}} class="{{mark .}}"{{end}}>{{.Proof}}</td>
+  <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
+  {{- end}}
   <td>
     {{- $tls := .AnswerFor "TLS"}}{{$ssh := .AnswerFor "SSH"}}
     {{- if $tls}}<div>TLS: <span class="{{class $tls}}">{{word $tls}}</span>, SSH: <span class="{{class $ssh}}">{{word $ssh}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{word .Answer}}</span>{{end}}</div>{{end}}
@@ -97,11 +111,13 @@
     {{- else if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
     {{- else if .Reasons}}{{template "lines" lines $ref "r" .Reasons}}{{end}}
   </td>
+  {{- if $section.Links}}
   <td>
     {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>
     {{- else if .RunsOn}}{{.RunsOn}} <span class="{{mark .RunsOnKeyExchange}}">({{.RunsOnKeyExchange}})</span>
     {{- else if .NotLinked}}<span class="muted">not known: {{.NotLinked}}</span>{{end}}
   </td>
+  {{- end}}
   <td class="date">{{.Checked.Format "2006-01-02"}}</td>
 </tr>
 {{- end}}
@@ -110,10 +126,19 @@
 {{- else}}
 <p class="muted">{{.Empty}}</p>
 {{- end}}
-{{end}}
-
+</div>
+</details>
+{{- end}}
 {{- if .Report.NotScanned}}
-<h2 id="overview-N">Not scanned (the latest attempt failed)</h2>
+<details class="section" name="overview">
+<summary><h2>Not scanned ({{len .Report.NotScanned}})</h2></summary>
+<div class="section-body" id="overview-N">
+<p class="note">The latest attempt to scan each of these failed.</p>
 <ul>{{range .Report.NotScanned}}<li>{{.}}</li>{{end}}</ul>
+</div>
+</details>
+{{- end}}
+{{- if .Parts}}
+<h2 class="reports" id="reports">The reports ({{.ReportCount}})</h2>
 {{- end}}
 {{end}}

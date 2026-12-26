@@ -53,10 +53,20 @@ var helpEntries = []helpEntry{
 			"The cell names them, behind a button when the list is long.",
 	},
 	{
+		// The same after a scan that could not see every running program: first,
+		// as its words include the next entry's.
+		shown: "seen using it, and no installed software was found that links to it",
+		atEnd: true,
+		help: "No running program was seen to have loaded this library, and the scan found no installed program built to load it at runtime. " +
+			"Clavesight was not run as root or administrator, however, so a program it could not look into may be using the library. " +
+			"To be safe, the library counts towards the overall answer at the top of the report.",
+	},
+	{
 		shown: ", and no installed software was found that links to it",
 		atEnd: true,
-		help: "No running program had loaded this library, and the scan found no installed program built to load it. " +
-			"When the scan saw every running program and some other software was in use, an unused library like this does not count towards the overall answer at the top of the report.",
+		help: "No running program had loaded this library, and the scan found no installed program built to load it at runtime. " +
+			"This report assumes that the library is unused, and does not count it towards the overall answer at the top of the report. " +
+			"The exception is a machine where no such software is in use at all: everything found there counts.",
 	},
 	{
 		shown: ", and the disk was not fully searched, so installed software may link to it",

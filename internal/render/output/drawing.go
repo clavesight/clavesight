@@ -63,6 +63,7 @@ func (d drawing) Findings(v *judgement.Report, problems []string) {
 	writeVerdictFindings(d.text, v, problems)
 }
 func (d drawing) Notes(notes []string, v *judgement.Report) {
+	writeLastDetail(d.text)
 	writeList(d.text, "NOTES", "", readableNotes(notesWith(notes, v)))
 }
 func (d drawing) Problems(problems []string) { writeList(d.text, "PROBLEMS", "", problems) }

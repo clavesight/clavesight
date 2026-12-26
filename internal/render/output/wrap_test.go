@@ -48,13 +48,13 @@ func TestWideTable(t *testing.T) {
 		{"Library two", "ready", "compliant", long, "/usr/lib/x86_64/libtwo.so"},
 		{path, "not ready", "non-compliant (end of life)", "", ""},
 	}, true, func(row []string) bool { return row[1] == "ready" })
-	want := `  NAME                                                POST-QUANTUM  COMPLIANCE
+	want := `  NAME                                                POST-QUANTUM  POLICY COMPLIANCE
   Library one                                         not ready     non-compliant
-      Compliance:  also allows: a weakness, a weakness, a weakness, a weakness, a weakness, a weakness, a
-                   weakness, a weakness, more
-      In use by:   program, program, program, program, program, program, program, program, program,
-                   program, program, program, last
-      Path:        /usr/lib/x86_64/libone.so
+      Policy compliance:  also allows: a weakness, a weakness, a weakness, a weakness, a weakness, a
+                          weakness, a weakness, a weakness, more
+      In use by:          program, program, program, program, program, program, program, program,
+                          program, program, program, program, last
+      Path:               /usr/lib/x86_64/libone.so
   Library two                                         ready         compliant
   ` + path + `
                                                       not ready     non-compliant (end of life)

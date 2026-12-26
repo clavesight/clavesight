@@ -11,6 +11,44 @@
     return row.querySelector(".yes") ? "ready" : "";
   }
 
+  // The overview's sections (Servers, Machines ...) are one group, of which a
+  // browser keeps one open. While something is filtered, every section with a
+  // row to show is open, and one with none is hidden, with its line of the
+  // contents. Afterwards they are put back as they were.
+  var sections = Array.from(document.querySelectorAll(".overview details.section"));
+  var count = document.querySelector(".overview .toolbar .count");
+  var saved = null;
+  // menus says that a menu is filtering, and text is what is searched for: a
+  // section with no table (Not scanned) has only its words to go by.
+  function arrange(menus, text) {
+    var filtering = menus || text !== "";
+    if (filtering && saved === null) {
+      saved = sections.map(function (section) {
+        var name = section.getAttribute("name");
+        section.removeAttribute("name");
+        return { open: section.open, name: name };
+      });
+    }
+    var shown = 0, total = 0;
+    sections.forEach(function (section, i) {
+      var rows = Array.from(section.querySelectorAll(".scroll > table > tbody > tr"));
+      var matching = rows.filter(function (row) { return !row.hidden; }).length;
+      shown += matching;
+      total += rows.length;
+      if (rows.length === 0 && !menus && section.textContent.toLowerCase().includes(text)) { matching = 1; }
+      section.hidden = filtering && matching === 0;
+      if (filtering) { section.open = matching > 0; }
+      else if (saved !== null) {
+        section.open = saved[i].open;
+        section.setAttribute("name", saved[i].name);
+      }
+      var link = document.querySelector('.overview nav.contents a[href="#' + section.querySelector(".section-body").id + '"]');
+      if (link) { link.parentNode.hidden = section.hidden; }
+    });
+    if (!filtering) { saved = null; }
+    if (count) { count.textContent = filtering ? shown + " of " + total + " rows" : ""; }
+  }
+
   function filter() {
     var text = search.value.toLowerCase();
     var keyExchange = document.getElementById("key-exchange").value;
@@ -28,6 +66,7 @@
       var link = row.querySelector('a[href^="#part-"]');
       if (link && !row.hidden) { shown[link.getAttribute("href").slice(6)] = true; }
     });
+    arrange(level !== "" || keyExchange !== "" || overall !== "" || site !== "", text);
     // On a page with the reports after the overview, a report goes with its row.
     document.querySelectorAll("div.report").forEach(function (report) {
       report.hidden = !shown[report.dataset.part];

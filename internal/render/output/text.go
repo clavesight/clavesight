@@ -89,7 +89,9 @@ type document struct {
 	// numbers the report the sections belong to (only one section of a
 	// group is open at a time), sectionsInGroup counts the sections written
 	// in it so far.
+	// inPart is the part of the report that is open (partOf), "" for none.
 	inSection       bool
+	inPart          string
 	sectionGroup    int
 	sectionsInGroup int
 
@@ -120,6 +122,11 @@ type document struct {
 	// its HTTP/3 service inside it: the summary lines then point to that one's
 	// own (summaryLines), so that they are not taken to cover both.
 	http3 *netreport.Server
+
+	// lastDetail, if set, writes one more section of details. The subject that draws
+	// a report ends it with its notes and problems, so this is called just before
+	// them, once (writeLastDetail).
+	lastDetail func()
 
 	// subjects are what draws each protocol's and each section's part of
 	// the report (see subject.Set).
@@ -159,17 +166,22 @@ func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
 	text.http3 = report.QUICScan
+	// The web request made after the scan is not part of any protocol, but it is
+	// one of the details, so it goes before the notes and problems.
+	text.lastDetail = func() {
+		if report.HTTPS != nil {
+			writeHTTPS(text, report.HTTPS)
+		} else if report.HTTPSNote != "" {
+			section(text, "HTTPS REQUEST")
+			table(text, 2, [][]string{{"Not made:", report.HTTPSNote}})
+		}
+	}
 	// The protocols that are subjects draw themselves.
 	for _, s := range text.subjects.Standalone(report) {
 		s.Draw(report, v.Of(s.Name()), v, drawing{text})
 	}
 	text.http3 = nil
-	if report.HTTPS != nil {
-		writeHTTPS(text, report.HTTPS)
-	} else if report.HTTPSNote != "" {
-		section(text, "HTTPS REQUEST")
-		table(text, 2, [][]string{{"Not made:", report.HTTPSNote}})
-	}
+	writeLastDetail(text) // unless a subject's notes have written it
 	if report.QUICScan != nil {
 		quic := report.QUICScan.Target
 		banner(text, fmt.Sprintf("QUIC (HTTP/3): %s UDP PORT %s", strings.ToUpper(quic.Host), quic.Port),
@@ -181,6 +193,14 @@ func writeReport(text *document, report *netreport.Server) {
 		banner(text, fmt.Sprintf("REDIRECT TARGET: %s PORT %s", strings.ToUpper(next.Host), next.Port),
 			fmt.Sprintf("Redirect target: %s port %s", next.Host, next.Port))
 		writeReport(text, report.RedirectScan)
+	}
+}
+
+// writeLastDetail writes the document's lastDetail, unless it is written already.
+func writeLastDetail(text *document) {
+	if write := text.lastDetail; write != nil {
+		text.lastDetail = nil
+		write()
 	}
 }
 
@@ -351,7 +371,7 @@ func heading(text *document, title string) {
 // topLevelHeading starts a section of the report. Its title is in capitals.
 func topLevelHeading(text *document, title string) {
 	if text.html {
-		htmlHeading(text, 2, title)
+		htmlHeading(text, 2, title) // in sentence case there
 		return
 	}
 	if text.markdown {
@@ -478,8 +498,10 @@ func briefTable(text *document, indent int, names []string, rows [][]string, bri
 }
 
 // verdictColumn is the name of the column that holds the policy's verdict
-// in every table.
-const verdictColumn = "COMPLIANCE"
+// in every table. It says whose rules are meant, as other columns hold what
+// protocols and libraries can do. It is not "POLICY" alone, which was confused with
+// the system's crypto policy.
+const verdictColumn = "POLICY COMPLIANCE"
 
 // title writes the title at the top of a report.
 func title(text *document, words string) {
@@ -517,7 +539,7 @@ func explain(text *document, sentence string) {
 	if text.markdown {
 		// A blank line after it too, so a list that follows starts on
 		// its own, as after a heading.
-		fmt.Fprintf(text, "\n%s\n\n", markdownEscape(sentence))
+		fmt.Fprintf(text, "\n%s\n\n", markdownEscape(namesInSentenceCase(sentence)))
 		return
 	}
 	note(text, sentence)
@@ -532,11 +554,11 @@ func note(text *document, line string) {
 // section covers, what a column means), black text is what was found.
 func noteAt(text *document, indent int, line string) {
 	if text.html {
-		htmlParagraph(text, "note", line)
+		htmlParagraph(text, "note", namesInSentenceCase(line))
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n%s\n", markdownEscape(line))
+		fmt.Fprintf(text, "\n%s\n", markdownEscape(namesInSentenceCase(line)))
 		return
 	}
 	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+oneLine(line))
@@ -579,11 +601,11 @@ func bullet(text *document, line string) {
 // for a list under a subheading.
 func bulletAt(text *document, indent int, line string) {
 	if text.html {
-		htmlBullet(text, line)
+		htmlBullet(text, namesInSentenceCase(line))
 		return
 	}
 	if text.markdown {
-		fmt.Fprintln(text, "- "+markdownVerdicts(line))
+		fmt.Fprintln(text, "- "+markdownVerdicts(namesInSentenceCase(line)))
 		return
 	}
 	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", text.topic.indented(indent)), oneLine(plainVerdicts(line)))
@@ -624,7 +646,8 @@ func compliantLevel(line string) string {
 
 // readableFinding is a line of the compliant findings with its verdict in the
 // words of the readable reports (readableClass): "(compliant-not-preferred;
-// reason)" becomes "(compliant; reason)". Any other line is left as it is.
+// reason)" becomes "(compliant; reason)", or "(compliant, as ...)" for a reason that
+// reads on from the verdict. Any other line is left as it is.
 func readableFinding(level, line string) string {
 	at := verdictAt(line, policy.NotPreferred)
 	if level != levelFair || at < 0 {
@@ -634,6 +657,9 @@ func readableFinding(level, line string) string {
 	if rest == ")" { // the policy gives no reason
 		rest = "; " + notPreferredReason + ")"
 	}
+	if reads, found := strings.CutPrefix(rest, "; as "); found { // it reads on from the verdict (judgement.ClassicalCertificateReason)
+		rest = ", as " + reads
+	}
 	return line[:at] + word + rest
 }
 
@@ -642,7 +668,7 @@ func readableFinding(level, line string) string {
 // reason. Names can have brackets of their own ("secp256r1 (P-256)"), so
 // only one that opens with the verdict counts.
 func verdictAt(line, word string) int {
-	for _, form := range []string{" (" + word + ")", " (" + word + "; "} {
+	for _, form := range []string{" (" + word + ")", " (" + word + "; ", " (" + word + ", as "} {
 		if at := strings.LastIndex(line, form); at >= 0 {
 			return at + len(" (")
 		}

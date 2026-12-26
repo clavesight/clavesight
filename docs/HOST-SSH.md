@@ -190,7 +190,7 @@ in `/Users` as well. It counts the keys by kind, with how many users have each
 and the policy's verdict:
 
 ```text
-KEY            KEYS  USERS  COMPLIANCE
+KEY            KEYS  USERS  POLICY COMPLIANCE
 ECDSA P-384    3     3      non-compliant (ECDSA, P-384: quantum-vulnerable)
 RSA 1024 bits  2     1      non-compliant (quantum-vulnerable; RSA key too small)
 Ed25519        1     1      non-compliant (Ed25519: quantum-vulnerable)

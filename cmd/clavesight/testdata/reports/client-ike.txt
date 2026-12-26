@@ -19,8 +19,7 @@ Overall:       Ready (certificate not checked)
 
 COMPLIANT FINDINGS
 ------------------
-  This section lists everything that follows the policy. Where something else would be better, the reason
-  says why.
+  This section lists everything that follows the policy.
   * Encryption: AES-GCM, 256-bit key (compliant)
   * PRF: HMAC-SHA-256 (compliant)
   * Additional key exchange: ML-KEM-768 (compliant)
@@ -40,7 +39,7 @@ PROPOSALS
   A proposal is a set of algorithms that the client offered. The server picks one.
   These are in the client's order of preference.
   Proposal 1
-    PART                                  ALGORITHM             COMPLIANCE
+    PART                                  ALGORITHM             POLICY COMPLIANCE
     Additional key exchange 1 (optional)  ML-KEM-768            compliant
     Key exchange                          ECP-384 (NIST P-384)  compliant (P-384: fallback for clients
                                                                 without post-quantum)
@@ -49,7 +48,7 @@ PROPOSALS
     Encryption                            AES-GCM, 256-bit key  compliant
     PRF                                   HMAC-SHA-256          compliant
   Proposal 2
-    PART          ALGORITHM  COMPLIANCE
+    PART          ALGORITHM  POLICY COMPLIANCE
     Key exchange  MODP-1024  non-compliant (FFDH-1024: Diffie-Hellman group too small)
     Encryption    3DES       non-compliant (3DES: 64-bit block size; deprecated; CBC: a weak MAC can be
                              chosen with it)
@@ -60,7 +59,7 @@ AUTHENTICATION
 --------------
   Authentication is how the two sides prove who they are.
   Signature hash algorithms
-    NAME   COMPLIANCE
+    NAME   POLICY COMPLIANCE
     SHA-1  non-compliant (SHA-1: deprecated)
 
 FEATURES ANNOUNCED
@@ -87,7 +86,7 @@ PROBLEMS
 {
   "Policy": {
     "name": "Clavesight standard policy",
-    "version": "2026-12-22",
+    "version": "2026-12-26",
     "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
     "source": "built-in",
     "do_not_trust": []

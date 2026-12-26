@@ -129,7 +129,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -155,7 +155,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -287,7 +287,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -344,7 +344,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -402,7 +402,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -428,7 +428,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -441,7 +441,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -454,7 +454,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -467,7 +467,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -506,7 +506,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -538,7 +538,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -590,7 +590,7 @@
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -603,7 +603,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -622,7 +622,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -661,7 +661,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -674,7 +674,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -693,7 +693,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -706,7 +706,7 @@
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -771,7 +771,7 @@
           "primitives": [
             "Ed25519"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },

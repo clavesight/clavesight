@@ -19,15 +19,14 @@ Overall:                Ready
 
 COMPLIANT FINDINGS
 ------------------
-  This section lists everything that follows the policy. Where something else would be better, the reason
-  says why.
+  This section lists everything that follows the policy.
   * Protocol version: TLS 1.3 (compliant)
   * Cipher suite: TLS_AES_256_GCM_SHA384 (compliant)
   * Key exchange group: X25519MLKEM768 (compliant)
   * Signature scheme: mldsa65 (compliant)
   * Key exchange group: x25519 (compliant; X25519: fallback for clients without post-quantum)
-  * Certificate signature scheme: rsa_pkcs1_sha256 (compliant; RSA: post-quantum certificates and keys
-    are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+  * Certificate signature scheme: rsa_pkcs1_sha256 (compliant, as PQ certs and keys are not yet widely
+    available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
 
 NON-COMPLIANT FINDINGS
 ----------------------
@@ -39,7 +38,7 @@ PROTOCOL VERSIONS
 -----------------
   This section lists the versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can
   carry a post-quantum key exchange.
-  VERSION  COMPLIANCE
+  VERSION  POLICY COMPLIANCE
   TLS 1.3  compliant
   TLS 1.0  non-compliant (deprecated by RFC 8996)
 
@@ -49,7 +48,7 @@ KEY EXCHANGE
   to protect traffic recorded today.
   Groups
   These are in the client's order of preference.
-    NAME            TYPE  ID      COMPLIANCE
+    NAME            TYPE  ID      POLICY COMPLIANCE
     X25519MLKEM768        0x11EC  compliant
     x25519                0x001D  compliant (X25519: fallback for clients without post-quantum)
   Key shares sent
@@ -61,7 +60,7 @@ CIPHER SUITES
   A cipher suite is a combination of algorithms that a connection can use. In TLS 1.2 and older it
   includes the key exchange; in TLS 1.3 only the encryption.
   These are in the client's order of preference.
-  NAME                    KEY EXCHANGE  AUTHENTICATION  ID      COMPLIANCE
+  NAME                    KEY EXCHANGE  AUTHENTICATION  ID      POLICY COMPLIANCE
   TLS_AES_256_GCM_SHA384                                0x1302  compliant
 
 SIGNATURE SCHEMES
@@ -70,13 +69,13 @@ SIGNATURE SCHEMES
   matches the key in its certificate.
   Post-quantum certificates are accepted, and classical ones too.
   For the server's handshake signature
-    NAME            ID      COMPLIANCE
+    NAME            ID      POLICY COMPLIANCE
     mldsa65         0x0905  compliant
     rsa_pkcs1_sha1  0x0201  non-compliant (SHA-1: deprecated)
   For certificates
-    NAME              ID      COMPLIANCE
-    rsa_pkcs1_sha256  0x0401  compliant (RSA: post-quantum certificates and keys are not yet widely
-                              available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+    NAME              ID      POLICY COMPLIANCE
+    rsa_pkcs1_sha256  0x0401  compliant (as PQ certs and keys are not yet widely available; PKCS1-v1.5:
+                              older RSA signature padding; RSA-PSS is preferred)
 
 OTHER SIGNALS
 -------------
@@ -102,7 +101,7 @@ PROBLEMS
 {
   "Policy": {
     "name": "Clavesight standard policy",
-    "version": "2026-12-22",
+    "version": "2026-12-26",
     "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
     "source": "built-in",
     "do_not_trust": []
@@ -180,7 +179,7 @@ PROBLEMS
               "primitives": [
                 "RSA"
               ],
-              "text": "post-quantum certificates and keys are not yet widely available"
+              "text": "as PQ certs and keys are not yet widely available"
             },
             {
               "primitives": [
@@ -197,7 +196,7 @@ PROBLEMS
         "Key exchange group: X25519MLKEM768 (compliant)",
         "Signature scheme: mldsa65 (compliant)",
         "Key exchange group: x25519 (compliant-not-preferred; X25519: fallback for clients without post-quantum)",
-        "Certificate signature scheme: rsa_pkcs1_sha256 (compliant-not-preferred; RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)"
+        "Certificate signature scheme: rsa_pkcs1_sha256 (compliant-not-preferred; as PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)"
       ],
       "non_compliant": [
         "Protocol version: TLS 1.0 (deprecated by RFC 8996)",

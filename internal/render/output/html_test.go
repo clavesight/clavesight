@@ -27,7 +27,8 @@ var (
 		"html": true, "head": true, "meta": true, "title": true, "style": true, "body": true,
 		"h1": true, "h2": true, "h3": true, "h4": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
-		"nav": true, "a": true, // the host report's table of contents
+		"section": true,            // a part of a report (partOf)
+		"nav":     true, "a": true, // the host report's table of contents
 		"wbr":  true, // where a path in a table may wrap
 		"code": true, // a command, a setting or a file named in our own text (code.go)
 		// Sections that fold away, and lists that open in a popover.
@@ -39,7 +40,7 @@ var (
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
 		"p": {"class", "id", "hidden"}, "table": {"class"}, "span": {"class", "aria-hidden"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
-		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
+		"nav": {"class"}, "a": {"href"}, "h2": {"id", "class"}, "section": {"class"},
 		"h1":      {"id"}, // the reports of a combined page
 		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part", "data-random"},
 		"button": {"type", "class", "popovertarget", "popovertargetaction", "aria-label", "title"},
@@ -55,6 +56,7 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true, "report": true, "boxes": true, "box": true, "what": true, "says": true,
 		"meta": true, "facts": true, "facts guide": true, "whose": true, "policy": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
+		"part": true, "part outcome": true, "reports": true, // the parts of a report, and the heading over the reports of a page
 		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
@@ -76,7 +78,7 @@ var (
 	// A link may only go to a section of the same page (the host report's
 	// contents) or a report of the same page (a combined page), and their
 	// ids are only ever a number.
-	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$|^overview(-[SMICN])?$`)
+	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$|^overview(-[SMICN])?$|^reports$`)
 	// The popover of a long list, the button that opens it, and the box
 	// that opens every section.
 	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
@@ -177,10 +179,10 @@ func TestWriteHTMLTLS(t *testing.T) {
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<p class="meta">example.test port 443 (IP address 192.0.2.1) · `,
-		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">This section lists everything that does not follow the policy, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
+		"<summary><h2>2. Non-compliant findings</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">This section lists everything that does not follow the policy, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
 		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">compliant</span> (not preferred)</td></tr>`,
-		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>`,
-		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
+		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>Hybrid post-quantum</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>`,
+		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">Name</th><th scope="col">Key exchange</th>`,
 		`<th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td>`,
 		`<h3>TLS 1.2 and older: ECDHE curves</h3>`, `<p class="note">(none found)</p>`,
 		`<tr><td class="ref">8.1</td><td>something odd</td></tr>`, "</body>\n</html>\n",
@@ -272,7 +274,7 @@ func TestPagesHaveContents(t *testing.T) {
 	checkHTMLIsSafe(t, text)
 	toolbar := strings.Index(text, `<div class="toolbar">`)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<summary><h2>1. COMPLIANT FINDINGS</h2></summary>`)
+	first := strings.Index(text, `<summary><h2>1. Compliant findings</h2></summary>`)
 	if toolbar < 0 || contents < toolbar || first < contents {
 		t.Errorf("the toolbar, the contents and the first section should come in that order:\n%s", text)
 	}

@@ -70,8 +70,12 @@ type readinessSection struct {
 	Title, NameHeading, ServiceHeading, Empty string
 	Items                                     []estate.Item
 	KeyExchange, Overall                      []tally // Overall is empty for images
-	NoSoftware                                int
-	Prefix                                    string
+	// Certificates and Links say whether the table has the columns "Certificate
+	// or host key" and "Overall", and "Runs on". An image has neither: it is
+	// judged on its software alone, and its machine is in its own column.
+	Certificates, Links bool
+	NoSoftware          int
+	Prefix              string
 }
 
 // tally is how many of a section's items gave one answer.
@@ -96,6 +100,7 @@ func pageSection(title, name, service, empty, prefix string, items []estate.Item
 	made := readinessSection{Title: title, NameHeading: name, ServiceHeading: service, Empty: empty, Items: items,
 		KeyExchange: count(keyExchangeWords, estate.KeyExchangeOf), NoSoftware: estate.NoSoftware(items), Prefix: prefix}
 	if prefix != "I" { // a container image has no overall answer
+		made.Certificates, made.Links = true, true
 		made.Overall = count(estate.OverallWords, estate.OverallOf)
 		// "Key exchange not ready" is counted once, in the colour of the
 		// worst of them (see overallClass).

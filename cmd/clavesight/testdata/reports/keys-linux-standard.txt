@@ -52,19 +52,21 @@ CERTIFICATES AND KEYS
       2 (1 added locally)             Docker container web
 
     Non-compliant root certificates (a weak key, or one a policy rule refuses):
-      ROOT          KEY            UNTIL       COMPLIANCE                         IN STORES
+      ROOT          KEY            UNTIL       POLICY COMPLIANCE                  IN STORES
       CN=Weak Root  RSA 1024 bits  2040-01-02  non-compliant (RSA key too small)  /etc/ssl/ca.pem
 
     Locally added root certificates:
-      ROOT                                                KEY            UNTIL       COMPLIANCE
+      ROOT                                                KEY            UNTIL       POLICY COMPLIANCE
       SHA-256 a600000000000000... (not a CA certificate:  ECDSA P-256    2040-01-02  compliant
       trusted only as itself) (trusted for servers,
       mail) (until 2027)
-          Compliance: (not preferred)   From: /anchors/unnamed.pem   In stores: /etc/ssl/ca.pem
+          Policy compliance: (not preferred)   From: /anchors/unnamed.pem   In stores: /etc/ssl/ca.pem
       CN=Added Too                                        RSA 4096 bits  2040-01-02  compliant
-          Compliance: (not preferred)   From: /anchors/too.pem   In stores: /opt/jdk/cacerts
+          Policy compliance: (not preferred)   From: /anchors/too.pem   In stores: /opt/jdk/cacerts
       CN=Private Root                                     RSA 4096 bits  2040-01-02  compliant
-          Compliance: (not preferred)   From: /anchors/private.crt   In stores: Docker container web
+          Policy compliance:  (not preferred)
+          From:               /anchors/private.crt
+          In stores:          Docker container web
 
   MACHINE CERTIFICATES
     This section lists the certificates that identify this machine, such as those of its web, mail or
@@ -74,8 +76,7 @@ CERTIFICATES AND KEYS
       Store:         /etc/ssl/b7.pem (machine)
       Issuer:        CN=Issuing
       Valid:         2020-01-02 to 2040-01-02
-      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
-                     widely available)]
+      Key:           ECDSA P-256 [compliant (as PQ certs and keys are not yet widely available)]
       Signature:     RSA with SHA-1 [non-compliant (SHA-1: deprecated)]
       Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA-1024: RSA key too
                      small)], signature RSA with SHA-1 [non-compliant (SHA-1: deprecated)])
@@ -90,15 +91,14 @@ CERTIFICATES AND KEYS
       Store:         /etc/ssl/b1.pem (machine)
       Issuer:        CN=Issuing
       Valid:         2020-01-02 to 2040-01-02
-      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
-                     widely available)]
+      Key:           ECDSA P-256 [compliant (as PQ certs and keys are not yet widely available)]
       Signature:     RSA with SHA-1 [non-compliant (SHA-1: deprecated)]
       Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA-1024: RSA key too
                      small)], signature RSA with SHA-1 [non-compliant (SHA-1: deprecated)])
-      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [compliant (ECDSA, P-256:
-                     post-quantum certificates and keys are not yet widely available)], signature RSA
-                     with SHA-256 [compliant (RSA: post-quantum certificates and keys are not yet widely
-                     available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)])
+      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [compliant (as PQ certs
+                     and keys are not yet widely available)], signature RSA with SHA-256 [compliant (as
+                     PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature
+                     padding; RSA-PSS is preferred)])
       Issuer above:  CN=Root One (root, key RSA 4096 bits, signature RSA with SHA-256)
       Private key:   /etc/ssl/b1.key
       Post-quantum:  not ready (key ECDSA P-256 classical; signature RSA with SHA-1 classical; issuer
@@ -132,10 +132,10 @@ CERTIFICATES AND KEYS
       Signature:     RSA with SHA-1 [non-compliant (SHA-1: deprecated)]
       Issuer above:  CN=Issuing (intermediate, key RSA 1024 bits [non-compliant (RSA-1024: RSA key too
                      small)], signature RSA with SHA-1 [non-compliant (SHA-1: deprecated)])
-      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [compliant (ECDSA, P-256:
-                     post-quantum certificates and keys are not yet widely available)], signature RSA
-                     with SHA-256 [compliant (RSA: post-quantum certificates and keys are not yet widely
-                     available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)])
+      Issuer above:  SHA-256 b300000000000000... (intermediate, key ECDSA P-256 [compliant (as PQ certs
+                     and keys are not yet widely available)], signature RSA with SHA-256 [compliant (as
+                     PQ certs and keys are not yet widely available; PKCS1-v1.5: older RSA signature
+                     padding; RSA-PSS is preferred)])
       Chain:         incomplete: the next issuer is not in this machine's stores
       Private key:   /etc/ssl/b5.key
       Post-quantum:  partly (key ML-DSA-65 post-quantum; signature RSA with SHA-1 classical; issuer
@@ -148,8 +148,7 @@ CERTIFICATES AND KEYS
       Store:         /etc/ssl/b6.pem (machine)
       Issuer:        CN=self.example
       Valid:         2020-01-02 to 2040-01-02
-      Key:           ECDSA P-256 [compliant (ECDSA, P-256: post-quantum certificates and keys are not yet
-                     widely available)]
+      Key:           ECDSA P-256 [compliant (as PQ certs and keys are not yet widely available)]
       Signature:     self-signed
       Private key:   /etc/ssl/b6.key
       Post-quantum:  not ready (key ECDSA P-256 classical)
@@ -160,78 +159,78 @@ CERTIFICATES AND KEYS
     certificates.
     PATH              OWNER    KEY            SIGNATURE         VALID TO              PRIVATE KEY
     /srv/one.crt      machine  RSA 4096 bits  self-signed       2040-01-02
-        Subject:     File Root One (root CA)
-        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+        Subject:            File Root One (root CA)
+        Policy compliance:  compliant (as PQ certs and keys are not yet widely available)
     /srv/copy.crt     machine  RSA 4096 bits  self-signed       2040-01-02
-        Subject:     File Root One (root CA)
-        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+        Subject:            File Root One (root CA)
+        Policy compliance:  compliant (as PQ certs and keys are not yet widely available)
     /srv/two.crt      machine  ECDSA P-256    self-signed       2040-01-02
-        Subject:     File Root Two (root CA)
-        Compliance:  compliant (post-quantum certificates and keys are not yet widely available)
+        Subject:            File Root Two (root CA)
+        Policy compliance:  compliant (as PQ certs and keys are not yet widely available)
     /srv/weak.crt     machine  RSA 1024 bits  self-signed       2040-01-02
-        Subject: File Weak Root (root CA)   Compliance: non-compliant (RSA key too small)
+        Subject: File Weak Root (root CA)   Policy compliance: non-compliant (RSA key too small)
     /srv/issuing.crt  machine  RSA 4096 bits  RSA with SHA-1    2040-01-02
-        Subject:     Issuing (CA)
-        Compliance:  key compliant (post-quantum certificates and keys are not yet widely available);
-                     signature non-compliant (deprecated)
+        Subject:            Issuing (CA)
+        Policy compliance:  key compliant (as PQ certs and keys are not yet widely available); signature
+                            non-compliant (deprecated)
     /srv/leaf.crt     machine  ECDSA P-256    RSA with SHA-256  2040-01-02
-        Subject:     (no subject)
-        Compliance:  compliant (post-quantum certificates and keys are not yet widely available; older
-                     RSA signature padding; RSA-PSS is preferred)
+        Subject:            (no subject)
+        Policy compliance:  compliant (as PQ certs and keys are not yet widely available; older RSA
+                            signature padding; RSA-PSS is preferred)
     /srv/expired.crt  machine  RSA 1024 bits  RSA with MD5      2021-01-02 (expired)
-        Subject: Expired   Compliance: not assessed (expired)
+        Subject: Expired   Policy compliance: not assessed (expired)
     /srv/self.crt     machine  RSA 1024 bits  self-signed       2040-01-02
-        Subject: Self   Compliance: non-compliant (RSA key too small)
+        Subject: Self   Policy compliance: non-compliant (RSA key too small)
     /srv/nokey.crt    machine                 RSA with SHA-256  2040-01-02
-        Subject:     No key read
+        Subject:            No key read
     /srv/pq.crt       machine  ML-DSA-65      ML-DSA-65         2040-01-02
-        Subject: PQ   Compliance: compliant
+        Subject: PQ   Policy compliance: compliant
 
   PRIVATE KEY FILES
     The disk search found these private keys in files. They are described from their public part only:
     the secret part is never read. A key with its certificate beside it is shown with the certificate
     (CERTIFICATE FILES); SSH servers' host keys are shown with the server.
-    PATH                   OWNER     KEY            FORMAT   PASSWORD  COMPLIANCE
-    /srv/leaf.key          machine   ECDSA P-256    PEM      no        compliant (post-quantum
-                                                                       certificates and keys are not yet
-                                                                       widely available)
-    /home/ann/.ssh/id_rsa  user ann  RSA 4096 bits  OpenSSH  yes       compliant (post-quantum
-                                                                       certificates and keys are not yet
-                                                                       widely available)
+    PATH                   OWNER     KEY            FORMAT   PASSWORD  POLICY COMPLIANCE
+    /srv/leaf.key          machine   ECDSA P-256    PEM      no        compliant (as PQ certs and keys
+                                                                       are not yet widely available)
+    /home/ann/.ssh/id_rsa  user ann  RSA 4096 bits  OpenSSH  yes       compliant (as PQ certs and keys
+                                                                       are not yet widely available)
 
   PACKAGE-SIGNING KEYS
     The package manager trusts these keys to sign the packages it installs. Whoever holds one can have
     software of their choosing installed, and they last for years. Only the publisher (the distribution
     or vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not
     judged.
-    MANAGER  NAME           KEY ID             EXPIRES  COMPLIANCE
+    MANAGER  NAME           KEY ID             EXPIRES  POLICY COMPLIANCE
     rpm      Example Linux  FEDCBA9876543210   never    non-compliant
-        Key:         RSA 4096 bits
-        Found in:    /keys/base (base)
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                RSA 4096 bits
+        Found in:           /keys/base (base)
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     rpm      Example Linux  FEDCBA9876543210   never    non-compliant
-        Key:         RSA 4096 bits
-        Found in:    /keys/copy (global: extra, updates)
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                RSA 4096 bits
+        Found in:           /keys/copy (global: extra, updates)
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     rpm      Version 6      ABCDEF0123456789   never    non-compliant
-        Key:         ECDSA P-256
-        Found in:    /keys/all (global; no repository uses it)
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                ECDSA P-256
+        Found in:           /keys/all (global; no repository uses it)
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     rpm      Weak           FEDCBA9876543210   never    non-compliant
-        Key:         RSA 1024 bits
-        Found in:    /keys/one
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+        Key:                RSA 1024 bits
+        Found in:           /keys/one
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too
+                            small)
     apt      The only one   FEDCBA9876543210   never    non-compliant
-        Key:         RSA 4096 bits
-        Found in:    /keys/one
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                RSA 4096 bits
+        Found in:           /keys/one
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     dpkg                                       never    non-compliant
-        Key:         RSA 1024 bits
-        Found in:    /keys/one
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+        Key:                RSA 1024 bits
+        Found in:           /keys/one
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too
+                            small)
     dpkg     Partly read    ABCD               never    non-compliant
-        Key:         RSA 4096 bits (one subkey is damaged)
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                RSA 4096 bits (one subkey is damaged)
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     pkg                     fedcba9876543210…
         Key: not known: pkg keeps only its fingerprint   Found in: /keys/one
 
@@ -246,14 +245,15 @@ DISK AND BOOT
     still work, and are judged.
     Secure Boot: on
     2 certificates refused (dbx).
-    LIST  OWNER  KEY            VALID TO    COMPLIANCE
+    LIST  OWNER  KEY            VALID TO    POLICY COMPLIANCE
     KEK          RSA 2048 bits              non-compliant
-        Subject:     a bare RSA key, no certificate
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Subject:            a bare RSA key, no certificate
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     db           RSA 4096 bits  2040-01-02  non-compliant
-        Subject: O=Maker   Compliance: (quantum-vulnerable, and only the publisher can replace the key)
+        Subject:            O=Maker
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     db
-        Subject:     No key
+        Subject:            No key
 
   KERNEL MODULE SIGNING
     This section shows how the Linux kernel checks the modules (drivers) it loads, and the keys in its
@@ -261,13 +261,14 @@ DISK AND BOOT
     (`.platform`) and those for file signatures (`.ima`). A key that signs modules can put code into the
     running kernel. The kernel does not show the size of its RSA keys.
     Module signatures: not required; signed with SHA-1: non-compliant (deprecated) (kernel 6.1.0)
-    KEYRING                NAME            COMPLIANCE
+    KEYRING                NAME            POLICY COMPLIANCE
     .builtin_trusted_keys  Size not shown  non-compliant
-        Key:         RSA (size not shown by the kernel)
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key)
+        Key:                RSA (size not shown by the kernel)
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key)
     .machine               Small           non-compliant
-        Key:         RSA 1024 bits
-        Compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too small)
+        Key:                RSA 1024 bits
+        Policy compliance:  (quantum-vulnerable, and only the publisher can replace the key; RSA key too
+                            small)
 
 PROBLEMS
 --------
@@ -448,7 +449,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -462,7 +463,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -475,7 +476,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -508,7 +509,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -522,7 +523,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -535,7 +536,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -549,7 +550,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -602,7 +603,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -629,7 +630,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -642,7 +643,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -661,7 +662,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -694,7 +695,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -707,7 +708,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -721,7 +722,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -747,7 +748,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -774,7 +775,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -787,7 +788,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         },
         {
           "primitives": [
@@ -832,7 +833,7 @@ PROBLEMS
             "ECDSA",
             "P-256"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     },
@@ -845,7 +846,7 @@ PROBLEMS
           "primitives": [
             "RSA"
           ],
-          "text": "post-quantum certificates and keys are not yet widely available"
+          "text": "as PQ certs and keys are not yet widely available"
         }
       ]
     }

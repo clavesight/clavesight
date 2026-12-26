@@ -175,11 +175,7 @@ func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d sub
 	d.Section("KEY EXCHANGE", "")
 	d.Subheading("Groups")
 	d.Note(orderNote)
-	rows = [][]string{}
-	for _, group := range tls.Groups {
-		rows = append(rows, []string{group.Name, group.Type, group.ID, d.VerdictCell(v.Of(tlsreport.PartGroup, group.Name))})
-	}
-	d.NamedTable(4, []string{"NAME", "TYPE", "ID", d.VerdictColumn()}, rows)
+	layout.GroupTable(d, tls.Groups, v, tlsreport.PartGroup)
 	d.Subheading("Key shares sent")
 	d.Note("The client sent these " + family(tls) + " 1.3 public keys up front, for the groups it expects the server to choose.")
 	rows = [][]string{}
