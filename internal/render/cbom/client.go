@@ -154,7 +154,7 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 			}
 			entry := CipherSuite{
 				Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
-				Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
+				Algorithms: b.addSuiteAlgorithms(suite.Name, version.Version, suite.Primitives),
 			}
 			switch {
 			case isTLS13:

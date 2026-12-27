@@ -414,7 +414,7 @@ func (b *builder) addTLS(report *tlsreport.Report, mode tlsMode) {
 			for _, suite := range listing.Suites {
 				entry := CipherSuite{
 					Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
-					Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
+					Algorithms: b.addSuiteAlgorithms(suite.Name, version.Version, suite.Primitives),
 				}
 				switch {
 				case strings.HasSuffix(version.Version, "TLS 1.3"):

@@ -28,7 +28,7 @@ see [when you need to](SERVERS.md#protocols).
 | LMTP, ManageSieve | `lmtp`, `managesieve` | Dovecot |
 | FTP | `ftp` | vsftpd |
 | NNTP | `nntp` | INN |
-| IRC | `irc` | InspIRCd |
+| IRC | `irc` | InspIRCd; UnrealIRCd's TLS port |
 | XMPP | `xmpp`, `xmpp-server` | Prosody |
 | LDAP | `ldap` | OpenLDAP, Active Directory |
 | PostgreSQL | `postgres` | PostgreSQL 17 |
@@ -154,7 +154,6 @@ QUIC clients are not read.
 | WireGuard | see [VPNs](#vpns) |
 | Kerberos / PKINIT | not TLS, and probing needs credentials |
 | SMB, SNMP v1, v2c and v3 | no TLS or certificates |
-| DTLS 1.3 certificates | encrypted |
 | IKE authentication (certificate or pre-shared key) | sent encrypted |
 | SSL 2.0 and 3.0, SSH version 1 | not tested on servers; a client offering SSL 3.0 is reported |
 | RDP, PostgreSQL or MySQL with TLS off | the server offers none, and the report says so |

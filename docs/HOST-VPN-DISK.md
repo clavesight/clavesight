@@ -121,10 +121,10 @@ method that must be combined with another does not count. A BitLocker volume wit
 A TPM 1.2 never stores its public key on the disk, so it is at less risk than
 network unlock. It still relies on RSA.
 
-LUKS can keep a volume's header in a file or on another disk. Clavesight lists
-such a volume while it is open, and its answer is unknown: the header says how
-it can be unlocked, and the system does not say where the header is. A closed
-one looks like random data and is not found.
+LUKS can keep a volume's header in a file or on another disk. Clavesight finds the
+header if `/etc/crypttab` names it (`header=`). For any other such volume, the
+answer is unknown while it is open, as the header says how it can be unlocked. A
+closed one looks like random data and is not found.
 
 On FreeBSD, any user sees the GELI volumes that are open. Closed ones, and whether a volume
 opens with a passphrase, need root. GELI does not record that a key file is needed

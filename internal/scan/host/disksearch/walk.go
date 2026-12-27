@@ -17,7 +17,8 @@
 //     server's storage area.
 //
 // On Linux the file system types come from /proc/self/mountinfo
-// (mounts_linux.go); elsewhere a fixed list of folders is left out
+// (mounts_linux.go), and on FreeBSD and macOS from getfsstat
+// (mounts_bsd.go); elsewhere a fixed list of folders is left out
 // (mounts_other.go, mounts_windows.go). Symbolic links are not followed,
 // so nothing is visited twice through a link and the walk cannot loop. A
 // folder to start from is the exception: the user asked for what it leads to

@@ -136,6 +136,9 @@ type conn struct {
 	resend, giveUp time.Duration
 	measured       bool // this connection has measured the round trip
 	retried        bool // a DTLS 1.3 request for a cookie has been answered
+
+	// encrypted is for DTLS 1.3's encrypted records (encrypted.go).
+	encrypted encrypted
 }
 
 // message is one handshake message being put together from fragments.
@@ -256,6 +259,12 @@ func splitClientHello(body []byte) (before, after []byte, err error) {
 	}
 	before = append([]byte(nil), body[:sessionEnd]...)
 	before[0], before[1] = byte(version>>8), byte(version)
+	if isTLS13 {
+		// TLS 1.3 sends a made-up session id, to look like TLS 1.2. DTLS 1.3 must send none
+		// (RFC 9147, section 5.3): with one, OpenSSL 4.1.1 makes keys that nobody else does
+		// after it has asked for a cookie.
+		before = append(before[:34], 0)
+	}
 	return before, after, nil
 }
 
@@ -301,11 +310,16 @@ func rewriteSupportedVersions(data []byte, from, to uint16) (found bool, err err
 	return found, nil
 }
 
+// helloBody is the ClientHello's body, with the cookie we hold.
+func (c *conn) helloBody() []byte {
+	body := append(append(append([]byte(nil), c.before...), byte(len(c.cookie))), c.cookie...)
+	return append(body, c.after...)
+}
+
 // sendHello sends the ClientHello with the cookie we hold (none at first),
 // in as many packets as it takes.
 func (c *conn) sendHello() error {
-	body := append(append(append([]byte(nil), c.before...), byte(len(c.cookie))), c.cookie...)
-	body = append(body, c.after...)
+	body := c.helloBody()
 	for offset := 0; offset == 0 || offset < len(body); offset += fragmentSize {
 		end := min(offset+fragmentSize, len(body))
 		header := []byte{handshakeClientHello,
@@ -403,7 +417,17 @@ func (c *conn) measureRoundTrip() {
 
 // handlePacket reads the DTLS records in one UDP packet.
 func (c *conn) handlePacket(packet []byte) error {
-	for len(packet) >= dtlsRecordHeader {
+	for len(packet) > 0 {
+		if isEncrypted13(packet) {
+			var err error
+			if packet, err = c.handleEncrypted(packet); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(packet) < dtlsRecordHeader {
+			return nil
+		}
 		kind := packet[0]
 		epoch := uint16(packet[3])<<8 | uint16(packet[4])
 		length := int(packet[11])<<8 | int(packet[12])
@@ -554,6 +578,7 @@ func cookieRequest(body []byte) (cookie []byte, found bool) {
 // empty). The ServerHello that comes next is the one the scanner reads.
 func (c *conn) answerCookieRequest(cookie []byte) {
 	c.retried = true
+	c.encrypted.firstHello = c.helloBody()
 	extension := append([]byte{byte(extensionCookie >> 8), byte(extensionCookie),
 		byte((len(cookie) + 2) >> 8), byte(len(cookie) + 2), byte(len(cookie) >> 8), byte(len(cookie))}, cookie...)
 	if after, ok := addExtension(c.after, extension); ok {
@@ -613,6 +638,7 @@ func (c *conn) passOn() {
 					}
 					// Only a request for a cookie: answer it, and the
 					// scanner gets the real ServerHello.
+					c.encrypted.retryRequest = m.body
 					c.answerCookieRequest(cookie)
 					return
 				}
@@ -630,6 +656,9 @@ func (c *conn) passOn() {
 		}
 		delete(c.pieces, c.next)
 		c.next++
+		if m.kind == 2 {
+			c.encrypted.serverHello = m.body
+		}
 		c.ready = append(c.ready, handshakeAsTLS(m.kind, m.body)...)
 	}
 }

@@ -857,6 +857,26 @@ PROBLEMS
     },
     {
       "type": "cryptographic-asset",
+      "bom-ref": "algorithm:tls-kdf:TLS-PRF-SHA-256",
+      "name": "TLS-PRF-SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kdf",
+          "cryptoFunctions": [
+            "keyderive"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
       "bom-ref": "algorithm:RSA key transport",
       "name": "RSA key transport",
       "cryptoProperties": {
@@ -898,6 +918,7 @@ PROBLEMS
               "algorithms": [
                 "algorithm:tls-cipher:3DES-CBC",
                 "algorithm:tls-mac:HMAC-SHA-1",
+                "algorithm:tls-kdf:TLS-PRF-SHA-256",
                 "algorithm:RSA key transport"
               ]
             },

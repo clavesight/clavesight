@@ -55,8 +55,8 @@ const (
 	mysqlHostNotAllowed     = 1130 // ER_HOST_NOT_PRIVILEGED
 )
 
-// ErrHostBlocked means a MySQL or MariaDB server has blocked our address
-// after too many failed connections.
+// ErrHostBlocked means a server has blocked our address after too many failed
+// connections. The text is MySQL's and MariaDB's; IRC has one of its own (ircBlocked).
 var ErrHostBlocked = errors.New("the server has blocked this computer's address after too many failed connections " +
 	"(MySQL/MariaDB error 1129); an administrator must run FLUSH HOSTS (or \"mariadb-admin flush-hosts\") to unblock it. " +
 	"Raise max_connect_errors on the server before scanning again")

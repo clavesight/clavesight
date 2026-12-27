@@ -57,7 +57,7 @@ func (b *builder) AddProtocol(p subject.ProtocolComponent) {
 	refs = append(refs, b.addAssets(p.Assets)...)
 	protocol.RelatedCryptographicAssets = related(refs)
 	for _, suite := range p.CipherSuites {
-		cs := CipherSuite{Name: suite.Name, Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives)}
+		cs := CipherSuite{Name: suite.Name, Algorithms: b.addSuiteAlgorithms(suite.Name, "", suite.Primitives)}
 		if suite.ID != "" {
 			cs.Identifiers = suiteIdentifiers(suite.ID)
 		}

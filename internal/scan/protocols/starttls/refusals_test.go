@@ -86,6 +86,9 @@ func TestAnswersInFull(t *testing.T) {
 
 		{"blank lines and names", IRC, "\r\n:irc.test\r\n:irc.test 670 me :go\r\n", ""},
 		{"refuses", IRC, ":irc.test 691 me :no\r\n", "refused STARTTLS"},
+		{"closes the link", IRC, "ERROR :Closing Link: [192.0.2.1] (Bye)\r\n", "refused STARTTLS"},
+		{"too many connections", IRC, "ERROR :Closing Link: [192.0.2.1] (Too many unknown connections from your IP)\r\n", "turned this computer's address away"},
+		{"too fast", IRC, "ERROR :Closing Link: [192.0.2.1] (Throttled: Reconnecting too fast)\r\n", "turned this computer's address away"},
 
 		{"agrees, element unfinished", XMPP, features + "<proceed xmlns='x'/>", ""},
 		{"refuses", XMPP, features + "<failure", "refused STARTTLS"},
@@ -143,5 +146,12 @@ func TestOnPort(t *testing.T) {
 	}
 	if p, found := OnPort(1); found {
 		t.Errorf("port 1: %v", p.Name)
+	}
+}
+
+// A scan stops at an IRC server that has turned it away, as at a MySQL one.
+func TestIRCBlockIsABlock(t *testing.T) {
+	if !errors.Is(ircBlocked("ERROR :Throttled"), ErrHostBlocked) || errors.Is(ircBlocked("x"), ErrServerBusy) {
+		t.Error("not taken for a block")
 	}
 }

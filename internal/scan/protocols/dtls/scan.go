@@ -9,9 +9,6 @@
 //
 // What this does not do:
 //
-//   - DTLS 1.3's certificate is encrypted, so it is not read (the version,
-//     cipher suite and group are). No known server offers it yet except
-//     wolfSSL's.
 //   - Nothing is learned by completing a handshake, as in the TCP scan.
 //   - A server that answers a refused offer with silence, not an alert,
 //     makes each such check wait for the timeout.

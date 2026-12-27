@@ -66,7 +66,7 @@ func record(report *hostreport.Report, result diskcrypt.Result, err error) {
 	}
 	for _, found := range result.Volumes {
 		volume := diskreport.Volume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
-			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []diskreport.UnlockMethod{}}
+			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, HeaderFile: found.HeaderFile, Unlock: []diskreport.UnlockMethod{}}
 		switch found.Format {
 		case diskreport.ZFS:
 			volume.SameKey = found.SameKey

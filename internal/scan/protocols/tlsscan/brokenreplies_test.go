@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"hash"
 	"io"
 	"net"
 	"slices"
@@ -87,12 +88,15 @@ func fetchFrom(t *testing.T, first []byte, then func(*encrypter) []byte) (int, e
 		own, _ := ecdh.X25519().GenerateKey(rand.Reader)
 		secret, _ := own.ECDH(peer)
 		hello := helloWithShare(suiteAES128GCM, tlsreport.GroupX25519, own.PublicKey().Bytes())
-		aead, iv, err := serverHandshakeCipher(sha256.New, 16, suiteAES128GCM, secret, append(message, hello...))
+		keys, err := serverHandshakeKeys(suiteAES128GCM, secret, "tls13 ", func(func() hash.Hash) []byte {
+			sum := sha256.Sum256(append(message, hello...))
+			return sum[:]
+		})
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		_, _ = server.Write(append(record(recordHandshake, hello), then(&encrypter{aead: aead, iv: iv})...))
+		_, _ = server.Write(append(record(recordHandshake, hello), then(&encrypter{aead: keys.aead, iv: keys.iv})...))
 	}()
 	chain, err := readCertificatesTLS13(client, "fetch.test", nil, []uint16{groupX25519MLKEM768, tlsreport.GroupX25519}, []uint16{suiteAES128GCM})
 	return len(chain), err

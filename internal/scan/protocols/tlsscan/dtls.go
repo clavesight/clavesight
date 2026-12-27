@@ -10,6 +10,7 @@ package tlsscan
 //	There is no DTLS 1.1, and no DTLS version matches TLS 1.0.
 
 import (
+	"hash"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -81,3 +82,13 @@ func nameSuitesForDTLS(suites []tlsreport.CipherSuiteReport) {
 		suites[i].Authentication = strings.ReplaceAll(suites[i].Authentication, "TLS 1.3", "DTLS 1.3")
 	}
 }
+
+// DTLSHandshakeKeys works out what decrypts a DTLS 1.3 server's handshake, from the cipher
+// suite, the shared secret and the hash of the messages so far (transcript is given the hash
+// to use). It is TLS 1.3's way but for the labels (RFC 9147, section 5.9).
+func DTLSHandshakeKeys(suite uint16, secret []byte, transcript func(newHash func() hash.Hash) []byte) (*HandshakeKeys, error) {
+	return serverHandshakeKeys(suite, secret, "dtls13", transcript)
+}
+
+// IsChaCha20 says whether a TLS 1.3 cipher suite encrypts with ChaCha20 rather than AES.
+func IsChaCha20(suite uint16) bool { return suite == suiteChaCha }
