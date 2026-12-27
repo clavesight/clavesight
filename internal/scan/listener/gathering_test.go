@@ -3,6 +3,7 @@ package listener
 import (
 	"bytes"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,18 +19,23 @@ func TestDTLSClient(t *testing.T) {
 	go (&dtls.Scanner{Address: socket.LocalAddr().String(), Host: "127.0.0.1", Timeout: time.Second}).Scan()
 	defer time.AfterFunc(20*time.Second, func() { socket.Close() }).Stop() // rather than wait for ever
 	versions := map[string]bool{}
-	err := ServeUDP(socket, Options{Protocol: netreport.ProtocolDTLS, Count: 3}, func(r *netreport.Client) error {
+	keys := []int{} // sent with each DTLS 1.3 offer
+	err := ServeUDP(socket, Options{Protocol: netreport.ProtocolDTLS, Count: 4}, func(r *netreport.Client) error {
 		if len(r.TLS.Problems) != 0 || !r.Coverage.Complete || r.Protocol != "dtls" || len(r.TLS.ProtocolVersions) != 1 {
 			t.Fatalf("report: %+v", r.TLS)
 		}
 		versions[r.TLS.ProtocolVersions[0].Version] = true
-		if r.TLS.ProtocolVersions[0].Version == "DTLS 1.3" && len(r.TLS.KeyShares) != 4 {
-			t.Errorf("key shares: %+v", r.TLS.KeyShares)
+		if r.TLS.ProtocolVersions[0].Version == "DTLS 1.3" {
+			keys = append(keys, len(r.TLS.KeyShares))
 		}
 		return nil
 	})
 	if err != nil || !versions["DTLS 1.0"] || !versions["DTLS 1.2"] || !versions["DTLS 1.3"] {
 		t.Errorf("%v, %v", versions, err)
+	}
+	// The usual groups with their keys, then, as that is refused, the others without.
+	if !slices.Equal(keys, []int{4, 0}) {
+		t.Errorf("keys sent with DTLS 1.3: %v", keys)
 	}
 }
 
